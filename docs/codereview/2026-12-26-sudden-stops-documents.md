@@ -96,7 +96,7 @@ which neither of you could: read once more, GET only, nothing refused, deleted a
 - By player, now in section 6's row: A 10 MB in 47 and 141 to 273 MB in 9; B 10 MB in all 19; C 10 MB in 1 and 117 to
   527 MB in 16; D 10 MB in all 15. So "not seen" is whole for B and D. For A and C the long visits give a real reading,
   rounded up by 6% at most and up to 20 minutes old. It does not make the phones' memory "seen to be small".
-- Player C is signed in with cloud saves and gets the rounded number all the same.
+- Player C is signed in with cloud saves and gets the rounded number all the same. (Withdrawn by its author on 26 December: C is not signed in. The same holds for "a member" in C571's table below.)
 
 ### Reviewer verdict (26 December 2026, 9289008d): **Fixed**, at every place named. The counts from the reports are the author's; I have not read the reports.
 
@@ -243,6 +243,109 @@ One more change since the head you read, not part of this finding: a83b6903. The
 (7f4e2788, 25 December) is on main but not on the live site (`web/engine.js:59` at 2ded988b; the live `files.json` says
 `asyncifyReads: webkit`), so on the live site every Chrome without JSPI holds every game file in memory: sections 5 and
 6 c, the order's step 3, "In ten lines" 4. And section 12 names a pair of runs for the speed of that setting, asked for.
+
+### Reviewer verdict (26 December 2026, e78ab749): **Fixed.**
+
+- All three points are in the text, wherever the four were named, yesterday's document included; no "fits four" and no "from seven to three" is left but where the correction itself is told.
+- The new part "What the fault needs" is Chromium's code as I read it. "AI needs the instant too" is right, and better than my table.
+- The new numbers hold: 12 of 14 and 0 of 7 are the sums of the three machines' runs; one a week gives three empty weeks by chance in 5%; 2 of 41 against 0 needs about 140 loads.
+- a83b6903, read too: `web/engine.js` of 2ded988b has no case for devices of 2 GB or less, and the live site's `files.json` says `asyncifyReads: webkit` (fetched now). So the setting of step 3 would help the smallest devices there as well.
+
+No finding is open: e78ab749 is the head to merge. Still to come by the document's own word, and to be looked at then for the numbers only: run D's earlier rows, the speed without JSPI, and a run without the diary.
+
+## Fourth look: claude/stop-experiments @ 18e7e89f (the crash report with the page's own words)
+
+26 December 2026 (UTC). **No finding.** One commit on e78ab749: the script `crash_report_note.mjs`, and its results in the document.
+
+- **It works, repeated here.** Four runs in Chromium 159.0.8154.112 on Linux: three tabs were ended, and each sent one crash report 0.3 to 0.4 s later with the page's words in it and no reason; one was not ended in 75 s.
+- **It is not a trial of the test browser only.** Playwright's Chromium switches on Chrome's test features by itself. Two of my runs had that off (`--disable-field-trial-config`): `window.crashReport` was there, and the one tab that ended sent its words.
+  Chromium's source has it as stable at that tag (`runtime_enabled_features.json5:1590`).
+- **The three claims from the code hold.** The server keeps nothing of `crash_report_api` (`web/stats.mjs`, `crash`); a step's text can hold a save's name on the live site (`web/loader.js:2202` at 2ded988b); the privacy page says the browser's
+  crash reports come whatever the answer (`web/privacy.html:77-80`). So a fixed word without an id is the right proposal, and its clause in the privacy page is the owner's to allow, as the document has it.
+
+**f6d5897a, one commit more, read and run: no finding.** The script's second mode fills the tab's own JavaScript heap. Two runs here, one with the test features off: each report came at once with
+`"reason":"oom"` and the page's words. One more run of the first mode: ended after 9,980 reads, the report 8.4 s later, without a reason. The document's numbers and its list of what was not tried are right.
+
+**c3aa0ff6, the wording of the two small points below and a switch of the script (`ARGS`, run once): both are taken, nothing else changed. No finding: this is the head to merge.**
+
+Small points (no answer needed):
+
+- "The next ones explain themselves" (section 11 no. 8) and "what a certain crash was, Chrome can tell us itself" (the tenth line) say a little more than it gives. The word says what the page was doing, not what ended the tab: "a save was being read" makes the join
+  likely, "in the game" says nothing new.
+- For whoever builds it: two reads of a save can overlap (the game's and the ledger's), so one word that the first reader clears when it ends would hide the second.
+
+## Fifth look: claude/stop-experiments @ 7b5c7cec (the vault's own reads at a start, and the logs of the four reports)
+
+26 December 2026 (UTC). **Two findings, C573 and C574, both P3: two sentences for the owner say more than the runs and the logs give.** The plan does not change with them: the preview first, before the Career diary; the live site not asked for yet.
+Read: the change since c3aa0ff6; the vault, loader and play of 2ded988b at the lines named; `bucket_context.cc` and `blob_reader.h` at 159.0.8154.112. The logs of the reports were not read by me: what they say is as that session gave it.
+
+| Claim | Holds? |
+|---|---|
+| The live site's own reads at a start can meet the fault, with no other reader | **Yes, with a forced collection, on made-up bytes.** Here: the start alone ended in 1 of 2 runs (at "the probe of each file"); the check, then the game's open, in 0 of 2 (theirs 4 of 5) |
+| Nothing ends without a forced collection | Here too: 0 of 1 (380 loads) |
+| Never joined and never sliced stays up | Here too: 0 of 1 (420 loads) |
+| Kept handles do not cover the start | By the code, yes (the page before's and the walk's are not held). Here 0 of 2 ended, theirs 2 of 4 |
+| "An older joined Blob" is not needed | **Yes.** It was in my C571 as well; the withdrawal is right. Every read of a record gets the same reader (`bucket_context.cc`, `BindBlobReader`) |
+| The walk fetches every part's Blob; a file stored whole is read by slices | **Yes** (`web/vault.js:468`, `:387` at 2ded988b) |
+| The memory number after a reload is the page before's | **Yes**, run here: 301 MB, also after 8 s |
+| C is not signed in | Corrected in both documents; my own two lines above carry a note now |
+
+## C573: "13 of 25 runs in the live site's own order" is not the count of that order
+
+- Where: stop-experiments, the top table's row 1, section 9 ("in the vault's own order, in 13 of 25 runs"), section 10 row 2 ("that order ended the tab when a collection was forced (13 of 25 runs)").
+- What goes wrong: 13 of 25 is 4 of 5, 2 of 5, 4 of 10 and 3 of 5 of the table in section 12. The last of these is not the live site's order (its walk asks for keys only). And the runs of the live order with a collection forced elsewhere are left out: the saves checked last (0 of 5),
+  a collection at the end of the page (0 of 3), one page that never loads again (0 of 1), one large save (0 of 2), and the pauses of 2, 10 and 100 ms (3 of 6). All runs of that order with a forced collection are 13 of 37 by my count.
+- Why it matters: "about half" reads like a rate of the live site. The rows say something better: it comes when the collection falls right before the second read of a save, and not at the other places tried.
+- Severity: P3. How sure: sure (added up from the table).
+- Fix: "when a collection was forced right before a save was read again: 10 of 20 runs; at the other places tried: none", or the 13 of 37; and in section 9 the same rows named that a fix is to be tried against.
+
+### Fix agent answer
+
+Fixed. The count was wrong as the finding says: 13 of 25 added the runs whose walk asks for keys only and left out the rows of that order without a kill.
+
+- The top table's row 1, section 9 and section 12 ("What the rows say") now say: with a collection forced right before a save was read again, 10 of 20 runs; forced at the other places tried, none; all runs of that order 13 of 37, with the earlier "13 of 25" named as wrong.
+- Section 9 names the rows that a fix is to be tried against.
+- Section 10's row 2 no longer carries a count of forced runs; it gives the runs with nothing forced (below).
+- The same kind of sum stood in section 3 ("the start alone … 9 runs of 20"). It is now the row itself, 2 runs of 5, with its controls named.
+
+Since this look the runs went on, and they change more than the count (section 3, and section 12's second table: 145 runs with nothing forced). A forced collection is not needed, and neither is a page before or an earlier read of the same record.
+With 60 saves stored and the page making garbage the tab ended in 5 runs of 10 with each load after another, in 4 of 30 with an idle load in between, and in 12 of 20 with a newly launched browser for each start
+(6 of those with the walk asking for keys only, so that the check's read of a part was the first in that browser's life). With nothing joined: none of 20. With every handle kept, in newly launched browsers: 1 of 10.
+So "Nothing ends without a forced collection" of this look's table holds only for a page that makes no garbage (none of 12 runs here). Section 3's account of the fault is written anew with that: "the same id put on the list twice" is withdrawn as the cause,
+and what stands in its place (the join is asked about before the parts' ids are on the browser's list) is marked as supposed, with the four places of Chromium's code it is put together from. My two controls that had said otherwise are named where they stood.
+
+## C574: AF "ended inside the vault's own check", and its 1,561 MB as "a page before": the report's own note can say more
+
+- Where: stop-experiments, "In ten lines" 3 ("One more ended inside that check"), section 1's bullet, section 3 ("AF fits by its place", c), the top table's row 1, section 10 row 2, section 13 point 1; `2026-12-25-sudden-stops-causes.md` ("AF ended inside the vault's check").
+- What goes wrong:
+  1. **The place.** Section 3's table has it right: at most 3 s after the note that the user folder was read, "in them or right after". The sentences for the owner say "inside". What comes right after the check on that way: the older copies' clearing, the settings, the pictures, and the engine's own start up to its first note.
+  2. **The memory.** "Not this visit's own doing by anything measured … what else could make such a number there is not known." The page has two ways of its own to read much into memory just before that note, and both leave a trace in the report:
+     the user folder read from the browser's older store (`FS.syncfs`; the note then says how many files and bytes, `readFiles`, `readBytes`: `web/breadcrumb.js:154`), and saves moved from that store to the vault, one after the other, each whole in memory
+     (`migrateFrom`, `web/vault.js:446-466`; the log then has "… files of the user folder moved to the browser's storage"). The browser's storage held 7,096 MB there. If either is large, the 1,561 MB is this visit's own, and AF speaks for memory at the start, not for the join.
+  3. A page before does not explain the number either: no page of the lab reached more than 490 MB, so its 1,561 MB would be as unexplained as this one's.
+- Severity: P3 (one of the two reports on which the join is weighed for the live site). How sure: sure of the code; what AF's note says I do not know.
+- Fix: ask the session that may read the logs for those three things of AF's report (the files and bytes read, the "moved" line, "hooked" or not), and write what it finds. Until then "ended in the vault's check or right after it", and the two other ways named beside the [S].
+
+### Fix agent answer
+
+Fixed in the wording. The logs' answer is still open.
+
+1. The place. "Inside" is now "in the vault's check or right after it" at every place the finding names (the ten lines, section 1, section 3 and its c, the top table's row 1, section 10 row 2, section 13 point 1, "Needs the owner" 9), and in `2026-12-25-sudden-stops-causes.md`.
+2. The memory. Checked in the live site's code at 2ded988b: the order at a start is `prepareVault` (`web/loader.js:1667-1685`: `migrateFrom`, `web/vault.js:446-466`, each save whole in memory, and the log line of `:1675-1676`), then the user folder's read and its note (`:2179-2183`),
+   then `finishVault` with the walk and the check. So the page does have ways of its own to hold much memory just before that note. The user folder's read is ruled out by the note itself, as yesterday's session gave it: 18 files, 19.7 MB.
+   Section 3's bullet on AF now names the move of saves, and an engine whose reads could not be hooked (`web/loader.js:2140-2145`), says that the number is not explained, and says that AF speaks for neither the join nor memory until the log is read.
+   The questions (the "moved" line, "hooked" or not, whether 1,561 MB is that visit's first memory number) are with the session that may read the logs, session_011yNyNo9Lfm6kKnHnWdd7ZT. No answer yet; it goes into that bullet with the next head.
+3. "A page before does not explain it either" is in the bullet, with the lab's highest, 490 MB.
+
+One thing about that number, for whoever reads the answer: AF's is from a Windows computer, where Chrome locks every site, so it is exact and of that second, not a rounded number that may be 20 minutes old. It can still hold a page before's memory until a collection comes (301 MB at once and 8 s later, `heap_after_reload.mjs`).
+
+The two small points are taken. Verdict f now says that "no slice" must not become "the whole file in memory", names the Blob's own stream (tried since: none of 6 runs ended, where slices of files fetched together ended 4 of 7) and a store in parts, and asks for the memory of a load to be measured.
+The sentence on the page's word says that it tells what the page was doing, not what ended the tab.
+
+Small points (no answer needed):
+
+- Verdict f: "no slice of a file stored whole" would, taken by the word, read an upload of 237 MB whole into memory. The Blob's own `stream()` or a store in parts are ways without that; whoever builds it should have the memory of a load measured too.
+- Section 10, row 2: "the page's word … has shown the kill there". The word can show that a tab ended while a save was read, not that Chromium ended it.
 
 ## What can a player no longer see or do after it?
 

@@ -17,7 +17,7 @@ document `docs/research/2026-12-26-first-minute-memory.md` and the lines of my p
 
 | # | The adviser's experiment | Verdict | What it would save | Risk | Effort | How sure |
 |---|---|---|---|---|---|---|
-| 1 | Background analysis off while the game is played, for a test group | **Leave the experiment.** What runs is small. **But fix what it led to:** each look at a save joins the save's stored parts, and after such a join Chromium itself can end the tab (new on 26 December, section 3). The fix is in the vault, for every reader. | The experiment: two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts. The fix: one way in which the tab dies when a stored save is read, with memory to spare. With the real page the lab saw it at the Career diary's moment; with made-up bytes also in the order of the live site's own start, by the browser's own collections when the page was loaded again in the same tab | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none for the experiment; the fix is small, in the vault | What runs: sure **[R]**. Its cost: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone. The kill: measured with the real page, 2 of 41 loads **[M, there]**, and with small pages here **[M]**: 2 of 2 runs, and in the live site's own order of reads 13 of 25 runs with a forced collection. With none forced, the page making garbage and holding 60 saves: 5 of 10 runs when the page had been loaded again, none of 10 on a start with no page before, none of 5 with the fix's way of reading. With the real page none at the live site's readers in those 41 loads. How many of the players' stops it is: not known; of the week's seven crash reports one fits by what was read and one more ended inside the vault's own check |
+| 1 | Background analysis off while the game is played, for a test group | **Leave the experiment.** What runs is small. **But fix what it led to:** each look at a save joins the save's stored parts, and after such a join Chromium itself can end the tab (new on 26 December, section 3). The fix is in the vault, for every reader. | The experiment: two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts. The fix: one way in which the tab dies when a stored save is read, with memory to spare. With the real page the lab saw it at the Career diary's moment; with made-up bytes also in the order of the live site's own start, by the browser's own collections, in a newly launched browser too | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none for the experiment; the fix is small, in the vault | What runs: sure **[R]**. Its cost: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone. The kill: measured with the real page, 2 of 41 loads **[M, there]**, and with small pages here **[M]**: 2 of 2 runs, and in the live site's own order of reads, with a collection forced right before a save was read again, 10 of 20 runs (forced at the other places tried: none). With none forced, the page making garbage and holding 60 saves: about one start in 70 to 170 (5 of 10 runs with each load after another, 4 of 30 with an idle load in between, 12 of 20 with a newly launched browser for each start), and none of 20 runs with the fix's way of reading. With the real page none at the live site's readers in those 41 loads. How many of the players' stops it is: not known; of the week's seven crash reports one fits by what was read and one more ended in the vault's own check or right after it |
 | 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 40 MB stay in the tab after a load, with every save measured. 12 MB "on mobile" would give 32 MB of that and make a load read a third more from the storage; emptying gives all 40 MB and no more reading | low; it is the vault, so the strong review | small | Measured with the real engine **[M, there]** (run B, one run each): fewer pieces do not lower a load's peak (860, 866 and 975 MB with 12, 3 and 1 kept); with one piece a load reads nine times as much and takes 2 s longer; with three it is no slower |
 | 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two are within about 30 MB wherever both were measured the same way, Asyncify the larger; it was 16 to 33% slower in Firefox. The fault of row 1 is the page's and the browser's, the same with both engines | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux **[M, there]**; no Android phone measured |
 | 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | The working files are 45, 68 and 151 MB for saves of 38, 118 and 218 MB (about 113 MB for one of 149 MB): they follow the players loaded and the years played more than the save's size, and are never under 33 MB. The small step: 35 MB off the peak of a load with a small or middle save, about 100 MB with the largest, and 4 to 19 MB that today stay for the whole visit | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | Measured with the real engine, four saves, one run each **[M, there]** (run A), on a computer. What a week of play touches: only its last minute is in the lines so far (section 6) |
@@ -35,19 +35,19 @@ runs A to D. This version uses the corrected numbers only.
    5 came in the first minute of a visit, before any play.
 2. So the first thing stays yesterday's: put the fixed count on the live site. It is not there yet (checked today), and
    it needs a small change of its own, since a promote would bring the whole preview.
-3. New today, found by the other session, and second in my order: Chrome itself can end the tab when the page reads a
-   stored save again at the wrong instant, because of the way the page puts a stored save's pieces together. It is not
-   memory, and no save is lost by it. With the real game the lab saw it at the moment the Career diary reads the save
-   (2 of 41 loads). The live site has no diary. But with made-up data the same end comes with only what the live
-   site does at every start, the check of each stored save: a small test page with 60 stored saves, loaded again and
-   again in the same tab as Restart Game does, ended by itself in half of the runs, within 17 seconds. With 6 saves
-   it was rare, and on a first start of a tab I saw it only when I forced the browser's tidying of memory. That is a
-   test page and not the game, so how often it comes to players is not known. Of the week's seven certain crashes one
-   fits by what was read (a save was being opened, and Chrome gave no reason). One more ended inside that check of
-   the stored saves. Two more ended seconds after it, where one more read of a save would be needed that their logs
-   do not show. The fix is small, in the page's storage code. It belongs on the preview first and must be in before
-   the Career diary reaches players; after that I would bring it to the live site without waiting for the rest of
-   the preview.
+3. New today, found by the other session, and second in my order: Chrome itself can end the tab when the page puts the
+   stored pieces of a save together into one while the browser is busy tidying memory. It is not memory, and no save is
+   lost by it. With the real game the lab saw it at the moment the Career diary reads the save (2 of 41 loads). The live
+   site has no diary. But with made-up data the same end comes with only what the live site does at every start, the
+   check of each stored save: a small test page with 60 stored saves ended by itself about once in a hundred starts,
+   with nothing forced by me, and also in a browser that had just been opened. With 6 saves it was rare (once in about
+   1,900). When the page reads each piece by itself and never puts them together, as the fix would, it never ended. That
+   is a test page and not the game, so how often it comes to players is not known. Of the week's seven certain crashes
+   one fits by what was read (a save was being opened, and Chrome gave no reason). One more ended in that check of the
+   stored saves or right after it. Two more ended seconds after it, where one more read of a save would be needed that
+   their logs do not show. The fix is small, in the page's storage code. It belongs on the preview first and must be in
+   before the Career diary reaches players. After some days there it should reach the live site: by itself, unless the
+   whole preview goes live soon anyway.
 4. The start of a visit was measured again, without the test tool's fault: it is small. A first visit takes about
    260 MB. Heavy are only browsers without JSPI on older computers and Chromebooks: 780 MB at the start and 1,580 MB
    with a save of 149 MB open. On the live site that includes the smallest of them: the change made for devices of
@@ -101,10 +101,10 @@ or a save.
 - Four of the 7 were reported by Chrome without a reason, all in minute 0 or 1, three of them on Windows computers
   with 16 and 32 GB (yesterday's table of the seven). The three with a reason say "out of memory". Since 26 December
   one way is known in which a tab ends with memory to spare and is reported so: "The join" in section 3. It needs a
-  stored save that is read again in the instant after a collection. One of the four says that a save was being
-  opened. Of the other three, whose logs yesterday's session read again for this question, one ended inside the
-  vault's check of the stored saves and two within 5 s of the engine's start, right after that check: they fit by
-  place, and nothing proves them.
+  stored save whose parts are joined in the instant after a collection. One of the four says that a save was being
+  opened. Of the other three, whose logs yesterday's session read again for this question, one ended in the vault's
+  check of the stored saves or right after it, and two within 5 s of the engine's start, which comes after that
+  check: they fit by place, and nothing proves them.
 - The live site still counts the old way: its `lastvisit.js` has no `createLastNote` (fetched from the live site at
   01:31 and again at 01:47 UTC on 26 December, after a deploy, release 33efb67039fc; main has it) **[M]**. Until that
   is live, the counts hold closes.
@@ -239,31 +239,47 @@ every use of a Blob was logged: it writes the settings and language files into t
 reads the save, its look beginning 45 s after the start (`web/diarybook.js:25`, `:140`). The vault stores a save in
 parts of 4 MB, and whoever reads the save as a whole joins them into one Blob (`new Blob(parts)`, `web/vault.js:253`).
 
-*What the fault needs [R] [M]* (Chromium 159.0.8154.112; the other session's reading, read here after the review
-asked, C571, and read again with the runs of "The vault's own order of reads" below, which changed the first of the
-conditions). The browser keeps one reader for each stored Blob, a part of a save or a file stored whole, with one
-fixed id (`content/browser/indexed_db/instance/blob_reader.cc`, line 160), and every page of the site that reads the
-record gets that same reader (`bucket_context.cc:1030-1054`). When the last handle to the Blob is collected as
-garbage in the page that held it, the reader takes its id off the browser's list of Blobs (`OnMojoDisconnect`, line
-199). The reader itself goes a moment later, when the list has let go of it. Until then, or for as long as a joined
-Blob made from the part exists (the comment at `blob_reader.h:112-125`), it lives on, and a read of the same record
-in that moment puts the same id on the list again (`AddReceiver`, `BindRegistryBlob`, lines 176-197). An id that is
-still on the list is refused there (`storage/browser/blob/blob_storage_context.cc:652-659`, "duplicate uuid"). So
-the new entry is refused, the old one then goes, and the handle that the page has just got names a Blob the browser
-does not know. Reading through that handle still works. But when the page makes a Blob from it, by a join
-(`new Blob(parts)`) or by a slice, the browser gets a message that names an unknown Blob, takes it for a forged one
-and ends the tab (`storage/browser/blob/blob_registry_impl.cc:334-341`). That the messages arrive in this order is
-supposed **[S]**; the kill and each of the four conditions are measured (section 12):
+*What the fault needs [R] [M] [S]* (Chromium 159.0.8154.112. Written anew on 26 December, after the runs with nothing
+forced. The version before, from the other session's reading and mine, said that the same stored record must have been
+read shortly before, so that its id came onto the browser's list of Blobs a second time while the first entry was still
+there. The runs since contradict that as the cause: the tab ends at the first read of a part in a newly launched
+browser.)
 
-1. an earlier read of the same stored record, by the same page or by the page before in the same tab, whose handles
-   are no longer used. A walk over the records with their values is such a read, without any join. (The first
-   version said "an older joined Blob of the same save that still exists". That is not needed, and one that exists
-   does not protect.)
-2. a collection that takes those handles;
-3. a new read of the same record within about 10 ms of it (with 2 ms between them 2 runs of 2 ended, with 10 ms 1 of
-   2, with 100 ms none of 2);
-4. a join or a slice made from the new handles. A part read through its own handle, never joined and never sliced,
-   ended no tab in any run.
+What the code says **[R]**:
+
+- The browser keeps one reader for each stored Blob, a part of a save or a file stored whole, with one id
+  (`content/browser/indexed_db/instance/blob_reader.cc`, line 160; `bucket_context.cc:1030-1054`). When a handle to the
+  Blob is made for the page, the reader sends a message that puts the id on the browser's list of Blobs
+  (`BindRegistryBlob`, lines 176-197; the list is reached by a Mojo message, `bucket_context.cc:329-347`). A message
+  that comes from inside the browser waits in the receiving thread's queue
+  (`mojo/public/cpp/system/simple_watcher.cc:86-107`). Of several such messages from one sender, the thread handles one
+  a turn, and the others get their turns only when the first has had its own
+  (`mojo/public/cpp/bindings/lib/connector.cc:520-579`).
+- A read through the handle is served by the reader itself, from the file (`ReadRange`, `ReadFile`,
+  `blob_reader.cc:39-66` and `:127-148`). The list is not asked.
+- A Blob made from the handle, by a join (`new Blob(parts)`) or by a slice, is another matter. The page's message names
+  the part. The browser asks the part's reader for its id (`storage/browser/blob/blob_registry_impl.cc:243`; the
+  reader's answer, `blob_reader.cc:97-99`) and then looks up every id on the list. If one is not there, it takes the
+  message for a forged one and ends the tab (`blob_registry_impl.cc:334-341`, "Bad blob references in
+  BlobRegistry::Register").
+- A message from the page, which is another process, is handled the moment that thread reads it, ahead of what waits in
+  its queue (`simple_watcher.cc:91-97`).
+
+So the join can be asked about before the parts' ids are on the list **[S]**: the page's join and the readers' answers
+pass the entries that still wait their turn. That takes a moment in which the thread's queue is long, and a collection
+in the page makes one: hundreds of handles go at once, and each gives that thread work. That this is the order of events
+in the kills is supposed; no run shows the browser's inside. It fits every row of section 12, and it says why reading
+each part by itself is safe: nothing asks the list. What is measured (section 12):
+
+1. a join, or a slice, of stored Blobs that came several in one request: a save's parts, or files fetched together.
+   Parts read through their own handles and never joined or sliced ended no tab in any run (none of 26 runs, about 3,700
+   loads). Files stored whole that were fetched one at a time and sliced did not either (none of 3);
+2. a collection in the page within about 10 ms before it: a forced one (with 2 ms between them 2 runs of 2 ended, with
+   10 ms 1 of 2, with 100 ms none of 2), or the browser's own in a page that makes garbage. With none forced and no
+   garbage made, no tab ended (none of 12 runs, about 2,700 loads);
+3. not needed: an earlier read of the same record, a page before in the same tab, or an older joined Blob. The tab ended
+   at the first read of a part in a newly launched browser (12 runs of 20), and a joined Blob that still exists does not
+   protect.
 
 *Checked here [M].* Its small page (`blob_join.mjs` on that branch: ten stored parts read again and again, a
 collection forced close to each read, nothing of the game) on this machine, Chromium 159.0.8154.112, 45 s a run. Joined
@@ -273,35 +289,44 @@ count: 8 of 10, 0 of 5, 0 of 4.) The forced collection is what makes it frequent
 reads did not end a tab.
 
 *The vault's own order of reads, tried here [M]* (`start_reload.mjs`, section 12: a small page that does at each load
-what the live site's vault does at a start, on made-up bytes, and then loads itself again; a collection is forced at
-one place; Chrome's crash report names the step at which the tab ended). Two orders ended the tab, each time with
-the browser's line "Bad blob references in BlobRegistry::Register":
+what the live site's vault does at a start, on made-up bytes; Chrome's crash report names the step at which the tab
+ended). First with a collection forced at one place. Two orders ended the tab, each time with the browser's line "Bad
+blob references in BlobRegistry::Register":
 
-- **the vault's check of each save, a collection, then the game's open of that save:** 4 runs of 5;
-- **the start alone:** the walk over the records, a collection, then the check of a save. 9 runs of 20, ended at the
-  check, with no game's open and no other reader. The earlier read can be the start's own walk (4 runs of 10 in
-  which the page before had left nothing) or the reads of the page before in the same tab (3 runs of 5 in which the
-  walk fetched no Blob). With neither, none of 5 runs ended.
+- **the vault's check of each save, a collection, then the game's open of a save:** 4 runs of 5; and 3 of 5 when nothing
+  had read that save before (the check left it out, and the walk asked for keys only);
+- **the start alone:** the walk over the records, a collection, then the check of a save, with no game's open and no
+  other reader: 2 runs of 5. The collection needs handles to take: with the handles of the start's own walk only, 4 runs
+  of 10; with the page before's only, 3 of 5; with neither, none of 5.
 
-A slice of a file stored whole ended the tab too (2 runs of 3). Keeping the handles of every read of a save for the
-page's life did not protect the start (2 runs of 4 ended): the handles that go there are the walk's and the page
-before's, and the page holds neither. Never joining and never slicing held in every run (none in 2,680 loads).
+Slices of files stored whole that had been fetched together ended the tab too (4 runs of 7); the same files read through
+their own streams did not (none of 6). Keeping the handles of every read of a save for the page's life did not protect
+the start (2 runs of 4 ended). Never joining and never slicing held in every run (none in 2,680 loads).
 
-**A forced collection is not needed when the page was loaded again.** In the runs above the page made no garbage,
-and no tab ended without a forced collection (0 of 7 runs, about 2,300 loads). Such a page is collected only two to
-four times in a minute (counted in the last runs). A page that is loading makes garbage all the time. So the last
-runs let a timer make garbage, with no collection forced and 60 saves stored (section 12):
+**No collection has to be forced, and no page before is needed.** In the runs above the page made no garbage, and no tab
+ended without a forced collection (0 of 7 runs, about 2,300 loads). Such a page is collected only two to four times in a
+minute. A page that is loading makes garbage all the time. So the later runs let a timer make garbage, with nothing
+forced and 60 saves stored (1,500 parts; section 12, 145 runs):
 
-- each load following another in the same tab: **5 runs of 10 ended at the check, within 7 to 17 s**, about one load
-  in 85. With the walk asking for keys only, so that the page before's reads are the only earlier ones: 3 of 5;
-- the same with nothing joined: none of 5 (300 loads); with no garbage made: none of 5;
-- with 6 saves in place of 60: 1 of 5, about one load in 1,900;
-- on a start with no page before: none of 10 (at least 200 starts). There the kill is measured only with a forced
-  collection (4 runs of 10, above).
+- each load following another in the same tab: **5 runs of 10 ended at the check, within 7 to 17 s**, about one load in
+  85;
+- with a load that reads nothing for 1.5 s between two that read: 4 runs of 30, about one start in 170;
+- **a newly launched browser for each start,** so that nothing of an earlier page or process is left: 6 runs of 10, and
+  6 of 10 with the walk asking for keys only, so that the check's read of a part is the first in that browser's life.
+  Together 12 kills in 881 starts, one in 73. The crash report named the save that was being checked: numbers 8 to 56 of
+  the 60, never the first;
+- the same with nothing joined: none of 20 runs (about 1,050 loads); with no garbage made: none of 5;
+- with every handle kept for the page's life, in newly launched browsers: 1 run of 10, one start in about 600. Rarer,
+  not gone;
+- with 6 saves in place of 60: 1 of 5, about one load in 1,900.
 
-So in this small page the live site's own reads meet the fault by themselves when the page is loaded again in the
-same tab, and the more stored parts, the more often (two sizes tried). How often a real start meets it is not known:
-the real page makes its garbage in its own rhythm, and the vault's walk and check are a small part of its start.
+(An earlier version of this paragraph said that a forced collection is not needed "when the page was loaded again", and
+that a start with no page before ended only with a forced one: none of 10. That control was too small. Twenty more runs
+of it gave four kills, and the newly launched browsers settle it.)
+
+So in this small page the live site's own reads meet the fault by themselves, at a first start as at a later one, and
+the more stored parts, the more often (two sizes tried). How often a real start meets it is not known: the real page
+makes its garbage in its own rhythm, and the vault's walk and check are a small part of its start.
 
 *Who joins [R].* Every read of a stored save as one Blob goes through `blobOf` (`web/vault.js:245-253`): one read of
 all the parts' records, and one join. Its callers:
@@ -319,16 +344,18 @@ all the parts' records, and one join. Its callers:
 - Cloud Saves when it sends a save (`readBlobNow`, `web/saves.js:589`, from `web/account.js:371` and `:423`); and on a
   click a report with a save, the editor, Progress between saves, a zip of the saves.
 
-Two more things belong here since the runs above. Every record's Blob is also fetched, without a join, by the
-vault's walk over its store (`records`, a cursor with values over every record, the parts too: `web/vault.js:468-482`
-on the live site): at every start, before the check (`mount`, `:502-506`), and after a save was stored or a file
-removed (`sweep`, `:301`, `:812`, `:844`). And a file that came whole from outside, an upload for one, is stored as
-one Blob (`adopt`, `:522-528`) and read by slices of it (`:387`), which is the same kind of reference as a join.
+Two more things belong here since the runs above. Every record's Blob is also fetched, without a join, by the vault's
+walk over its store (`records`, a cursor with values over every record, the parts too: `web/vault.js:468-482` on the
+live site): at every start, before the check (`mount`, `:502-506`), and after a save was stored or a file removed
+(`sweep`, `:301`, `:812`, `:844`). Each step of that cursor leaves a handle that only a collection takes away
+(`third_party/blink/renderer/modules/indexeddb/idb_cursor.cc:412`, `idb_cursor.h:204`, `idb_any.h:58`), so the walk
+gives the next collection one handle to let go for every stored part. And a file that came whole from outside, an upload
+for one, is stored as one Blob (`adopt`, `:522-528`) and read by slices of it (`:387`), which is the same kind of
+reference as a join. The vault fetches such a file by itself, and files fetched so and sliced ended no tab here (above).
 
-So a stored save is read again at three moments: inside the start itself (the walk, then the check); at the start of
-a visit with a load (the check, then the game's open, the ledger at second 20, the diary at second 45); and in the
-minute after each save (the walk, the ledger, the diary, the upload: each of them a page reader, on parts that are
-new).
+So stored saves are joined at three moments: inside the start itself (the check, once for each save, right after the
+walk); at the start of a visit with a load (the game's open, the ledger at second 20, the diary at second 45); and in
+the minute after each save (the ledger, the diary, the upload, after the walk of `sweep`).
 
 *On the live site [R] [M].* The live site runs `deploy/main`, 2ded988b (its `vault.js`, fetched at 05:56 UTC on 26
 December, is that commit's byte for byte; `yearbook.js` is served, `diarybook.js` is not). It has the same join
@@ -339,17 +366,17 @@ year ledger with the same two moments (`web/yearbook.js:18`, `:90`, `:174`; `web
 review (`web/saves.js:668`; `web/review.js:371`, `:404`) and the upload (`web/saves.js:458`). The order at a start
 there: the probe reads each save once while the step is still "starting the engine" (`web/loader.js:3127`, `:1717`);
 before the game runs only two others can read a save, the sync of a Cloud Saves member (`web/account.js:374`, `:426`)
-and the year story when the player opens it in front of the game (`web/loader.js:1114-1119`); then the game's own
-open, and the ledger from second 20 (`web/loader.js:2301-2302`). So a second read of a save is there at every start
-(the walk, then the check), and again in the first minute of a visit when the player loads a save or a save is new
-to the ledger. A page that is loaded again in the same tab adds the reads of the page before: Restart Game
-(`web/loader.js:2109-2119`), Play with a game in play (`web/play.js:68-84`: it restarts the game, and the game opens
-the save right after its start, `:88-94`, `web/loader.js:2455`), Start again, a new version's button, a reload by
-hand. **That players meet the fault there is not shown.** With made-up bytes the same order of reads ends the tab:
-by the browser's own collections when the page was loaded again, and on a first start when a collection is forced at
-the wrong instant (above). With the real page, in the lab's 41 loads, the check and
-the game's open ran every time, and the ledger where the save was new to it, and no tab died at their moments: 0 in
-41, which still allows up to about 7% **[M, there]**. The other session is looking for it in runs without the
+and the year story when the player opens it in front of the game (`web/loader.js:1114-1119`); then the game's own open,
+and the ledger from second 20 (`web/loader.js:2301-2302`). So at every start there the vault joins every stored save,
+right after a walk that has fetched a handle to every part, and the first minute of a visit adds the game's open and the
+ledger. (An earlier version looked here for a second read of the same save, and so for a page that is loaded again in
+the same tab: Restart Game (`web/loader.js:2109-2119`), Play with a game in play (`web/play.js:68-84`: it restarts the
+game, and the game opens the save right after its start, `:88-94`, `web/loader.js:2455`), Start again, a new version's
+button, a reload by hand. The runs since show that no second read is needed.) **That players meet the fault there is not
+shown.** With made-up bytes the same order of reads ends the tab by the browser's own collections, in a newly launched
+browser too (above). With the real page, in the lab's 41 loads, the check and the game's open ran every time, and the
+ledger where the save was new to it, and no tab died at their moments: 0 in 41, which still allows up to about 7% **[M,
+there]**; none of those loads was a test with many stored saves. The other session is looking for it in runs without the
 diary.
 
 *What Chrome reports of it [R]* (Chromium 159.0.8154.112,
@@ -380,13 +407,21 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
 | AF, Windows, 16 GB | At most 3 s after the note that the user folder was read; the engine's start never came. By the page's order the vault's walk and check come next: the tab ended in them or right after | **The vault's own reads, and no other reader is possible:** the member's sync had not begun, and the engine was not running. The browser's storage held 7,096 MB there (Q 2,094, C 848). The JavaScript heap was 1,561 MB in that same second |
 
 - **AI fits by what was read**, as before.
-- **AF fits by its place.** The tab ended where the vault walks its records and then checks each stored save, and
-  that order ended a tab here with no other reader (above). Its heap of 1,561 MB before the engine ran is not this
-  visit's own doing by anything measured (the lab's highest with the engine running is 490 MB). A page that is
-  loaded again shows the memory of the page before until a collection comes: 301 MB at once and 8 s later, measured
-  here (`heap_after_reload.mjs`, section 12). So that number points to a page before in the same tab whose memory
-  had not been collected yet, and to a large collection about to come **[S]**: both are what the fault needs. What
-  else could make such a number there is not known. It is a fit, not a proof.
+- **AF fits by its place, and its memory number is not explained** (corrected after the review, C574: an earlier
+  version said "inside the check" and took the number for a page before's). The tab ended where the vault walks its
+  records and then checks each stored save, or right after that (at most 3 s after the note before it; the next
+  note never came), and that order ended a tab here with no other reader (above). Its heap of 1,561 MB before the
+  engine ran is more than any page of the lab ever had (490 MB, with the engine running). A page that is loaded
+  again does show the memory of the page before until a collection comes (301 MB at once and 8 s later,
+  `heap_after_reload.mjs`, section 12), but one page before does not make 1,561 MB by the lab's numbers either. The
+  page has ways of its own to hold much memory just before that note **[R]**, and each leaves a trace in the log:
+  saves that an older version of the page kept in the user folder's own store are moved to the vault at a start,
+  each whole in memory (`migrateFrom`, `web/vault.js:446-466`, called at `web/loader.js:1675`; the log then says
+  how many files moved); the user folder's read (ruled out by the note itself: 18 files, 19.7 MB); and an engine
+  whose reads could not be hooked, so that the large game files come into memory (`web/loader.js:2140-2145`; the
+  note says "not hooked"). Asked of the session that may read the logs. If saves were moved in that visit, the
+  number is the visit's own, and AF speaks for memory at the start and not for the join; until the answer it
+  speaks for neither. It is a fit by place, not a proof.
 - **Q and C fit only if something read a save in those 4 and 5 seconds**, and the logs do not show it. By the page's
   code three things could. A Play that waited over a restart of the game, which the page sends right after the
   engine's start: the log cannot tell such a start from any other; Q used Play in 1 of its 3 reports, 7 of C's 17
@@ -401,13 +436,13 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
   before. That is what a Play with a game in play leaves behind: the page is loaded again, and the game opens the
   save right after its start. Q's number, 180 MB and exact, is what a fresh page can have at the engine's start and
   says nothing either way.
-- None is proved: a tab that crashes by itself is reported without a reason too. What would tell is the page's word
-  in Chrome's own crash report (order 4): it named the step in every kill of the lab.
+- None is proved: a tab that crashes by itself is reported without a reason too. What would narrow it is the page's
+  word in Chrome's own crash report (order 4): it says what the page was doing when the tab ended (it named the
+  step in every kill of the lab), though not what ended it.
 - The fast group of players A and B, 54 stops with no crash report, is not explained by it: this kill sends a report
   (unless their browser sends none at all, which was open before).
-- The kills of the real page in the lab had the Career diary as the later reader. Those in the live site's own order
-  had made-up bytes, and either a forced collection or a page loaded again. No kill of the real page with the live
-  site's readers has been seen.
+- The kills of the real page in the lab had the Career diary as the later reader. Those in the live site's own order had
+  made-up bytes. No kill of the real page with the live site's readers has been seen.
 - The stores of the three: Q 140 files and 1,571 MB, C 87 files and 301 MB, AF 7,096 MB in the browser's storage. In
   parts of 4 MB that is roughly 450, 120 and 1,700 stored parts **[S]**; the small page's two sizes are 1,500 parts
   and 190 records.
@@ -416,11 +451,11 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
 50 MB to the first minute of a visit for each save that is new to it, one after the other and never two at once (the
 newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is a tenth, or less,
 of what the tab holds with a save open (440 to 860 MB, section 12). Of the four heavy Android players: no. Their stops
-come minutes after a load with no save before, and nothing above runs then. By the join: one of the seven
-certain crashes fits by what was read, and one more by its place (it ended inside the vault's own check); for the
+come minutes after a load with no save before, and nothing above runs then. By the join: one of the seven certain
+crashes fits by what was read, and one more by its place (it ended in the vault's own check or right after it); for the
 other two without a reason a further read would be needed that the logs do not show (above). The readers of the
-adviser's "background analysis" are two of the six kinds that join. The vault's own start, which no experiment of
-the adviser touches, is a seventh.
+adviser's "background analysis" are two of the six kinds that join. The vault's own start, which no experiment of the
+adviser touches, is a seventh.
 
 **d) What a player would lose.** With the looks switched off: nothing at once, but the ledger and the diary would
 learn of a save at the next start, in the first minute, where most joins already are: worse than today. No risk to
@@ -428,35 +463,39 @@ saves: they only read. The kill itself loses no save either: a join reads, and a
 any reader joins it (the vault keeps the version before until the new one is stored: `web/README.md`, "Auto Save"). The
 player loses the play since the last save: seconds after a load, up to a minute after a save.
 
-**e) The smallest honest experiment.** None with players. Reads of a third to two thirds of a second cannot move a
-count of stops, and at four reports without a reason in a week a test group with the looks off would show nothing
-(section 9); the game's own open and the vault's probe would join all the same. For the join the lab has the failing
-cases already: the two small pages (`blob_join.mjs`, and `start_reload.mjs` for the vault's own order and for a page
-loaded again, where no collection has to be forced), and the real page at 2 in 41. After a fix, the same runs. The
-field cannot judge it at our size as the reports are: only a report without a reason that ended while a stored save
-was read counts, and of the week's four that is one by its last line and one by its place (section 9). What the
-field can be given is a word in each crash report about what the page was doing: yesterday's solution 5, tried here
-now, and it works (section 12; order 4). Then the next report without a reason says itself whether a stored save
-was being read, and at which step. For the cloud upload: once the numbers for every visit exist (yesterday's
-solution 2), compare the stops per 100 visits of Android players with and without Cloud Saves at the same save size.
-No new data is needed for that.
+**e) The smallest honest experiment.** None with players. Reads of a third to two thirds of a second cannot move a count
+of stops, and at four reports without a reason in a week a test group with the looks off would show nothing (section 9);
+the game's own open and the vault's probe would join all the same. For the join the lab has the failing cases already:
+the two small pages (`blob_join.mjs`, and `start_reload.mjs` for the vault's own order, where no collection has to be
+forced), and the real page at 2 in 41. After a fix, the same runs. The field cannot judge it at our size as the reports
+are: only a report without a reason that ended while a stored save was read counts, and of the week's four that is one
+by its last line and one by its place (section 9). What the field can be given is a word in each crash report about what
+the page was doing: yesterday's solution 5, tried here now, and it works (section 12; order 4). Then the next report
+without a reason says itself whether a stored save was being read, and at which step. For the cloud upload: once the
+numbers for every visit exist (yesterday's solution 2), compare the stops per 100 visits of Android players with and
+without Cloud Saves at the same save size. No new data is needed for that.
 
 **f) Verdict: leave the experiment, and fix the join.** The fix belongs where the join is, in one place of the vault:
-then every reader is safe, the game's own included. The first small page showed two ways that did not end a tab in
-tens of thousands of reads: keep a handle to every part for as long as the joined Blob is in use, or read the parts
-one by one and never join. The second page shows that the first way is not enough (section 12). The handles of the
-page before go when the browser collects that page, and those of the vault's own walk go at the next collection, and
-both can fall into the next check: with the handles of every read of a save kept, the start still ended in 2 runs
-of 4. What held in every run is to make no Blob from a stored one at all: each part read through its own handle, no
-join, and no slice of a file stored whole (a slice ended a tab too). How the change does that is for the change
-itself, with the vault's code open. Its three places are the first byte for the check without a slice, the files
-stored whole, and a walk that does not fetch the parts. The other session, which builds it, has these runs; it had
-proposed the handles and named their risk (a replaced save must never be read through old handles, and a held handle
-can keep a deleted file on the disk). It is the vault: a test that fails first, the strong review, the preview first.
-It should be in before the Career diary reaches players (`docs/live-readiness.md:152` proposes 2 January for Club
-Legends): the diary's look is what read the save at the moment of the kills measured with the real page. Still open
-beside it: an eye on the upload of large saves on phones, and the saves coming in from the cloud at a start (section
-10).
+then every reader is safe, the game's own included. The first small page showed two ways that did not end a tab in tens
+of thousands of reads: keep a handle to every part for as long as the joined Blob is in use, or read the parts one by
+one and never join. The second page shows that the first way is not enough (section 12): with the handles of every read
+of a save kept, the start still ended in 2 runs of 4 with a forced collection, and in 1 run of 10 in newly launched
+browsers with nothing forced (6 of 10 without the handles: rarer, not gone). What held in every run is to make no Blob
+from a stored one at all: each part read through its own handle, no join and no slice. By the code that is safe for a
+reason: such a read is served by the part's reader and never asks the browser's list (above). How the change does that
+is for the change itself, with the vault's code open. Its places: the check's first byte, taken from the first part
+through that part's own handle; every reader of a save in pieces (the game's reads, the ledger, the diary, the review,
+the upload), which take their pieces from the parts' own bytes; and the files stored whole. For those, "no slice" must
+not become "the whole file in memory": an upload of 237 MB is one Blob. Its own stream ended no tab here (none of 6
+runs, where slices of files fetched together ended 4 of 7), and storing such a file in parts when it comes in is the
+other way; whoever builds it should have the memory of a load measured too (the review's fifth look). A walk that does
+not fetch the parts is not what makes the start safe, since with keys only the tab ended as often; it spares the browser
+a handle for every stored part at every start. The other session, which builds it, has these runs; it had proposed the
+handles and named their risk (a replaced save must never be read through old handles, and a held handle can keep a
+deleted file on the disk). It is the vault: a test that fails first, the strong review, the preview first. It should be
+in before the Career diary reaches players (`docs/live-readiness.md:152` proposes 2 January for Club Legends): the
+diary's look is what read the save at the moment of the kills measured with the real page. Still open beside it: an eye
+on the upload of large saves on phones, and the saves coming in from the cloud at a start (section 10).
 
 ## 4. Experiment 2: the read cache from 48 MB to 12 MB on mobile
 
@@ -843,18 +882,20 @@ difference of tens of MB shows within days. The honest design for the memory ite
    size of the difference says which to build.
 
 **A fault that is all or nothing is no exception at our size** (corrected after the review, C571; the first version
-counted on "four reports a week to none" in two to three weeks). The fix of the join (section 3) takes away every
-kill of its kind, so it would need the fewest events of all: 8 or 9, by the first row of the table. But the reports
-to count are not all those without a reason. Counted so, a fix that works would look like a failure whenever the
-others were something else. They are the ones that ended while a stored save was being read: of the week's four, one
-by its last line, one more by its place, and two for which it cannot be seen (section 3). At one a week, three weeks
-without one come by chance one time in twenty even when nothing has changed, and that rate rests on a single report.
-So the field cannot judge this fix as the reports are. With the page's word in Chrome's crash report (order 4) each
-report says which kind it is, and then a few weeks can. The lab can today: the first small page ends the tab in 12
-of 14 runs, on three machines, and with the handles kept in none of 7; the second, in the vault's own order, in 13
-of 25 runs, and with nothing joined or sliced in none of 6; with no collection forced, in 5 of 10 runs against none
-of 5; and the real page died in 2 of 41 loads at the diary's
-moment, against which about 140 loads without a kill would show the difference at the usual limit.
+counted on "four reports a week to none" in two to three weeks). The fix of the join (section 3) takes away every kill
+of its kind, so it would need the fewest events of all: 8 or 9, by the first row of the table. But the reports to count
+are not all those without a reason. Counted so, a fix that works would look like a failure whenever the others were
+something else. They are the ones that ended while a stored save was being read: of the week's four, one by its last
+line, one more by its place, and two for which it cannot be seen (section 3). At one a week, three weeks without one
+come by chance one time in twenty even when nothing has changed, and that rate rests on a single report. So the field
+cannot judge this fix as the reports are. With the page's word in Chrome's crash report (order 4) each report says which
+kind it is, and then a few weeks can. The lab can today: the first small page ends the tab in 12 of 14 runs, on three
+machines, and with the handles kept in none of 7; the second, in the vault's own order with a collection forced right
+before a save is read again, in 10 of 20 runs (section 12: the rows "the check, a collection, then the game's open",
+"the start alone, saves checked first" and the one under it), and with nothing joined or sliced in none of 6; with no
+collection forced, in the rows of section 12's second table (12 of 20 runs with a newly launched browser for each start,
+none of 20 with nothing joined); and the real page died in 2 of 41 loads at the diary's moment, against which about 140
+loads without a kill would show the difference at the usual limit. Those rows are what a fix is to be tried against.
 
 ## 10. One order: the six with yesterday's three
 
@@ -864,7 +905,7 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
-| 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary; then the live site, as a change of its own** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (2 of 41 loads), and with small pages on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same reads are in its code at every start, and with made-up bytes that order ended the tab by the browser's own collections when the page was loaded again (5 of 10 runs with 60 saves stored; none of 5 with each part read by itself), and on a first start when a collection was forced. With the real page and the live site's readers the lab saw no kill (0 in 41 loads). Of the week's seven crash reports one fits by what was read and one more ended inside the vault's own check | small in lines, but it is the vault: a test that fails first (the two small pages are such tests), the strong review, the preview. It has to cover a page loaded again and the vault's own walk, which keeping the handles does not (section 3 f). Then the live site: after the review and some days on the preview, as a change of its own (a branch from what the live site runs, as step 1), unless a promote is near. The owner's call: "Needs the owner", 9 |
+| 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary; then the live site, as a change of its own** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (2 of 41 loads), and with small pages on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same reads are in its code at every start, and with made-up bytes that order ended the tab by the browser's own collections, about one start in 70 to 170 with 60 saves stored, in a newly launched browser too (12 of 20 runs; none of 20 with each part read by itself). With the real page and the live site's readers the lab saw no kill (0 in 41 loads). Of the week's seven crash reports one fits by what was read and one more ended in the vault's own check or right after it | small in lines, but it is the vault: a test that fails first (the two small pages are such tests), the strong review, the preview. It has to make no Blob from a stored one; keeping the handles does not cover it (section 3 f). Then the live site: after the review and some days on the preview, as a change of its own (a branch from what the live site runs, as step 1), unless a promote is near. The owner's call: "Needs the owner", 9 |
 | 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
 | 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded. **With it, and small enough to go first: yesterday's 5, what the page was doing, in Chrome's own crash report** | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only). The crash report's word says what the page was doing when a certain crash came (not what ended the tab): of the week's seven, four have no reason and three of those no explanation. Tried here in Chromium 159: the report of a tab that Chromium ended came with the page's words in it (section 12) | small: page, server, the privacy sentence, a table for admins. The crash report's word alone: a few lines in the page, one field on the server, one clause in the privacy page |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
@@ -876,13 +917,13 @@ and the line after a stop.
 | – | **Experiment 3** | Leave it; at most one willing player, after 1 | – |
 
 Steps 2, 6 and 7 touch saves and the engine: the project's rule sends such changes to the preview first, and the
-orchestrator decides. Step 2 is for the preview, for the diary's sake. The first version of this table also wanted it
-on the live site as a change of its own, on the ground that it fits four crash reports; that was too strong (review
-C571). Since then the live site's own order of reads has ended a tab here with made-up bytes, at last with no
-collection forced (section 12). So the ground for the live site is no longer that the fault fits crash reports. It
-is that a page which does only what the live site's vault does at a start, and is loaded again as Restart Game loads
-it, ends by itself, and that the fix's way of reading does not. The real page has not shown it, and a run of it may
-still show that a real start is safe; if the other session's run of the real page says so, this row goes back.
+orchestrator decides. Step 2 is for the preview, for the diary's sake. The first version of this table also wanted it on
+the live site as a change of its own, on the ground that it fits four crash reports; that was too strong (review C571).
+Since then the live site's own order of reads has ended a tab here with made-up bytes, at last with no collection forced
+(section 12). So the ground for the live site is no longer that the fault fits crash reports. It is that a page which
+does only what the live site's vault does at a start ends by itself, in a browser that was just opened too, and that the
+fix's way of reading does not. The real page has not shown it, and a run of it may still show that a real start is safe;
+if the other session's run of the real page says so, this row goes back.
 
 **Why step 2 comes before the numbers.** It is the only item on this list that is a known fault with a known remedy,
 it is cheap, and a feature with a date waits for it. The others are knowledge (1 and 4) or memory that no report has
@@ -893,18 +934,18 @@ enough for the preview.
 **The smallest part of step 4 can go first.** `window.crashReport` lets a page leave a few words that Chrome puts into
 its crash report when the tab dies. The page would set one word at the moments it already notes for a visit (the engine
 starting, a save being opened, saves being sent), and a new one while a stored save is read, with no id; where a step's
-text holds a save's name today (`web/loader.js:2202` on the live site), the word leaves it out. One more fixed word
-says how the page came: opened, or loaded again in the same tab (the browser tells the page so, section 12; a page
-loaded again brings one of the two earlier reads of section 3). The server keeps of a
-crash report today its reason, the page, the browser, the site's release, the time and whether the tab was on screen
-(`web/stats.mjs:628-655`); it would keep this word too, when it is one of the page's own fixed words and nothing else.
-For whoever builds it (the review's fourth look): two reads of a save can overlap, so the first to end must not clear
-the word of the second. That answers for every certain crash what the page was doing, also for players who said no to
-the statistics, since the report is Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page:
-"Needs the owner", 8. Yesterday's solution 5 proposed the visit's id in the same place; that ties a report to a visit
-and is for the players who allowed the statistics. The word alone asks less and already answers the open question of
-this document. It can ride with step 1: the same kind of small change of its own for the live site, and the live
-site is where the crashes are that it should explain.
+text holds a save's name today (`web/loader.js:2202` on the live site), the word leaves it out. One more fixed word says
+how the page came: opened, or loaded again in the same tab (the browser tells the page so, section 12; a memory number
+at the start of such a page may be the page before's). The server keeps of a crash report today its reason, the page,
+the browser, the site's release, the time and whether the tab was on screen (`web/stats.mjs:628-655`); it would keep
+this word too, when it is one of the page's own fixed words and nothing else. For whoever builds it (the review's fourth
+look): two reads of a save can overlap, so the first to end must not clear the word of the second. That answers for
+every certain crash what the page was doing, also for players who said no to the statistics, since the report is
+Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page: "Needs the owner", 8. Yesterday's
+solution 5 proposed the visit's id in the same place; that ties a report to a visit and is for the players who allowed
+the statistics. The word alone asks less and already answers the open question of this document. It can ride with step
+1: the same kind of small change of its own for the live site, and the live site is where the crashes are that it should
+explain.
 
 **What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
 the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB
@@ -953,12 +994,11 @@ player sees unless the game gets slower on an old device, which is why its speed
 
 **Better things found on the way.**
 
-1. The join (section 3): found by the other session. What this document adds: by the code the same reads are on the
-   live site, and Chrome reports such a kill as a crash without a reason. With made-up bytes the vault's own start is
-   enough to end the tab: by itself when the page was loaded again in the same tab, and on a first start when a
-   collection falls at the wrong instant. Keeping the handles does not cover those, and reading each part by itself
-   does. One of the week's seven reports fits by what
-   was read and one by its place; two more share only the kind and the moment.
+1. The join (section 3): found by the other session. What this document adds: by the code the same reads are on the live
+   site, and Chrome reports such a kill as a crash without a reason. With made-up bytes the vault's own start is enough
+   to end the tab, by the browser's own collections and in a newly opened browser too. Keeping the handles makes it
+   rarer and does not end it; reading each part by itself does. One of the week's seven reports fits by what was read
+   and one by its place; two more share only the kind and the moment.
 2. The Android heap number is rounded and old (section 2). Two numbers that the page counts itself replace it.
 3. The working files of a load are copied again and again as they grow (section 6): 35 to 100 MB of a load's peak and
    4 to 19 MB for the whole visit, for nothing.
@@ -1110,15 +1150,15 @@ side, and one run of the second kind below.
   such words, and nothing else changes).
 
 **The vault's own order of reads at a start, tried here [M]** (`start_reload.mjs`; Chromium 159.0.8154.112, bare, as
-`crash_report_note.mjs`; made-up bytes: 6 saves of 25 parts of 4,000 bytes and 40 files stored whole, unless a row
-says otherwise; about 100 ms a load, 45 to 60 s a run, up to six runs side by side on 4 cores; 76 runs with a
-collection forced or none at all, and 40 more below in which the browser collects by itself). At each load
-the page does what the live site's vault does at a start, with the same calls (`web/vault.js` at 2ded988b: the walk
-of `records`, `:468-482`; each file's record and `probe`, `:198`, `:502-510`; `blobOf`, `:246-255`; the game's open,
-`:340-360`), notes each step for Chrome's crash report, and loads itself again. A collection is forced at one place.
-A run "ended" when Chromium wrote "Received bad user message: Bad blob references in BlobRegistry::Register"; every
-such run also sent a crash report without a reason, with the step. Loads: for a run that ended, the last count the
-page had sent (it sends one every 20 loads); for the runs that stayed up, their loads together.
+`crash_report_note.mjs`; made-up bytes: 6 saves of 25 parts of 4,000 bytes and 40 files stored whole, unless a row says
+otherwise; about 100 ms a load, 45 to 60 s a run, up to six runs side by side on 4 cores; 91 runs with a collection
+forced or none at all, and 145 more below in which the browser collects by itself). At each load the page does what the
+live site's vault does at a start, with the same calls (`web/vault.js` at 2ded988b: the walk of `records`, `:468-482`;
+each file's record and `probe`, `:198`, `:502-510`; `blobOf`, `:246-255`; the game's open, `:340-360`), notes each step
+for Chrome's crash report, and loads itself again. A collection is forced at one place. A run "ended" when Chromium
+wrote "Received bad user message: Bad blob references in BlobRegistry::Register"; every such run also sent a crash
+report without a reason, with the step. Loads: for a run that ended, the last count the page had sent (it sends one
+every 20 loads); for the runs that stayed up, their loads together.
 
 | What the page did | Runs that ended | Loads | The step in the crash report |
 |---|---|---|---|
@@ -1127,57 +1167,81 @@ page had sent (it sends one every 20 loads); for the runs that stayed up, their 
 | the same with 2 ms between the collection and the open | 2 of 2 | ended at 20 and 300 | the same |
 | with 10 ms | 1 of 2 | ended at 40; 320 | the same |
 | with 100 ms | 0 of 2 | 360 | – |
+| **The same order, and nothing had read that save before:** the walk asks for keys only, the page before left nothing, and the check leaves out the save that the game then opens | **3 of 5** | ended at 0, 40 and 240; 600 | the same |
 | **The start alone, saves checked first:** the walk, a collection, the check. Each load follows another in the same tab | **2 of 5** | ended at 0 and 100; 1,180 | "the probe of each file" |
-| the same, and the page before left nothing (every second load reads nothing and collects twice): the only earlier read is the start's own walk | **4 of 10** | ended at 0, 20, 20 and 60; 1,680 | the same |
-| the same, and the walk asks for keys only: the only earlier reads are the page before's | **3 of 5** | ended at 0, 0 and 60; 1,200 | the same |
-| the same with neither | 0 of 5 | 1,400 | – |
+| the same, and the page before left nothing (every second load reads nothing and collects twice): the collection takes the handles of the start's own walk only | **4 of 10** | ended at 0, 20, 20 and 60; 1,680 | the same |
+| the same, and the walk asks for keys only: the collection takes the page before's handles only | **3 of 5** | ended at 0, 0 and 60; 1,200 | the same |
+| the same with neither: the collection has no handle to take | 0 of 5 | 1,400 | – |
 | The start alone, saves checked last (40 files are checked between the collection and the first save): a collection after the walk, before each check, or after all checks | 0 of 5 | 1,500 | – |
 | A collection only after the game's open, at the end of each page (the page before's handles are gone before the page loads again) | 0 of 3 | 1,080 | – |
 | One page that never loads again: the check, a collection, the game's open, round after round | 0 of 1 | 500 rounds | – |
 | the same, and the game's joined Blob is let go before the collection | 1 of 2 | ended at 280; 540 rounds | "the game opens a save" |
 | The check's joined Blob is kept across the collection (an older joined Blob that still exists) | 2 of 2 | ended at 60 and 100 | the same |
 | The check fetches the parts and does not join them; the game's open joins | 1 of 1 | ended at 260 | the same |
-| 150 files stored whole: the check, a collection, then all fetched in one request and a slice made of each | **2 of 3** | ended at 20 and 100; 160 | "the game opens files stored whole" |
+| 150 files stored whole: the check, a collection, then all fetched in one request and a slice made of each | **4 of 7** | ended at 20, 80, 100 and 120; 560 | "the game opens files stored whole" |
+| the same, and the first piece of each is read through the Blob's own stream, with no slice | 0 of 6 | 1,340 | – |
 | 40 files stored whole, opened one after the other by slices | 0 of 3 | 720 | – |
 | One save of 150 parts: the check, a collection, the game's open | 0 of 2 | 700 | – |
 | **Every handle kept for the page's life:** the check, a collection, the game's open | 0 of 1 | 440 | – |
 | the same after the page was loaded again: the walk, a collection, the check | **2 of 4** | ended at 60 and 240; 800 | "the probe of each file" |
 | **Never joined, never sliced** (each part read through its own handle), in both orders | **0 of 6** | 2,680 | – |
 
-What the rows say. The fault does not need an older joined Blob (the row in which the check does not join), and one
-that exists does not protect (the row in which it is kept). It needs an earlier read of the same record whose
-handles a collection takes, and a new read within about 10 ms that is then joined or sliced. The earlier read can be
-the same page's, the page before's in the same tab, or the walk with which the vault begins each start. Handles that
-the page keeps do not reach the page before's, nor the walk's. A row of one or two runs says little by itself; and
-"one save of 150 parts" stayed up twice where six saves of 25 parts ended four times in five, which I cannot
-explain.
+What the rows say. In the live site's own order the tab ended when the collection was forced right before a save was
+read again: 10 of 20 runs (the rows "the check, a collection, then the game's open of a save", "the start alone, saves
+checked first" and the one under it), and with a pause of 2 or 10 ms after it 3 of 4. With the collection at another
+place it did not: 100 ms before, 0 of 2; with 40 other files checked in between, 0 of 5; only at the page's end, 0 of 3;
+all runs of that order together 13 of 37 (review C573: an earlier version said "13 of 25", which counted the runs whose
+walk asks for keys only, not the live site's order, and left out the rows without a kill). The fault does not need an
+older joined Blob (the row in which the check does not join), and one that exists does not protect (the row in which it
+is kept). An earlier version of this paragraph went on: "It needs an earlier read of the same record whose handles a
+collection takes." The rows added since say otherwise: the game's open of a save that nothing had read before ended 3
+runs of 5, and the second table has first reads in newly launched browsers. What the rows with a kill share is a
+collection that has handles to take and, within about 10 ms of it, a request that brings several stored Blobs which are
+then joined or sliced. Handles that the page keeps do not reach the page before's, nor the walk's. A row of one or two
+runs says little by itself. "One save of 150 parts" stayed up twice where six saves of 25 parts ended four times in
+five. By the account of section 3 a request for many parts takes the browser longer to answer, so that the parts' ids
+are on the list before the join asks **[S]**; that was not tried further.
 
-**The same with no collection forced [M]** (the same script, 40 runs of 60 s, five side by side; `--expose-gc` is not
-passed). `CHURN=2`: a timer makes two arrays of 1 MB at each tick and lets them go 32 ticks later, as a page that is
-loading makes garbage, so that the browser collects by itself. `TRACEGC=1` counts the collections of the whole heap
-that V8 notes; the count of a run that ended is not complete, so it is given for the runs that stayed up. The page
-does the start alone, saves checked first, and loads itself again.
+**The same with no collection forced [M]** (the same script, 145 runs of 60 s, five side by side; `--expose-gc` is
+passed only in the one row that says so). `CHURN=2`: a timer makes two arrays of 1 MB at each tick and lets them go 32
+ticks later, as a page that is loading makes garbage, so that the browser collects by itself. `TRACEGC=1` counts the
+collections of the whole heap that V8 notes; the count of a run that ended is not complete, nor that of a browser which
+the script ends after one start, so it is given for the runs that stayed up. The page does the start alone, saves
+checked first: 60 saves of 25 parts and no other file, unless a row says otherwise. Every run that ended did so at "the
+probe of each file".
 
 | What the page did | Runs that ended | Loads | Collections in a run that stayed up |
 |---|---|---|---|
-| **60 saves of 25 parts, garbage made** | **5 of 10**, after 7, 7, 11, 11 and 17 s, each at "the probe of each file" | under 20 in each run that ended; 360 in the five that stayed | 236 to 254 |
-| the same, never joined and never sliced | 0 of 5 | 300 | 240 to 250 |
-| the same, no garbage made | 0 of 5 | 480 | 2 to 4 |
-| the same with garbage, and the walk asks for keys only: the only earlier reads are the page before's | 3 of 5, after 2, 2 and 43 s | 240 in the two that stayed | 249 and 255 |
-| the same with garbage, and no page before (every second load reads nothing for 1.5 s while garbage is made): the only earlier read is the start's own walk | 0 of 10 | 200 to 390 starts | not counted |
-| 6 saves of 25 parts and 40 files stored whole, garbage made | 1 of 5, after 55 s and 340 loads | 1,540 in the four that stayed | 249 to 265 |
+| **Each load follows another in the same tab** | **5 of 10**, after 7, 7, 11, 11 and 17 s | under 20 in each run that ended; 360 in the five that stayed | 236 to 254 |
+| the same, and the walk asks for keys only | 3 of 5, after 2, 2 and 43 s | 240 in the two that stayed | 249 and 255 |
+| **A load that reads nothing for 1.5 s between two that read** (garbage is made in it too) | **4 of 30**, after 6, 13, 47 and 53 s | about 670 starts, by the 2.5 s that a round takes | 250 to 259 (counted in the last 20 runs) |
+| the same, and the walk asks for keys only | 3 of 20, after 7, 32 and 48 s | about 440 starts | 245 to 260 |
+| A short load that forces two collections between two that read (the only row with `--expose-gc`; the loads that read force nothing) | 4 of 10; with keys only 3 of 5; with the walk fetching the files' records and not the parts' 3 of 5 | 360, 240 and 240 in the runs that stayed | 319 to 399, the forced ones among them |
+| **A newly launched browser for each start,** on the same stored files | **6 of 10**, after 2, 3, 11, 36, 48 and 51 starts | 390 starts | not complete |
+| the same, and the walk asks for keys only: the check's read of a part is the first in that browser's life | **6 of 10**, after 3, 8, 28, 30, 39 and 40 starts | 491 starts | not complete |
+| the same with keys only, and every handle to a part kept for the page's life | 1 of 10, after 18 starts | 608 starts | not complete |
+| **Never joined and never sliced,** each load following another | **0 of 10** | 600 | 240 to 250 |
+| the same with a newly launched browser for each start | **0 of 10** | 457 starts | not complete |
+| No garbage made, each load following another | 0 of 5 | 480 | 2 to 4 |
+| 6 saves of 25 parts and 40 files stored whole, garbage made, each load following another | 1 of 5, after 55 s and 340 loads | 1,540 in the four that stayed | 249 to 265 |
 
-So no collection has to be forced. The browser's own are enough when the page makes garbage, many parts are stored
-and the page was loaded again in the same tab: with 60 saves about one load in 85 ended (5 in about 430), and with
-nothing joined none in 300. With 6 saves it was about one load in 1,900. With no page before, none in at least 200
-starts: on a first start the kill is measured only with a forced collection (4 runs of 10, in the table above). The
-60 saves of 25 parts are 1,500 stored parts, as many as 6 GB of saves have in parts of 4 MB; the 6 saves and 40 files
-are 190 records.
+So no collection has to be forced, and nothing of an earlier page is needed. The browser's own collections are enough
+when the page makes garbage and many parts are stored. With 60 saves about one load in 85 ended when each load followed
+another (5 in about 430), one start in about 170 with an idle load in between (4 in about 670), and one in 73 with a
+newly launched browser for each start (12 in 881). In those last runs the crash report named the save that was being
+checked: numbers 8 to 56 of the 60, never the first. With nothing joined, none in about 1,050 loads. With every handle
+kept, one start in about 600. With 6 saves, about one load in 1,900. The 60 saves of 25 parts are 1,500 stored parts, as
+many as 6 GB of saves have in parts of 4 MB; the 6 saves and 40 files are 190 records.
+
+Two of these rows correct what stood here before. The row with a load that reads nothing in between had 10 runs and no
+kill, and I took it to show that a start with no page before is safe unless a collection is forced; twenty more runs
+gave four kills. And the short load that forces two collections was meant to clear the page before's handles; the tab
+ended as often with it as without, so it showed nothing, and the newly launched browsers are the control that counts.
 
 What the runs do not say. How often a real start meets the fault. The garbage here is a timer's, the saves are small,
-and the page does nothing but the vault's walk and check, so every collection falls into them; in the real page they
-are a small part of the start. A run of the real page can tell (a save loaded, then the page's own reload, many
-times: the other session has the engine). Nothing was tried on a phone.
+and the page does nothing but the vault's walk and check, so every collection falls into them; in the real page they are
+a small part of the start. A run of the real page can tell (many stored saves, the page started many times, the diary
+off, and a count of the tabs that Chromium ends: the other session has the engine). Nothing was tried on a phone.
 
 **The memory number after a page is loaded again [M]** (`heap_after_reload.mjs`, one run). A page made 300 MB of
 arrays and kept them; `performance.memory` said 301 MB. Loaded again in the same tab, the new page said 301 MB at
@@ -1187,16 +1251,16 @@ was loaded again: its navigation entry reads "reload", after `location.reload()`
 
 ## 13. Where this may be wrong
 
-1. **The join ends no player's tab.** That Chromium ends a tab this way is measured, in the lab. That it ends
-   players' tabs is not. With the real page the lab needed the Career diary as the later reader, which the live site
-   does not have. With made-up bytes the live site's own order of reads is enough, and no collection has to be
-   forced when the page was loaded again. But the small page is not the real one: its garbage is a timer's, its
-   saves are small, and it does nothing but the vault's walk and check. Of the four
-   reports without a reason one names a save being opened and one ended inside the vault's check; the other two fit
-   by their kind and their moment only, and a tab that crashes by itself is reported the same way. I had first
-   written "it fits four of the seven" and asked for the fix on the live site on that ground: the review was right
-   that this was too strong (C571), and a fit by place is still no proof. The remedy is worth its price for the
-   preview all the same, because the price is small and the diary needs it.
+1. **The join ends no player's tab.** That Chromium ends a tab this way is measured, in the lab. That it ends players'
+   tabs is not. With the real page the lab needed the Career diary as the later reader, which the live site does not
+   have. With made-up bytes the live site's own order of reads is enough, and no collection has to be forced, nor is a
+   page before needed. But the small page is not the real one: its garbage is a timer's, its saves are small, and it
+   does nothing but the vault's walk and check. Of the four reports without a reason one names a save being opened and
+   one ended in the vault's check or right after it; the other two fit by their kind and their moment only, and a tab
+   that crashes by itself is reported the same way. I had first written "it fits four of the seven" and asked for the
+   fix on the live site on that ground: the review was right that this was too strong (C571), and a fit by place is
+   still no proof. The remedy is worth its price for the preview all the same, because the price is small and the diary
+   needs it.
 2. **The tabs of the fast group do die, and Chrome on those phones sends no report.** Then memory on phones matters
    more than sections 1 and 2 say, and experiments 4 and 2 move up. The fixed count (order 1) and the two numbers
    (order 4) tell.
@@ -1222,6 +1286,11 @@ was loaded again: its navigation entry reads "reload", after `location.reload()`
    again (section 12). I read its document and my probe's lines; I did not see the runs. Where its numbers and my
    stand-ins can be compared (the read cache's size, the copies of growing files, the test tool's copies, the join),
    they agree.
+9. **Why Chromium ends the tab.** The account of section 3 (the join is asked about before the parts' ids are on the
+   browser's list) is put together from four places of Chromium's code and fits every row of section 12, but no run
+   shows the browser's inside. My first account, the same id put on the list twice, also fitted the rows of its hour,
+   and fell when a newly launched browser ended at a first read. The fix rests on neither: it rests on the runs in which
+   nothing is joined or sliced, and on the reader's code, which serves such a read without asking the list.
 
 ## Needs the owner
 
@@ -1259,13 +1328,14 @@ Nothing here takes anything away from a player. These need a yes, each as one se
    just been loaded again)." It is Chrome's own report, so it comes whatever the player answered about the
    statistics; that is why it carries no id.
 9. **"The fix for the tab that Chrome ends when stored saves are read goes to the live site as a small change of its
-   own, after its review and some days on the preview, and does not wait for the rest of the preview."** (New on
-   26 December, from the runs without a forced collection: section 3. What speaks for it: a test page that does only
-   what the live site's storage does at a start, and is loaded again as Restart Game loads it, ends by itself, and
-   with the fix's way of reading it does not; four of the week's seven certain crashes have no reason and no other
-   explanation, one of them fits by what was read, and one ended inside that check. What speaks against: the real
-   game's page has not shown it, and the fix touches the code that reads every save, so it gets the strong review
-   and the preview first either way. If a promote of the whole preview is near, that is the simpler road.)
+   own, after its review and some days on the preview, and does not wait for the rest of the preview."** (New on 26
+   December, from the runs without a forced collection: section 3. What speaks for it: a test page that does only what
+   the live site's storage does at a start ends by itself about once in a hundred starts when 60 saves are stored, in a
+   browser that was just opened too, and with the fix's way of reading it does not; four of the week's seven certain
+   crashes have no reason and no other explanation, one of them fits by what was read, and one ended in that check or
+   right after it. What speaks against: the real game's page has not shown it, and the fix touches the code that reads
+   every save, so it gets the strong review and the preview first either way. If a promote of the whole preview is near,
+   that is the simpler road.)
 
 No yes is needed for the changes of order 2, 6 and 7 themselves (the join, the 115 MB, the read cache and the room for
 the working files): a player sees nothing of them. They touch saves and the engine, so they are for the preview first
@@ -1275,15 +1345,15 @@ unless the orchestrator decides otherwise.
 
 `docs/research/2026-12-26-stop-experiments/` (its README says how to run each): `jsheap_steps.mjs` (section 2),
 `background_look.mjs` (section 3), `vault_pieces.mjs` (section 4), `growth_copies.mjs` (section 6), `events_needed.mjs`
-(section 9), `inspector_copies.mjs`, `probe.js`, `crash_report_note.mjs`, `start_reload.mjs` and
-`heap_after_reload.mjs` (section 12). All on Chromium 159.0.8154.112
-in a Linux container, with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch
-(sections 3 and 12). The numbers marked **[M, there]** are that session's, with the real engine, and were read, not run
-again. Chromium's source was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
-(`content/browser/renderer_host/render_frame_host_impl.cc`), and at the first tag the three places of the join
-(`blob_reader.cc` and `blob_reader.h`, `blob_storage_context.cc`, `blob_registry_impl.cc`). The live site's code was
-read at `deploy/main`, 2ded988b; of the live site itself, two things were fetched on 26 December: `vault.js` (that
-commit's, byte for byte) and two keys of `files.json` (`asyncifyReads`, `engines`). The table of section 9 is an exact
-binomial count. The logs of the four crash reports without a reason were read by yesterday's session on 26 December,
-for this document's question, and stand in section 3 as it gave them. No check of the repository was run: no file of
-the product is changed.
+(section 9), `inspector_copies.mjs`, `probe.js`, `crash_report_note.mjs`, `start_reload.mjs` and `heap_after_reload.mjs`
+(section 12). All on Chromium 159.0.8154.112 in a Linux container, with stand-in data. The other session's
+`blob_join.mjs` was run here as it is on its branch (sections 3 and 12). The numbers marked **[M, there]** are that
+session's, with the real engine, and were read, not run again. Chromium's source was read from its public repository at
+the tags 159.0.8154.112 and 158.0.8127.88 (`content/browser/renderer_host/render_frame_host_impl.cc`), and at the first
+tag the places of the join (`blob_reader.cc` and `blob_reader.h`, `bucket_context.cc`, `blob_storage_context.cc`,
+`blob_registry_impl.cc`; the cursor's `idb_cursor.cc`, `idb_cursor.h` and `idb_any.h`; Mojo's `simple_watcher.cc` and
+`connector.cc`). The live site's code was read at `deploy/main`, 2ded988b; of the live site itself, two things were
+fetched on 26 December: `vault.js` (that commit's, byte for byte) and two keys of `files.json` (`asyncifyReads`,
+`engines`). The table of section 9 is an exact binomial count. The logs of the four crash reports without a reason were
+read by yesterday's session on 26 December, for this document's question, and stand in section 3 as it gave them. No
+check of the repository was run: no file of the product is changed.

@@ -15,10 +15,10 @@
 //   stayopen   as startopen, again and again in one page
 //
 // Environment: SAVES (6 saves), PARTS (25 parts each), SZ (4000 bytes a part), SMALL (40 files stored whole),
-// PAUSE (ms before the next load or round, 0), GC=1 (a forced collection after the probes, the only run with
-// --expose-gc; GCAT=walk forces it after the walk and before the probes instead, GCAT=each before each file's probe,
-// GCAT=open after the game's open, so that the page leaves a kept Blob whose parts' handles are collected, as a game
-// that ran for a while does),
+// PAUSE (ms before the next load or round, 0), GC=1 (a forced collection after the probes; with BLANK=gc the only
+// runs with --expose-gc; GCAT=walk forces it after the walk and before the probes instead, GCAT=each before each
+// file's probe, GCAT=open after the game's open, so that the page leaves a kept Blob whose parts' handles are
+// collected, as a game that ran for a while does),
 // ALLOC (MB of arrays made after the probes, as an engine that starts would, 0), GAP (ms between that and the game's
 // open, 0), FIRST=1 (the saves' names sort before the other files', so a save is the first file probed after the walk),
 // ARGS (flags for Chromium). Four more, to see what protects: KEEPJOIN=1 (the page keeps the probe's joined Blob of the
@@ -27,18 +27,25 @@
 // Blob: it reads a part or a whole file through its own handle; NOJOIN=probe: only the probe does so, the game's open
 // joins). OPEN=files: the game opens the files stored whole instead of a save (a data set's files: each one's record,
 // then slices of its Blob, with no join). OPEN=slices: the same files fetched in one request, as a save's parts are,
-// and a slice made of each at once (as many references in one instant as a join has).
+// and a slice made of each at once (as many references in one instant as a join has). OPEN=streams: the same, but the
+// first piece of each is read through the Blob's own stream, with no slice.
 // Whose earlier read is it? WALK=keys: the walk asks for the keys only, so the start's own walk fetches no Blob.
 // WALK=files: the walk fetches the files' records and not the parts'. BLANK=1: every second load reads nothing and
 // collects twice (without GC=1: it waits 1.5 s while CHURN makes garbage), so the page before leaves no handle behind.
+// BLANK=gc: that load collects twice by force although GC=1 is not set, so the loads that read force nothing.
 // Without a forced collection: CHURN=n makes n arrays of 1 MB at every tick of a timer and lets them go 32 ticks later,
 // as a page that is loading makes garbage, so that the browser collects by itself. TRACEGC=1 counts those collections
 // (V8's --trace-gc, its "Mark-Compact" lines).
+// SKIP0=1: the check leaves out the save that the game then opens, so that nothing has read that save's parts before.
+// FRESH=1: one start in each browser's life: after it the script ends the browser and starts a new one on the same
+// stored files, so nothing of an earlier page or process is left (loads counted: the starts that were done; TRACEGC's
+// count is not complete there, because a browser that is ended does not write out what it had counted).
 // It prints how many loads were done, what Chromium said when it ended the tab, and Chrome's crash report with the step
-// the page had noted (crash_report_note.mjs). It needs openssl, as that script does.
+// the page had noted, and during the check the number of the file being checked (crash_report_note.mjs). It needs
+// openssl, as that script does.
 import https from 'node:https';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync, openSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -49,8 +56,8 @@ const MODE = ['start', 'startopen', 'stay', 'stayopen'].includes(process.argv[3]
 const num = (name, d) => Number(process.env[name] ?? d);
 const C = { MODE, SAVES: num('SAVES', 6), PARTS: num('PARTS', 25), SZ: num('SZ', 4000), SMALL: num('SMALL', 40), PAUSE: num('PAUSE', 0),
   GC: process.env.GC === '1', GCAT: process.env.GC === '1' ? (process.env.GCAT ?? 'probe') : '', ALLOC: num('ALLOC', 0), GAP: num('GAP', 0), FIRST: process.env.FIRST === '1',
-  KEEPJOIN: process.env.KEEPJOIN === '1', DROP: process.env.DROP === '1', HOLD: process.env.HOLD === '1', NOJOIN: process.env.NOJOIN === '1' ? 'all' : process.env.NOJOIN === 'probe' ? 'probe' : '', OPEN: ['files', 'slices'].includes(process.env.OPEN) ? process.env.OPEN : '',
-  WALK: ['keys', 'files'].includes(process.env.WALK) ? process.env.WALK : '', BLANK: process.env.BLANK === '1', CHURN: num('CHURN', 0) };
+  KEEPJOIN: process.env.KEEPJOIN === '1', DROP: process.env.DROP === '1', HOLD: process.env.HOLD === '1', NOJOIN: process.env.NOJOIN === '1' ? 'all' : process.env.NOJOIN === 'probe' ? 'probe' : '', OPEN: ['files', 'slices', 'streams'].includes(process.env.OPEN) ? process.env.OPEN : '',
+  WALK: ['keys', 'files'].includes(process.env.WALK) ? process.env.WALK : '', BLANK: ['1', 'gc'].includes(process.env.BLANK) ? process.env.BLANK : '', CHURN: num('CHURN', 0), FRESH: process.env.FRESH === '1', SKIP0: process.env.SKIP0 === '1' };
 const TRACEGC = process.env.TRACEGC === '1';
 const dir = mkdtempSync(join(tmpdir(), 'start_reload_'));
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
@@ -80,7 +87,7 @@ if (!(await request('readonly', (s) => done(s.count())))) {
   for (let f = 0; f < C.SMALL; f++) await put(fileKey(f), { size: 100, mtime: Date.now(), blob: new Blob([new Uint8Array(100)]) });
   await say('stored: ' + C.SAVES + ' saves of ' + C.PARTS + ' parts of ' + C.SZ + ' bytes, ' + C.SMALL + ' files stored whole; crashReport ' + (api ? 'there' : 'not there'));
   sessionStorage.n = '0';
-  location.reload();
+  if (C.FRESH) await fetch('/next'); else location.reload();
   await new Promise(() => {});
 }
 // As web/vault.js: records, blobOf, probe.
@@ -117,17 +124,26 @@ async function start() {
   await request('readonly', (s) => done(s.getAllKeys(IDBKeyRange.bound(PART, PART + '\\uffff'))));
   if (C.GCAT === 'walk') gc();
   note('the probe of each file');
-  for (const r of all) { if (C.GCAT === 'each') gc(); const rec = await get(r.key); await probe(rec, r.key); }
+  let k = 0;
+  for (const r of all) {
+    if (C.SKIP0 && r.key === saveKey(0)) continue;   // nothing reads this save's parts before the game opens it
+    if (C.GCAT === 'each') gc();
+    try { api?.set('file', String(k++)); } catch {}
+    const rec = await get(r.key);
+    await probe(rec, r.key);
+  }
+  try { api?.delete('file'); } catch {}
   if (C.DROP) window.kept = null;
   if (C.GCAT === 'probe') { note('after the probe: a collection'); gc(); }
   if (C.ALLOC) { note('after the probe: arrays are made'); const keep = []; for (let i = 0; i < C.ALLOC; i++) keep.push(new Uint8Array(1 << 20).fill(1)); window.arrays = keep; }
   if (C.MODE.endsWith('open')) {
     if (C.GAP) await sleep(C.GAP);
     note(C.OPEN ? 'the game opens files stored whole' : 'the game opens a save');
-    if (C.OPEN === 'slices') {
+    if (C.OPEN === 'slices' || C.OPEN === 'streams') {
       const recs = await request('readonly', (s) => done(s.getAll(IDBKeyRange.bound(fileKey(0), fileKey(C.SMALL - 1)))));
       window.kept = recs;
-      await Promise.all(recs.map((r) => r.blob.slice(0, 1).arrayBuffer()));
+      if (C.OPEN === 'slices') await Promise.all(recs.map((r) => r.blob.slice(0, 1).arrayBuffer()));
+      else await Promise.all(recs.map(async (r) => { const reader = r.blob.stream().getReader(); await reader.read(); await reader.cancel(); }));
     } else if (C.OPEN === 'files') {
       window.kept = [];
       for (let f = 0; f < C.SMALL; f++) {
@@ -159,11 +175,16 @@ if (C.CHURN) {
 if (C.BLANK && sessionStorage.blank !== '1') {
   sessionStorage.blank = '1';
   note('a load that reads nothing');
-  if (C.GC) { gc(); await sleep(30); gc(); await sleep(30); } else await sleep(1500);   // without GC=1: CHURN makes the browser collect
+  if (C.GC || C.BLANK === 'gc') { gc(); await sleep(30); gc(); await sleep(30); } else await sleep(1500);   // else CHURN makes the browser collect
   location.reload();
   await new Promise(() => {});
 }
 sessionStorage.blank = '0';
+if (C.FRESH) {   // one start in this browser's life: the script ends the browser and starts a new one
+  await start();
+  await fetch('/next?done');
+  await new Promise(() => {});
+}
 for (;;) {
   await start();
   sessionStorage.n = String(++n);
@@ -180,6 +201,7 @@ const reports = [];
 const server = https.createServer({ key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) }, (req, res) => {
   if (req.url.startsWith('/log?')) { console.log(`${at()}  page: ${decodeURIComponent(req.url.slice(5))}`); res.end(); return; }
   if (req.url.startsWith('/n?')) { loads = Number(req.url.slice(3)); res.end(); return; }
+  if (req.url.startsWith('/next')) { res.end(); if (req.url.endsWith('done')) loads++; next(); return; }
   if (req.url === '/reports' && req.method === 'POST') {
     let text = '';
     req.on('data', (d) => { text += d; });
@@ -199,20 +221,40 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 port = server.address().port;
 
 const errFile = join(dir, 'chromium.err'), outFile = join(dir, 'chromium.out');
-const jsFlags = [C.GC ? '--expose-gc' : '', TRACEGC ? '--trace-gc' : ''].filter(Boolean).join(' ');
-const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', ...(jsFlags ? [`--js-flags=${jsFlags}`] : []),
+const jsFlags = [C.GC || C.BLANK === 'gc' ? '--expose-gc' : '', TRACEGC ? '--trace-gc' : ''].filter(Boolean).join(' ');
+const flags = ['--headless=new', '--no-sandbox', '--enable-logging=stderr', ...(jsFlags ? [`--js-flags=${jsFlags}`] : []),
   '--ignore-certificate-errors', '--short-reporting-delay', ...(process.env.ARGS ? process.env.ARGS.split(/\s+/) : []),
-  `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`],
-  { stdio: ['ignore', openSync(outFile, 'w'), openSync(errFile, 'w')] });
+  `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`];
+let browser = null, over = false, hung = null;
+function launch() {
+  const fds = [openSync(outFile, 'a'), openSync(errFile, 'a')];
+  browser = spawn(chromium.executablePath(), flags, { stdio: ['ignore', ...fds] });
+  fds.forEach(closeSync);
+  if (C.FRESH) { clearTimeout(hung); hung = setTimeout(next, 15000); }   // a start that never tells: the next browser
+}
+// FRESH=1: the browser that has done its one start is ended, and a new one is started on the same stored files.
+function next() {
+  look();
+  if (over || killedAt) return;
+  const old = browser;
+  old.once('exit', () => {
+    for (const f of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(dir, 'profile', f), { force: true });
+    if (!over) launch();
+  });
+  old.kill('SIGKILL');
+}
 let killedAt = null;
-const look = () => {
+function look() {
   const why = /Terminating render process for bad Mojo message: (.*)/.exec(readFileSync(errFile, 'utf8'))?.[1];
   if (why && !killedAt) { killedAt = at(); console.log(`${killedAt}  Chromium ended the tab after ${loads} or more ${MODE.startsWith('start') ? 'loads' : 'rounds'}: ${why}`); }
-};
+}
+launch();
 const watch = setInterval(look, 200);
 const how = await Promise.race([done, new Promise((ok) => setTimeout(() => ok('time is up'), SECONDS * 1000))]);
 clearInterval(watch);
+clearTimeout(hung);
 look();
+over = true;
 const what = Object.entries(C).filter(([k, v]) => k !== 'MODE' && v).map(([k, v]) => `${k}=${v}`).join(' ');
 if (TRACEGC) console.log(`${at()}  collections of the whole heap that V8 noted: ${(`${readFileSync(outFile, 'utf8')}\n${readFileSync(errFile, 'utf8')}`.match(/Mark-Compact/g) ?? []).length}`);
 console.log(`${at()}  ${MODE} (${what}): ${how}; the tab was ${killedAt ? `ended by Chromium at ${killedAt}` : 'not ended'}; ${MODE.startsWith('start') ? 'loads' : 'rounds'} counted: ${loads}`);
