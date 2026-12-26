@@ -420,7 +420,8 @@ The upload in the same visit in the case above. Nothing else.
 - Read: `keepBoth`, `dropOutdated`, `isOutdated`, `status`, `behind`, `planSync` with the copy left out; who calls the sync with `replace: true` (only the start, before the engine runs);
   Saved games' marks and Delete.
 - Run: `cloudorder`, `cloud` and `preview` tests: 74 pass. Random sequences with my script of 219cf4e9 and one check more (a copy that the page takes away must be left somewhere, or something played on from it):
-  900 as before, none lost, but they seldom reach the new code. So 154 that begin with the cut sync and the phone playing on, with deletes in Saved games: **2 lost a version** (C570). 84 more with copies
+  900 as before, none lost, but they seldom reach the new code. So 154 that begin with the cut sync and the phone playing on, with deletes in Saved games: **2 lost a version** (C570). A third was flagged with and without the trial fix: the player deletes a copy whose cloud
+  version the phone had played on. The phone still has that one, and it is Saved games' Delete, not this change. 84 more with copies
   that cannot be read and a server that refuses: none.
 - Not run: a browser or a phone. The author ran `cloud-check` and `notkept-check`.
 
