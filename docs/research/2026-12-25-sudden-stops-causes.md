@@ -244,8 +244,10 @@ screen where the report says. None is of player A or B.
 "none" are all in minute 0 or 1. Since that day one way is known in which Chromium itself ends a tab at such a moment
 with memory to spare, and reports it without a reason: the page joins the parts of a stored save
 (`docs/research/2026-12-26-first-minute-memory.md`, section 1, on `claude/first-minute-memory`; who reads a save so on
-the live site, and Chromium's source for the report: section 3 of the stop experiments' document). It fits these
-four. It is proved for none of them, and a tab that crashes by itself is reported the same way.
+the live site, and Chromium's source for the report: section 3 of the stop experiments' document). The fault needs a
+save that is read a second time. One of the four fits by what was read (AI: a save was being opened); the other three
+share only the kind and the moment (review C571; the first version of this note said "it fits these four"). It is
+proved for none, and a tab that crashes by itself is reported the same way.
 
 ## 4. What can end a page without its close handler (question 1)
 

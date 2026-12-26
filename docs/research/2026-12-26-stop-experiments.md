@@ -17,7 +17,7 @@ document `docs/research/2026-12-26-first-minute-memory.md` and the lines of my p
 
 | # | The adviser's experiment | Verdict | What it would save | Risk | Effort | How sure |
 |---|---|---|---|---|---|---|
-| 1 | Background analysis off while the game is played, for a test group | **Leave the experiment.** What runs is small. **But fix what it led to:** each look at a save joins the save's stored parts, and after such a join Chromium itself can end the tab (new on 26 December, section 3). The fix is in the vault, for every reader. | The experiment: two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts. The fix: one way in which the tab dies at the start of a visit and after a save, with memory to spare | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none for the experiment; the fix is small, in the vault | What runs: sure **[R]**. Its cost: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone. The kill: measured with the real page, 2 of 41 loads **[M, there]**, and with a small page here, 2 of 2 runs **[M]**. How many of the players' stops it is: not known |
+| 1 | Background analysis off while the game is played, for a test group | **Leave the experiment.** What runs is small. **But fix what it led to:** each look at a save joins the save's stored parts, and after such a join Chromium itself can end the tab (new on 26 December, section 3). The fix is in the vault, for every reader. | The experiment: two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts. The fix: one way in which the tab dies after a save was opened or read, with memory to spare; in the lab at the Career diary's moment only | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none for the experiment; the fix is small, in the vault | What runs: sure **[R]**. Its cost: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone. The kill: measured with the real page, 2 of 41 loads **[M, there]**, and with a small page here, 2 of 2 runs **[M]**; with the readers the live site has, none in those 41 loads. How many of the players' stops it is: not known; one of the week's seven crash reports fits by what was read |
 | 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 40 MB stay in the tab after a load, with every save measured. 12 MB "on mobile" would give 32 MB of that and make a load read a third more from the storage; emptying gives all 40 MB and no more reading | low; it is the vault, so the strong review | small | Measured with the real engine **[M, there]** (run B, one run each): fewer pieces do not lower a load's peak (860, 866 and 975 MB with 12, 3 and 1 kept); with one piece a load reads nine times as much and takes 2 s longer; with three it is no slower |
 | 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two are within about 30 MB wherever both were measured the same way, Asyncify the larger; it was 16 to 33% slower in Firefox. The fault of row 1 is the page's and the browser's, the same with both engines | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux **[M, there]**; no Android phone measured |
 | 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | The working files are 45, 68 and 151 MB for saves of 38, 118 and 218 MB (about 113 MB for one of 149 MB): they follow the players loaded and the years played more than the save's size, and are never under 33 MB. The small step: 35 MB off the peak of a load with a small or middle save, about 100 MB with the largest, and 4 to 19 MB that today stay for the whole visit | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | Measured with the real engine, four saves, one run each **[M, there]** (run A), on a computer. What a week of play touches: only its last minute is in the lines so far (section 6) |
@@ -37,10 +37,11 @@ runs A to D. This version uses the corrected numbers only.
    it needs a small change of its own, since a promote would bring the whole preview.
 3. New today, found by the other session, and second in my order: Chrome itself can end the tab a few seconds after a
    save was opened or read, because of the way the page puts a stored save's pieces together. It is not memory, and no
-   save is lost by it. By the code it can happen on the live site too, and it fits four of the seven certain crashes:
-   the ones Chrome reported without a reason, all in the first minute, three of them on computers with 16 and 32 GB.
-   It fits; it is not proved. The fix is small, in the page's storage code, and should be in before the Career diary
-   reaches players.
+   save is lost by it. In the lab it came at the moment the Career diary reads the save (2 of 41 loads). The live site
+   has no diary: its code has the same weak place, but with what it has the lab saw no such end in those 41 loads. Of
+   the week's seven certain crashes one fits by what was read (a save was being opened, and Chrome gave no reason);
+   three more share only the kind and the moment. The fix is small, in the page's storage code. It belongs on the
+   preview, and must be in before the Career diary reaches players.
 4. The start of a visit was measured again, without the test tool's fault: it is small. A first visit takes about
    260 MB. Heavy are only browsers without JSPI on older computers and Chromebooks: 780 MB at the start and 1,580 MB
    with a save of 149 MB open. On the live site that includes the smallest of them: the change made for devices of
@@ -92,7 +93,9 @@ or a save.
   Chromebook with a save of 270 MB. So "ordinary gameplay" fits 1 of the 7.
 - Four of the 7 were reported by Chrome without a reason, all in minute 0 or 1, three of them on Windows computers
   with 16 and 32 GB (yesterday's table of the seven). The three with a reason say "out of memory". Since 26 December
-  one way is known in which a tab ends at just that moment with memory to spare: "The join" in section 3.
+  one way is known in which a tab ends with memory to spare and is reported so: "The join" in section 3. It needs a
+  save that is read a second time. One of the four says so (a save was being opened); the other three share only the
+  kind and the moment.
 - The live site still counts the old way: its `lastvisit.js` has no `createLastNote` (fetched from the live site at
   01:31 and again at 01:47 UTC on 26 December, after a deploy, release 33efb67039fc; main has it) **[M]**. Until that
   is live, the counts hold closes.
@@ -218,12 +221,26 @@ about 7 s after the save was open, at 440 to 480 MB. The browser's own word in t
 for bad Mojo message: Received bad user message: Bad blob references in BlobRegistry::Register". The first kept no
 output; that it is the same is supposed from the same moment. What the page does at that moment, from a run in which
 every use of a Blob was logged: it writes the settings and language files into the storage, and the Career diary
-reads the save, its look beginning 45 s after the start (`web/diarybook.js:25`, `:140`). Its reading of
-Chromium's source: the vault stores a save in parts of 4 MB, and whoever reads the save as a whole joins them into one
-Blob (`new Blob(parts)`, `web/vault.js:253`). When the handles of an earlier read of the same parts are collected as
-garbage in the instant of a new read, the browser no longer knows a part that the page then names in the join. It
-takes the message for a forged one and ends the tab. The order of the browser's messages is its supposition; the kill
-is measured.
+reads the save, its look beginning 45 s after the start (`web/diarybook.js:25`, `:140`). The vault stores a save in
+parts of 4 MB, and whoever reads the save as a whole joins them into one Blob (`new Blob(parts)`, `web/vault.js:253`).
+
+*What the fault needs [R]* (Chromium 159.0.8154.112; the other session's reading, and read here too after the review
+asked, C571). The browser keeps one reader for each stored part, with one fixed id
+(`content/browser/indexed_db/instance/blob_reader.cc`). When the page's last handle to a part is collected as garbage,
+the reader takes its id off the browser's list of Blobs (`OnMojoDisconnect`, line 199). It then goes, unless a joined
+Blob made from that part still exists: then it lives on (the comment at `blob_reader.h:112-125` says so), and the next
+read of the part puts the same id on the list again (`AddReceiver`, `BindRegistryBlob`, lines 176-197). An id that is
+still on the list is refused there (`storage/browser/blob/blob_storage_context.cc:652-659`, "duplicate uuid"). So when
+a new read comes in the instant after such a collection, the old entry can still be there, the new one is refused,
+the old one then goes, and the join that the page sends next names a part the browser does not know: it takes the
+message for a forged one and ends the tab (`storage/browser/blob/blob_registry_impl.cc:334-341`). That the messages
+arrive in this order is supposed **[S]**; the kill is measured. Three things must meet, then:
+
+1. an older joined Blob of the same save that still exists. The first read of a part can never be the one that fails.
+   The game's own open keeps its joined Blob with the file until the save is written anew (`web/vault.js:333` and
+   `:310` on the live site); a page reader's lives only until the next collection;
+2. the page's last handle to a part collected as garbage;
+3. a new read of the same save in that instant.
 
 *Checked here [M].* Its small page (`blob_join.mjs` on that branch: ten stored parts read again and again, a
 collection forced close to each read, nothing of the game) on this machine, Chromium 159.0.8154.112, 45 s a run. Joined
@@ -248,9 +265,9 @@ all the parts' records, and one join. Its callers:
 - Cloud Saves when it sends a save (`readBlobNow`, `web/saves.js:589`, from `web/account.js:371` and `:423`); and on a
   click a report with a save, the editor, Progress between saves, a zip of the saves.
 
-So the joins of one save sit close together at two moments: the start of a visit with a load (the probe, the game's
-open, the ledger at second 20, the diary at second 45), and the minute after each save (the ledger, the diary, the
-upload).
+So a save is read a second time, by another reader, at two moments: at the start of a visit with a load (the probe,
+then the game's open, the ledger at second 20, the diary at second 45), and in the minute after each save (the ledger,
+the diary, the upload: each of them a page reader, on parts that are new).
 
 *On the live site [R] [M].* The live site runs `deploy/main`, 2ded988b (its `vault.js`, fetched at 05:56 UTC on 26
 December, is that commit's byte for byte; `yearbook.js` is served, `diarybook.js` is not). It has the same join
@@ -258,9 +275,15 @@ December, is that commit's byte for byte; `yearbook.js` is served, `diarybook.js
 comment dates that to 21 November; a save stored before as one Blob and not written since is read without a join,
 `:247`). It has no Career diary. It has the probe at every start (`:198`, `:502-510`), the game's open (`:348`), the
 year ledger with the same two moments (`web/yearbook.js:18`, `:90`, `:174`; `web/loader.js:2301-2302`), the Season
-review (`web/saves.js:668`; `web/review.js:371`, `:404`) and the upload (`web/saves.js:458`). So what the fault needs,
-an older read of a save's parts and a new one, is there in the first minute of a visit. Whether the moment is met there,
-and how often, nobody has measured; the other session is looking at it.
+review (`web/saves.js:668`; `web/review.js:371`, `:404`) and the upload (`web/saves.js:458`). The order at a start
+there: the probe reads each save once while the step is still "starting the engine" (`web/loader.js:3127`, `:1717`);
+before the game runs only two others can read a save, the sync of a Cloud Saves member (`web/account.js:374`, `:426`)
+and the year story when the player opens it in front of the game (`web/loader.js:1114-1119`); then the game's own
+open, and the ledger from second 20 (`web/loader.js:2301-2302`). So a second read of a save can be there in the first
+minute of a visit, when the player loads a save or a save is new to the ledger. **Whether the fault is met there is
+not shown.** In the lab's 41 loads the probe and the game's open ran every time, and the ledger where the save was new
+to it, and no tab died at their moments: for the readers that the live site has, 0 in 41, which still allows up to
+about 7% **[M, there]**. The other session is looking for it in runs without the diary.
 
 *What Chrome reports of it [R]* (Chromium 159.0.8154.112,
 `content/browser/renderer_host/render_frame_host_impl.cc`, `MaybeGenerateCrashReport`, line 17833; the same branches in
@@ -270,27 +293,37 @@ the browser is otherwise not reported, and this one is excepted there by name; o
 active is reported. So this kill would arrive here as a certain crash with reason "none", from a computer and from a
 phone. Not tried: that a phone really sends it.
 
-*What fits, and what does not.*
+*What fits, and what does not* (corrected after the review, C571: the first version said that the fault fits four
+of the seven certain crashes; it had not asked of each of the four whether a save was read a second time).
 
-- Four of the week's seven crash reports have no reason, and all four are in minute 0 or 1: "the engine had just
-  begun" twice, "starting the engine", "the game opens a save from its start screen". Three are Windows computers with
-  16 and 32 GB, where a shortage of memory explains nothing (yesterday's table of the seven) **[M, yesterday's]**. The
-  three reports with a reason say "out of memory" and are not this.
-- A tab that crashes by itself is reported without a reason too. So the four fit, and none is proved. One of them
-  carried a JavaScript heap of 1,561 MB, which no run has reproduced (the lab's highest is 490 MB): that one may well
-  be something else.
+Four of the week's seven crash reports have no reason, and all four are in minute 0 or 1 (yesterday's table of the
+seven) **[M, yesterday's]**. Three are Windows computers with 16 and 32 GB, where a shortage of memory explains
+nothing. The three reports with a reason say "out of memory" and are not this. Asked of each of the four:
+
+| Report | Its last line | A second read of a save by then? |
+|---|---|---|
+| AI, Windows, 32 GB, minute 1 | "the game opens a save from its start screen" | **Yes:** the vault's probe, then the game's open. This one fits by what was read |
+| Q, Windows, 16 GB, minute 0 | "the engine had just begun" | Not in the report. Possible only if a save was opened, or the ledger looked, after the last line that was kept |
+| C, Android, 8 GB, minute 0 | "the engine had just begun" | As Q; a member of Cloud Saves, so the sync could be one too |
+| AF, Windows, 16 GB, minute 0 | "starting the engine" | Only a member's sync or the year story could be one before the engine runs, and nothing says so. Its JavaScript heap of 1,561 MB, which no run has reproduced (the lab's highest is 490 MB), points elsewhere |
+
+- So **one of the four fits by what was read; the other three share only the kind and the moment.** None is proved: a
+  tab that crashes by itself is reported without a reason too. And AI needs the instant as well: the probe's joined
+  Blob must still exist, or be just going, when the game opens the save.
+- The reports can say more than this table. The logs of Q, C and AF name the saves that the vault listed, and may say
+  whether one was sent or opened. That is a look for a session that may read them; I may not.
 - The fast group of players A and B, 54 stops with no crash report, is not explained by it: this kill sends a report
   (unless their browser sends none at all, which was open before).
-- The lab's kills needed the Career diary as the second reader, or a forced collection. The live site has neither; its
-  readers are the others of the list.
+- The lab's kills needed the Career diary as the later reader, or a forced collection. The live site has neither; its
+  readers are the others of the list, and with them the lab has no kill.
 
 **c) Could it be the cause?** By its memory: no. The ledger's first look falls at second 20, so it adds a peak of about
 50 MB to the first minute of a visit for each save that is new to it, one after the other and never two at once (the
 newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is a tenth, or less,
 of what the tab holds with a save open (440 to 860 MB, section 12). Of the four heavy Android players: no. Their stops
-come minutes after a load with no save before, and nothing above runs then. By the join: it can be, for the crashes at
-the start of a visit and in the minute after a save, as far as "fits" goes (above). The readers of the adviser's
-"background analysis" are two of the six kinds that join.
+come minutes after a load with no save before, and nothing above runs then. By the join: for one of the seven
+certain crashes by what was read; for the other three without a reason nothing shows it (above). The readers of the
+adviser's "background analysis" are two of the six kinds that join.
 
 **d) What a player would lose.** With the looks switched off: nothing at once, but the ledger and the diary would
 learn of a save at the next start, in the first minute, where most joins already are: worse than today. No risk to
@@ -301,10 +334,10 @@ player loses the play since the last save: seconds after a load, up to a minute 
 **e) The smallest honest experiment.** None with players. Reads of a third to two thirds of a second cannot move a
 count of stops, and at four reports without a reason in a week a test group with the looks off would show nothing
 (section 9); the game's own open and the vault's probe would join all the same. For the join the lab has the failing
-case already: the small page, and the real page at 2 in 41. After a fix, the same runs, and from the field the crash
-reports without a reason in the first minute of a visit: four in the week before, so two to three weeks after the fix
-is live say whether most of them went. Yesterday's solution 5 (the visit's id in Chrome's crash report) would tie each
-such report to its visit's last lines. For the cloud upload: once the numbers for every visit exist (yesterday's
+case already: the small page, and the real page at 2 in 41. After a fix, the same runs. The field cannot judge it at
+our size: only a report without a reason whose last line is a save being opened or read counts, and the week had one
+(section 9). Yesterday's solution 5 (the visit's id in Chrome's crash report) would tie each such report to its
+visit's last lines. For the cloud upload: once the numbers for every visit exist (yesterday's
 solution 2), compare the stops per 100 visits of Android players with and without Cloud Saves at the same save size.
 No new data is needed for that.
 
@@ -702,10 +735,15 @@ difference of tens of MB shows within days. The honest design for the memory ite
    not hold more, memory outside the engine is not what ends them and experiments 2 and 4 can rest. If they did, the
    size of the difference says which to build.
 
-**One exception: a fault that is all or nothing.** The fix of the join (section 3) is not a matter of a few percent.
-If that fault is what ends those tabs, the crash reports without a reason in the first minute of a visit go from four
-a week to none. By the first row of the table that needs 8 or 9 such reports in all, before and after together: the
-week we have, and two to three weeks after the fix is live. No groups are needed, since the fix goes to everyone.
+**A fault that is all or nothing is no exception at our size** (corrected after the review, C571; the first version
+counted on "four reports a week to none" in two to three weeks). The fix of the join (section 3) takes away every
+kill of its kind, so it would need the fewest events of all: 8 or 9, by the first row of the table. But the reports
+to count are not all those without a reason. Counted so, a fix that works would look like a failure whenever the
+others were something else. They are the ones whose last line is a save being opened or read, and the week had one.
+At one a week, three weeks without one come by chance one time in twenty even when nothing has changed, and that rate
+rests on a single report. So the field cannot judge this fix. The lab can: the small page ends the tab in 12 of 14
+runs today, on three machines, and with the handles kept in none of 7; and the real page died in 2 of 41 loads at the
+diary's moment, against which about 140 loads without a kill would show the difference at the usual limit.
 
 ## 10. One order: the six with yesterday's three
 
@@ -715,7 +753,7 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
-| 2 | **New: the join of a save's parts** (section 3; the other session's first change) | The one way known in which a tab ends at the start of a visit, or in the minute after a save, with memory to spare. Measured with the real page, repeated with a small page on two machines, on the live site by the code, and it fits four of the seven certain crashes. It should be in before the Career diary reaches players (proposed for 2 January): the diary's look is what read the save at the moment of the measured kills | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview first; for the live site a change of its own, as step 1 |
+| 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (2 of 41 loads), and with a small page on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same join is in its code, but with its readers the lab saw no kill (0 in 41 loads), and one of the week's seven crash reports fits by what was read | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview. The live site gets it with the next promote; as a change of its own only when a run without the diary has shown the kill there, or if the owner wants it with this said |
 | 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
 | 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
@@ -727,13 +765,14 @@ and the line after a stop.
 | – | **Experiment 3** | Leave it; at most one willing player, after 1 | – |
 
 Steps 2, 6 and 7 touch saves and the engine: the project's rule sends such changes to the preview first, and the
-orchestrator decides. Step 2 is wanted on the live site too, where a promote is not the way (below): as a change of
-its own, once the preview has had it.
+orchestrator decides. Step 2 is for the preview, for the diary's sake. The first version of this table also wanted it
+on the live site as a change of its own, on the ground that it fits four crash reports; that was too strong (review
+C571), and the table's row says what would make it right.
 
 **Why step 2 comes before the numbers.** It is the only item on this list that is a known fault with a known remedy,
-and it is cheap. The others are knowledge (1 and 4) or memory that no report has yet tied to a stop. If the join is
-behind the four crashes without a reason, the certain crashes of a week go from seven to three. If it is not, the fix
-has still closed a way for the tab to die that the lab can show at will.
+it is cheap, and a feature with a date waits for it. The others are knowledge (1 and 4) or memory that no report has
+yet tied to a stop. How many of the week's crashes it explains is not known: one of the seven fits by what was read.
+The fix closes a way for the tab to die that the lab can show at will, and that is reason enough for the preview.
 
 **What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
 the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB
@@ -781,8 +820,9 @@ player sees unless the game gets slower on an old device, which is why its speed
 
 **Better things found on the way.**
 
-1. The join (section 3): found by the other session. What this document adds: by the code it is on the live site, and
-   Chrome reports it as a crash without a reason, which is what four of the week's seven are.
+1. The join (section 3): found by the other session. What this document adds: by the code the same join is on the
+   live site, and Chrome reports such a kill as a crash without a reason. One of the week's seven reports fits by what
+   was read; three more share only the kind and the moment.
 2. The Android heap number is rounded and old (section 2). Two numbers that the page counts itself replace it.
 3. The working files of a load are copied again and again as they grow (section 6): 35 to 100 MB of a load's peak and
    4 to 19 MB for the whole visit, for nothing.
@@ -910,10 +950,12 @@ Mode `usnf` (joined) twice: ended after 1,380 and 1,210 reads, "Bad blob referen
 ## 13. Where this may be wrong
 
 1. **The join ends no player's tab.** That Chromium ends a tab this way is measured, in the lab. That it ends
-   players' tabs is not. The lab needed the Career diary as the second reader, which the live site does not have, or a
-   forced collection. The four reports without a reason fit by their kind and their moment only, and a tab that
-   crashes by itself is reported the same way. The remedy is worth its price all the same, because the price is
-   small. What would show that I am wrong: after the fix is live, such reports go on at four a week.
+   players' tabs is not. The lab needed the Career diary as the later reader, which the live site does not have, or a
+   forced collection. Of the four reports without a reason one names a save being opened; the other three fit by
+   their kind and their moment only, and a tab that crashes by itself is reported the same way. I had first written
+   "it fits four of the seven" and asked for the fix on the live site on that ground: the review was right that this
+   was too strong (C571). The remedy is worth its price for the preview all the same, because the price is small and
+   the diary needs it.
 2. **The tabs of the fast group do die, and Chrome on those phones sends no report.** Then memory on phones matters
    more than sections 1 and 2 say, and experiments 4 and 2 move up. The fixed count (order 1) and the two numbers
    (order 4) tell.
@@ -947,7 +989,9 @@ Nothing here takes anything away from a player. These need a yes, each as one se
    promote: section 10, under the table.)
 2. **"The Career diary waits until the fix for the tab that Chrome ends after a load is in."** (The diary is proposed
    for Club Legends on 2 January; its look at a save runs at the moment at which the tab died in the lab, both times.
-   Section 3.)
+   Section 3.) I do not ask for this fix on the live site by itself: no kill was seen in the lab with what the live
+   site has, and one of the week's seven crash reports fits by what was read. If a run without the diary shows the
+   kill, that changes, and I would say so.
 3. **"The page may send two more numbers with what it already sends when you allowed the statistics: how much memory
    the game's working files take in the tab, and how much its read cache, in MB."** With yesterday's numbers for every
    visit, the sentence of `web/privacy.html:47-48` would end: "… and how each visit ended, whether the game ran as a
@@ -968,8 +1012,7 @@ Nothing here takes anything away from a player. These need a yes, each as one se
 
 No yes is needed for the changes of order 2, 6 and 7 themselves (the join, the 115 MB, the read cache and the room for
 the working files): a player sees nothing of them. They touch saves and the engine, so they are for the preview first
-unless the orchestrator decides otherwise. Order 2 is wanted on the live site too, as a change of its own like the
-count; whether that needs the owner's word is the orchestrator's to say.
+unless the orchestrator decides otherwise. Order 2 reaches the live site with the next promote.
 
 ## How it was measured
 
@@ -979,7 +1022,8 @@ count; whether that needs the owner's word is the orchestrator's to say.
 with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch (sections 3 and 12). The
 numbers marked **[M, there]** are that session's, with the real engine, and were read, not run again. Chromium's source
 was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
-(`content/browser/renderer_host/render_frame_host_impl.cc`). The live site's code was read at `deploy/main`, 2ded988b;
-of the live site itself, two things were fetched on 26 December: `vault.js` (that commit's, byte for byte) and two keys
-of `files.json` (`asyncifyReads`, `engines`). The table of section 9 is an exact binomial count. No check of the
-repository was run: no file of the product is changed.
+(`content/browser/renderer_host/render_frame_host_impl.cc`), and at the first tag the three places of the join
+(`blob_reader.cc` and `blob_reader.h`, `blob_storage_context.cc`, `blob_registry_impl.cc`). The live site's code was
+read at `deploy/main`, 2ded988b; of the live site itself, two things were fetched on 26 December: `vault.js` (that
+commit's, byte for byte) and two keys of `files.json` (`asyncifyReads`, `engines`). The table of section 9 is an exact
+binomial count. No check of the repository was run: no file of the product is changed.
