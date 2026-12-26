@@ -9,7 +9,7 @@ stand-in save (random numbers in a save's layout), so they say what the browser 
 | `jsheap_steps.mjs` | Is the "JavaScript heap" of the memory breadcrumb a real number? Chrome's steps, and the same page locked and not locked to its site | `node jsheap_steps.mjs 10 159 179 273 527 1561 180 116` |
 | `vault_pieces.mjs` | Experiment 2: what the vault's read cache holds, and what fewer pieces cost in reads of the storage | `node vault_pieces.mjs 270 12,3,1` |
 | `background_look.mjs` | Experiment 1: time, memory and stutter of the page's own reads of a save (year ledger, Career diary) and of the cloud upload's packing | `node ../2026-12-22-career-diary-measure/gen.mjs 10 /tmp/w.sav 270`, then `node background_look.mjs /tmp/w.sav` |
-| `growth_copies.mjs` | Experiment 4, the smaller step: what it costs that working files grow inside the memory file system | `node growth_copies.mjs` |
+| `growth_copies.mjs` | Experiment 4, the smaller step: what it costs that working files grow inside the memory file system. The order of the files matters: the largest last is the worst case | `node growth_copies.mjs`, and `node growth_copies.mjs 13 13 13 13 13 13 13 13 13 13 13 13 44 54 85 159` |
 | `probe.js` | For a run of the real engine: what the tab holds outside the engine's memory, at the moments that matter | below |
 
 ## Runs of the real engine (they need the game files)
