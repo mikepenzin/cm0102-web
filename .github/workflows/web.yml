@@ -102,9 +102,12 @@ jobs:
           - name: what is typed in Squad Hub is in the file
             timeout: 25
             checks: typed-check.mjs
-          - name: review, end, memory, move, tour, news, settings, backgrounds
+          - name: review, end, memory, move, a stop during a save
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs stopsave-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs
+          - name: gone saves, last close, tour, news, settings, backgrounds
+            timeout: 20
+            checks: savesroom-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
     steps:
       # Only what the checks read, 34 of the repository's 180 MB: the whole of it once took 6 minutes to fetch (26 December 2026).
       # docs/web-port has the game's release (preview.mjs gameIn), which the server goes without, saying nothing, when it is not
