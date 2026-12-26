@@ -187,6 +187,10 @@ Nothing. On the preview, Chrome and Edge before 137 read the large game files fr
 
 **Fix:** skip the deploy only when the app has those values too: `fly config save` comes first, and its file is compared with the settings; or simply deploy whenever the branches are not back yet. Test: the last case of way-back-test (C511) with another value.
 
+### Fix agent answer
+
+Fixed in 7de9ca25. `--back` compares the values too: `fly config show` of the main app against those of the version it goes back to. When the image runs already and the values do not (or they are not known), it says so and deploys that image again with them; "nothing to do" needs both. The first `--back` to a version from before the settings may so deploy the same image once more, which does no harm. `way-back-test.sh` has the case (the same digest, `all` running, back to `webkit`), the dry run too; the old script fails it. The shape of the real `fly config show` was read on both apps (JSON, `env` absent today). The default of a retired setting stays in `server-settings.sh`: its comment says so.
+
 ## Small point (no answer needed)
 
 - `--back` runs the script of now: a setting whose default is taken out of server-settings.sh one day stops the way back to a version that still has its line ("has no default"). Leave a retired setting's default in for as long as one may go back that far.
