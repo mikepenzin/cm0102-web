@@ -27,6 +27,20 @@ test('the words follow the page; a job beside it goes first, and the end of one 
   assert.equal(api.words.doing, 'read'); assert.equal(waits[0][1], 3000); waits[0][0](); assert.equal(api.words.doing, 'open');
 });
 
+test('an upload beside the game gives way to what the game does; a stored save being read does not (review C580)', async () => {
+  const api = chrome(), w = createCrashWord({ api }); await tick();
+  let sent; const upload = w.during('cloud', new Promise((r) => { sent = r; }));
+  assert.equal(api.words.doing, 'cloud', 'no game yet');
+  w.say('game'); assert.equal(api.words.doing, 'cloud', 'in the game');
+  w.phase('load'); assert.equal(api.words.doing, 'load'); w.phase('save'); assert.equal(api.words.doing, 'save'); w.phase(null); assert.equal(api.words.doing, 'cloud');
+  for (const word of ['new', 'load', 'hub', 'files', 'engine', 'stored']) { w.say(word); assert.equal(api.words.doing, word); }
+  let read; w.during('read', new Promise((r) => { read = r; })); assert.equal(api.words.doing, 'read');
+  const second = w.during('cloud', Promise.resolve()); assert.equal(api.words.doing, 'read', 'a sync that began after the read');
+  await second; read(); await tick();
+  w.say('box'); assert.equal(api.words.doing, 'box');
+  w.say('game'); sent(); await upload; await tick(); assert.equal(api.words.doing, 'game');
+});
+
 test('a browser without it, or one that refuses: nothing happens', async () => {
   for (const api of [undefined, null, {}, { initialize: () => { throw new Error('no'); }, set() {} }, chrome({ fail: true })]) {
     const w = createCrashWord({ api }); w.say('game'); w.phase('save'); assert.equal(await w.during('read', Promise.resolve(1)), 1); await tick();
