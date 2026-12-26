@@ -38,14 +38,16 @@ const noteOf = (p) => p.evaluate((k) => localStorage.getItem(k), NOTE);
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`) }); };
 const results = async (s = site) => (await (await fetch(`${s.BASE}/api/admin/polls`, { headers: auth })).json()).polls[0];
 
-// A player's page, the game at its first menu. local: what this browser has kept; returning: it was here before (the tour seen).
-async function player(dev, { s = site, returning = true, local = {}, path = '/', cookie = null, init = null, news = '9999-12-31', start = true } = {}) {
+// A player's page, the game at its first menu. local: what this browser has kept; returning: it was here before (the tour seen);
+// cfg: the game's settings are there (game.cfg), so the game does not open its Game Settings box at the start.
+async function player(dev, { s = site, returning = true, local = {}, path = '/', cookie = null, init = null, news = '9999-12-31', start = true, cfg = true } = {}) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...dev, ...(SHOTS && !dev.deviceScaleFactor ? { deviceScaleFactor: 2 } : {}) });
   ctx.setDefaultTimeout(10000);
   if (cookie) await ctx.addCookies([{ name: 'cm_session', value: cookie, url: s.BASE }]);
   // Only what is not there yet: a second page of this browser keeps its own notes.
   await ctx.addInitScript((kv) => { for (const [k, v] of Object.entries(kv)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); },
     { 'cm0102-draw-seen': '1', ...(returning ? { 'cm0102-tour-seen': '1', ...(news ? { 'cm0102-news-seen': news } : {}) } : {}), ...local });
+  if (cfg) await ctx.addInitScript(() => { window.__gameCfg = true; });
   if (init) await ctx.addInitScript(init);
   // The next visit: the tab before it is closed first, as one tab at a time runs the game.
   const errors = [], open = async (to = path) => {
@@ -160,6 +162,13 @@ const scenes = [
     check('Help open: no card over it', !await shown(p));
     await p.click('#help-close');
     check('Help closed: the card', await cardComes(p));
+  }),
+  () => scene('the game\'s settings gone', async (page) => {
+    const { p } = await page(LAPTOP, { cfg: false });
+    await p.waitForTimeout(WAIT);
+    check('the game\'s Game Settings box of a first start is up: no card over its buttons', !await shown(p) && await p.evaluate(() => document.getElementById('poll-card').hidden));
+    await p.evaluate(() => window.Module.FS.writeFile('/user/game.cfg', new Uint8Array(1024)));
+    check('Ok or Cancel there (both write game.cfg): the card', await cardComes(p));
   }),
   () => scene('a new player', async (page) => {
     const { p } = await page(LAPTOP, { returning: false });
