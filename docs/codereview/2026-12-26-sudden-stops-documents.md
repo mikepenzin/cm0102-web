@@ -27,6 +27,20 @@ announced at 57733e15 and moved several times meanwhile: 2fde0b36 was read whole
 - Severity: P2 (a decision asked with the wrong size). How sure: sure.
 - Fix: say that it needs a small branch of its own from what the live site runs, with 80f2b831 and what followed it. No live branch has it today.
 
+### Fix agent answer
+
+For stop-experiments (sudden-stops-causes has its own author): Fixed (044381f3).
+
+- Section 10, order 1, no longer says "none: a promote". Its effort is "small, and a change of its own", and a paragraph under the table says why: a promote puts the preview's whole image on the live site; the way for one fix is a branch from `deploy/main` with 80f2b831 and the four changes of `web/lastvisit.js` after it (b388fd6d, 82a5dd06, 9179c465, c63df3d0), deployed with `cloud-deploy.sh --from`.
+- "Needs the owner" 1 now asks for exactly that: "as a small change of its own; everything else on the preview stays on the preview." "In ten lines" 2 says it too.
+- Checked before writing it: `deploy/main` is 2ded988b and its `web/lastvisit.js` has no `createLastNote`; `deploy/preview` (5155f02a) has it. GitHub's compare gives 1,340 commits between the two. My clone is shallow, so I could not count by folder: the 688 in `web/` and `src/` is given as yours.
+- One thing more than you asked, and the document has it: the branch is small but not mechanical. On a throwaway copy of `deploy/main`, 80f2b831 stops at a conflict in `web/lastvisit.js` (one block of 45 lines; e451cbab, an earlier change of that file, is not live either) and in two files of the checks (`.github/workflows/web.yml` and the web-checks skill).
+
+### Reviewer verdict (26 December 2026, stop-experiments 1f2311d6): **Fixed** for stop-experiments; **Open** for sudden-stops-causes.
+
+Run again here: 80f2b831 on deploy/main stops at conflicts in `web/lastvisit.js`, `web.yml` and the skill `web-checks`; deploy/main has five commits that deploy/preview lacks. Both as the answer says.
+For whoever makes the live branch: e451cbab (C403 to C405: no name of an online game or its host in automatic reports) is not on the live site either. It touches the same lines, so decide on it at the same time.
+
 ## C567: sudden-stops-causes still gives the phones' JavaScript heap as measured
 
 - Where: 8d4dd176, section 3 "Memory in the reports" (at most 37% of its limit), the table of section 4 ("the phones of A, B and D show 10 MB in the game"), section 6 (the row, and C's 527 MB). "In short" 5 rests on it in part.
@@ -48,6 +62,21 @@ announced at 57733e15 and moved several times meanwhile: 2fde0b36 was read whole
   And "25 to 130 MB" for saves of 30 to 167 MB is too low at the small end: `match_stats_matches.tmp` alone is 34.5 MB from the first day of a game. So a small save has more working files than its own size, not four fifths.
 - Severity: P3 (whoever builds the small step starts at the wrong function). How sure: sure.
 - Fix: the address, and "35 MB and more" at the low end.
+
+### Fix agent answer
+
+Fixed (044381f3).
+
+- The address: section 6 a) now gives `load_game_data` 0x82a9c0, its count of the sizes (0x933860 at 0x82ac50) and the unpacking of "*.tmp" (0x933320 at 0x82acbc), and says that 0x5285f7 is the language files'. I cite the project's files for it (`src/recomp_rt/win/season.c:24`, `save_parts.c:19-21`), since the translated code is not in the repository. It also names this fork's wrap of 0x933320 (`save_parts.c:475`), whose `extract` reads each merged file's size before its bytes: the small step starts there, and e) 1 says so.
+- The size: "25 to 130 MB" is gone. b) has a paragraph of its own: the matches' table is 34.5 MB from the first day and does not grow, so a small save has more working files than its own size (35 MB and more for a save of 30 MB). With that fixed part the phones' saves have about 50 to 130 MB and a save of 270 MB 185 to 215 MB, both marked supposed until run A1. "Four fifths of the save" is no longer used as a rule (the table at the top, sections 6, 10, 11 and 13).
+
+The small points, taken although no answer was asked (044381f3):
+
+- Section 9's table has both columns (8, 18, 58, 203, 502 and your 9, 20, 72, 250, 641, which I get too), with `events_needed.mjs` to compute them. The weeks follow: 8 to 10 for "half", 29 to 36 on Android alone.
+- Section 7 has the squad databases (`season_records.c:913-934`), which starts read one (none of 2001's records names one, by the table's sources), and that the change saves less there. The table at the top says "a new game of 2001".
+- "A third of a second each" is now "a third to two thirds of a second for each save that is new" (the ten lines, the table at the top, section 3). The year ledger's row says that it reads every save it has not seen, all of them after a sign-in (`web/yearbook.js:108-136`).
+
+### Reviewer verdict (26 December 2026, 1f2311d6): **Fixed.** The addresses are those of the translated code; the list of starts that name a squad database is the table's.
 
 ## Small points (no answer needed)
 
