@@ -25,11 +25,31 @@ Wanted: the tab with the days of the ties, for LATE too, and a check for it.
 
 Beside it, as in main: the tab calls the round of 32 "Round of 16", as both rounds have the value 0x14.
 
+### Fix agent answer
+
+Taken, in `54cde381` and `060ff9d3`. The list of match days (`season_match_dates.c`, from F177) now has the days of the ties for the first two rounds (`season_wc48_dates`, on time and LATE), and takes the days
+of the matches that are made from the fixture store, a round at a time. Before the knockout is made it is LATE when the last group match is, as `knockout48` finds it.
+
+The check: `RECOMP_SCREEN_SWEEP=finals` writes the tab's list on each turn when it changes, and `world_cup_days_run.py` compares day, stage and round with the matches played, from 10 April of the year on. At
+`eb7abb4e` with that log it fails: the tab lacks 28, 29, 30 June, 1, 2, 4, 5 and 6 July. Now it is ok for a 2025 start (rules on and off, at `060ff9d3`) and for the World Cup of 2030 (2029 start, at `54cde381`).
+
+`060ff9d3` is a fault of my first form: a career with the round of 32 made by main's program had the right days on 12 July, but the semi-finals were called final and third place. The check did not compare rounds; it does now.
+
+One gap stays. In a career saved with the round of 32 made by an older program, the tab lacks 8 July until the round of 16 is drawn on 6 July. The record of that round has 7 July only; the older program moves half of it
+a day on. It concerns only a career saved between the end of the groups and 6 July 2026, for those few days, and is right after that.
+
+The name "Round of 16" for the round of 32 stays, as in main.
+
 ### C592 (low, from F192): a career with its groups drawn shows the new days of the groups and plays the old ones
 
 A save of the old program from 13 May 2026 (groups drawn), opened in this head: the Schedule tab has the group stage from 11 to 27 June. The matches of that career are played from 10 to 30 June, as the
 fixtures are made. The same save in main's program shows 10 to 26 June. The tab reads the template, which has the new days, and not the fixtures. It is for careers saved between the draw of 2 April and the end of
 the groups only, and it does not come back in the next World Cup. Fix it, or say why it stays. F192 (`6e3de5d5`) can merge without it.
+
+### Fix agent answer
+
+Fixed with C591, in `54cde381`: the groups' days come from the matches too. A career of main's program before F192, saved on day 290 with its groups drawn and played on at `060ff9d3`: the tab has the days that are played,
+10 to 30 June for the groups, then 4, 6, 7 and 8 July (LATE), from the first turn after the load to the end. The run still says FAIL for the group days themselves, as it should for such a career; it has no line about the tab.
 
 ### Note for a row of its own: the final is played before the match for third place
 
