@@ -215,6 +215,21 @@ runs differ by 100 MB.
 new copies beside it. It is freed, but the engine's own heap never gets smaller: 177 MB with them, 61 without
 (`RECOMP_CLUB_RECORDS=off`). The tab ended at 694 against 577 MB. **[M]**
 
+**Built (`claude/new-game-memory`).** The large files stay on disk and the merged ones are read from parts
+(`docs/research/2026-10-19-club-records.md`, "Memory"). Whole new games in Chromium with Changing rules, the engine of main against
+the new one, in turns **[M]**:
+
+| | Rounds | Tab at most, before | after | At the end, before | after |
+|---|---|---|---|---|---|
+| 2001/02, JSPI | 2 | 739 and 741 MB | 674 and 674 | 706 and 708 | 641 and 640 |
+| 2001/02, Asyncify, files from the cache | 2 | 780 and 782 | 711 and 711 | 730 and 732 | 670 and 671 |
+| 2010/11 (squads), JSPI | 1 | 750 | 708 | 724 | 682 |
+
+40 to 70 MB less for as long as the game runs. With the game files in the page's memory (an engine the page does not know, three more pairs) it was
+100 to 120 MB. The difference is in the page: its JavaScript heap is about 40 MB higher after the change where the files come from the
+cache. The game now reads the merged `staff.dat` through the page's store of the pieces read last (at most 48 MB, `vault.js`
+KEEP_PIECES), which row 4 of the table in section 5 would empty; how much of the 40 MB that store holds was not measured by itself.
+
 **Saving.** The 118 MB save, 7 days of holiday, then a save of 116 MB: 1.7 s. The tab went from 644 to 777 MB and was back at 643
 a minute later. The new save is 217 MB of files in the page's memory at its highest, with the work files, until it is stored. **[M]**
 
@@ -237,7 +252,7 @@ ends at 1,000. A real device of 2 GB also holds its system and other apps, so th
 | | Change | What it gives | Risk |
 |---|---|---|---|
 | 1 | **Make no Blob from a stored one** (section 1): built, `claude/save-parts-held` | The crash after a load and at a start. Not memory. A shorter start with many saves. | It touches how saves are read. |
-| 2 | **The club records without two whole copies** | About 115 MB of every new game, for as long as it runs | Engine code. The merged files must stay byte for byte the same. |
+| 2 | **The club records without two whole copies**: built, `claude/new-game-memory` | 40 to 70 MB of every new game, for as long as it runs | Engine code. The merged files must stay byte for byte the same. |
 | 3 | **Browsers without JSPI read the files from the cache too** (`CM_ASYNCIFY_READS=all`, a server setting that exists) | About 500 MB at the start | No code, but each first read then waits for the cache, on old and slow devices. The speed is not measured yet. |
 | 4 | **Room at once for the work files; the read store emptied after a load** | 40 MB less after a load, fewer copies. The peak: at most about 35 MB. | Small gain. |
 | 5 | **The used-up pieces of cloud saves** | Up to about 300 MB while several saves come. **[S]** | How saves come in: a full review. |
