@@ -1,0 +1,50 @@
+# claude/visit-end-numbers @ 811b4d9f, the page's side
+
+26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
+
+**Verdict: not ready.** C585 and C586, and what the outside reviewer found (with no game running, turning the statistics off leaves the note and the list), which is with the author. A new head comes; I finish on that one,
+with every way the consent goes off (Settings, the account, another tab).
+
+Read: `visitend.js`, its hooks in `loader.js`, `ended` in `stats.js`, the panel in `admin.html`, the two sentences in `privacy.html`.
+Run: `lastclose-check.mjs` whole, all ok; `visitend.test.js` and `lastvisit.test.js`, 31 of 31; and the runs below. Not run: a real game (leagues and season from its memory), `early-check.mjs`.
+
+## C585: the list of which data set a save came from is wiped at a start where the account answers late
+
+**Where:** `web/visitend.js`, `write()`: with `on()` false it removes the note and the list (`cm0102-save-sets`). `begin()` calls it at the start; `on()` is `statsCounted` (`stats.js`), which knows the account's yes only once `/api/me` has answered.
+
+**What goes wrong:** a signed-in player whose yes is the account's, in a browser that was never asked, starts the game on a slow connection. "Not known yet" is taken for "no", and the list goes. A save does not say its set, so it is not known again, and the
+table by data set loses these players.
+
+**Run:** the stand-in site, the account with `stats: 'on'`, the browser without an answer, a list with one save. `/api/me` at once: the list stays. `/api/me` after 8 s: the list is gone.
+
+**Severity:** P3 (numbers in Admin only). **How sure:** sure (run).
+
+**Fix:** remove only on a no that is known: the account's answer, or the browser's once the account has been asked; until then neither write nor remove. This is the same place as the outside reviewer's finding: one function for "the consent is off now", called when an answer changes.
+
+## C586: a start that failed is counted as "stopped while on the screen"
+
+**Where:** `web/loader.js`, `fail()`: `visitEnd.end('screen')` for every error box that is not quiet, also before the game runs.
+
+**What goes wrong:** the connection drops while the game files come: the box says "A game file did not load", and the next visit counts one that "stopped while on the screen". Admin then shows it under Closed normally and in "Which visits stop more often", where a poor connection looks
+like a game that stops. The groups above leave such starts out on purpose (review C374).
+
+**Run:** the stand-in site, one game file refused: the note says `"how":"screen"`, and the next visit sends `{"how":"screen","app":false}`.
+
+**Severity:** P3 (numbers in Admin only). **How sure:** sure (run).
+
+**Fix:** count `screen` only once the game runs; a start that failed is sent as nothing, or as an end of its own.
+
+## What I looked for and did not find
+
+- **A name that leaves the browser:** no. The body has numbers, tab or app, and the set as one of the engine's three words, `library:<id>`, or `own`. The list with the names of saves stays in the browser.
+- **A hook that stops a start or a close:** no. What it reads is inside `try`, and before `begin` it returns at once, also at `pagehide`, where it runs before the visit mark's own end.
+- **The addresses** agree with the code: the game's date `0xae2c90` is the day of the year from 0 and the year (`checks_core.h:35`), the nation's `+0x11c` is not 0 where its league runs (`leagues_run.c`, `checks_core.c`), and the guest's addresses are the wasm memory's own (`rt.c:27`).
+
+## Small points (no answer needed)
+
+- The live site beside it, on the same store: its page takes the visit mark and leaves the note. A visit on the preview that crashed, then one on the live site that closed, is told as closed. A few of the admins' visits, while both run.
+- `privacy.html`: the first of the two sentences stands in what is told "once a minute", though the page tells it when the player comes back, as the second one says. The words are the owner's.
+
+## What can a player no longer see or do after it?
+
+Nothing.
