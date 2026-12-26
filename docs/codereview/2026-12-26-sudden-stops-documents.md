@@ -255,13 +255,16 @@ No finding is open: e78ab749 is the head to merge. Still to come by the document
 
 ## Fourth look: claude/stop-experiments @ 18e7e89f (the crash report with the page's own words)
 
-26 December 2026 (UTC). **No finding: 18e7e89f is the head to merge.** One commit on e78ab749: the script `crash_report_note.mjs`, and its results in the document.
+26 December 2026 (UTC). **No finding.** One commit on e78ab749: the script `crash_report_note.mjs`, and its results in the document.
 
 - **It works, repeated here.** Four runs in Chromium 159.0.8154.112 on Linux: three tabs were ended, and each sent one crash report 0.3 to 0.4 s later with the page's words in it and no reason; one was not ended in 75 s.
 - **It is not a trial of the test browser only.** Playwright's Chromium switches on Chrome's test features by itself. Two of my runs had that off (`--disable-field-trial-config`): `window.crashReport` was there, and the one tab that ended sent its words.
   Chromium's source has it as stable at that tag (`runtime_enabled_features.json5:1590`).
 - **The three claims from the code hold.** The server keeps nothing of `crash_report_api` (`web/stats.mjs`, `crash`); a step's text can hold a save's name on the live site (`web/loader.js:2202` at 2ded988b); the privacy page says the browser's
   crash reports come whatever the answer (`web/privacy.html:77-80`). So a fixed word without an id is the right proposal, and its clause in the privacy page is the owner's to allow, as the document has it.
+
+**f6d5897a, one commit more, read and run: no finding, and it is now the head to merge.** The script's second mode fills the tab's own JavaScript heap. Two runs here, one with the test features off: each report came at once with
+`"reason":"oom"` and the page's words. One more run of the first mode: ended after 9,980 reads, the report 8.4 s later, without a reason. The document's numbers and its list of what was not tried are right.
 
 Small points (no answer needed):
 
