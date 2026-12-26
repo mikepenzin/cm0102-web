@@ -342,7 +342,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     // browser's crash report of that visit (errorsList).
     const ago = body.where === 'sudden stop' ? r.log.map((l) => /last visit was last alive (\d+) min ago/.exec(l)?.[1]).find(Boolean) : null;
     const aliveAt = ago != null ? t - Number(ago) * 60e3 : null;
-    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...tagged });
+    // Its page has the last note (loader.js): it counts no normal close. The list keeps no log, so this is kept beside it (C581).
+    const noted = body.where === 'sudden stop' && r.log.some((l) => /^page: the last note says: /.test(l));
+    data.reports.unshift({ at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...(noted ? { noted } : {}), ...tagged });
     data.reports.length = Math.min(data.reports.length, KEEP_REPORTS);
     dayOf(day(t)).reports++;
     if (data.people[id]) data.people[id].reports = (data.people[id].reports ?? 0) + 1;

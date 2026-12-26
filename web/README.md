@@ -1471,7 +1471,8 @@ band in six leagues, three seeds each).
     when it began, so it is no stop, unless the later visit itself was on screen. A stop that is told is noted as told, for its removal
     waits for the disk too; in both cases a cloud save that was coming still stays in the cloud. A mark that was alive after the note, or
     that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
-    background, and then a word is lost until the next one opens it again. Players see no change.
+    background, and then a word is lost until the next one opens it again. Players see no change. The report of a stop says
+    "page: the last note says: …" where there was a note, and the server's list keeps that as `noted`: Admin tells such a page from one that counts normal closes too.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
     progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
     and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome

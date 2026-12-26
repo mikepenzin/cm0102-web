@@ -76,7 +76,7 @@ const play = async (t) => {
 const told = async (t) => {
   const log = await until(t, `(() => { const l = document.getElementById('log')?.textContent ?? ''; return /already in this browser/.test(l) ? l : null; })()`);
   if (!log) return 'the next visit did not start';
-  return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
+  return /the last visit stopped without the page closing/.test(log) ? (/page: the last note says: (here|away|told|closed)/.test(log) ? 'stop' : 'a stop, and no word of the last note') : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
 };
 const hide = async (b, t) => { await (await b.tab()).front(); if (!await until(t, 'document.hidden', 5000)) throw new Error('the page is not hidden'); };
 const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
