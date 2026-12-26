@@ -38,3 +38,14 @@ version itself would need main's sentence in `privacy.html`, so that is the owne
 - null-dataset-live: nothing. A save that was not stored is now told where it was not.
 - false-stops-live: an Android player no longer reads "Your phone closed the game while it was in the background, to free memory" a second time for one stop, nor where
   only the note knows of the background. The start waits at most 1 s for the note. The line itself still names memory as the cause: main's new words (C578, claude/error-reports-sweep) are not in this branch.
+
+## The two joined: claude/live-pair-1226 @ a19bd639
+
+The orchestrator's merge of the two heads. Its content is the same, file for file, as the merge I ran the checks above on. Verdict as for its parts: ready once C581 is
+answered and CI is green on a19bd639 (queued).
+
+**Different from the forms on main?** For a player, no:
+
+- The start's block (what is told, reported and left in the cloud), `closedInBackground` and `lastclose-check.mjs` are the same line for line as on main 2ff2b223.
+- `lastvisit.js` differs only in how names are cut: main takes names out before it cuts a long line, and also out of the step. The live code keeps its present way, no worse than now.
+- The card is made the same way as on main; the text around it stays the live site's own (main has a newer keeper of unsaved saves).
