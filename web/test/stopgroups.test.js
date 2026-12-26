@@ -6,10 +6,14 @@ import { stopGroups, stopOf } from '../stopgroups.mjs';
 
 const stop = (x = {}) => ({ id: 'a:1', at: '2026-12-26T10:00:00.000Z', message: 'sudden stop: the last visit stopped while in the game', browser: 'Chrome 159 · Android', cause: { kind: 'stop' }, release: '0123456789ab', ...x });
 
-test('which group: a match or an error box is a crash, a close is a close, the rest is not clear', () => {
+test('which group: a match or the box of a game that ran is a crash, a start that failed is none, the rest is not clear', () => {
   assert.equal(stopOf(stop({ chrome: 'oom' })), 'chrome');
   assert.equal(stopOf(stop({ chrome: 'none', release: undefined })), 'chrome', 'a match counts from any version');
-  for (const [kind, key] of [['box', 'error'], ['crash', 'error'], ['badcall', 'error'], ['memory', 'memory'], ['page', 'page'], ['device', null], ['note', null]]) assert.equal(stopOf(stop({ cause: { kind } })), key, kind);
+  for (const [kind, key] of [['box', 'error'], ['crash', 'error'], ['badcall', 'error'], ['memory', 'memory'], ['device', 'start'], ['note', null]]) assert.equal(stopOf(stop({ cause: { kind } })), key, kind);
+  // An error of the page is a crash only when a game ran (review C374).
+  const page = (message) => stopOf(stop({ message, cause: { kind: 'page' } }));
+  for (const m of ['The game stopped: TypeError: x is null', 'A game file could not be read: HTTP 503.']) assert.equal(page(m), 'page', m);
+  for (const m of ['A game file did not load: TypeError: Failed to fetch.', 'A game file did not load: TypeError: Load failed.', 'The engine did not load: The server did not give x.wasm.', 'The page did not start: Error: HTTP 503.', '12 game files are missing or of another size: x', 'The server does not answer: TypeError', 'Not enough memory for every player: x']) assert.equal(page(m), 'start', m);
   assert.equal(stopOf(stop({ sent: true, cause: { kind: 'crash' } })), null, 'the page sent its own report of it');
   assert.equal(stopOf(stop({ message: 'sudden stop: the last visit stopped while in the game (in the background)' })), 'away');
   assert.equal(stopOf(stop({ release: undefined })), 'old', 'a version that counts normal closes too');
@@ -25,9 +29,10 @@ test('the numbers: stops and players, the few who had most of them, the reasons;
   assert.equal(s.since, '2026-12-19T10:00:00.000Z'); assert.equal(s.of, 59);
   assert.deepEqual(of('noword'), { key: 'noword', group: 'unclear', n: 55, people: 3, many: { people: 2, n: 54 } });
   assert.deepEqual(of('chrome'), { key: 'chrome', group: 'crash', n: 3, people: 2, reasons: { oom: 2, none: 1 } });
-  assert.deepEqual(s.groups, { closed: { n: 0, people: 0 }, crash: { n: 3, people: 2 }, unclear: { n: 55, people: 3 } });
+  assert.deepEqual(of('start'), { key: 'start', group: 'start', n: 1, people: 1 });
+  assert.deepEqual(s.groups, { crash: { n: 3, people: 2 }, unclear: { n: 55, people: 3 } });
   assert.ok(!/a:|g:/.test(JSON.stringify(s)));
-  assert.deepEqual(stopGroups([], (x) => x), { since: null, of: 0, groups: { closed: { n: 0, people: 0 }, crash: { n: 0, people: 0 }, unclear: { n: 0, people: 0 } }, rows: [] });
+  assert.deepEqual(stopGroups([], (x) => x), { since: null, of: 0, groups: { crash: { n: 0, people: 0 }, unclear: { n: 0, people: 0 } }, rows: [] });
 });
 
 test('from the reports themselves: a Chrome crash near the stop, the version, the visits beside them', async () => {

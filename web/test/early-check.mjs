@@ -659,13 +659,15 @@ try {
       const m = await browser.newContext({ extraHTTPHeaders: auth, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }), p = await m.newPage();
       p.on('pageerror', (e) => check('no page error (the groups)', false, e.message));
       await m.route('**/api/admin/stats', async (r) => { const j = await r.fetch().then((x) => x.json()).catch(() => null); if (!j) return r.abort().catch(() => {});
-        return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 158, people: 33 }, closed: { n: 2, people: 2 } }, rows: [
+        return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 160, people: 34 } }, rows: [
           { key: 'error', group: 'crash', n: 11, people: 9 }, { key: 'memory', group: 'crash', n: 4, people: 3 }, { key: 'page', group: 'crash', n: 2, people: 2 }, { key: 'chrome', group: 'crash', n: 7, people: 7, reasons: { none: 4, oom: 3 } },
-          { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'closed', n: 2, people: 2 }] } } }); });
+          { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'unclear', n: 2, people: 2 }, { key: 'start', group: 'start', n: 14, people: 11 }] } } }); });
       await p.goto(`${BASE}/admin#errors`);
       await p.waitForSelector('#stops [data-stop="noword"]');
       const heavy = (await p.textContent('#stops [data-stop="noword"]')).replace(/\s+/g, ' ');
       check('Errors, the groups: many stops of a few players are told together', /9 players; 2 players had 54 stops\./.test(heavy), heavy);
+      const start = (await p.textContent('#stops-start')).replace(/\s+/g, ' ');
+      check('Errors, the groups: a start that failed is in none, and is told', /Not in the groups: The game did not start, 14 × \(11 players\)/.test(start), start);
       const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#stops section, #stops button')].every((x) => x.scrollWidth <= x.clientWidth + 1));
       const wide = await fits();
       await shot(p, 'errors-groups');

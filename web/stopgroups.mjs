@@ -4,22 +4,28 @@
 //
 //   crash    error    the game's own error box, or the engine stopped with an error
 //            memory   the same, for memory
-//            page     an error of the page ended the game
+//            page     an error of the page ended a game that ran
 //            chrome   a sudden stop with a crash report of the browser near its time (stats.mjs crashOfStops: a match, not a link)
-//   closed   away     closed in the background (reported only when a cloud save was coming)
-//   unclear  silent   gone on screen, in a browser that sends no crash reports
+//   unclear  away     ended in the background while a cloud save was coming, which may be why (lastvisit.js isSuddenStop); the others there
+//                     are not reported
+//            silent   gone on screen, in a browser that sends no crash reports
 //            noword   gone on screen, in one that sends them, and none came near that time
 //            old      from a page that counts normal closes too: one without the last note (lastvisit.js createLastNote). Such a
-//                     page does not tell its version in a report either, and that is how it is known.
-export const STOP_ROWS = { error: 'crash', memory: 'crash', page: 'crash', chrome: 'crash', away: 'closed', noword: 'unclear', silent: 'unclear', old: 'unclear' };
+//                     page does not tell its version in a report either, and that is how it is known. The version is that of the page that reports: a close on such a page that a
+//                     newer one finds (each player's first visit after an update) is silent or noword (review C375)
+//   start             the game did not start: the connection, a file, or a browser that cannot run it. No stop of a game (review C374)
+// Normal closes are in none: the page sends nothing of them.
+export const STOP_ROWS = { error: 'crash', memory: 'crash', page: 'crash', chrome: 'crash', noword: 'unclear', silent: 'unclear', away: 'unclear', old: 'unclear', start: 'start' };
 const MANY = 5;                                      // a player with so many stops of a row is named beside the number ("2 players had 54")
-const BY_KIND = { box: 'error', crash: 'error', badcall: 'error', memory: 'memory', page: 'page' };
+const BY_KIND = { box: 'error', crash: 'error', badcall: 'error', memory: 'memory', device: 'start' };
+const RAN = /^(?:The game stopped|A game file could not be read)\b/;      // loader.js fail(): the titles of a page error once a game runs
 // Every browser of an iPhone or iPad is Safari inside.
 const silent = (browser) => /· (?:iPhone|iPad)$|^(?:Safari|Firefox|other) /.test(browser ?? 'other ');
 
-// The row of a report, or null: a report that the player sent (the page sent its own of that error), a browser that cannot run the game.
+// The row of a report, or null: a report that the player sent: the page sent its own of that error.
 export function stopOf(r) {
   if (r.sent) return null;
+  if (r.cause?.kind === 'page') return RAN.test(r.message ?? '') ? 'page' : 'start';
   if (r.cause?.kind !== 'stop') return BY_KIND[r.cause?.kind] ?? null;
   if (r.chrome) return 'chrome';
   if (/\(in the background\)$/.test(r.message ?? '')) return 'away';
@@ -32,7 +38,7 @@ export function stopOf(r) {
 export function stopGroups(rows, root) {
   const own = rows.filter((r) => !r.sent), by = new Map(), size = (list) => ({ n: list.length, people: new Set(list.map((r) => root(r.id))).size });
   for (const r of own) { const key = stopOf(r); if (key) by.set(key, [...(by.get(key) ?? []), r]); }
-  const groups = Object.fromEntries(['closed', 'crash', 'unclear'].map((g) => [g, size([...by].filter(([k]) => STOP_ROWS[k] === g).flatMap(([, list]) => list))]));
+  const groups = Object.fromEntries(['crash', 'unclear'].map((g) => [g, size([...by].filter(([k]) => STOP_ROWS[k] === g).flatMap(([, list]) => list))]));
   return {
     since: own.reduce((a, r) => (a === null || r.at < a ? r.at : a), null), of: own.length, groups,
     rows: Object.entries(STOP_ROWS).filter(([k]) => by.has(k)).map(([key, group]) => {

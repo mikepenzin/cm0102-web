@@ -329,7 +329,7 @@
   </div>
 
   <div class="view" id="view-errors">
-    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div></div>
+    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div><p class="small muted" id="stops-start" style="margin:10px 0 0"></p></div>
     <div class="panel" id="crash-panel" hidden><h2>Chrome's crash reports <span class="spacer"></span><span class="small muted">the last 30 days, sent by the browser itself</span></h2><div class="small" id="crash-counts"></div></div>
     <div class="panel" id="groups-panel"><h2>Causes <span class="spacer"></span><span class="small muted" id="groups-note"></span></h2><div class="groups" id="groups"></div><div class="more-row" id="groups-more"></div>
       <details id="messages-panel"><summary>Messages that come most <span class="small muted" id="messages-note"></span></summary><div class="groups" id="messages"></div></details></div>
@@ -1290,11 +1290,12 @@ function renderCrashes() {
 // The sudden stops and crashes in three groups (stopgroups.mjs). A row pressed shows its reports in the list below.
 const STOPS = {
   crash: ['Crashes', { error: ['The game stopped with an error', 'Certain: the game\'s own error box'], memory: ['The memory was full', 'Certain: the game\'s own error box'], page: ['An error of the page ended the game', 'Certain: the error box'],
-    chrome: ['The browser reported a crash at that time', 'Very likely the same one: matched by browser and time'] }],
-  unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent'],
+    chrome: ['The browser reported a crash at that time', 'Very likely the same one: matched by browser and time, so one of several can be chance'] }],
+  unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent. In the first days after an update of the site also normal closes of the version before'],
     silent: ['Gone while on screen, the browser never says why', 'Safari, Firefox, and every browser on an iPhone or iPad'],
-    old: ['From a version that counts normal closes too', 'The main site up to 39fe15d7: do not read these as crashes'] }],
-  closed: ['Closed normally', { away: ['Closed in the background', 'While a cloud save was coming; the others send no report'] }],
+    away: ['Ended in the background while a cloud save was coming', 'The phone may have needed the memory'],
+    old: ['From a version that counts normal closes too', 'One from before the last note, as the main site up to 39fe15d7: do not read these as crashes'] }],
+  start: ['', { start: ['The game did not start', 'the connection, a file, or a browser that can\'t run it'] }],
 };
 const stopName = (k) => Object.values(STOPS).map(([, rows]) => rows[k]?.[0]).find(Boolean) ?? k;
 const players = (n) => `${num(n)} ${n === 1 ? 'player' : 'players'}`, stopsOf = (n) => `${num(n)} ${n === 1 ? 'stop' : 'stops'}`;
@@ -1303,15 +1304,19 @@ function renderStops() {
   $('stops-panel').hidden = !s?.since;
   if (!s?.since) return;
   $('stops-note').textContent = `since ${dayLabel(s.since.slice(0, 10), true)}, in the newest ${num(s.of)} automatic reports, whatever their state`;
-  setHtml($('stops'), Object.entries(STOPS).map(([g, [title, texts]]) => {
-    const all = s.groups[g], rows = s.rows.filter((r) => r.group === g);
-    return `<section data-stops="${g}"><h3>${title}</h3>${g === 'closed' ? '<div class="big"><small>Not counted</small></div>' : `<div class="big">${num(all.n)} <small>${all.n === 1 ? 'stop' : 'stops'}${all.n ? ` · ${players(all.people)}` : ''}</small></div>`}${rows.map((r) => {
+  const pressed = (k) => `data-stop="${k}" aria-pressed="${errState.stop === k}" title="Show these reports in the list below"`;
+  const card = (g) => {
+    const [title, texts] = STOPS[g], all = s.groups[g];
+    return `<section data-stops="${g}"><h3>${title}</h3><div class="big">${num(all.n)} <small>${all.n === 1 ? 'stop' : 'stops'}${all.n ? ` · ${players(all.people)}` : ''}</small></div>${s.rows.filter((r) => r.group === g).map((r) => {
       const why = r.reasons ? Object.entries(r.reasons).map(([k, n]) => `${k === 'none' ? 'none given' : esc(CHROME_SAID[k] ?? k)} ×${num(n)}`).join(', ') : '', of = `${players(r.people)}${r.many ? `; ${players(r.many.people)} had ${stopsOf(r.many.n)}` : ''}`;
-      return `<button data-stop="${r.key}" aria-pressed="${errState.stop === r.key}" title="Show these reports in the list below"><b>${num(r.n)}</b><span>${esc(texts[r.key]?.[0] ?? r.key)}</span><span class="small muted">${of}${why ? `. Reason: ${why}` : ''}. ${esc(texts[r.key]?.[1] ?? '')}.</span></button>`; }).join('')}${
-      g === 'closed' ? `<div class="small muted">The page sends nothing when a visit closes normally, so there is no number of them.${s.visits ? ` To compare: ${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'} in these days, of players who allowed statistics.` : ''}</div>` : ''}</section>`;
-  }).join(''));
+      return `<button ${pressed(r.key)}><b>${num(r.n)}</b><span>${esc(texts[r.key]?.[0] ?? r.key)}</span><span class="small muted">${of}${why ? `. Reason: ${why}` : ''}. ${esc(texts[r.key]?.[1] ?? '')}.</span></button>`; }).join('')}</section>`;
+  };
+  const start = s.rows.find((r) => r.key === 'start');
+  setHtml($('stops'), `${card('crash')}${card('unclear')}<section data-stops="closed"><h3>Closed normally</h3><div class="big"><small>Not counted</small></div><div class="small muted">The page sends nothing when a visit closes normally, so there is no number of them.${
+    s.visits ? ` To compare: ${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'} in these days, of players who allowed statistics.` : ''}</div></section>`);
+  setHtml($('stops-start'), start ? `Not in the groups: <button class="linkish small" ${pressed('start')}>${STOPS.start[1].start[0]}, ${num(start.n)} ×</button> (${players(start.people)}): ${STOPS.start[1].start[1]}.` : '');
 }
-$('stops').onclick = (e) => {
+$('stops-panel').onclick = (e) => {
   const k = e.target.closest('[data-stop]')?.dataset.stop;
   if (!k) return;
   errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: null, stop: errState.stop === k ? null : k, shown: 25 };
