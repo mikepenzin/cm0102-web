@@ -39,3 +39,12 @@ Nothing. A member is no longer told by mistake.
 ## The old code beside the new
 
 The records are the same. A note or a date written by the old code is read as before. The preview does not run this job.
+
+## The three live fixes joined: claude/live-pair-1226 @ f8cb11ff (10:29 UTC)
+
+**Verdict, the server side: READY**, once CI is green on f8cb11ff (running as this was written). No finding.
+
+- **What is in it:** 2ded988b with claude/false-stops-live 372eb493, claude/null-dataset-live 58f09b73 and this fix, 307ef8f9; nothing else. Both merges are, file for file, what git makes by itself.
+- **The server's files:** `cloudend.mjs` is the one reviewed above, to the letter. `stats.mjs` has the one addition of 372eb493 (`noted`, a yes on a report of a sudden stop, C581): it is set only for that kind of report, keeps no text, and today's live and main code do not read it, so it changes nothing for them.
+- **Run here:** all unit tests on the join: 989 pass, 15 do not, and the same 15 do not on today's live code: 12 are test files that need two packages missing here, 3 the drawing of a picture (a package missing here too, as before). stats, lastvisit-report, server and cloudend: 57 pass. All modules of the server load.
+- **Not run:** the server with the game, a browser. The page's side of the two other fixes is Reviewer 2's (`2026-12-26-two-live-fixes.md`).
