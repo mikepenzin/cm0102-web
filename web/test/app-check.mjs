@@ -5,7 +5,7 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub, ahead>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, noCache, squadHub, ahead>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -356,6 +356,27 @@ async function notYet() {
     quiet('while another save is loaded', async (p) => { await loadGame(p); await p.waitForTimeout(5000); await step(p, 'Loading game data'); }, (p) => step(p, 'Loading game data took 9.0 s')),
     quiet('after an error box', async (p) => { await loadGame(p); await p.evaluate(() => window.__fakeEnd(['an error of the check'], 1)); }),
   ]);
+}
+
+// A small new game: the engine writes a step only from 2 s on, so "Creating Shortlists" never comes. The engine itself says that the game is made
+// (visitend.js madeHere) and that no long step runs: only then is the visit's mark no longer one of a new game (lastvisit.js), two minutes later.
+async function smallNewGame() {
+  const at = await front(), { ctx, p } = await visit(at, { init: () => { const real = Date.now; window.__ahead = 0; Date.now = () => real() + window.__ahead; } });
+  await toGame(p);
+  const marked = () => p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? '{}').newGame === true);
+  const later = async () => { await p.waitForTimeout(6000); await p.evaluate(() => { window.__ahead += 130000; }); await p.waitForTimeout(6000); };
+  await step(p, 'Initialising Leagues');
+  await step(p, 'Initialising Leagues took 2.1 s');
+  await later();
+  check('a new game: marked as one while it is made', await marked());
+  await p.evaluate(() => { window.__inGame = true; window.__progress = 40; });
+  await later();
+  check('the engine has the game, its last step still runs: marked', await marked());
+  await p.evaluate(() => { window.__progress = -1; });
+  await later();
+  check('a small new game is made, with no last line: no longer marked, so a later stop is none of a new game', !await marked() && /the new game is made/.test(await logOf(p)), (await logOf(p)).slice(-200));
+  check('and the screens are kept for a start without a connection', await keptLog(p));
+  await ctx.close();
 }
 
 // After a new release the copy still has the screens (review C244, C307).
@@ -741,7 +762,7 @@ async function ahead() {
 
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, notYet, newRelease, noCache, squadHub, ahead].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, noCache, squadHub, ahead].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();
