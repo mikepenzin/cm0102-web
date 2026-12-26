@@ -42,7 +42,7 @@
 
   main { padding: 18px 20px 48px; max-width: 1280px; margin: 0 auto; }
   .view { display: none; }
-  body[data-tab="overview"] #view-overview, body[data-tab="insights"] #view-insights, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="backgrounds"] #view-backgrounds, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw { display: block; }
+  body[data-tab="overview"] #view-overview, body[data-tab="insights"] #view-insights, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="backgrounds"] #view-backgrounds, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw, body[data-tab="polls"] #view-polls { display: block; }
   body.gated .view, body.gated nav.tabs { display: none; }
   .msg { padding: 48px 0; text-align: center; color: var(--muted); }
   #oops { display: none; margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: var(--warn-dim); color: var(--warn); font-size: 13px; }
@@ -301,6 +301,7 @@
     <a href="#backgrounds" data-tab="backgrounds">Backgrounds<span class="count" id="n-backgrounds"></span></a>
     <a href="#early" data-tab="early">Early access<span class="count" id="n-early"></span></a>
     <a href="#draw" data-tab="draw">Draw<span class="count" id="n-draw"></span></a>
+    <a href="#polls" data-tab="polls">Polls<span class="count" id="n-polls"></span></a>
   </nav>
 </header>
 <main>
@@ -360,6 +361,7 @@
   <div class="view" id="view-members"><p class="msg">Loading…</p></div>
   <div class="view" id="view-early"><p class="msg">Loading…</p></div>
   <div class="view" id="view-draw"><p class="msg">Loading…</p></div>
+  <div class="view" id="view-polls"><p class="msg">Loading…</p></div>
   <div class="view" id="view-library"><div id="library" hidden></div><p class="msg" id="library-none" hidden></p></div>
   <div class="view" id="view-backgrounds"><p class="msg">Loading…</p></div>
 </main>
@@ -409,7 +411,7 @@ const DAY_MS = 86400000;
 let data = null, library = null, coffee = null;
 
 // ---- Tabs: the address's #part picks one, so a link or a reload opens the same part. ----
-const TABS = ['overview', 'insights', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw'];
+const TABS = ['overview', 'insights', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw', 'polls'];
 const tabOf = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 // A part is drawn only while its tab shows: one whose data changes behind another tab waits, and is drawn when its
 // tab opens (each minute's refresh drew every part, shown or not).
@@ -1935,9 +1937,17 @@ function renderDraw() {
   });
 }
 
+// ---- The site's polls (admin-polls.js, served beside this page): each poll's counts. ----
+const pollsPart = import('/admin-polls.js').then((m) => m.mountPolls({ el: $('view-polls'), count: $('n-polls') }));
+pollsPart.catch(() => { $('view-polls').innerHTML = '<p class="msg">This part of the page did not load. Load the page again.</p>'; });
+async function loadPolls() {
+  const r = await get('polls', '/api/admin/polls');
+  if (r) (await pollsPart).show(r.ok ? r.body : null, r.status);
+}
+
 // The parts, each with its own request. The statistics (they open the page, or say who may not see it) and the part
 // of the tab that shows go first; the others once those have their answers, or when their tab opens before that.
-const PARTS = { members: loadMembers, library: () => loadLibrary().then(loadEarly), backgrounds: loadBackgrounds, draw: loadDraw };
+const PARTS = { members: loadMembers, library: () => loadLibrary().then(loadEarly), backgrounds: loadBackgrounds, draw: loadDraw, polls: loadPolls };
 const partOf = (tab) => (tab === 'early' ? 'library' : PARTS[tab] ? tab : null);
 let toLoad = new Set();
 loadRest = () => { const parts = [...toLoad]; toLoad = new Set(); for (const k of parts) PARTS[k](); };

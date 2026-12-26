@@ -304,6 +304,7 @@
   @media (max-width: 520px) { .consent-card { right: 12px; max-width: none; } }
   /* The draw's card (drawui.js): in the other corner from the statistics' question. */
   .draw-card { left: auto; right: 12px; }
+  @media (max-width: 520px) { #poll-card { left: 12px; } }
   .draw-card .row a { margin-left: 4px; }
   #draw label.check { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
   #draw select { width: 100%; margin: 4px 0 8px; }
@@ -1379,6 +1380,7 @@
       <div class="row"><button id="consent-yes" data-t>Allow</button><button id="consent-no" data-t>No thanks</button></div>
     </div>
     <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
+    <div id="poll-card" class="consent-card draw-card" role="dialog" aria-live="polite" aria-labelledby="poll-card-title" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
     <div id="notkept-card" class="consent-card move-card notkept-card" role="alertdialog" aria-live="assertive" aria-labelledby="notkept-card" hidden></div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
@@ -1658,6 +1660,7 @@
     <div class="dlg-body">
     <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
     <p class="small" id="help-yearcard-row" data-gate="year-story" hidden><button id="help-yearcard" class="link" data-t>Your 2026 in CM</button> · <span data-t>a card of your year, made from your saved games, to share.</span></p>
+    <p class="small" id="help-poll-row" hidden></p>
     <div id="help-testsite" hidden>
       <h3 data-t>This is a test version of the site</h3>
       <div id="help-testsite-text"></div>
@@ -1736,6 +1739,13 @@
     <p class="small" id="help-tour-row" hidden><span data-t>New to the buttons around the game?</span> <button id="help-tour" class="link" data-t>Show the tour</button></p>
     </div>
     <div class="row dlg-foot"><span class="spacer"></span><button id="help-close" data-t>Close</button></div>
+  </dialog>
+
+  <!-- The open poll (polls.js, poll.js): from its card and from Help; an Angular screen (web/app/src/poll). -->
+  <dialog id="poll" aria-labelledby="poll-title">
+    <h2><span id="poll-title"></span> <span id="poll-badge"></span></h2>
+    <div class="dlg-body" id="poll-body" data-app></div>
+    <div class="row dlg-foot"><span class="spacer"></span><button id="poll-close" data-t>Close</button></div>
   </dialog>
 
   <!-- As an app (install.js, features.js install-app): the steps to install the page, an Angular screen (web/app/src/install). -->

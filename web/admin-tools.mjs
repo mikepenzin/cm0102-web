@@ -360,6 +360,7 @@ export function reads(register, api, cloud, now) {
     const r = await api('early');
     return { ...r, databases: (await api('library')).entries.filter((e) => e.early) };
   });
+  register('polls', 'Each poll of the site: its questions, state and counts (by answer, language, level, device, day, two answers together). test: the preview\'s and an admin\'s before the release, apart.', {}, () => api('polls'));
   register(
     'draw',
     'Current switches, participants, eligibility, winners, usage and registrations.',

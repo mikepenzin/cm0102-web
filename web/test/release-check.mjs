@@ -52,7 +52,7 @@ const PLACES = {
   'career-diary': ['saves', '#tab-careers'], 'career-timeline': ['review', '#review .stop'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
   'game-colours': ['options', '#help-colours'], 'game-options': ['options', '#settings-game [data-option="display"]'], 'rules-this-game': ['options', '#rules-this-game'],
   backgrounds: ['options', '#settings-tab-backgrounds'], preview: ['account', '#account-preview .preview-offer'],
-  'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'],
+  'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'], 'poll-online-worlds': ['help', '#help-poll-row'],
   'online-open-games': ['host', '#online-tab-games'], 'online-my-games': ['host', '#online-tab-mine'], 'online-plain-pc': ['host', '#online-plain'],
   'online-pc-address': ['host', '#online-pc-line'], 'online-reload-pause': ['host', '#online-reload-line'], 'online-play': ['host', '#online-host-steps'],
   'pinch-zoom': ['phone-options', '#pinch-option'], 'browser-tip': ['phone', '#browser-tip'], 'online-phone-host': ['phone-online', '#settings-online-body .online-experimental'],
@@ -67,7 +67,7 @@ check('every place is a key of features.js', Object.keys(PLACES).every((k) => KE
 const SECRET = 'release-check-secret', origins = [];
 const relay = createRelay({ secret: SECRET, origins, trustProxy: false, pc: { address: '203.0.113.7', arm: 'https://pc.example.com', armSeconds: 600 }, log: () => {} });
 await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
-const site = await startDemoSite({ appDir, yearInvite: true, online: `http://127.0.0.1:${relay.server.address().port}` });
+const site = await startDemoSite({ appDir, yearInvite: true, polls: true, online: `http://127.0.0.1:${relay.server.address().port}` });
 origins.push(site.BASE);
 const FILES = {
   'Scouting 2001-07-29.sav': await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus'].map((first, i) =>
@@ -89,7 +89,7 @@ async function open(who, dev = { viewport: { width: 1280, height: 900 } }, { sta
   await ctx.route('**/api/careers**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"off":true}' }));
   await ctx.route('**/api/online/host-pass', (r) => r.fulfill({ json: { pass: signPass(SECRET, 'host'), expireSeconds: 3600 } }));
   await ctx.addInitScript((t) => { const now = Date.now, off = t - now(); Date.now = () => now() + off; }, Date.parse(DAY));
-  await ctx.addInitScript(([s, INVITE_KEY]) => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', ...(s ? {} : { [INVITE_KEY]: '1' }) })) localStorage.setItem(k, v); }, [saved, INVITE_KEY]);
+  await ctx.addInitScript(([s, INVITE_KEY]) => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', 'cm0102-poll:2026-12-online-worlds': 'seen', ...(s ? {} : { [INVITE_KEY]: '1' }) })) localStorage.setItem(k, v); }, [saved, INVITE_KEY]);
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());

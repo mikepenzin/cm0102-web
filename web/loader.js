@@ -44,6 +44,7 @@ import { gameFileBlob, retryable } from './retry.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
+import { mountPoll } from './poll.js';
 import { mountInfo, infoTag, infoRedrawn } from './info.js';
 import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
 import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, keepTip, storageNow } from './gonesaves.js';
@@ -689,6 +690,7 @@ addEventListener('unhandledrejection', (e) => log(`page: ${errorText(e.reason)}`
 // ---- Before the engine: the listeners that must run ahead of SDL's, and the layout. ----
 
 let running = false, leaving = false, stopped = false;
+let returning = false;                                 // this browser played here before this visit (game files, or the tour seen)
 // One tab at a time (myTurn, below): another tab took the game. turnGone at once, handedOver after this tab's last store;
 // from then on nothing of this tab writes the browser's storage.
 let turnGone = false, handedOver = false;
@@ -809,7 +811,7 @@ let leaguesPart = null;                                // Add leagues (leaguespa
 let diary = null, careersPart = null;                  // the Career diary (diarybook.js), once the game's files are there
 let hub = null, progressPart = null;                   // what is open in Squad Hub (hub.js) and its tab Progress (squadbook.js), then too
 let reviewPart = null;                                 // Season review (review.js), then too
-const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, story: storyPart(), log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
+const appPage = { get careers() { return careersPart; }, get leagues() { return leaguesPart; }, get install() { return installPart; }, get poll() { return poll.part; }, get hub() { return hub; }, get membership() { return membership; }, get planner() { return plannerPart; }, get review() { return reviewPart; }, get progress() { return progressPart; }, story: storyPart(), log, toast, me: () => account.me, onAccountChange: (fn) => account.onAccountChange(fn), access: featureAccess,
   signIn: () => account.open(), joining: () => account.waitForLegend() };
 // What Membership holds in Squad Hub, as the Scout; for every player member would be () => true, here alone.
 const membership = { member: () => scoutAccess(account.me, keptMember()) === 'full', inviteKind: () => inviteKind(account.me), invite: () => account.open() };
@@ -839,6 +841,10 @@ const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: as
   size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
   downloadAll: async () => { if (running) await storeEverything().catch(() => {}); return downloadAllHere('install'); } };
 asApp.drawInto($('help-install'), { lines: true });
+// The open poll (poll.js): its card at the game's first menu, its line in Help. Not on a visit that joins a friend's game.
+const joiningGame = new URLSearchParams(location.search).has('join');
+const poll = mountPoll({ account, access: featureAccess, storage: (() => { try { return localStorage; } catch { return null; } })(), open: () => appScreens.open('poll'),
+  playing: () => !running || playing(), calm: () => running && !stopped && !joiningGame && !playing() && !document.querySelector('dialog[open]') });
 // Beside "Safari deletes these saves after 7 days without a visit": the way out, where it is one. An app on the Home Screen
 // of an iPhone or iPad is exempt (webkit.org, Tracking Prevention); of a Mac's Dock WebKit does not say so.
 asApp.drawInto($('saves-install'), { only: 'ios-safari', link: true });
@@ -1325,6 +1331,7 @@ function cloudHintOnce() {
 }
 $('help-close').onclick = () => $('help').close();
 $('install-close').onclick = () => $('install').close();
+$('poll-close').onclick = () => $('poll').close();
 $('leagues-close').onclick = () => $('leagues').close();
 // Replay the start (the owner's beta): on the preview, an admin replays the first start once, as a returning player
 // (What's new with the latest release, then the start box and the cards) or as a new player (no panel, then the tour).
@@ -1431,7 +1438,7 @@ account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
 // as before), nor over What's new or the tour (cards.js).
-const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card'],
+const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card', 'poll-card'],
   held: () => (!running && !stopped) || whatsNew.open || tour.open, onIdle: () => tryTour() });
 // The tour of a first visit waits until no card shows and What's new is closed.
 let tourWanted = false;
@@ -2896,6 +2903,7 @@ function runEngine(files, info) {
       if (!editorAlone) {
         cards.refresh();
         whatsNew.gameRuns();
+        poll.gameRuns({ returning });
         setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       }
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
@@ -3483,6 +3491,7 @@ async function start() {
   catch (e) { tabGameSet(null); appInfoSet(null); fail({ key: 'The server does not answer' }, String(e)); return; }
   hopBase = typeof info.hop === 'string' && /^https?:\/\//.test(info.hop) ? info.hop : null;
   mountOnline(info);
+  poll.start(Boolean(info.polls));
   info.chosen = pickEngine(info);
   await copyStep(info);
   if (!info.chosen) { fail({ key: 'The engine is not built' }, { key: 'Build it first: web/README.md, step 4.' }); return; }
@@ -3620,7 +3629,8 @@ async function start() {
   log(`page: browser storage ${kept}; ${mb(have)} of the game files already in this browser`);
   setStorageKept(kept);
   // What's new, once for each release, before the start box: a returning player (game files here, or the tour seen).
-  await whatsNew.atStart({ returning: replay ? replay === 'returning' : have > 0 || tour.seenHere });
+  returning = replay ? replay === 'returning' : have > 0 || tour.seenHere;
+  await whatsNew.atStart({ returning });
   await yearInvite(info);
   // In a language other than English, Help says the words are a machine's, and asks for better ones.
   $('help-machine').hidden = language() === 'en';

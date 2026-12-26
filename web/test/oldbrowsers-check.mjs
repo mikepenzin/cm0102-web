@@ -11,7 +11,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FEATURES } from '../features.js';
 import { screensIn } from './app-size.mjs';
+import { startDemoSite } from './demo-site.mjs';
 import { clubData, clubExe } from './ownclub-fake.mjs';
 
 const OLD = [{ name: 'Chrome 109', pack: 'playwright-1.29.2', kind: 'chromium', version: /^109\./ }, { name: 'Firefox 115', pack: 'playwright-1.36.2', kind: 'firefox', version: /^115\./ }];
@@ -31,7 +33,7 @@ let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
 const { career } = await import('./addleagues-career.mjs');
 const careers = await import('./careers-site.mjs'), installs = await import('./install-site.mjs'), { madeUp } = await import('./diarybook-fake.mjs'), { squadSave } = await import('./planner-fake.mjs'), { careerSave } = await import('./career-fake.mjs'), { fakeSaveGame, withPlayerManager } = await import('./fakes.mjs'), progress = await import('./progress-fake.mjs');
-const sites = { careers: await careers.startSite(), install: await installs.startSite() };
+const sites = { careers: await careers.startSite(), install: await installs.startSite(), poll: await startDemoSite({ appDir: join(dirname(fileURLToPath(import.meta.url)), '../app/dist-check'), polls: true, features: FEATURES.filter((f) => f.key === 'poll-online-worlds') }) };
 const LAPTOP = { viewport: { width: 1280, height: 800 } };
 const context = (b, says = {}) => b.newContext({ ...LAPTOP, ...says });
 
@@ -239,6 +241,23 @@ const CASES = {
     await installs.toGame(o.p);
     await installs.openSteps(o.p);
     return { ...o, seen: await o.p.locator('#install li').count() > 0 };
+  },
+  // One answer, and the later questions gone after "No, I prefer to play alone"; sent.
+  async poll(b) {
+    const ctx = await context(b), errors = [];
+    await ctx.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(sites.poll.BASE);
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake);
+    await p.click('#help-open');
+    await p.click('#help-poll');
+    await p.check('#poll input[value="weekly"]');
+    await p.check('#poll input[value="alone"]');
+    const left = await p.waitForFunction(() => document.querySelectorAll('#poll legend').length === 1).then(() => true, () => false);
+    await p.click('#poll-send');
+    return { p, errors, seen: left && await p.waitForSelector('#poll-done').then(() => true, () => false) };
   },
   // The timeline of a career, and its PDF and picture made.
   async timeline(b) {

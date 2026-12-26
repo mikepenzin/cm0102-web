@@ -13,6 +13,7 @@ import { levelsFromEnv } from '../levels.mjs';
 import { createStats, statsStore } from '../stats.mjs';
 import { createLibrary } from '../library.mjs';
 import { createBackgrounds } from '../backgrounds.mjs';
+import { createPolls } from '../polls.mjs';
 import { createShares } from '../shares.mjs';
 import { createEarly } from '../early.mjs';
 import { writeZip } from '../zip.js';
@@ -34,8 +35,9 @@ const EXAMPLE_JPEGS = [
 // movedScreens: the screens that stand for windows of the page (appfiles.mjs MOVED).
 // hold: the keys not released yet, or true for every one the live site did not have (early.mjs); admins are the cloud's too then.
 // preview: { admin, audience() }: the site as the preview (CM_CHANNEL=preview), for whom audience() says; admin: an email.
+// polls: true: the site's polls (polls.js), their counts in the store; off unless a check asks for it, so no other check meets the card.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, adminToken, supportToken = null, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [] } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, polls = false, adminToken, supportToken = null, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [] } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -116,6 +118,7 @@ export async function startDemoSite({ yearInvite = false, adminToken, supportTok
   const answerMail = createAnswerMail({ stats, cloud, supportAnswers: supportToken ? 'email' : false, links: answerLinks('v'.repeat(40)), site: `http://127.0.0.1:${port ?? 0}`,
     mail: { on: true, send: async (m) => { if (mailFails.why) { m.onFail(mailFails.why); return false; } mails.push(m); return true; } } });
   const server = createApp({ answerMail, ...(preview ? { channel: 'preview', previewAudience: async () => preview.audience(), admins: [preview.admin] } : { admins }), yearInvite, draw, move: move ? { to: `http://localhost:${port}`, from: [`http://127.0.0.1:${port}`], start: move.start } : null, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, library: withLibrary ? library : null, backgrounds, shares,
+    polls: polls ? createPolls({ store: statsStore(s3), early, channel: preview ? 'preview' : null, log: () => {} }) : null,
     stats, statsMode: statsMode ?? 'optout', adminToken, supportToken, early, onlineUrl: online, appDir, ...(movedScreens ? { movedScreens } : {}),
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));

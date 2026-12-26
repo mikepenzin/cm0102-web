@@ -1526,6 +1526,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `online-my-games` | Online, My games: the careers this browser hosted (clubs, season, last played, code and link with Copy and Share, Host again's steps with the career's name and whether the code stays, C170's line, Remove that keeps the code) and the games it joined (whether the host is online, from the lobby's relay-state; Join again; Remove), with the badge while early; the locked line (with Sign in when signed out) and no request to the lobby for everyone else | CI | `test/online-check.mjs` ("My games: the Online window has its tab between Open games and Host a game, then Join a game (one window, no new button)", "My games, a Club Legend: the Early access badge, two careers hosted and two games joined, newest first", "My games: Host again gives the steps with the career's name, and that the link stays the same", "My games: Remove takes the row away, and the career keeps its code", "My games, open to everyone: the rows, no badge", "My games, signed out: the locked line has Sign in", "Host again with a game in play: asked first, Restart Game, then the walk once the start screen is back (as Play)", "Host again: the walk finds no save (9): plain words, and the steps to do it by hand", "Host again with no save file name known: the guided steps, no walk"); `test/mygames.test.js` |
 | `year-story` | Help, Your 2026 in CM (20 December to 6 January): the year story, slide by slide, and its card (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the story: every slide in order on an iPhone 13", "the story's last slide: the card with Share…, Facebook, X, WhatsApp and Download") |
 | `year-invite` | Before the game, 20 December to 6 January: the year story's invite, once, for a player with a save; then the pill "▶ Your 2026 in CM" with its ✕, above the start box and in a laptop's bar (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the invite before the game: on its day, a player with a save", "the pill after the invite, on the start screen, above the start box", "the pill in the bar, in the game") |
+| `poll-online-worlds` | A card at the game's first menu, once, for a player who was here before; Help: Our poll, and its window (everyone's: `everyone: true`) | CI | `test/poll-check.mjs` ("the card at the first menu", "Help leads to the poll") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
 
 
@@ -2647,13 +2648,42 @@ focus on the dialog (`tabindex="-1"`, `dialog:focus` has no outline); Escape and
 ## Cards and toasts
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
-the monthly draw's card and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
+the monthly draw's card, the open poll's (Polls, below) and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
 the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs (a start
 that stops shows them with its error box, as before), while
 What's new is open or while the tour runs; a card marked `data-now` shows even then (a new Home Screen icon's "Your saves from the old icon", at
 the start box; a move of the saves the player started, an address where the game no longer runs, the old address that opens the new one by itself). The tour waits
 for any card. Toasts come one at a time too (`ui.js`): one that comes while another shows waits for it, each shows for
 its own time (an error 8-12 s), and none is dropped unseen (`test/toast.test.js`).
+
+## Polls
+
+A few questions to every player, signed in or not, answered once and counted (`polls.js` the questions, `polls.mjs` the server, `poll.js` the
+page, `app/src/poll` the window, `admin-polls.js` the result). The first one asks about online worlds (`poll-online-worlds`).
+
+- **A next poll** is a new entry on top of `POLLS` in `polls.js`, its key in `features.js` (`everyone: true`), its place in
+  release-check's `PLACES`, its row above and its translations: no other code. An id is never used again.
+- **Open and close:** the owner gives the key its day on the admin page's Early access tab; **Take back** there closes the poll (its
+  counts stay). `until` in `polls.js` closes it by itself on a day. Closed, the card and Help's line are gone and an answer gets 410.
+- **The card's moment** is the calmest the page has: the game's first menu, 3 seconds after it is there, with no career loaded, no window open, and
+  no other card, What's new or tour (`cards.js`). A career that starts takes the card away. Only for a player who was here before, never on a visit
+  through a friend's link, and once: 10 seconds in view, closed or opened, it does not come by itself again (`cm0102-poll:<id>` in this
+  browser: `seen`, or `sent`). A browser that keeps no such note gets no card. **Help, Our poll** leads to it as long as it is open.
+- **The window:** each question may be left out, one answer at least. After an answer marked `last` ("No, I prefer to play alone") the later
+  questions are not asked, and what was chosen there is not sent. Then a thank-you; no results.
+- **What is kept:** counts only, `polls/<id>.json` in the store: each answer in all and by language, level (`out`: signed out; `unread`: the account
+  could not be read) and device, the pairs of `cross`, and answers per day. Fixed lists: anything else in the request is refused (400).
+  No name, account, email, address, id or text, nothing in the log. The poll is not among the statistics' features (`usage.js`) on
+  purpose: those are kept per browser or account and would say who opened it.
+- **Tests apart:** answers on the preview, and an admin's on the main site before the release, go to `polls/<id>.test.json`; the admin page shows them apart.
+- **Answering twice** is possible: another browser or device, a private window, cleared site data, signed in or not. A mark per account would be
+  the list of who answered, so there is none. Against floods: 10 answers an hour from an address (scrambled, in memory, an hour) and 2000 an
+  hour in all, per machine; then 429. So a big shared network can meet the limit.
+- **The admin page's Polls tab:** state, total, each question's numbers and shares, by language, level and device, "Would you join?" by pace, answers per day.
+  The admin MCP's `polls` reads the same.
+
+Checks: `polls.test.js` (the server's lists, limits and counts, the routes), `app/src/poll/poll.spec.ts`, `test/poll-check.mjs` (the page and the
+admin page, with an answer that arrives). A stand-in site has polls only when asked (`startDemoSite({ polls: true })`), so no other check meets the card.
 
 ## Languages
 

@@ -1,6 +1,6 @@
 # Admin MCP coverage
 
-Audited against admin.html at a9449b2346fa1fff8cdd369734a55e82037b9520. The first 117 behaviors came from the baseline. The follow-up adds 14 explicit controls and supporting operations; the causes of error reports add two (C132, C133). A behavior is one user-visible capability, including grouped output fields. Tool counts and UI behavior counts measure different things.
+Audited against admin.html at a9449b2346fa1fff8cdd369734a55e82037b9520. The first 117 behaviors came from the baseline. The follow-up adds 14 explicit controls and supporting operations; the causes of error reports add two (C132, C133); the polls one (C134). A behavior is one user-visible capability, including grouped output fields. Tool counts and UI behavior counts measure different things.
 
 Every row maps to a registered tool and a test group in web/test/admin-mcp.test.js. The test prefix column names that group. The panel parity test checks UI symbol, tab, tool visibility, test reference and scope for each row. Evidence names the test (by its name prefix) and the line of the assertion that checks the row's own result, in web/test/admin-mcp.test.js, not only that the tool was called. Status is Verified when such an assertion exists, Partial when only part of the result is asserted, Missing when none is, and Blocked when it cannot be checked locally. Related controls share tests. These are server-side tool assertions with seeded fixtures, not browser runs. Evidence line numbers are those of commit eb0101a; later commits moved them (C225 moved player text under `untrusted`), and the test names stay the reference.
 
@@ -143,6 +143,7 @@ Navigation, expansion, selection and clipboard actions use returned IDs and data
 |C131|Draw|loadDraw|paying winner count|draw|draw|admin:read|databases, backgrounds|G11 row assertions: draw eligibility L1489|Verified|
 |C132|Errors|saveCause|state of a whole cause|errors|set_states|admin:write + confirmation|SDK integration|SDK integration through real panel services|Verified|
 |C133|Errors|causeHtml|causes, marks and history|stats + errors|investigate|admin:read|SDK integration|SDK integration through real panel services|Verified|
+|C134|Polls|loadPolls|each poll's state and counts|polls|polls|admin:read|polls: the counts|polls: the counts of the panel, as they are|Verified|
 
 ## Audit result
 
