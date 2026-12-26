@@ -255,6 +255,7 @@
   [data-coming]:empty:not([hidden]) { padding-bottom: 48px; }      /* room for the words that may follow: the ring stays where it is */
   .cm-wait span { min-height: 14px; }
   .cm-wait.row { display: flex; padding: 0; text-align: left; }      /* a short list among others: one line, and nothing under it moves */
+  .cm-wait.reading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }      /* app/src/timeline: one line in a space that is there anyway */
   .cm-wait.over { position: absolute; inset: 0; padding: 0; pointer-events: none; }
   .cm-wait.over span { display: none; }
   .primary > .cm-wait .spin { border-color: transparent; border-top-color: var(--accent-ink); }

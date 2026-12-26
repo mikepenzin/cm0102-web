@@ -1702,6 +1702,9 @@ list is the plain one. The design and the rule of the main events:
   `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
   the canvas in `storyfile.js` paints the picture (for a chat: 1080 wide, at most 2160 high, no letter under 28; seasons it has no room for are counted in a line).
   Nothing of it goes to the server. A file goes only to who asked for it: `timeline.ts` `of` (the career, the account, the language) and `drop`.
+- While the players of the seasons are read, the sign for it stands in the space over the first club and takes no room of its own, and
+  what was read is shown once no button is held (`app/src/press.ts`): a list that moves between pressing and letting go of Review gives
+  the browser no click, and nothing opens (Firefox 115's check, 26 December 2026).
 - **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), `test/storypicture.test.js`, the component tests in
   `timeline.spec.ts` (a change while a file is made), `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
 

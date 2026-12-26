@@ -269,6 +269,36 @@ const box = () => { const m = madeUp(); return inPage('the share box', PHONE, { 
   check('its two rows have one shape on every phone in every language', wrong.length === 0, wrong);
 }); };
 
+// While the players are read (here a second later than the page would): the sign takes no room of the list, and a press on Review that
+// lasts over the end of the reading opens the season. The list once jumped then, and the browser saw no press (26 December 2026).
+const pressed = (dev, name) => inPage(name, dev, { who: 'story', saves: { [SAVE]: real } }, async ({ p }) => {
+  await p.evaluate(() => { const real = window.setTimeout; window.setTimeout = (f, ms, ...x) => real(f, ms === 100 ? 1100 : ms, ...x); });
+  await openReview(p);
+  const gap = () => p.evaluate(() => document.querySelector('#review .club').getBoundingClientRect().top - document.querySelector('#review .sum').getBoundingClientRect().bottom);
+  const sign = p.locator('#review cm-timeline cm-loading');
+  await sign.waitFor();
+  await p.waitForTimeout(500);                                       // it is seen after 300 ms
+  const at = await sign.evaluate((e) => { const b = e.getBoundingClientRect(), sum = document.querySelector('#review .sum').getBoundingClientRect(), club = document.querySelector('#review .club h3').getBoundingClientRect(); return { opacity: getComputedStyle(e).opacity, words: e.innerText, free: b.top >= sum.bottom - 1 && b.bottom <= club.top + 1 && e.scrollWidth <= e.clientWidth }; });
+  await shot(p, `reading-${dev === PHONE ? 'phone' : 'laptop'}`);
+  const narrow = await sign.evaluate((e) => { const panel = document.querySelector('#review .dlg-body'), words = e.querySelector('span'); words.textContent = 'W'.repeat(60); const wide = panel.scrollWidth > panel.clientWidth + 1; words.textContent = ''; return wide; });
+  const during = await gap(), last = p.locator('#review [data-review-year="2001"]');
+  await last.scrollIntoViewIfNeeded();
+  const b = await last.boundingBox();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.waitForFunction(() => /timeline, 3 seasons read/.test(document.getElementById('log').textContent));
+  await p.waitForTimeout(200);
+  await p.mouse.up();
+  const opened = await p.waitForSelector('#review .rv-facts', { timeout: 5000 }).then(() => true, () => false);
+  check(`${name}: a press on Review that lasts while the players come opens the season`, opened);
+  if (opened) await p.click('#review [data-review-back]');
+  await p.waitForSelector('#review .stop');
+  await sign.waitFor({ state: 'detached' });
+  check(`${name}: the sign takes no room, and lies between the name and the first club`, at.free && at.opacity === '1' && /Reading the players/.test(at.words) && during === await gap(), [at, during, await gap()]);
+  check(`${name}: words longer than the line make nothing wider`, !narrow);
+  check(`${name}: and what was read is there`, /First league title/.test(await text(p, '#review .stop.gold')) && !await sign.count());
+});
+
 const locked = () => { const m = madeUp(); return inPage('before the day', LAPTOP, { who: 'storyFree', made: m, saves: { [SAVE]: real } }, async ({ p }) => {
   await openReview(p);
   check('before the day: the list as it was, every season with its Review, and the line under it', await p.locator('#review .rv-seasons li button').count() === 3 && !await p.locator('#review cm-timeline').count() && /Club Legends have it now/.test(await text(p, '#review cm-locked')), await text(p, '#review-body'));
@@ -288,7 +318,7 @@ const hidden = () => { const m = madeUp(); return inPage('not released', LAPTOP,
   check('not released: Careers has its two tabs', (await p.locator('#careers [role=tab]').allInnerTexts()).join() === 'Seasons,Hall of fame');
 }); };
 
-for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow, box], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped, nearby, over]]) await Promise.all(some.map((f) => f()));
+for (const some of [[inReview, inCareers, () => phone(PHONE, 'a phone')], [one, locked, hidden, narrow, box], [() => pressed(LAPTOP, 'a press while it reads'), () => pressed(PHONE, 'a press while it reads, on a phone')], [() => phone(SIDEWAYS, 'a phone sideways'), slow, tapped, nearby, over]]) await Promise.all(some.map((f) => f()));
 await browser.close();
 site.close?.();
 console.log(ok ? 'timeline check: all ok' : 'timeline check: FAILED');
