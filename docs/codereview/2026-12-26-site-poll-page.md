@@ -1,0 +1,58 @@
+# A poll on the site, the page's side: claude/site-poll @ 38b47790
+
+26 December 2026 (UTC). Base: origin/main 2ff2b223. The server's side has its own file (`2026-12-26-site-poll-server.md`).
+
+**Verdict: not ready: two small findings, C588 and C589 (both P3).** No save, account or payment is touched, and nothing private leaves the browser from the page.
+
+Read: `poll.js`, `polls.js`, `app/src/poll`, the wiring in `loader.js` and `index.html`, `cards.js`, `early.js`, `move.js`, the privacy text, `poll-check.mjs`.
+Run: `poll-check.mjs` on a fresh build (all ok, pictures looked at); five cases of my own on the stand-in site. CI Web 51937067439: success.
+Not run: the real engine, a real phone. The nine translations were not read for their language.
+
+## C588: The card goes before a first tour, which then opens over a career that has started
+
+**Where:** `web/poll.js` `tick` / `calm` in `web/loader.js` (it asks for no open dialog, but not whether a tour still waits or another card is there), with `web/cards.js` and `tryTour`.
+
+**What goes wrong:** `returning` is true for a browser that has the game files, also when it never saw the tour (a player who left soon after their first start). On the next visit the statistics' question is up, so the tour waits for it.
+After 3 s the poll's card takes its place in the row behind the question. When the question is answered the row is not empty, so the poll shows and the tour goes on waiting. The poll's card stays until it is closed or a career starts; at that moment the
+row is empty and the tour opens, over the career.
+
+**Run:** stand-in site, `statsMode: 'optin'`, two visits, the first left after 1 s:
+
+| | after the question is answered | then a career starts |
+|---|---|---|
+| 38b47790 | the poll's card, no tour | **the tour opens over the career** |
+| the same with the server's polls off | the tour | – |
+
+**Severity:** P3: few players, but they are the newest ones, and the README says that the card comes after the tour. **How sure:** sure; seen in the run.
+
+**Fix:** no card while a tour is still wanted and not seen (`tour.seenHere`, or the account's), or `returning` for the poll only where the tour was seen. A case in `poll-check.mjs` with the question open and no tour seen.
+
+## C589: Move my saves leaves the note behind, so a player who answered or said no is asked again
+
+**Where:** `web/move.js:65-66` (`SETTINGS`, `movableSetting`), with `KEY` in `web/poll.js`.
+
+**What goes wrong:** the move to cm0102.app is on until 29 November 2027. It takes the page's choices along by name, and `cm0102-poll:<id>` is not among them. A player who sent their answers, or pressed No thanks, at the old address gets the card
+again at the new one, and can be counted twice without meaning to. The page says it asks once, and the privacy text says that the note is there "so that the page does not ask again". (The same fault as C587 of another branch.)
+
+**Run:** `movableSetting('cm0102-poll:2026-12-online-worlds')` is false.
+
+**Severity:** P3. **How sure:** sure of the code; the move itself was not run.
+
+**Fix:** `|| k.startsWith('cm0102-poll:')` in `movableSetting`, with a line in `move.test.js`. Where both addresses have a note, `sent` should win over `seen`.
+
+## Small points (no answer needed)
+
+- A Send that gets no answer at all says "Sending…" for as long as the browser waits (20 s in my run, with no end in sight). Closing the window and opening it from Help gives Send again while the first is still on its way, so one player can count twice.
+  An end after some seconds (`AbortSignal.timeout`, Chrome 103, Firefox 100) and one send at a time for each poll would close both.
+- After No thanks the focus is on the page's body, not on the game. The statistics' question does the same today.
+- `/api/me` not answering: no card and no line in Help before the release, as it should be (run).
+
+## The live site beside it
+
+The live code (2ded988b) knows neither the key nor `/api/poll`. A key with one day for everyone is not in the copy that it reads (`early/features.json`), so nothing of the poll shows there.
+
+## What can a player no longer see or do after it?
+
+Nothing is taken away. With C588 a new player's tour comes late.
+
+**Needs the owner:** the part "Polls" in `web/privacy.html`, which the branch itself calls proposed, and the words of the poll in the owner's name ("We're thinking about online worlds…"), before the poll is released to players.
