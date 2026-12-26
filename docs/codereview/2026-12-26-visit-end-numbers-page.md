@@ -127,7 +127,7 @@ Nothing.
 
 ## claude/visit-end-numbers @ d7a98337 (main 0ecc3b83 merged in): the merge
 
-26 December 2026 (UTC). Reviewer 2. **Verdict: the page's side is ready,** no new finding. Before its merge into main: the owner's yes to the privacy page's words (C380), reviewer 3's word on C381, and one whole green run of CI on the last head.
+26 December 2026 (UTC). Reviewer 2. **Verdict: the page's side is ready,** no new finding. Before its merge into main: the owner's yes to the privacy page's words (C380), and one whole green run of CI on the last head. (C381 is Fixed since 19c98fd0, reviewer 3's verdict.)
 
 Read: the merge against both parents, and the new part of `stopsave-check.mjs`. Every conflict keeps both sides; no name of PAGE_FILES and no check of the workflow is lost. The new imports in `loader.js` have `readSave` and no `readBlob`, and nothing in the file still calls a loose `readBlob`. The count of ends reads no save by itself.
 Run on d7a98337: `stopsave-check.mjs` four times, three of them at once, and `lastclose-check.mjs`, all ok; the unit tests of visitend, stopsave, lastvisit, stats and crashword, 73 of 73; the script of C593 (`2026-12-26-visit-end-numbers-early-no.mjs`): a No holds in every order as it did at 19c98fd0.
