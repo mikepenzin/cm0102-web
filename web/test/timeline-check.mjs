@@ -93,6 +93,8 @@ const inReview = () => inPage('Season review', LAPTOP, { who: 'story', saves: { 
   check('the newest season first, as the list was', (await p.locator('#review .stop .year').allInnerTexts()).join() === '2004/05,2003/04,2002/03,2001/02', await p.locator('#review .stop .year').allInnerTexts());
   check('the line goes through every mark', await onLine(p));
   await shot(p, 'review');
+  // Left before its players are read, a list reads them when it is back: here they are read first.
+  await p.waitForFunction(() => /timeline, 3 seasons read/.test(document.getElementById('log').textContent), null, { timeout: 15000 }).catch(() => {});
   await p.click('#review [data-review-year="2002"]');
   await p.waitForSelector('#review .rv-facts');
   check('Review opens the season as before', /Harbour City 2002\/03/.test(await text(p, '#review .rv-big')));
@@ -100,6 +102,7 @@ const inReview = () => inPage('Season review', LAPTOP, { who: 'story', saves: { 
   await p.click('#review [data-review-back]');
   await p.waitForSelector('#review .stop');
   check('and back again the focus is on its button', await p.waitForFunction(() => document.activeElement?.dataset.reviewYear === '2002', null, { timeout: 5000 }).then(() => true, () => false));
+  await p.waitForTimeout(500);                                       // a second reading would begin 100 ms after the list is back
   check('back again nothing is read twice', (await logOf(p)).split('\n').filter((l) => /timeline, 3 seasons read/.test(l)).length === 1, (await logOf(p)).split('\n').filter((l) => /timeline/.test(l)));
   const pickOf = async (name) => pick.selectOption({ label: (await pick.locator('option').allInnerTexts()).find((x) => x.startsWith(name)) });
   await pickOf('Tom Hartley');
