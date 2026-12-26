@@ -349,7 +349,7 @@ web/deploy/cloud-deploy.sh --back
 own fixes are all in main already.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
-A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
+The yes of 26 December covers three cases, after 30 minutes without an answer (part 6). Without the two branches set back, a later small fix of main would go live on the old
 engine, unnoticed by the guard (review C508); `--back` sets them itself.
 
 ## 5. The What's new note
