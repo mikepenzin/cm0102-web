@@ -17,6 +17,6 @@ Run on 89f93289: `whatsnew-check.mjs` and `info-check.mjs`, all ok; and six ways
 
 The release counts as seen in all of them.
 
-**For the merge:** `claude/close-in-background` a25d8b07, also ready, puts the same wait in the same place of `web/test/info-check.mjs` with another remark over it. The two conflict there (tried). Keep one of the two waits; nothing else is touched by both.
+**For the merge:** `claude/close-in-background` a25d8b07, also ready, puts the same wait in the same place of `web/test/info-check.mjs` with another remark over it. The two conflict there (tried). Keep one of the two waits. Both also touch `web/README.md`, in other places, which merges by itself.
 
 What can a player no longer see or do after it? Nothing.
