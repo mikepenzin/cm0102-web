@@ -86,6 +86,7 @@ const sentEnd = async (t) => {
   if (all.length > 1) return ['sent more than once', all.join()];
   return all.length ? [JSON.parse(all[0]).how, all[0]] : null;
 };
+const KEPT_NONE = "['cm0102-visit-facts', 'cm0102-save-sets'].every((k) => localStorage.getItem(k) === null)";
 const HOW = { stop: 'screen', away: 'background', nothing: 'closed' };
 const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
 
@@ -106,6 +107,32 @@ const CASES = [
   ['a reload', async (b, t) => { await t.s('Page.reload'); await sleep(1000); return t; }, 'nothing'],
   ['the tab closed', async (b, t) => { await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the statistics are off, the tab closed', async (b, t) => { await t.ev("localStorage.setItem('cm0102-stats', 'off')"); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['the statistics are off: a No in another tab while the game runs, then the tab closed', async (b, t) => {
+    if (!await until(t, "localStorage.getItem('cm0102-visit-facts')", 5000)) throw new Error('no note of the visit');
+    const u = await b.tab(`${site.BASE}/privacy.html`); if (!await until(u, "location.pathname === '/privacy.html' && document.readyState === 'complete'")) throw new Error('no second tab');
+    await u.ev("localStorage.setItem('cm0102-save-sets', '{\"A.sav\":\"own\"}'), localStorage.setItem('cm0102-stats', 'off')");
+    if (!await until(u, KEPT_NONE, 5000)) throw new Error('the first tab kept its note');
+    await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
+    if (!await u.ev(KEPT_NONE)) throw new Error('the first tab wrote its note again');
+  }, 'nothing'],
+  ['the statistics are off: a No in Settings with no game running', async (b, t) => {
+    await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
+    const u = await b.tab(site.BASE); if (!await until(u, "window.__ends?.length && document.getElementById('help-stats-on')?.checked")) throw new Error('no box in Settings');
+    await u.ev("localStorage.setItem('cm0102-save-sets', '{\"A.sav\":\"own\"}'), localStorage.setItem('cm0102-visit-facts', '{\"how\":\"closed\"}'), document.getElementById('help-stats-on').click()");
+    if (!await u.ev(KEPT_NONE)) throw new Error('something was kept');
+    await b.send('Target.closeTarget', { targetId: u.targetId }); await sleep(500);
+  }, 'nothing'],
+  // A start that failed is no visit that stopped (review C586): the game's files refused, the box, the tab closed.
+  ['a start that failed on a game file, then the tab closed: no end', async (b, t) => {
+    await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
+    const u = await b.tab(); await u.s('Page.addScriptToEvaluateOnNewDocument', { source: "{ const real = window.fetch; window.fetch = function (x, o) { return /\\/game\\//.test(String(x?.url ?? x)) ? Promise.reject(new TypeError('Failed to fetch')) : real.apply(this, arguments); }; }" });
+    await u.s('Page.navigate', { url: site.BASE }); await until(u, 'window.__ends?.length');
+    await u.ev("new Promise((r) => { const q = indexedDB.databases ? indexedDB.databases() : Promise.resolve([]); q.then((l) => Promise.all(l.map((d) => new Promise((x) => { const k = indexedDB.deleteDatabase(d.name); k.onsuccess = k.onerror = k.onblocked = x; })))).then(r); })");
+    await u.ev('caches.keys().then((l) => Promise.all(l.map((k) => caches.delete(k))))');
+    await u.s('Page.reload'); await sleep(1000);
+    if (!await until(u, `(() => { if (document.querySelector('#whatsnew[open]')) document.getElementById('whatsnew-ok')?.click(); const go = document.getElementById('go'); if (go?.offsetParent && !window.__went) { window.__went = true; go.click(); } return /did not load/i.test(document.getElementById('overlay')?.textContent ?? ''); })()`, 40000)) throw new Error(`no error box: ${await u.ev("document.getElementById('overlay')?.textContent")}`);
+    await b.send('Target.closeTarget', { targetId: u.targetId }); await sleep(500);
+  }, 'nothing'],
   ['an error box, then the tab closed', async (b, t) => { await t.ev('void window.Module.onAbort?.("made up")').catch(() => {}); if (!await until(t, "/stopped/i.test(document.getElementById('overlay')?.textContent ?? '')", 8000)) throw new Error('no error box'); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
@@ -195,7 +222,7 @@ async function one([what, end, want]) {
     check(wants.includes(got), `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : want === 'closed' ? 'closed' : 'nothing'}`, wants.includes(got) ? '' : got);
     // The cases with a made note of the last visit leave no real one here.
     if (!/a cloud save was coming|told by the next visit/.test(what)) {
-      const sent = await sentEnd(next), how = what.startsWith('the statistics are off') ? null : what.startsWith('an error box') ? 'screen' : HOW[wants.at(-1)];
+      const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : HOW[wants.at(-1)];
       if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, JSON.stringify(sent));
       else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, JSON.stringify(sent));
     }

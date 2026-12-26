@@ -74,3 +74,29 @@ test('an error report names the save in play (its name only), and none when no g
   assert.ok(!('play' in reports().at(-1).body), 'not signed in (a guest): no save name (code review C40)');
   mock.timers.reset();
 });
+
+// A No in another tab of this browser (its storage event): this tab stops too, also with an account whose Yes it still knows.
+test('turned off in another tab: off here, until a Yes', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const heard = {}, before = globalThis.addEventListener; globalThis.addEventListener = (type, fn) => { (heard[type] ??= []).push(fn); };
+  try {
+    const { startStats, setStatsAllowed, setAccountStats, allowedHere } = await import('../stats.js');
+    const told = []; setStatsAllowed(true); setAccountStats('on');
+    const s = startStats({ info: { stats: { mode: 'optin' } }, state: () => null, onElsewhere: (on) => told.push(on) });
+    const event = (key, newValue) => { for (const f of heard.storage ?? []) f({ key, newValue }); };
+    assert.equal(s.counted, true);
+    event('another', 'off'); assert.equal(s.counted, true);
+    store.set('cm0102-stats', 'off'); event('cm0102-stats', null); event('cm0102-stats', 'off');
+    assert.equal(s.counted, false, 'the account\'s Yes that this tab knows is older');
+    const n = sent.length; s.ended({ how: 'closed' }); assert.equal(sent.length, n);
+    setAccountStats('on'); assert.equal(s.counted, false, 'an account read before it does not turn them on');
+    allowedHere(); assert.equal(s.counted, true, 'a Yes in this tab does');
+    event('cm0102-stats', 'off'); store.set('cm0102-stats', 'on'); event('cm0102-stats', 'on'); assert.equal(s.counted, true, 'and one in the other tab');
+    assert.deepEqual(told, [false, false, true]);
+    // A No is always an event for the other tabs, also when the browser's answer was No before.
+    const ops = [], { removeItem, setItem } = localStorage;
+    store.set('cm0102-stats', 'off'); localStorage.removeItem = (k) => { ops.push(['gone', k]); removeItem(k); }; localStorage.setItem = (k, v) => { ops.push([v, k]); setItem(k, v); };
+    setStatsAllowed(false); Object.assign(localStorage, { removeItem, setItem });
+    assert.deepEqual(ops.filter(([, k]) => k === 'cm0102-stats').map(([v]) => v), ['gone', 'off']);
+  } finally { globalThis.addEventListener = before; mock.timers.reset(); }
+});

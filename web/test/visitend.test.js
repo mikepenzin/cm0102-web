@@ -74,12 +74,21 @@ test('the server: counts for the day with no id, only what it knows; two machine
   assert.deepEqual(endCounts({ how: 'closed' }), ['closed', 'app:tab|closed']);
 });
 
-test('statistics turned off: the note goes, and the list of which save came from which data set (review C380, small point)', () => {
-  const m = new Map(), storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
-  let on = true;
-  const v = createVisitEnd({ storage, on: () => on, facts: () => ({ mb: 60 }) }), sets = saveSets({ storage });
-  v.begin(); sets.note('A.sav', '3.9.60'); v.note();
-  assert.equal(m.size, 2);
-  on = false; v.note();
-  assert.equal(m.size, 0);
+test('statistics turned off: clear() takes the note, the list of sets and what is not sent yet, with a visit running or none', () => {
+  const s = storage(); let on = true, mb = 60;
+  const v = createVisitEnd({ storage: s, on: () => on, facts: () => ({ mb }) }), sets = saveSets({ storage: s });
+  // Stopped: no visit runs, the last one's note and the list are there.
+  v.begin(); sets.note('A.sav', '3.9.60'); v.end('closed'); assert.equal(s.m.size, 2);
+  on = false; v.clear(); assert.equal(s.m.size, 0, 'stopped');
+  // Not allowed, but no No either (an account's answer that is not known yet): the list stays.
+  on = true; sets.note('A.sav', '3.9.60'); on = false; v.begin(); v.end('closed'); assert.deepEqual([...s.m.keys()], ['cm0102-save-sets']); v.clear();
+  // A start that failed: no end, and the page's own close after it tells none. The list stays.
+  on = true; sets.note('A.sav', '3.9.60'); v.begin(); v.drop(); v.end('closed'); assert.deepEqual([...s.m.keys()], ['cm0102-save-sets']); v.clear();
+  // Between take and send.
+  on = true; v.begin(); v.end('closed'); assert.equal(v.take().how, 'closed'); assert.equal(v.taken().how, 'closed');
+  on = false; v.clear(); on = true; assert.equal(v.taken(), null, 'an answer of No before the send stops it, also when Yes comes again');
+  // Running: nothing is written while off, and on again starts from what is so now.
+  v.begin(); sets.note('A.sav', '3.9.60'); on = false; v.clear(); v.note(); assert.equal(s.m.size, 0, 'running');
+  v.end('closed'); assert.equal(s.m.size, 0); on = true; v.resume(); assert.equal(v.take()?.mb, undefined, 'nothing of before comes back');
+  mb = 70; v.note(); assert.equal(v.take().mb, 70);
 });

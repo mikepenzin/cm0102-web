@@ -15,15 +15,22 @@ const keep = (storage, key, v) => { try { storage?.setItem(key, JSON.stringify(v
 
 // The running visit's note. on(): the statistics are allowed now; without them nothing is kept. facts(): { app, mb, leagues, season, set, work, cache }.
 export function createVisitEnd({ storage = null, on = () => false, facts = () => ({}) } = {}) {
-  let running = false, last = {};
-  const write = (how = null) => { if (on()) keep(storage, KEY, { ...last, ...(how ? { how } : {}) }); else { try { for (const k of [KEY, SETS]) storage?.removeItem(k); } catch { /* none */ } } };
+  let running = false, last = {}, taken = null;
+  const write = (how = null) => { if (on()) keep(storage, KEY, { ...last, ...(how ? { how } : {}) }); else forget([KEY]); };
+  const forget = (keys) => { try { for (const k of keys) storage?.removeItem(k); } catch { /* none */ } };
   return {
     // The last visit's note, taken off. Before this visit begins its own.
-    take() { const f = json(storage, KEY); try { storage?.removeItem(KEY); } catch { /* none */ } return f && typeof f === 'object' ? f : null; },
+    take() { const f = json(storage, KEY); try { storage?.removeItem(KEY); } catch { /* none */ } taken = f && typeof f === 'object' ? f : null; return taken; },
+    // What take() gave, to be sent; null after a clear().
+    taken: () => taken,
+    // The player said No to the statistics: nothing of the visits stays, here or on its way. A visit that runs goes on, and is noted anew after a Yes.
+    clear() { last = {}; taken = null; forget([KEY, SETS]); },
     begin() { running = true; last = {}; this.note(); },
     note() { if (!running) return; if (on()) try { last = { ...facts() }; } catch { /* the ones before */ } write(); },
     // how: 'closed' at the page's end, 'screen' at an error box. The visit is over; resume: the page came back (the back button).
     end(how) { if (running) { running = false; write(how); } },
+    // Nothing to tell of this visit: the game did not start.
+    drop() { running = false; forget([KEY]); },
     resume() { if (!running) { running = true; write(); } },
   };
 }

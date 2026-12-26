@@ -10,7 +10,7 @@ import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
+import { allowedHere, needsChoice, saidNo, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { deviceKind, firstSize } from './firstsize.js';
@@ -186,7 +186,11 @@ const visitEnd = createVisitEnd({ storage: (() => { try { return localStorage; }
     work: workingMB(M?.FS), ...(vault?.active ? { cache: vault.cachedBytes() / 1048576 } : {}) };
 } });
 setInterval(() => visitEnd.note(), 30000);
+// The player said No to the statistics (Settings, the account's answer, another tab).
+const forgetVisits = () => { madeSet = null; visitEnd.clear(); };
+let showStatsChoice = () => {};                        // Settings' box of the statistics, drawn again (mountStatsChoice)
 function noteMadeSet() {
+  if (!stats?.counted) return;
   try {
     const FS = window.Module.FS;
     madeSet = setOfSettings(FS.readFile('/user/settings.txt', { encoding: 'utf8' }), (folder) => { const set = listDataSets(FS, '/user').find((x) => x.name === folder); return fromLibrary(set) ? set.library.id : null; });
@@ -358,10 +362,12 @@ function mountStatsChoice(info) {
     input.checked = statsCounted(mode);
     if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
   };
+  showStatsChoice = show;
   // No account answers: the browser's answer.
   const answer = (on) => {
     answered = true;
     setStatsAllowed(on, { tell: true });
+    if (!on) forgetVisits();
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
     show();
     if (on) { stats?.allowed(); answersPanel?.refresh(); }   // the browser has its id now: its answers, if any
@@ -369,9 +375,10 @@ function mountStatsChoice(info) {
   // Signed in: the account's answer, kept on the server. Off is off in this browser too.
   const answerAccount = async (on) => {
     notice.hidden = true;
-    if (!on) setStatsAllowed(false);
+    if (!on) { setStatsAllowed(false); forgetVisits(); }
     const ok = await account.setStats(on);
     if (!ok) toast(t('Not changed: the server did not answer. Try again in Settings, Options.'), { kind: 'bad', ms: 8000 });
+    if (on && ok) allowedHere();
     log(`page: statistics of the account ${on ? 'on' : 'off'}${ok ? '' : ': the server did not take it'}`);
     follow(account.me);
     if (on && ok) stats?.allowed();
@@ -390,6 +397,7 @@ function mountStatsChoice(info) {
   };
   const follow = (me) => {
     setAccountStats(me?.user ? me.user.stats ?? null : undefined);
+    if (me && saidNo()) forgetVisits();                // me: the server said who it is; before that a browser's No may be an account's Yes
     const untold = Boolean(me?.user) && me.user.stats === null;
     if (untold) drawNotice(); else notice.hidden = true;
     show();
@@ -618,7 +626,7 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // has no Send to the developer.
 // The box says where the saves are, once, beside its buttons (savesLine). stay: the report's text says it too.
 function fail(title, detail, { quiet = false, stay = false } = {}) {
-  if (!quiet) visitEnd.end('screen');
+  if (!ran) visitEnd.drop(); else if (!quiet) visitEnd.end('screen');   // a start that failed is no visit that stopped (review C586)
   visit.end();                                       // the page stopped and says why: not a sudden stop
   stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
@@ -715,7 +723,7 @@ addEventListener('unhandledrejection', (e) => log(`page: ${errorText(e.reason)}`
 
 // ---- Before the engine: the listeners that must run ahead of SDL's, and the layout. ----
 
-let running = false, leaving = false, stopped = false;
+let running = false, leaving = false, stopped = false, ran = false;   // ran: the game ran in this visit
 // One tab at a time (myTurn, below): another tab took the game. turnGone at once, handedOver after this tab's last store;
 // from then on nothing of this tab writes the browser's storage.
 let turnGone = false, handedOver = false;
@@ -2793,6 +2801,7 @@ function runEngine(files, info) {
       // The editor on its own (bigset.js): the user folder, the vault and the cloud saves are as on any start, but the
       // game's main is not called, so the engine's memory stays at its first 768 MB.
       running = !editorAlone;
+      ran ||= running;
       if (!editorAlone) snow.gameShows();              // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, editorAlone ? 0 : 120000);     // no step of the game's own by then (a load without one): done
@@ -3525,7 +3534,7 @@ async function start() {
     return;
   }
   stats = startStats({ info, log, isRunning: () => running, inGame: () => Boolean(window.Module?._rt_web_in_game?.()), state: folderState, inPlay: () => saveInPlay(), signedIn: () => Boolean(account.me?.user),
-    names: () => namesIn(window.Module?.FS),
+    names: () => namesIn(window.Module?.FS), onElsewhere: (on) => { if (!on) forgetVisits(); showStatsChoice(); },
     extra: () => ({ engine: `${info.chosen.suspend ?? 'unknown'} ${info.chosen.version}`, vault: Boolean(vault?.active), cloud: Boolean(account.me?.user?.cloud) }) });
   mountStatsChoice(info);
   // The page's footer, with the video guides (CM_YOUTUBE_URL), again in a language chosen later.
@@ -3599,7 +3608,7 @@ async function start() {
   const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
   // How it ended, for the day's counts (visitend.js). Once the account is known: it has an answer of its own to the statistics.
   const lastFacts = otherPlays ? null : visitEnd.take(), lastEnd = endOf(lastFacts, lastStop, wasLast);
-  if (lastEnd) account.ready.then(() => stats?.ended(endBody(lastEnd, lastFacts)), () => {});
+  if (lastEnd) account.ready.then(() => { const f = visitEnd.taken(); if (f) stats?.ended(endBody(lastEnd, f)); }, () => {});   // none after a No
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.

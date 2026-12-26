@@ -56,12 +56,17 @@ export function statsAllowed(mode) {
 // A signed-in account's own answer (/api/me user.stats, cloud.mjs statsOf): 'on', 'off', null (an account made before
 // accounts were counted, not told yet: the notice of loader.js asks), or undefined: not signed in. Set by loader.js.
 let accountStats;
+// A No given in another tab of this browser: it holds here until a Yes, for the account's answer that this tab knows may be older.
+let offElsewhere = false;
+export function allowedHere() { offElsewhere = false; }
 export function setAccountStats(v) { accountStats = v; answerChanged(); }
+// A No, not only no answer yet.
+export const saidNo = () => offElsewhere || (accountAnswered() ? accountStats === 'off' : statsChoice() === 'off');
 export const accountAnswered = () => accountStats === 'on' || accountStats === 'off';
 
 // Whether this visit's play is counted: a signed-in account's answer first, else the browser's.
 export function statsCounted(mode) {
-  if (!mode) return false;
+  if (!mode || offElsewhere) return false;
   return accountAnswered() ? accountStats === 'on' : statsAllowed(mode);
 }
 
@@ -72,6 +77,8 @@ export const needsChoice = (mode) => mode === 'optin' && statsChoice() === null 
 // of answers on the admin page.
 export function setStatsAllowed(on, { tell = false } = {}) {
   visitChoice = on ? 'on' : 'off';
+  if (on) allowedHere();
+  else drop(CHOICE_KEY);                               // so that the other tabs hear a No also when the answer was No before
   set(CHOICE_KEY, visitChoice);
   if (!on) drop(ANON_KEY);
   answerChanged();
@@ -81,7 +88,7 @@ export function setStatsAllowed(on, { tell = false } = {}) {
 // info: files.json; state(): { saves, older, sets } as { n, bytes }; extra(): { engine, vault, cloud }; isRunning().
 // inPlay(): the path of the save the game has in play (report.js, watchSaveInPlay), or null: its name goes with a report,
 // only when signedIn() (an account: the support route can use it only then, and the privacy page says so; review C40).
-export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inGame = () => false, inPlay = () => null, signedIn = () => false, names = () => [], log = () => {} }) {
+export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inGame = () => false, inPlay = () => null, signedIn = () => false, names = () => [], onElsewhere = () => {}, log = () => {} }) {
   const mode = info?.stats?.mode ?? null;
   const session = uuid();
   let played = 0, lastInput = Date.now(), reports = 0, game = false, uses = {};
@@ -123,6 +130,13 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
 
   // Play time counts only while the statistics are on; turning them off drops what was counted and not sent yet.
   answerChanged = () => { if (!statsCounted(mode)) { played = 0; uses = {}; game = false; } };
+  // The answer given in another tab. onElsewhere(on): the page's own part of it.
+  addEventListener('storage', (e) => {
+    if (e.key !== CHOICE_KEY || (e.newValue !== 'on' && e.newValue !== 'off')) return;
+    offElsewhere = e.newValue === 'off';
+    answerChanged();
+    onElsewhere(!offElsewhere);
+  });
   setInterval(() => {
     if (!statsCounted(mode)) { played = 0; return; }
     try { if (inGame()) game = true; } catch { /* no engine yet */ }
