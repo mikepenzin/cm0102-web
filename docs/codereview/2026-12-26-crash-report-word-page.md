@@ -37,7 +37,7 @@ then "Initialising Leagues", then the error box: `cloud` each time; `box` only w
 
 - `load: again` counts the tab's own storage, which a duplicated tab takes with it: its first load says `again`.
 - The year's story read before the game (`savesInStorage`) goes past `vault.blob`: the word stays "the page was open, no game yet".
-- The report comes also from players who said no to the statistics. `docs/live-readiness.md` and the README say the owner approved that and the new sentence in `privacy.html`; I cannot see that approval myself, so the orchestrator confirms it before the merge.
+- The report comes also from players who said no to the statistics. `docs/live-readiness.md` and the README say the owner approved that and the new sentence in `privacy.html`; The orchestrator confirmed it (26 December 2026, 10:06 UTC): the owner said yes to the word and its privacy sentence, for the preview first and then the main site.
 
 ## What can a player no longer see or do after it?
 
