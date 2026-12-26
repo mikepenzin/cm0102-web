@@ -1,0 +1,1 @@
+(() => { const n = Number(sessionStorage.fmN ?? 0) + 1; sessionStorage.fmN = n; fetch('/__fm', { method: 'POST', body: JSON.stringify({ probe: `start ${n}` }) }).catch(() => {}); setTimeout(() => location.reload(), (window.__ms ?? 14000) + (n * 977) % 6000); })();

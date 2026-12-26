@@ -117,7 +117,8 @@ const pageSide = ({ steps, more, rules, nojspi, cloud }) => {
     localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); localStorage.setItem('cm0102-stats', 'off');
     let m;
     Object.defineProperty(window, 'Module', { configurable: true, get: () => m, set: (v) => { m = v;
-      if (rules && v) { const was = v.onRuntimeInitialized; v.onRuntimeInitialized = () => { was?.(); let t = ''; try { t = v.FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { /* none yet */ } v.FS.writeFile('/user/settings.txt', `${t.replace(/^\s*changing_rules\s*=.*$/m, '')}\nchanging_rules = ${rules}\n`); }; }
+// Right before the game starts, so that the settings of an earlier visit, read back meanwhile, do not win.
+      if (rules && v) { const was = v.onRuntimeInitialized; v.onRuntimeInitialized = () => { const main = v.callMain; v.callMain = (a) => { let t = ''; try { t = v.FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { /* none yet */ } v.FS.writeFile('/user/settings.txt', `${t.replace(/^\s*changing_rules\s*=.*$/m, '')}\nchanging_rules = ${rules}\n`); return main(a); }; was?.(); }; }
       if (Array.isArray(v?.preRun)) v.preRun.push(() => Object.assign(v.ENV, { RECOMP_SCRIPT: steps, RECOMP_NO_BOX: '1', ...more })); } });
     // The page's log line by line, and once in 250 ms its JavaScript heap (with the buffers) and the download's phase.
     let said = 0;
