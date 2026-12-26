@@ -10,11 +10,14 @@
 // Nothing is forced. CHURN=n makes n arrays of 1 MB at every tick of a timer and lets them go 32 ticks later, as a
 // page that is loading makes garbage (start_reload.mjs has the same). STORE=old: the storage format that Chromium's
 // code gives by default (LevelDB); without it Playwright's Chromium 159 gives a new profile the newer one (SQLite).
-// TIMES=1: the page says how long each mount took (for parts of real size: SZ=4194304, with fewer saves).
+// TIMES=1: the page says how long each mount took.
+// Parts of real size: SZ=4194304. The time given counts from the launch, the storing included: 27 saves of 34 such
+//   parts (3.85 GB) took 11 to 29 s to store here, so give such a run two minutes.
 // BURN=n: n workers of the page that only count, so that the processor is busy from inside the page's own process
 //   (a real start compiles the engine's code on every core meanwhile; this is only a rough stand-in for that).
-// WEB can be the folder of any version of the page: for another commit, put that commit's vault.js, notkept.js,
-// memcheck.js and (where it has one) midsave.js into a folder of their own.
+// WEB can be the folder of any version of the page: for another commit, put that commit's web/*.js (vault.js and
+// what it imports) into a folder of their own: git archive <commit> web | tar -x --strip-components=1 -C <folder>
+//   --wildcards 'web/*.js'
 // The run ends when Chromium writes "Terminating render process for bad Mojo message", or when the time is up.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -80,10 +83,10 @@ await new Promise(() => {});
 </script>`;
 
 const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
-let starts = 0;
+let starts = 0, stored = false;
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/log?')) { console.log(`${at()}  page: ${decodeURIComponent(req.url.slice(5))}`); res.end(); return; }
-  if (req.url.startsWith('/next')) { res.end(); if (req.url.endsWith('done')) starts++; if (C.FRESH) next(); return; }
+  if (req.url.startsWith('/next')) { res.end(); stored = true; if (req.url.endsWith('done')) starts++; if (C.FRESH) next(); return; }
   if (req.url === '/burn.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end('for (;;) {}'); return; }
   if (req.url === '/') { res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }); res.end(page); return; }
   try { const file = readFileSync(join(WEB, basename(req.url.split('?')[0]))); res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); res.end(file); }
@@ -99,7 +102,8 @@ function launch() {
   const fds = [openSync(outFile, 'a'), openSync(errFile, 'a')];
   browser = spawn(chromium.executablePath(), flags, { stdio: ['ignore', ...fds] });
   fds.forEach(closeSync);
-  if (C.FRESH) { clearTimeout(hung); hung = setTimeout(next, 15000); }   // a start that never tells: the next browser
+  // A start that never tells: the next browser. Not while the saves are being stored, which may take long.
+  if (C.FRESH) { clearTimeout(hung); hung = setTimeout(next, stored ? 15000 : 600000); }
 }
 // FRESH=1: the browser that has done its one start is ended, and a new one is started on the same stored files.
 function next() {

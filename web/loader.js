@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -52,6 +52,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
+import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createMidSave, engineSaves, useMidSave } from './midsave.js';
 import { createCrashWord, wordOfPhase, wordOfStart, wordOfStep } from './crashword.js';
@@ -1428,7 +1429,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
 // go to the year ledger (yearbook.js fill).
 let gameFS = null;
 const yearSaves = async () => (gameFS
-  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
+  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readSave(gameFS, `${SAVE_DIR}/${f.name}`) }))
   : savesInStorage());
 const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
 // The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
@@ -1445,7 +1446,7 @@ account.ready?.then(yearCardRow).catch(() => {});
 $('help-news').onclick = () => { $('help').close(); whatsNew.openFromHelp(); };
 // The cards over the game, one at a time; none before the game runs (unless the start stopped: then with the error box,
 // as before), nor over What's new or the tour (cards.js).
-const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card', 'poll-card'],
+const cards = mountCards({ ids: ['move-card', 'consent', 'stats-notice', 'draw-card', 'stop-save', 'poll-card'],
   held: () => (!running && !stopped) || whatsNew.open || tour.open, onIdle: () => tryTour() });
 // The tour of a first visit waits until no card shows and What's new is closed.
 let tourWanted = false;
@@ -2788,6 +2789,7 @@ function runEngine(files, info) {
       if (!editorAlone) snow.gameShows();              // a light snow over the picture, 20 s, once a visit (snow.js)
       dlNote({ phase: 'engine main' }, true);
       setTimeout(dlEnd, editorAlone ? 0 : 120000);     // no step of the game's own by then (a load without one): done
+      if (!editorAlone) visit.gameRuns();
       visit.step(editorAlone?.leagues ? 'Add leagues on its own' : editorAlone ? 'in the editor on its own' : 'in the game');
       if (!editorAlone) {
         canvas.dataset.engine = '1';
@@ -2843,11 +2845,11 @@ function runEngine(files, info) {
       gameFS = FS;                                     // the year story reads the game's user folder from now on
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
-      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      yearLedger = createYearLedger({ FS, readBlob: readSave, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'), account,
+      const review = mountReview({ FS, readBlob: readSave, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'), account,
         onCareer: (career) => yearLedger?.fillFrom(career), });     // the year ledger's facts of its seasons (yearbook.js)
       reviewPart = review.part;
       account.onAccountChange(review.accountChanged);
@@ -2864,7 +2866,7 @@ function runEngine(files, info) {
       leaguesPart = createLeagues({ log, playing, phone: leaguesPhone && leaguesTest
         ? { alone: Boolean(editorAlone?.leagues), cut: leaguesCut, storage: tabStorage, step: (s) => visit.step(s ? `adding leagues: ${s}` : 'Add leagues on its own'), game: () => { $('leagues').close(); gameAgain(); },
           open: () => { $('leagues').close(); reloadForEditor('Add leagues', () => askAlone(tabStorage, { leagues: true }), () => t('Add leagues to a career')); } } : null,
-        saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
+        saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readSave(FS, `${SAVE_DIR}/${name}`),
         data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
         store: async (name, bytes) => { const r = await uploadSave(FS, { name, size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!r.why) { sync(); savesRedraw?.(); } return r; },
         close: () => $('leagues').close(), download: (name, bytes) => saveLink(new Blob([bytes], { type: 'application/octet-stream' }), name),
@@ -2881,7 +2883,7 @@ function runEngine(files, info) {
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
         book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
-          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
+          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readSave(FS, path)) }),
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
@@ -2915,7 +2917,7 @@ function runEngine(files, info) {
       if (!editorAlone) {
         cards.refresh();
         whatsNew.gameRuns();
-        poll.gameRuns({ returning });
+        poll.gameRuns({ returning: returning && !stoppedOnScreen });
         setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       }
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
@@ -2930,6 +2932,14 @@ function runEngine(files, info) {
         // A zip's training schedules to Training (userfiles.js): early access 'user-files'.
         userFiles: Object.assign(() => featureAccess('user-files').state !== 'locked', { hidden: () => featureAccess('user-files').hidden }),
         keepCareer: (name) => (diary && !diaryLocked() ? diary.keepWhole(name) : null) });
+      // After a stop on the screen: the newest save, with Play's button (stopsave.js). Not where this start already goes somewhere.
+      if (stoppedLast && !editorAlone && !onlineFirst && !shortcutOf(location.search) && player.can()) {
+        const stopSave = mountStopSave({ card: $('stop-save'), log, saves: savesHere, read: (f) => readSave(FS, f.path), auto: (f) => madeByAuto(FS, f),
+          there: () => (!account.me ? null : account.me.user?.cloud ? cloud?.newest() ?? null : 0), access: () => featureAccess(STOP_SAVE_KEY),
+          over: () => !running || handedOver || playing(), waits: () => !notKeptCard().hidden || Boolean(onlineUi?.reloadPause.pending()),
+          typing: () => layout.typingRow >= 0, play: (name) => player.play(name), onClose: () => canvas.focus({ preventScroll: true }) });
+        account.onAccountChange(stopSave.draw);
+      }
       savesRedraw = () => savesPanel.redraw();
       savesTake = (files) => savesPanel.take(files);
       account.onAccountChange(() => savesPanel.redraw());
@@ -3428,6 +3438,9 @@ function showRelease(game, preview) {
 
 // Online play: made once files.json is read, so Settings has its Online tab before the game starts.
 let online = null;
+let stoppedOnScreen = false;                           // the game stopped on the screen last time: no poll at this start (poll.js)
+let stoppedLast = false;                               // the game stopped on the screen last time, and no message of the start box is about it
+let onlineFirst = false;                               // this start goes to an online game, or offers the way back to one
 function mountOnline(info) {
   // Online play in the browser (online.js; docs/specs/2026-12-14-browser-online-play-spec.md): the engine's network goes
   // through this. It is on where the server names a lobby (CM_ONLINE_URL). Joining a friend's game is free for every
@@ -3453,6 +3466,7 @@ function mountOnline(info) {
   const { code: joinCode, open: fromOpen, back, search: rest, changed } = takeInvite({ search: location.search, storage: tabStorage });
   if (changed) { try { history.replaceState(history.state, '', `${location.pathname}${rest}${location.hash}`); } catch { /* the address keeps it */ } }
   online.configure({ onInviteTaken: () => inviteTaken(tabStorage), onInviteGone: () => inviteForget(tabStorage) });
+  onlineFirst = Boolean(back || joinCode);
   if (back) log(`page: online: this tab was in the online game ${back.code}: the way back is offered, not taken`);
   let pageGone = false;
   addEventListener('pagehide', () => { pageGone = true; });
@@ -3619,7 +3633,10 @@ async function start() {
       log('page: a second sudden stop in a row while a new game was made, on an iPhone');
     }
   }
-  // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
+  // One message at a time: the iPhone's line and the cloud save's come before the newest save (stopsave.js).
+  stoppedOnScreen = stoppedInGame(lastStop);
+  stoppedLast = stoppedOnScreen && !iphoneHint && !lastStop.cloudFile;
+  // Of the stop itself the player is told only that newest save (Mike, 5 and 26 December 2026): the report and the log have it. A cloud save
   // that came when the tab closed stays in the cloud on this device, however the tab ended, or each start would close the tab again on it (an
   // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
   // save looks lost.

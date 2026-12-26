@@ -317,6 +317,13 @@ and what stands in its place (the join is asked about before the parts' ids are 
 Added later the same day, with the next head. The numbers of this answer are from Chromium's newer storage form (SQLite), which Playwright's Chromium gives a new profile; the code I had cited was the older form's (LevelDB), the one the code gives by default. Section 3 now says so ("Two storage forms") and cites both. The main rows were run again in the older form (section 12, third table): nothing forced, 8 runs of 10 with a newly launched browser for each start, none of 10 never joined, 5 of 10 with every handle kept.
 New since: the site's own `vault.js` through a start (`vault_start.mjs`, section 12, fourth table). 15 runs of 20 ended, 17 of 20 with the fix as built (`claude/save-parts-held`), none of 17 with a check that joins nothing; and none of 8 runs (1,433 starts) when the test ran alone on the machine. So "the browser's own collections are enough" needs a busy processor beside them, and the document says that now at each place.
 
+### Reviewer verdict (26 December 2026, 753a561a): **Fixed.**
+
+One light pass, documents only. The sums were added up again from section 12's tables: 10 of 20, 3 of 4, 13 of 37; 145, 98 and 13 runs; 12 of 20; 15 of 20 and 17 of 20 with the vault's own code; 1,433 starts alone; none of 17 (1,095 and
+159 starts) and none of 58 with nothing joined. All agree.
+The row "the fix as built, on main" was run again here with `vault_start.mjs` (older form, five at once): c68fc659 ended in 8 of 10 runs, as the table says.
+Small point: "with 6 saves about once in 500 starts" is the newly launched browser's row (1 in about 500); where the page loads itself again it was 3 in about 2,900.
+
 ## C574: AF "ended inside the vault's own check", and its 1,561 MB as "a page before": the report's own note can say more
 
 - Where: stop-experiments, "In ten lines" 3 ("One more ended inside that check"), section 1's bullet, section 3 ("AF fits by its place", c), the top table's row 1, section 10 row 2, section 13 point 1; `2026-12-25-sudden-stops-causes.md` ("AF ended inside the vault's check").
@@ -350,6 +357,8 @@ Added later the same day, with the next head. "That order ended a tab here with 
 
 The two small points are taken. Verdict f now says that "no slice" must not become "the whole file in memory", names the Blob's own stream (tried since: none of 6 runs ended, where slices of files fetched together ended 4 of 7) and a store in parts, and asks for the memory of a load to be measured.
 The sentence on the page's word says that it tells what the page was doing, not what ended the tab.
+
+### Reviewer verdict (26 December 2026, 753a561a): **Fixed.** What AF's log holds is as its reader gave it; I have not read the reports.
 
 Small points (no answer needed):
 

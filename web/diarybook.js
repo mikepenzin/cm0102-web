@@ -16,7 +16,7 @@ import { addLook, addPeople, bringBack, careerId, careerView, cleanCareer, clean
   mergeCareers, nameOf, pathTo, removeCareer, sameCareer, sameFacts, setNote, settled, settleNote, VERSION, versionsOf } from './diary.js';
 import { createDiaryStore } from './diarystore.js';
 import { lookQueue } from './lookqueue.js';
-import { listSaves, readBlob as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
+import { listSaves, readSave as readBlobOf, storedBlob as storedBlobOf } from './saves.js';
 import { readerOf } from './savepieces.js';
 import { SEASON_DAY, seasonName } from './seasonrules.js';
 

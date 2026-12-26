@@ -11,7 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../features.js';
 import { POLLS } from '../polls.js';
 import { appIn } from '../server.mjs';
+import { crashTab } from './crash-tab.mjs';
 import { startDemoSite } from './demo-site.mjs';
+import { fakeSaveBytes } from './fakes.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const SHOTS = process.argv[2] ? resolve(process.argv[2]) : null;
@@ -180,6 +182,30 @@ const scenes = [
     await q.waitForTimeout(2500);
     check('a career starts: the card goes, and no tour opens over it', !await shown(q) && await q.evaluate(() => !document.getElementById('tour')));
   }),
+  // The game stopped on the screen last time: that start has the newest save (stopsave.js), and no poll, with the card or without.
+  ...[['a stop, a Club Legend', true], ['a stop, signed out', false]].map(([label, legend]) => () => scene(label, async (page) => {
+    const { p, ctx, open } = await page(LAPTOP, { start: false, init: () => { window.__noOwnSave = true; } });
+    await ctx.route('**/api/me', (r) => r.fulfill({ json: { auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30,
+      user: legend ? { id: 'a', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: false, admin: false, since: '2026-11-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } : null,
+      early: { legend, features: { 'stop-save': new Date(Date.now() + 9 * 86400e3).toISOString().slice(0, 10) }, hidden: [] } } }));
+    await p.reload();
+    await toGame(p);
+    // Its last note is in the browser's storage (lastvisit.js): without it the next start is not sure of the stop.
+    await p.waitForFunction(() => new Promise((done) => { const o = indexedDB.open('cm0102-lastnote'); o.onsuccess = () => { const r = o.result.transaction('s').objectStore('s').get('last');
+      r.onsuccess = () => { o.result.close(); done(r.result?.how === 'here' && r.result.id === JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.id); }; }; }), null, { polling: 100 });
+    await crashTab(ctx, p);
+    let q = await open();
+    await q.waitForFunction(() => window.Module?.FS && JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.game);
+    await q.evaluate((b) => window.Module.FS.writeFile('/user/My Career.sav', new Uint8Array(b)), [...fakeSaveBytes(1)]);
+    if (legend) check(`${label}: the newest save is offered`, await until(q, () => /My Career\.sav/.test(document.getElementById('stop-save').innerText)));
+    await q.waitForTimeout(WAIT);
+    check(`${label}: no poll beside it or behind it`, await q.evaluate(() => document.getElementById('poll-card').hidden) && await shown(q, 'stop-save') === legend);
+    if (legend) await q.click('#stop-save [data-close]');
+    await q.waitForTimeout(2500);
+    check(`${label}: nor in its place once it is closed`, await q.evaluate(() => document.getElementById('poll-card').hidden) && await noteOf(q) === null);
+    q = await open();
+    check(`${label}: the next start, after a visit that ended well: the card`, await cardComes(q));
+  })),
   () => scene('a send without an answer', async (page) => {
     const { p, ctx } = await page(LAPTOP, { local: { [NOTE]: 'seen' } });
     let sent = 0, answer;

@@ -12,6 +12,7 @@
 // What was last the same is kept in the user folder itself (.cloud-sync.json): per save, the cloud's ETag and the size
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
+import { PartsFile } from './partsfile.js';
 import { openModal } from './modal.js';
 import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
@@ -306,6 +307,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
   let replacedOnes = [];                          // the versions that a later save went over, kept 30 days: { name, at, saved }
+  let newestThere = null;                         // the time of the newest save of the last list (newest)
   let newerSaves = [];                            // the list's saves of a newer release, made on the preview (planSync)
   // A file of the game's Auto Save that never was in the cloud: it stays in this browser (web/README.md, "Auto Save").
   const staysHere = (f) => !state.saves[f.name] && madeByAuto(FS, f);
@@ -372,7 +374,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const before = stat(name);
     let bytes = readBlobNow(FS, `${SAVE_DIR}/${name}`);
     if (bytes instanceof Promise) bytes = await bytes;
-    const sha = await fingerprint(new Blob([bytes]));
+    const sha = await fingerprint(bytes instanceof PartsFile ? bytes : new Blob([bytes]));
     bytes = null;
     const now = stat(name);
     if (!sha || now.size !== before.size || now.mtime !== before.mtime) return null;
@@ -436,7 +438,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     state.saves[name] = { ...(state.saves[name] ?? {}), sending: { size: rawSize, mtime: before.mtime, ...its } };
     keep();
     // Its fingerprint in a worker while it is packed (the game does not wait for either); it goes with it as metadata.
-    const blob = new Blob([bytes]);
+    const blob = bytes instanceof PartsFile ? bytes : new Blob([bytes]);
     bytes = null;
     const printing = known ?? fingerprint(blob);
     const packed = await gzip(blob), body = packed.blob;        // a Blob: the same body for each try
@@ -708,6 +710,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     notes = Array.isArray(unsent) ? unsent : [];
     takeNotesBack().catch((err) => log(`page: cloud saves: a note not taken back: ${err.message}`));      // not awaited
     newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
+    newestThere = Math.max(0, ...[...saves, ...notes.filter((n) => n.device !== device.id)].map((s) => Number(s.saved) || 0));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").
@@ -910,6 +913,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       keep();
       await takeNotesBack();
     },
+    // The time (ms) of the newest save in the cloud, or of another device that is not there yet; 0: none, null: not known (no
+    // list yet, or stopped). stopsave.js.
+    newest() { return stopped ? null : newestThere; },
     // The cloud's saves of a newer release (made on the preview), { name, game }: they stay in the cloud (planSync).
     newer() { return stopped ? [] : newerSaves; },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.

@@ -2697,4 +2697,9 @@ export default {
   "Choose an answer first.": "Escolha uma resposta primeiro.",
   "Many answers came from your network just now. Try again in an hour.": "Muitas respostas vieram da sua rede agora há pouco. Tente de novo em uma hora.",
   "Not sent: the server did not answer. Try again.": "Não enviado: o servidor não respondeu. Tente de novo.",
+  "today {time}": "hoje {time}",
+  "yesterday {time}": "ontem {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "O jogo parou da última vez. O seu save mais novo é {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "O jogo parou da última vez. O seu save mais novo é o Auto Save {name} ({when}).",
+  "Open it": "Abrir",
 };

@@ -229,12 +229,12 @@ test('the last note: a mark whose page had gone to the background counts as away
   mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
   assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'away')), { step: 'in the game', at: 0, away: true, byNote: true });
 });
-test('the last note: a stop on screen, an earlier visit\'s note and no note change nothing', () => {
+test('the last note: a stop on screen, an earlier visit\'s note and no note change nothing, but that the note confirms it (here)', () => {
   const before = (how) => ({ ...noteOf('x', how), at: -5 });
   for (const note of [noteOf('a', 'here'), before('closed'), before('away'), null, undefined, 'odd']) {
     const s = store();
     mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
-    assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0 }, JSON.stringify(note));
+    assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0, ...(note?.how === 'here' ? { here: true } : {}) }, JSON.stringify(note));
   }
 });
 test('the last note: a visit closed while a cloud save came still names the save (it stays in the cloud), and is no sudden stop', () => {

@@ -8,8 +8,9 @@ C568). This document's own session was out of room, so the session of `docs/rese
 made the corrections, on the branch `claude/stop-experiments`, which carries this file since then. Three things
 changed, each marked "corrected" where it stands. The numbers counted from the reports are as they were.
 
-1. **The fix of the count does not go to the live site by a promote.** A promote would bring the whole preview. It
-   needs a small branch of its own from what the live site runs ("In short" 7, section 9 no. 1, "Needs the owner").
+1. **The fix of the count does not go to the live site by a promote.** A promote would bring the whole preview. It needs
+   a small branch of its own from what the live site runs ("In short" 7, section 9 no. 1, "Needs the owner"). It was
+   done that way on 26 December: 3d9540e8, live since that morning (`deploy/main` f8cb11ff).
 2. **Memory on the phones was not seen, which is less than "seen to be small".** The phones' "JavaScript heap" values
    in the reports are rounded and up to 20 minutes old ("In short" 5, sections 3, 4 and 6).
 3. **That the live site counts every browser closed in the background is measured on Linux only,** and supposed for
@@ -255,12 +256,14 @@ with memory to spare, and reports it without a reason: the page joins the parts 
 the live site, and Chromium's source for the report: section 3 of the stop experiments' document). The fault needs a
 stored save whose parts are joined at a moment when the browser is behind: right after a collection in the page, or
 while the device's processors are busy (the stop experiments' section 3; an earlier version of this note named the
-collection only). One of the four fits by what was read (AI: a save was being opened). This document's session read the
-logs of the other three again on 26 December for that question: AF ended in the vault's check of the stored saves or
-right after it, before the engine ran, and Q and C within 4 and 5 s of the engine's start, with that check just done and
-no further read to be seen (the table, and what follows from it: section 3 of the stop experiments' document, "What
-fits, and what does not"). So one more fits by its place, and two share only the kind and the moment (review C571; the
-first version of this note said "it fits these four"). It is proved for none, and a tab that crashes by itself is
+collection only). At a start that is shown with the site's own storage code on made-up saves; the real page with 27 real
+saves stored ended in none of 155 starts, 59 of them on a busy machine (the other session's run of 26 December), so
+there it is not common. One of the four fits by what was read (AI: a save was being opened). This document's session
+read the logs of the other three again on 26 December for that question: AF ended in the vault's check of the stored
+saves or right after it, before the engine ran, and Q and C within 4 and 5 s of the engine's start, with that check just
+done and no further read to be seen (the table, and what follows from it: section 3 of the stop experiments' document,
+"What fits, and what does not"). So one more fits by its place, and two share only the kind and the moment (review C571;
+the first version of this note said "it fits these four"). It is proved for none, and a tab that crashes by itself is
 reported the same way.
 
 ## 4. What can end a page without its close handler (question 1)

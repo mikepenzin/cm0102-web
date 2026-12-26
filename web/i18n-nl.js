@@ -2697,4 +2697,9 @@ export default {
   "Choose an answer first.": "Kies eerst een antwoord.",
   "Many answers came from your network just now. Try again in an hour.": "Er kwamen net veel antwoorden van jouw netwerk. Probeer het over een uur opnieuw.",
   "Not sent: the server did not answer. Try again.": "Niet verstuurd: de server gaf geen antwoord. Probeer het opnieuw.",
+  "today {time}": "vandaag {time}",
+  "yesterday {time}": "gisteren {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is de Auto Save {name} ({when}).",
+  "Open it": "Openen",
 };

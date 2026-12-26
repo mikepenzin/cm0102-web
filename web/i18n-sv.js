@@ -2697,4 +2697,9 @@ export default {
   "Choose an answer first.": "Välj ett svar först.",
   "Many answers came from your network just now. Try again in an hour.": "Många svar kom nyss från ditt nätverk. Försök igen om en timme.",
   "Not sent: the server did not answer. Try again.": "Inte skickat: servern svarade inte. Försök igen.",
+  "today {time}": "i dag {time}",
+  "yesterday {time}": "i går {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är Auto Save-filen {name} ({when}).",
+  "Open it": "Öppna den",
 };

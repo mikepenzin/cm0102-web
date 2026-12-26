@@ -2697,4 +2697,9 @@ export default {
   "Choose an answer first.": "Vælg et svar først.",
   "Many answers came from your network just now. Try again in an hour.": "Der kom lige mange svar fra dit netværk. Prøv igen om en time.",
   "Not sent: the server did not answer. Try again.": "Ikke sendt: serveren svarede ikke. Prøv igen.",
+  "today {time}": "i dag {time}",
+  "yesterday {time}": "i går {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Spillet stoppede sidste gang. Dit nyeste gemte spil er {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spillet stoppede sidste gang. Dit nyeste gemte spil er Auto Save-filen {name} ({when}).",
+  "Open it": "Åbn det",
 };
