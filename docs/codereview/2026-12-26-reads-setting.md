@@ -82,6 +82,10 @@ Severity: P3. How sure: the script is certain (run); the same digest from `fly d
 
 Fix: skip the deploy only when the branches are back too (the case that already ends with "nothing to do"), or when the site's own settings are those of that version (`fly config show`).
 
+### Fix agent answer
+
+Fixed in 7de9ca25: the same as C384, answered there (`--back` compares the running values from `fly config show` too, and deploys the same image again when they differ).
+
 ## The second look: e22aa710
 
 26 December 2026 (UTC). **C595, C596 and C597 are Fixed; C598 (P3) is new.** C382 and C383 are reviewer 3's to judge. Run: `server-settings-test.sh` (11 of 11), `server-settings.test.js` with all the `-test.sh` scripts and `release.test.js` (13 of 13), and two faults put in on purpose, each of which turned its check red (`--back` without its values; a promote with the preview's line). CI Web 52005875689 was running. My first file of today had replaced reviewer 3's of the same name: my mistake; the author put it back, and I compared it with 734ed619: all of it is there but its title line.
