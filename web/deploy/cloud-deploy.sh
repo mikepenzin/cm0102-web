@@ -200,17 +200,24 @@ if [[ $back -eq 1 ]]; then
   # The image can be back while the branches still name the newer version: the site check or the push failed the last time (review C511).
   tips="$(git ls-remote origin refs/heads/deploy/main refs/heads/deploy/engine | cut -f1 | sort | tr '\n' ' ')"
   moved=0; [[ "$tips" == "$(printf '%s\n' "$bmain" "$bengine" | sort | tr '\n' ' ')" ]] && moved=1
-  if [[ "$running" == "$digest" ]]; then
+  site_settings main "$main_app" "$bmain"         # that version's own values, not the newer one's (reviews C383, C596)
+  # Two versions can have one image and differ in their values only (review C384): it runs already when both are there.
+  there=0
+  if [[ "$running" == "$digest" ]] && "$fly" config show -a "$main_app" 2>/dev/null | python3 -I -c '
+import json, sys
+env = json.load(sys.stdin).get("env") or {}
+sys.exit(any(env.get(a.partition("=")[0]) != a.partition("=")[2] for a in sys.argv[1:] if a != "--env"))' "${settings[@]}" 2>/dev/null; then there=1
+  elif [[ "$running" == "$digest" ]]; then echo "== that image runs, but not with these settings (or they are not known): it is deployed again with them"; fi
+  if [[ $there -eq 1 ]]; then
     echo "== the main site runs that already"
     if [[ $moved -eq 1 ]]; then echo "== deploy/main and deploy/engine name it too: nothing to do"; exit 0; fi
   fi
-  site_settings main "$main_app" "$bmain"         # that version's own values, not the newer one's (reviews C383, C596)
   if [[ $dry -eq 1 ]]; then
-    [[ "$running" == "$digest" ]] || echo "== dry run: would deploy it"
+    [[ $there -eq 1 ]] || echo "== dry run: would deploy it"
     echo "== dry run: would move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"
     exit 0
   fi
-  if [[ "$running" != "$digest" ]]; then
+  if [[ $there -eq 0 ]]; then
     mkdir -p "$work/back" && cd "$work/back"
     "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
     "$fly" deploy --wg=false -a "$main_app" --image "$image" "${settings[@]}"

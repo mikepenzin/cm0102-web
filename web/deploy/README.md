@@ -159,6 +159,7 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
 ```
 
 - **The server's settings go back too** (`server-settings.txt`, below): it prints the values of that version. A secret of the same name set by hand stays and wins; it says so.
+  When the image runs already but with other values, it is deployed again with them.
 - Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
 - **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
   and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.

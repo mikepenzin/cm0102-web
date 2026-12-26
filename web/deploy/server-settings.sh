@@ -7,7 +7,7 @@
 # It gives every setting it knows (defaults), so an app never keeps the value of another version: one with no line for the site,
 # or a commit with no such file, gets the server's default, and it says so.
 set -euo pipefail
-defaults="CM_ASYNCIFY_READS=webkit"          # the server's own defaults (server.mjs), one a line; a new setting starts here
+defaults="CM_ASYNCIFY_READS=webkit"          # the server's own defaults (server.mjs), one a line; a new setting starts here, and stays: --back may meet its line again
 site="${1:-}"; [[ "$site" == main || "$site" == preview ]] || { echo "server-settings: main or preview" >&2; exit 2; }
 path=web/deploy/server-settings.txt; from="${2:-}"
 if [[ "$from" == --file ]]; then
