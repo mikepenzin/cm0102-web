@@ -245,6 +245,24 @@ ends at 1,000. A real device of 2 GB also holds its system and other apps, so th
 **No longer proposed: storing the large files without the second reading.** At normal speeds it changes nothing (258 and 262 against
 263 and 263). At 100 MB a second: 317 and 367 against 345 and 448.
 
+### Row 3 measured: game files from the cache in a browser without JSPI [M]
+
+`speed.sh`, `sp.py`: Chromium with JSPI taken away, live's code, a later visit, a 118 MB save that is on holiday, seven game days and the save at
+their end. One run at a time, the two ways in turns. "Slowed": the page's own thread five times slower. None of the ten runs ended.
+
+| | Memory (live) | Cache (`all`) | Memory, slowed | Cache, slowed |
+|---|---|---|---|---|
+| Runs | 3 | 3 | 2 | 2 |
+| Visit to the start screen, s | 22.5 to 23.8 | 22.0 to 22.4 | 41.0, 41.3 | 44.7, 44.6 |
+| Loading the save, s | 2.7 to 3.5 | 2.7 to 3.1 | 17.5, 19.3 | 25.7, 33.4 |
+| Seven days with the save, s | 233 to 278 | 234 to 238 | 1,809, 1,640 | 1,539, 1,780 |
+| The save alone, s | 2.8 to 2.9 | 2.4 to 2.9 | 24.4, 20.0 | 15.6, 16.2 |
+| The tab at most, MB | 1,835 to 1,847 | 807 to 811 | 1,900, 1,857 | 863, 863 |
+| All processes at most, MB | 1,945 to 1,956 | 1,035 to 1,037 | 2,005, 1,962 | 1,076, 1,090 |
+
+Not measured: Firefox, which has no JSPI either and would take the setting too; a slow disk; a first visit. With `all` the saves stay in the
+browser's storage as with JSPI, so an older Chrome then reads them the way that can end the tab (section 1): the fix for that goes first.
+
 ## 6. What this does not say
 
 - Linux, no graphics card, no window. No Windows, phone, iPhone or Chromebook was measured.

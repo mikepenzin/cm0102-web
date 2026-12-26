@@ -18,6 +18,7 @@
 //   gets the steps from a script of this server, and presses Start by itself. CLOUD: signed in first. Not with seed, GC, DUMP, FILES, CACHE.
 //   PROBE=<probe.js of docs/research/2026-12-26-stop-experiments>   GAMEENV=NAME=value,... (the engine's ENV)   THEN=<steps after the stage>   RULES=on|off (changing_rules)
 //   FILES=1 (the files that the engine's file system holds in the page's memory at the end)
+//   CPU=<n> (the page's own thread n times slower, not with BARE)   UNTIL=<a pattern of the log: stop 8 s after it, AFTER s at the latest>
 //   DUMP=1 (Chromium's own memory dump, by allocator, at the stage and at the end; it adds memory itself)
 // Own test games only. The log is kept in the out file; no save, no picture.
 import { createRequire } from 'node:module';
@@ -183,6 +184,7 @@ try {
   if (E.PROBE) p.on('console', (m) => { const t = m.text(); if (t.startsWith('PROBE')) console.log(Math.round(at() / 100) / 10, t); });
   p.on('crash', () => { died = at(); });
   const cdp0 = await ctx.newCDPSession(p);
+  if (E.CPU) await cdp0.send('Emulation.setCPUThrottlingRate', { rate: Number(E.CPU) });
   if (E.RATE) { await cdp0.send('Network.enable'); await cdp0.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: Number(E.RATE) * MB, uploadThroughput: 5 * MB }); }
   if (E.NOJSPI) await p.addInitScript(() => { delete WebAssembly.Suspending; delete WebAssembly.promising; });
   if (E.STALL) (async () => {                            // a slow disk: the process that writes the browser's cache stands still for so many ms of each 2 s
@@ -213,7 +215,7 @@ try {
     for (let k = 0; k < b.length; k += N) await p.evaluate(([x, k]) => { const FS = window.Module.FS, u = Uint8Array.from(atob(x), (c) => c.charCodeAt(0)); const h = FS.open('/user/a.sav', k ? 'r+' : 'w+'); FS.write(h, u, 0, u.length, k); FS.close(h); }, [b.subarray(k, k + N).toString('base64'), k]);
     await sleep(30000);
     console.log('seeded', b.length, await p.evaluate(async () => { const { savesInStorage } = await import('/vault.js'); return (await savesInStorage()).map((x) => `${x.name} ${x.size}`).join(); }));
-  } else if (!died) await sleep(AFTER * 1000);
+  } else if (!died) { const done = E.UNTIL && new RegExp(E.UNTIL); if (done && !staged) console.log('the stage was not reached'); else for (const end = Date.now() + AFTER * 1000; !died && Date.now() < end;) { if (done && lines.some((l) => done.test(l.line))) { await sleep(8000); break; } await sleep(200); } }
   const allocators = async (label) => {
     const b = await ctx.browser()?.newBrowserCDPSession().catch(() => null) ?? cdp0;
     const events = []; b.on('Tracing.dataCollected', (e) => events.push(...e.value));
