@@ -30,7 +30,10 @@
 // and a slice made of each at once (as many references in one instant as a join has).
 // Whose earlier read is it? WALK=keys: the walk asks for the keys only, so the start's own walk fetches no Blob.
 // WALK=files: the walk fetches the files' records and not the parts'. BLANK=1: every second load reads nothing and
-// collects twice, so the page before leaves no handle behind.
+// collects twice (without GC=1: it waits 1.5 s while CHURN makes garbage), so the page before leaves no handle behind.
+// Without a forced collection: CHURN=n makes n arrays of 1 MB at every tick of a timer and lets them go 32 ticks later,
+// as a page that is loading makes garbage, so that the browser collects by itself. TRACEGC=1 counts those collections
+// (V8's --trace-gc, its "Mark-Compact" lines).
 // It prints how many loads were done, what Chromium said when it ended the tab, and Chrome's crash report with the step
 // the page had noted (crash_report_note.mjs). It needs openssl, as that script does.
 import https from 'node:https';
@@ -47,7 +50,8 @@ const num = (name, d) => Number(process.env[name] ?? d);
 const C = { MODE, SAVES: num('SAVES', 6), PARTS: num('PARTS', 25), SZ: num('SZ', 4000), SMALL: num('SMALL', 40), PAUSE: num('PAUSE', 0),
   GC: process.env.GC === '1', GCAT: process.env.GC === '1' ? (process.env.GCAT ?? 'probe') : '', ALLOC: num('ALLOC', 0), GAP: num('GAP', 0), FIRST: process.env.FIRST === '1',
   KEEPJOIN: process.env.KEEPJOIN === '1', DROP: process.env.DROP === '1', HOLD: process.env.HOLD === '1', NOJOIN: process.env.NOJOIN === '1' ? 'all' : process.env.NOJOIN === 'probe' ? 'probe' : '', OPEN: ['files', 'slices'].includes(process.env.OPEN) ? process.env.OPEN : '',
-  WALK: ['keys', 'files'].includes(process.env.WALK) ? process.env.WALK : '', BLANK: process.env.BLANK === '1' };
+  WALK: ['keys', 'files'].includes(process.env.WALK) ? process.env.WALK : '', BLANK: process.env.BLANK === '1', CHURN: num('CHURN', 0) };
+const TRACEGC = process.env.TRACEGC === '1';
 const dir = mkdtempSync(join(tmpdir(), 'start_reload_'));
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
   '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
@@ -147,10 +151,15 @@ async function start() {
   note('the start is done');
 }
 let n = Number(sessionStorage.n ?? 0);
+if (C.CHURN) {
+  const ring = [];
+  let at = 0;
+  setInterval(() => { for (let k = 0; k < C.CHURN; k++) ring[at++ % (32 * C.CHURN)] = new Uint8Array(1 << 20); }, 0);
+}
 if (C.BLANK && sessionStorage.blank !== '1') {
   sessionStorage.blank = '1';
   note('a load that reads nothing');
-  gc(); await sleep(30); gc(); await sleep(30);
+  if (C.GC) { gc(); await sleep(30); gc(); await sleep(30); } else await sleep(1500);   // without GC=1: CHURN makes the browser collect
   location.reload();
   await new Promise(() => {});
 }
@@ -189,11 +198,12 @@ const server = https.createServer({ key: readFileSync(join(dir, 'key.pem')), cer
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 port = server.address().port;
 
-const errFile = join(dir, 'chromium.err');
-const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', ...(C.GC ? ['--js-flags=--expose-gc'] : []),
+const errFile = join(dir, 'chromium.err'), outFile = join(dir, 'chromium.out');
+const jsFlags = [C.GC ? '--expose-gc' : '', TRACEGC ? '--trace-gc' : ''].filter(Boolean).join(' ');
+const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', ...(jsFlags ? [`--js-flags=${jsFlags}`] : []),
   '--ignore-certificate-errors', '--short-reporting-delay', ...(process.env.ARGS ? process.env.ARGS.split(/\s+/) : []),
   `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`],
-  { stdio: ['ignore', 'ignore', openSync(errFile, 'w')] });
+  { stdio: ['ignore', openSync(outFile, 'w'), openSync(errFile, 'w')] });
 let killedAt = null;
 const look = () => {
   const why = /Terminating render process for bad Mojo message: (.*)/.exec(readFileSync(errFile, 'utf8'))?.[1];
@@ -204,6 +214,7 @@ const how = await Promise.race([done, new Promise((ok) => setTimeout(() => ok('t
 clearInterval(watch);
 look();
 const what = Object.entries(C).filter(([k, v]) => k !== 'MODE' && v).map(([k, v]) => `${k}=${v}`).join(' ');
+if (TRACEGC) console.log(`${at()}  collections of the whole heap that V8 noted: ${(`${readFileSync(outFile, 'utf8')}\n${readFileSync(errFile, 'utf8')}`.match(/Mark-Compact/g) ?? []).length}`);
 console.log(`${at()}  ${MODE} (${what}): ${how}; the tab was ${killedAt ? `ended by Chromium at ${killedAt}` : 'not ended'}; ${MODE.startsWith('start') ? 'loads' : 'rounds'} counted: ${loads}`);
 browser.kill();
 await new Promise((ok) => setTimeout(ok, 500));
