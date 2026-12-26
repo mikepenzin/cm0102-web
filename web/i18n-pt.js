@@ -25,6 +25,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; a nuvem aceita até {most}",
   "{size} packed; the cloud takes {most}": "{size} compactado; a nuvem aceita até {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} também foi salvo em outro dispositivo. Essa versão fica guardada como {other}.",
+  "{name} was also saved on another device. That version is kept as {other}, but only in this browser: the cloud holds {n} saves at most. Remove one from the cloud, and it goes up.": "{name} também foi salvo em outro dispositivo. Essa versão fica guardada como {other}, mas só neste navegador: a nuvem guarda no máximo {n} jogos salvos. Tire um da nuvem, e ela será enviada.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} também foi salvo antes em outro dispositivo. O jogo salvo mais recente, deste dispositivo, foi mantido. Você pode recuperar o outro por 30 dias: Jogos salvos, ⋯ ao lado do jogo.",
   "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "O que está guardado de outro dispositivo ainda pode ser recuperado pelo resto dos 30 dias: ⋯ ao lado do jogo.",
   "What is kept from another device goes too.": "O que está guardado de outro dispositivo também é excluído.",

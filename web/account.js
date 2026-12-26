@@ -122,6 +122,7 @@ export function mainSiteName(name, taken) {
 // the save waited and the other device played the older copy (docs/research/2026-12-06-cloud-save-copies.md).
 export const BIG_SAVE = 100 << 20;
 export const BIG_EVERY_MS = 10 * 60000;
+const SMALL_SAVE = 20 << 20;      // goes up before anything comes down (planSync)
 
 // v (a version of a save here) is the cloud's version c: by fingerprints when both have one, else the same length and the
 // same save time to the millisecond (the upload names the file's own mtime as saved).
@@ -164,10 +165,14 @@ const isTheSame = (c, v) => {
 // sent over: the engine here would read it wrong. A save here of the same name that changed (the game played here) is
 // set aside before the game starts (replace): renamed "<name> (main site).sav" and sent under that name ('aside'), so
 // both games stay. While the game runs it waits. Once this site runs that release, the cloud's save is like any other.
-// The order: what goes up goes first, the small saves before the large ones. That version is only in this browser, and on a disk that is
-// nearly full Chromium deletes the site's whole storage after a write that found no room (a download, or a large save stored or
-// packed). places: how many new saves the cloud still takes. With too few, those that another device's version needs come first (both,
-// aside, and a copy that waits), then the first ones of local (the newest); the rest is tried last.
+// The order (web/README.md, "The order of a sync"), for what a lost connection, a stop or a full disk can cost:
+// 1. up, the saves under SMALL_SAVE, small ones first: that version is only in this browser, and on a disk that is nearly full Chromium
+//    deletes the site's whole storage after a write that found no room (a download, or a large save stored or packed; review C560);
+// 2. down, what another device changed of the saves here: played on from the old one, that goes over the later one (review C561: a large
+//    upload that never got through ended each sync before it);
+// 3. both and aside; 4. up, the large saves; 5. down, what is new from elsewhere; 6. up, what the cloud has no place for.
+// places: how many new saves the cloud still takes. With too few, those that another device's version needs come first (both, aside, and a
+// copy that waits), then the first ones of local (the newest).
 // beside (state, and the job): the copy "… (other device)" here that holds the cloud's version, while it is not in the cloud itself (overCopy).
 // unreadable: the saves here that the browser can no longer read (vault.js, unreadable: name -> { size, mtime }). Not in
 // local, but their records stay, and the failure may pass (review C45).
@@ -246,11 +251,12 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     if (kept) { jobs.push({ do: 'up', name, base: c.etag, beside: kept, why: `changed here and in the cloud; the cloud's is kept here already as ${kept}` }); continue; }
     jobs.push({ do: 'both', name, cloud: c, why: 'changed here and in the cloud; the cloud\'s is the newer' });
   }
-  const size = (j) => local.get(j.name).size, ups = jobs.filter((j) => j.do === 'up').sort((a, b) => size(a) - size(b));
-  const others = jobs.filter((j) => j.do !== 'up'), copies = new Set(ups.map((j) => j.beside));
+  const size = (j) => local.get(j.name).size, ups = jobs.filter((j) => j.do === 'up').sort((a, b) => size(a) - size(b)), copies = new Set(ups.map((j) => j.beside));
+  const twice = jobs.filter((j) => j.do === 'both' || j.do === 'aside'), isNew = (j) => j.do === 'down' && !local.has(j.name);
   const fresh = jobs.filter((j) => j.do === 'up' && j.base === 'none').sort((a, b) => copies.has(b.name) - copies.has(a.name));
-  const late = new Set(fresh.slice(Math.max(places - others.filter((j) => j.do === 'both' || j.do === 'aside').length, 0)));
-  return { jobs: [...ups.filter((j) => !late.has(j)), ...others, ...ups.filter((j) => late.has(j))], settle, forget, held };
+  const late = new Set(fresh.slice(Math.max(places - twice.length, 0))), going = ups.filter((j) => !late.has(j)), small = (j) => size(j) < SMALL_SAVE;
+  return { jobs: [...going.filter(small), ...jobs.filter((j) => (j.do === 'down' && !isNew(j)) || j.do === 'copy'), ...twice, ...going.filter((j) => !small(j)), ...jobs.filter(isNew), ...ups.filter((j) => late.has(j))],
+    settle, forget, held };
 }
 
 // This device, as the account's other devices name it in a note of a save not in the cloud yet (leaveNotes): its kind and

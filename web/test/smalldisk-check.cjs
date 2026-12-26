@@ -213,7 +213,7 @@ function cloudKit() {
       root('mount', '-t', 'tmpfs', '-o', 'size=900M', 'tmpfs', disk);
       mounted = true;
       if (process.getuid() !== 0) root('chown', String(process.getuid()), disk);
-      const launch = () => playwright[WHICH].launchPersistentContext(join(disk, 'p'), WHICH === 'chromium' ? { args: ['--disk-cache-size=1', '--disable-gpu-shader-disk-cache'] } : {});
+      const launch = () => playwright[WHICH].launchPersistentContext(join(disk, 'p'), WHICH === 'chromium' ? { ...(free === 20 ? { channel: 'chromium' } : {}), args: ['--disk-cache-size=1', '--disable-gpu-shader-disk-cache'] } : {});
       ctx = await launch();
       let p = await ctx.newPage();
       const start = async () => {
@@ -249,10 +249,12 @@ function cloudKit() {
         v.FS.writeFile('/user/Small.sav', version(5, 1)); v.FS.utime('/user/Small.sav', THEN + 9000, THEN + 9000);
         const jobs = await sync.run();
         window.syncNow = sync;
-        return { failed: jobs ? [...jobs.failed] : 'the whole sync', whole: await cloudHas(4), stored: v.vault.stores('/user/New.sav'), small: cloud.get('Small.sav')?.version === 5, lines: v.lines };
+        return { failed: jobs ? [...jobs.failed] : 'the whole sync', whole: await cloudHas(4), stored: v.vault.stores('/user/New.sav'), small: cloud.get('Small.sav')?.version === 5, emptied: (await v.vault.records().catch(() => [1])).length === 0, lines: v.lines };
       });
       check(`${free} MB free, a save of 60 MB played on: the browser does not keep it, the cloud gets it whole`, r.whole && !r.stored && r.failed.length === 0, `${r.whole ? 'whole' : 'NOT WHOLE'}, ${r.stored ? 'KEPT IN THE BROWSER' : 'not kept'}, failed: ${r.failed}${r.whole && !r.stored && !r.failed.length ? '' : `\n     ${r.lines.join('\n     ')}`}`);
       check(`${free} MB free: the small save made with it is in the cloud too`, r.small, r.small ? 'there' : 'NOT THERE');
+      // The whole Chromium: the headless shell does not always delete the storage (review C562). Without that this case tests nothing.
+      if (free === 20 && WHICH === 'chromium') check('20 MB free: Chromium deleted the storage of the site meanwhile (else the line above says nothing)', r.emptied, r.emptied ? 'emptied' : 'STILL THERE');
       // A little room comes back: the notes of the sync are stored, the save still is not. The tab closes; the next start.
       if (free < 8) truncateSync(join(disk, 'fill'), statSync(join(disk, 'fill')).size - (8 - free) * MB);
       await p.evaluate(() => syncNow.run());
