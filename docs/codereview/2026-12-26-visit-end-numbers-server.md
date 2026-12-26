@@ -35,3 +35,9 @@ Nor does the page say that these numbers wait in the browser until the next visi
 ## What can a player no longer see or do after it?
 
 Nothing.
+
+## Second look, @ dfc45eb9 (11:17 UTC)
+
+**The server side is as it was at f3553fe0,** checked: no difference in stats.mjs, server.mjs and privacy.html, and in visitend.js only the page's part changed. The code stays ready. The small point on the list of saves is done: a No takes the note and the list away, from any tab.
+
+**C380 is still Open:** the new words wait for the owner's yes. CI has not run on this head; it is needed once on the last one. Nothing was run here for this look; the page's changes (C585, C586) are Reviewer 2's.
