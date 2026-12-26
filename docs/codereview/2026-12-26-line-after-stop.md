@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at c3b5b9a2: ready** once CI's workflow Web is green on it, and to be merged after claude/save-parts-held (C582). C582, C583 and C584 are fixed.
+**Verdict at cb46a611: ready**, to be merged after claude/save-parts-held (C582). CI's workflow Web is green on it (51940567344). C582, C583 and C584 are fixed.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -89,6 +89,8 @@ The whole check ran 6 times here, 4 of them at once on four processors: the typi
 
 Small point, no answer needed: in 3 of the 4 runs at once another line failed, "a newer save on another device, not in the cloud yet". That case gives the other device's save one minute from now, and on a machine that slow the minute is over
 before the page looks, so the page is right to call its own save the newest. The two runs alone were ok. Five minutes, as in the typing part, would end it.
+
+**cb46a611** (26 December 2026): that small point is taken, and the check waits for the page's requests before it ends the tab. Only `stopsave-check.mjs` changed. Four whole runs at once here: all ok, where 3 of 4 had failed.
 
 ## Small points (no answer needed)
 
