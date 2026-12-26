@@ -1604,6 +1604,10 @@ int season_nl_concacaf_results(int year, SeasonNlRow *rows, int winners[4], int 
         if (!group_done(stage_at(self, g - 1))) return 0;       /* the league phase is not over */
     int n = read_results(self, &old, rows);
     if (rt_unwinding) return 0;
+    if (!has_qf(self)) {        /* F188: an older program left the quarter-finals out, and the nations with a bye stand in no table */
+        int byes[4], m = bye_nations(rows, n, &old, byes);
+        for (int i = 0; i < m && n < NL_MAX_NATIONS; i++) rows[n++] = (SeasonNlRow){byes[i], 0, 0, 1, 0, 100 - i, 0, 0, 0, 0};
+    }
     season_nl_rank(rows, n);
     if (has_qf(self) && (int32_t)rd32(g_mem, self + F_STAGE) >= held_groups(self) - 1 && qf_winners(self, w))
         for (int i = 0; i < 4; i++) winners[(*n_winners)++] = season_nl_nation_of_club(w[i]);

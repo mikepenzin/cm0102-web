@@ -124,6 +124,7 @@ const SeasonNlGoldCup *season_intl_gold_edition(int year);
 /* 0.7.4 slice 28c (season_gold_cup.c): the draw day after the qualifying; 1 when the quarter-finals and semi-finals have no
  * extra time. */
 void season_gold_cup_draw_day(uint32_t self);
+void season_gold_cup_draw_later(void);                  /* the same for a running career, before its draw */
 long season_gold_cup_drawn_on(int year, long none);      /* the day of that draw (days since 1970), none when the object has another year */
 int season_gold_cup_pens(uint32_t self);
 

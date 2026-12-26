@@ -507,6 +507,16 @@ static int rank(uint32_t club);
  * the ties with a hole come last (put_byes_last). */
 static int fixed_pairs(char rule) { return rule == 'b' || rule == 'B' || rule == 'h' || rule == 'c'; }
 
+/* 1 when a step is drawn and one of its ties has the club. */
+static int plays_step(uint32_t cup, const ChainStep *s, uint32_t club)
+{
+    uint32_t stage = s->stage <= (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW) ? stage_at(cup, s->stage) : 0;
+    uint32_t list = readable(stage) ? rd32(g_mem, stage + CUP_TEAM_LIST) : 0;
+    for (int i = 0; readable(list) && i < (int16_t)rd16(g_mem, stage + CUP_TEAMS); i++)
+        if (rd32(g_mem, list + 6u * (uint32_t)i) == club) return 1;
+    return 0;
+}
+
 /* The winner (won 1) or the loser of tie t of a knockout step, with its ties with a hole. 0 when there is none. */
 static int step_club(uint32_t cup, const SeasonChain *c, int ph, int k, int t, int won, uint32_t *out)
 {
@@ -539,8 +549,14 @@ static int step_club(uint32_t cup, const SeasonChain *c, int ph, int k, int t, i
                 e[j] = e[j - 1], e[j - 1] = x;
             }
         uint32_t seed = t < n ? e[t].club : 0;
-        for (int j = 0; seed && j < 2 * held && readable(list); j++)
-            if (rd32(g_mem, list + 6u * (uint32_t)j) == seed) return tie_club(stage, j / 2, won, out);
+        for (int j = 0; seed && j < 2 * held && readable(list); j++) {
+            if (rd32(g_mem, list + 6u * (uint32_t)j) != seed) continue;
+            /* C557: a round that an older program drew with 12 or 13 clubs has fewer ties than places. The other side is then a
+             * better seed, whose tie is counted already. */
+            for (int i = 0; i < t; i++)
+                if (rd32(g_mem, list + 6u * (uint32_t)(j ^ 1)) == e[i].club) return 0;
+            return tie_club(stage, j / 2, won, out);
+        }
         *out = won ? seed : 0;
         return *out != 0;
     }
@@ -643,6 +659,10 @@ static int collect(uint32_t cup, const SeasonChain *c, int ph, int k, Entrant *e
                         uint32_t club = 0;
                         const ChainStep *b = &c->step[x->phase][q];
                         if (step_club(cup, c, x->phase, q, t, x->kind == 'w', &club)) {
+                            if (x->kind == 'w' && season_nat_qual_has_place(cup, club) && !plays_step(cup, s, club)) {
+                                n = add_hole(e, n);         /* C557: it is in the finals already, its opponent is through */
+                                continue;
+                            }
                             if (in_zone(s, club, y)) n = add(e, n, club, -1);
                         } else if ((x->kind == 'w' || s->rule == 'F') && (!afc_holes(c) || (s->zone != 'W' && s->zone != 'E') || b->zone == s->zone)) {
                             n = add_hole(e, n);
@@ -701,6 +721,8 @@ static int collect(uint32_t cup, const SeasonChain *c, int ph, int k, Entrant *e
         }
         return n;
     }
+    if (season_nat_qual_is(cup) && (s->rule == 'Y' || s->rule == 'Z'))      /* C557: the best seeds meet the empty places */
+        while (n < want) n = add_hole(e, n);
     /* A place that no source fills (a nation or a competition with too few clubs in the database, L5). */
     for (int z = 0; z < 2 && !rt_unwinding; z++) {
         char zone = s->zone ? (z ? 'E' : 'W') : 0;

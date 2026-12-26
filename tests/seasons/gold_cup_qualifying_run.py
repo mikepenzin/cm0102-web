@@ -14,10 +14,13 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
       season_club_chain_rows.c
     - the last round of a Gold Cup qualifying is over before the draw of that Gold Cup, and the winner of each of its ties is
       in the field (the log names them; an older program does not, then one side of each tie has to be there)
+    - from 2021 that Gold Cup has 16 teams (less the ones of the real groups that the data cannot field), and no team has two
+      places from the qualifying (C557)
 With changing rules off a new career has no such qualifying: the run says "none played".
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
 """
+import collections
 import concurrent.futures
 import datetime
 import os
@@ -33,6 +36,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
 import qualifier_tabs_run  # noqa: E402
 import rules_report_check as rrc  # noqa: E402
 
+TEAMS = {2021: 16, 2023: 16, 2025: 16}      # the teams of the finals, and of every one after the table (C557)
 NEAR = 4            # a FIFA day of the same window
 ROWS = os.path.join(HERE, "..", "..", "src", "recomp_rt", "win", "season_club_chain_rows.c")
 FILES = {"GQ": "new_goldcup_qual", "OQ": "new_ofc_qual", "AQ": "new_acn_qual", "SQ": "new_asian_qual"}
@@ -73,6 +77,9 @@ def judge(log, plan):
         if file == FILES["GQ"]:
             last[int(year)] = (int(phase), on, ties)
     phases = {(f, y): max(p for g, z, p in plan if (g, z) == (f, y)) for f, y, _ in plan}
+    for finals, names in places.items():        # a save between the last ties and the draw: the log has no ties
+        if not names and ((FILES["GQ"], finals) in phases or (FILES["GQ"], finals - 1) in phases):
+            bad.append(f"Gold Cup {finals}: no place from the qualifying")
     for year, (phase, on, ties) in last.items():
         finals = year if year % 2 else year + 1
         if phase != phases.get((FILES["GQ"], year)) or finals not in fields:
@@ -85,9 +92,15 @@ def judge(log, plan):
         for tie in ties:
             if not any(s in fields[finals] for s in tie.strip().split(" v ")):
                 bad.append(f"Gold Cup {finals}: of {tie.strip()} no side is in the field")
+        teams = TEAMS.get(finals, TEAMS[2025] if finals > 2025 else 0)
+        teams -= log.count(f"season gold cup {finals}: the data cannot field") if teams else 0
+        if teams and len(fields[finals]) != teams:
+            bad.append(f"Gold Cup {finals}: {len(fields[finals])} teams of {teams}")
         if finals in places:                    # a winner with a place of its own leaves it to a loser: count the names
             if len(places[finals]) < len(ties):
                 bad.append(f"Gold Cup {finals}: {len(places[finals])} places from the qualifying, {len(ties)} ties")
+            bad += [f"Gold Cup {finals}: {t} has {n} places from the qualifying"
+                    for t, n in collections.Counter(places[finals]).items() if n > 1]
             bad += [f"Gold Cup {finals}: {t} qualified and is not in the field" for t in places[finals] if t not in fields[finals]]
     return bad, seen
 

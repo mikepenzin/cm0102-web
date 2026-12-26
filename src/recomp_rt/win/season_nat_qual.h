@@ -106,6 +106,11 @@ int season_nat_qual_winners(int gold, int finals, uint32_t *out, int max);
  * the Nations League now (season_gold_cup.c). The count. */
 int season_nat_qual_direct(int finals, uint32_t *out, int max);
 int season_gold_cup_direct(int finals, uint32_t *out, int max);
+/* 1 when the object kept the team as one that went straight to the Gold Cup. */
+int season_nat_qual_has_place(uint32_t obj, uint32_t team);
+/* The best team by the Nations League that gives the places of that Gold Cup, without the n of skip; when the game does not hold
+ * its results, by reputation. 0 with none (season_gold_cup.c). */
+uint32_t season_gold_cup_next(int finals, const uint32_t *skip, int n);
 /* The losers of its last ties, in the order of the ties. */
 int season_nat_qual_losers(int gold, int finals, uint32_t *out, int max);
 /* The last match day of the qualifying of those finals (days since 1970), 0 when this game does not play it. */
