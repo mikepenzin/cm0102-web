@@ -1,7 +1,7 @@
 # The scripts behind `docs/research/2026-12-26-stop-experiments.md`
 
 Throwaway measuring scripts, not product code. None changes anything in `web/` or in a save. Each needs Playwright
-(`NODE_PATH=$(npm root -g)`) and ends in under a minute (`crash_report_note.mjs` in 75 s at most); `events_needed.mjs`
+(`NODE_PATH=$(npm root -g)`) and ends in under a minute (`crash_report_note.mjs` in 75 s at most, `start_reload.mjs` in the seconds given); `events_needed.mjs`
 is plain Node. All but `probe.js` need no game files: they use made-up bytes or a stand-in save (random numbers in a
 save's layout), so they say what the browser does, not what a phone or the game does.
 
@@ -14,6 +14,7 @@ save's layout), so they say what the browser does, not what a phone or the game 
 | `events_needed.mjs` | Section 9: how many certain crashes an experiment with two groups of players needs before a difference means something, asked in one direction and in both (an exact count) | `node events_needed.mjs` |
 | `inspector_copies.mjs` | Section 12: does the test tool change what a tab holds? The same stand-in page in a Chromium started by Playwright and bare. Under Playwright what the page downloads stays in the tab (about 190 MB at most here, and only files under a size between 12 and 25 MB); what it reads from the browser's cache does not; bare, nothing stays | `node inspector_copies.mjs 40 5`, then `node inspector_copies.mjs` (8 files of 25 MB) |
 | `crash_report_note.mjs` | Section 12: does Chrome's crash report say what the page was doing? A page of made-up bytes leaves words with `window.crashReport`, Chromium ends its tab (the join of stored parts), and a local https server prints the report as Chrome sent it. Needs `openssl` (a certificate for 127.0.0.1, made in a temporary folder and removed). A run may end without a kill: run it again. With `heap` the tab dies by itself instead, its JavaScript heap full (kept at 64 MB) | `node crash_report_note.mjs`, `node crash_report_note.mjs 40 heap` |
+| `start_reload.mjs` | Sections 3 and 12: can the vault's own reads at a start end the tab, with no other reader? The page does at each load what the live site's vault does (a walk over every record, each file's record and first byte with a save's parts joined, then the game's open), on made-up bytes, and loads itself again. Switches: a forced collection at one of four places (`GC=1`, `GCAT`), the time between it and the game's open (`GAP`), the saves probed first (`FIRST=1`), and what protects (`HOLD=1` handles kept, `NOJOIN=1` never joined). Chrome's crash report says at which step the tab was ended. Needs `openssl`, as `crash_report_note.mjs` | `GC=1 node start_reload.mjs 45 startopen`; `GC=1 GCAT=walk FIRST=1 node start_reload.mjs 45 start` |
 | `probe.js` | For a run of the real engine: what the tab holds outside the engine's memory, at the moments that matter | below |
 
 ## Runs of the real engine (they need the game files)
