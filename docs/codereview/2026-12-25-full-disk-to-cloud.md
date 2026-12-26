@@ -267,3 +267,18 @@ Small saves up; down what another device changed of the saves here; kept twice a
 ## What can a player no longer see or do after it?
 
 With a full cloud, the "earlier" message in the case of a conflict (it was wrong there: the other version is the later one). Nothing else.
+
+---
+
+# claude/refused-copies (from main a1663c28): C563 and C564 on the main form
+
+The orchestrator asked whether copies pile up here too. **Yes, where the server refuses** (it cannot copy the replaced version to its backup): each play on the
+other device then brought one more whole copy, "(2)", "(3)". Where it does not refuse there is one, as before.
+
+- **Fix:** as on `claude/full-cloud-conflict-live`. The waiting copy, as it came (`besideAs`), is replaced at a start by the later version, once that is
+  stored whole (`down` with `was`: a copy that changed meanwhile stays). While a game runs the save waits for the next start.
+- **An unreadable copy** (C564): nothing is lost here, for the server keeps the version or refuses. But a new copy could take the name of an unreadable save
+  and go over its record; `keepBoth` now leaves those names.
+- **Behaviour that changes:** after a sync that was cut, with the other device playing on meanwhile, the career here waits for the next start instead of going up
+  in the same visit with one more copy.
+- **Tests:** `cloudorder.test.js`, three red first; the one for a copy played on here was green before. Random sequences (the script of 26 December): 240, no version lost.
