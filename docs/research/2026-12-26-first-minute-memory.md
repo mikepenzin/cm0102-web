@@ -260,8 +260,26 @@ their end. One run at a time, the two ways in turns. "Slowed": the page's own th
 | The tab at most, MB | 1,835 to 1,847 | 807 to 811 | 1,900, 1,857 | 863, 863 |
 | All processes at most, MB | 1,945 to 1,956 | 1,035 to 1,037 | 2,005, 1,962 | 1,076, 1,090 |
 
-Not measured: Firefox, which has no JSPI either and would take the setting too; a slow disk; a first visit. With `all` the saves stay in the
-browser's storage as with JSPI, so an older Chrome then reads them the way that can end the tab (section 1): the fix for that goes first.
+**Which browsers the setting changes** (`web/engine.js` `readsFromCache`, `pickEngine`): Chromium browsers without JSPI (Chrome and Edge before 137) on
+a device that does not tell 2 GB of memory or less. Not Safari, iPhones, iPads or Firefox: they read from the cache with `webkit`, today's setting, already.
+Firefox does although version 162 has JSPI: it gets the Asyncify build, marked `firefox`, on purpose.
+
+**Real browsers [M]** (`ff.sh`; main's page and engine of 26 December 2026; one round each). A round: a first visit, a later one, a 118 MB save put in,
+loaded, seven game days and a save, then a new start that loads the new save. Every stored save read whole, with the same print as before; none lost.
+
+| The tab at most, MB | Firefox 162, `webkit` | Firefox 162, `all` | Chrome 136, `webkit` | Chrome 136, `all` |
+|---|---|---|---|---|
+| First visit | 522 | 510 | 1,256 | 851 |
+| Later visit, start | 399 | 402 | 968 | 384 |
+| The save loaded, a week, a save | 1,038 | 1,061 | 1,930 | 986 |
+| Load click to game, s | 3.4 | 3.5 | 2.6 | 2.8 |
+
+With `all` the saves stay in the browser's storage as with JSPI, so an older Chrome then reads them the way that could end the tab (section 1): the
+fix for that goes first (in main since 1d4b30b3). Not measured: a slow disk.
+
+**Little free disk space [M]** (`put.mjs`, Chrome 136 and 159, one run a step on 159): with 6 GB free or more the cache kept a file of 195 MB, with 4 GB none of
+100 MB or more. The page then says "the browser's cache did not keep it", holds that file in memory and downloads it at every visit (195 MB, `language.ldb`).
+So it is for any Chromium browser, with JSPI too. How many players this meets is not known.
 
 ## 6. What this does not say
 
