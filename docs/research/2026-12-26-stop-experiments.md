@@ -19,7 +19,7 @@ sent to the session that has the game files (section 12); their results are adde
 | 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 36 MB (12 kept) or up to 48 MB (emptied), one to one in the tab | low; it is the vault, so the strong review | small | The saving after a load: sure **[M]**. Fewer pieces did not lower a load's peak with the real engine **[M, there]**. That a load gets no slower: a model here; the game's real order is run B |
 | 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two differ by 10 to 40 MB, and Asyncify is the larger; it was 16 to 33% slower in Firefox | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux by the other session **[M, there]**; no Android phone measured |
 | 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | Less than the note of 7 December suggested: with the real engine the working files are 118 MB for a save of 149 MB. 35 MB of that is the same for every save, so a small save has more working files than its own size. The small step: some tens of MB of peak at a load (35 to 44 MB seen in the real run; 150 MB at worst in the stand-in) | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | The size: measured today with the real engine by the other session, for one save **[M, there]**. Small saves and what a week of play touches: runs A1 and D |
-| 5 | The additional 115 MB of Changing Rules | **Found. Do it later, small.** It is the club records merge at a new game. | 50 to 115 MB of the tab in every visit that makes a new game of 2001 (changing rules is on by default); less in a start that also reads a squad database | low to medium: engine code at a new game; the merged files must stay byte for byte | small to medium | The code: sure **[R]**. The files' sizes give 113 to 123 MB against 115 measured **[M]**. The proof with the switch off: run C |
+| 5 | The additional 115 MB of Changing Rules | **Very likely found; run C proves it or not. Do it later, small.** The club records merge at a new game. | 50 to 115 MB of the tab in every visit that makes a new game of 2001 (changing rules is on by default); less in a start that also reads a squad database | low to medium: engine code at a new game; the merged files must stay byte for byte | small to medium | The code: sure **[R]**. That it is the 115 MB: very likely, not proved. The files' sizes give 113 to 123 MB against 115 measured **[M]**; the proof is run C, with the switch off |
 | 6 | Recovery checkpoints | **Do it, as a decision, not as new machinery:** the Auto Save file is the checkpoint; after a stop, one line and a button. No saves by the clock. | no memory. Progress: the minutes lost at a stop | medium: a save is itself a heavy moment for memory; a default of the original changes | small to medium | The parts that exist: sure **[R]**. A save's time and peak on a phone: not measured |
 
 ## In ten lines
@@ -42,8 +42,9 @@ sent to the session that has the game files (section 12); their results are adde
 7. Experiment 4 is smaller than it looks: measured today with the real game, the working files are 118 MB for a save
    of 149 MB. Moving them to disk is one to two weeks of risky work for that: not now. A small step saves some tens of
    MB while a save loads.
-8. Experiment 5: found. A new game with changing rules reads the game's whole database into memory a second time and
-   builds changed copies beside it; that memory is not given back in that visit. It can be cut.
+8. Experiment 5: very likely found (one run with the real game still has to prove it). A new game with changing rules
+   reads the game's whole database into memory a second time and builds changed copies beside it; that memory is not
+   given back in that visit. It can be cut.
 9. Experiment 6: most of it exists (the game's Auto Save, and its own file). Missing: telling the player after a stop
    what was kept, and Auto Save on for new careers. No saves by the clock: a save is itself a heavy moment for memory.
 10. No experiment with groups of players can prove anything in under two months at our size: we see about one certain
@@ -341,7 +342,8 @@ of section 2 show that visits which stop hold much more in working files than vi
 176 MB in a game with changing rules and 61 MB without. 176 less 61 is the adviser's 115.
 `docs/web-port/memory-reserve.md:504-509` measured it and says "which code holds it is not found".
 
-**b) The code that holds it [R].** The club records merge, `src/recomp_rt/win/season_records.c`. It runs inside the
+**b) The code that very likely holds it [R].** The club records merge, `src/recomp_rt/win/season_records.c`. That
+it is the 115 MB is not proved until run C; what follows is what the code does. It runs inside the
 wrap of the game's load of the database files 0x524d50 (`src/recomp_rt/win/season_dates.c:725-734`; its comment names
 the callers: Start New Game 0x81ce00 and two other new game paths, 0x827110 and 0x828110, while a saved game loads
 through 0x524d10 and is not touched). With changing rules on, or a start after 2001 (`season_records.c:1013`), it
@@ -398,7 +400,8 @@ against on (`:1010`; the switch plays another game, so it is for this number onl
 breadcrumb already carries the engine's own heap, so the field shows it without anything new: the reports with more
 than 150 MB there should end.
 
-**f) Verdict: do it later, small.** Two ways, cheapest first: free each file's first copy as soon as its second is
+**f) Verdict: very likely the 115 MB, to be proved by run C; then do it, later and small.** Two ways, cheapest
+first: free each file's first copy as soon as its second is
 built (little gain: the largest pair, 73 MB of staff, still stands together once); or hand the loader each changed
 file as a list of parts, its own rows and the added rows in turn, so that no second copy is built (52 to 61 MB less
 in a start of 2001; less in a start that reads a squad database, where that database sets the highest point and

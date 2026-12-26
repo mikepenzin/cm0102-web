@@ -3,6 +3,18 @@
 25 December 2026. Research and proposals only: nothing here is built, deployed or merged. Branch
 `claude/sudden-stops-causes`, docs only. The experiments' scripts are in `docs/research/2026-12-25-sudden-stops-causes/`.
 
+**Corrected on 26 December 2026** after its review (`docs/codereview/2026-12-26-sudden-stops-documents.md`, C566 to
+C568). This document's own session was out of room, so the session of `docs/research/2026-12-26-stop-experiments.md`
+made the corrections, on the branch `claude/stop-experiments`, which carries this file since then. Three things
+changed, each marked "corrected" where it stands. The numbers counted from the reports are as they were.
+
+1. **The fix of the count does not go to the live site by a promote.** A promote would bring the whole preview. It
+   needs a small branch of its own from what the live site runs ("In short" 7, section 9 no. 1, "Needs the owner").
+2. **Memory on the phones was not seen, which is less than "seen to be small".** The phones' "JavaScript heap" values
+   in the reports are rounded and up to 20 minutes old ("In short" 5, sections 3, 4 and 6).
+3. **That the live site counts every browser closed in the background is measured on Linux only,** and supposed for
+   Android. The estimate of 15 to 35 crashes rests on it ("In short" 3 and 6, sections 4 and 5).
+
 Every statement carries a mark: **[M]** measured in this session (the script or the count is named), **[R]** read (file and
 line, or the source's address), **[S]** supposed. Line numbers are of main at `b9fa1f49` (the cited files are the same
 at `ddb499bd`). The reporters are "player A" to "player D" by number of reports, and letters after that; no id, name or
@@ -16,23 +28,32 @@ save name is in this file.
    crashes (an iPad, a 2 GB Chromebook). Five of the seven happened **at the very start of a visit** (0 or 1 minute
    in), as the engine starts or opens a save. **[M]**
 3. **75 came back minutes or hours later.** On the live site's page code every browser that is ended after the game
-   went to the background is counted as a sudden stop; with main's code none is. **[M]** Most of these 75 are likely
-   such closes. **[S]**
+   went to the background is counted as a sudden stop; with main's code none is. **[M] on Linux, [S] on Android**
+   (corrected, C568: a phone writes the mark at another moment, section 7, and whether its "away" gets to the disk
+   first was not measured; experiment 5 of section 7, with a phone, settles it). Most of these 75 are likely such
+   closes. **[S]**
 4. **73 came back within 16 seconds**, 54 of them from players A and B. Their pattern is: open the save, play a few
    minutes on a match day, end, be back in 4 to 9 seconds, open the same save again, up to ten times in a row. Chrome
    sent no crash report for any of the 54, though Chrome 159 on Android sends one when a tab on screen dies. **[M] [R]**
    So either the page is left and opened again at once (on purpose, to play a match again, or by accident, with
    Android's Back gesture), or the tab does die and their browser is one that sends no crash reports. I think the first
    more likely. **[S]** The fix that is on main tells which, within days of going live.
-5. Memory is not what ends the game on the four 8 GB phones: the engine's memory never grew, the saves are 30 to 167 MB,
-   and memory that the engine only reserves costs the phone nothing. **[M]** Memory does end it on small computers
-   (2 and 4 GB), and may be part of the crashes at the start. **[M] [S]**
+5. On the four 8 GB phones memory was **not seen** to end the game, which is less than "seen to be small" (corrected,
+   C567; this point said "memory is not what ends the game" there). What the reports show: the engine's memory never
+   grew, the saves are 30 to 167 MB, and memory that the engine only reserves costs the phone nothing. **[M]** What
+   they cannot show: what the page holds outside the engine (the game's working files, a save being written, saves
+   coming from the cloud). The phones' "JavaScript heap" values in the reports are no measurement of that: all are
+   steps of Chrome's rounding, and Chrome repeats such a value for 20 minutes
+   (`docs/research/2026-12-26-stop-experiments.md`, section 2). **[R]** Memory does end it on small computers (2 and
+   4 GB), and may be part of the crashes at the start. **[M] [S]**
 6. My estimate hangs on point 4. If players A and B leave the game themselves, **15 to 35 of the 167 are real crashes**
    and 110 to 140 are closes or kills in the background. If their tabs die, 70 to 90 are crashes. At least 12, at most
-   96. **[S]**, section 5 says how.
-7. What would help most, in order: put the already built fix of the count on the live site; collect a few numbers for
-   every visit for a week; after a real stop, tell the player what was kept and offer the last save; then look at the
-   memory at the engine's start with the real engine. Section 9.
+   96. **[S]**, section 5 says how, and what the 15 to 35 rests on: neither leg of it is measured on a phone
+   (corrected, C568).
+7. What would help most, in order: put the already built fix of the count on the live site, as a small change of its own
+   (corrected, C566: not by a promote); collect a few numbers for every visit for a week; after a real stop, tell the
+   player what was kept and offer the last save; then look at the memory at the engine's start with the real engine.
+   Section 9.
 
 ## 1. What was looked at
 
@@ -148,7 +169,9 @@ visit that reports (at most 5 s of it is the breadcrumb's own age). This is the 
 **Memory in the reports.** Engine memory is exactly the 896 MB it starts with in 149 of 163 reports; it had grown (to
 1056 MB, twice to about 1220 MB) in 14 reports of 9 reporters, none of them A to D. The guest heap's high-water has a
 median of 79 MB (over 256 MB in 3: a 2 GB Chromebook and two Macs). The engine's own heap: median 61 of 240 MB. The
-JavaScript heap is at most 37% of its limit in every report but that Chromebook's. A save was being written in 3; the
+JavaScript heap is at most 37% of its limit in every report but that Chromebook's; that holds for the computers
+only (corrected, C567: the phones' values are rounded and up to 20 minutes old, so they are no measurement of the
+game; `docs/research/2026-12-26-stop-experiments.md`, section 2). A save was being written in 3; the
 phase was "saving" in 8, and none of the 8 came back fast.
 
 **Save size against minutes** (the brief's "larger saves ran longer"): under 50 MB 23 stops of 5 reporters, median
@@ -179,12 +202,12 @@ screen where the report says. None is of player A or B.
 |---|---|---|---|
 | **The system kills the tab's process on screen** (memory, or a fault in the browser) | all | mark "on screen", fresh; back in seconds (the player taps Reload; an iPad reloads by itself); a Chrome crash report with reason none or out of memory **[R]** | yes: 7 confirmed, 5 at the start of a visit; the iPad's 3 **[M]** |
 | **The system kills the tab in the background** | Android, iPhone, ChromeOS | mark says away: a log line, no report; no Chrome crash report **[R]** | not counted by design, so its number is not known |
-| **The whole browser is ended after the game went to the background**: the player swipes it away, the phone frees memory, a battery saver or a cleaner app ends it | Android most, any | live site: a sudden stop, every time **[M]**; main: "closed in the background", no report **[M]**; back minutes to hours later, or seconds when the player opens it again at once; no Chrome crash report | fits the 75 slow ones, and the fast ones of A and B if they reopen at once **[S]** |
+| **The whole browser is ended after the game went to the background**: the player swipes it away, the phone frees memory, a battery saver or a cleaner app ends it | Android most, any | live site: a sudden stop, every time; main: "closed in the background", no report. Both **[M] on Linux, [S] on Android** (corrected, C568); back minutes to hours later, or seconds when the player opens it again at once; no Chrome crash report | fits the 75 slow ones, and the fast ones of A and B if they reopen at once **[S]** |
 | **The whole browser dies on screen** (its own crash, a restart of the device, a flat battery) | all | a sudden stop on both; the mark on disk is 4 to 40 s older than the end on a computer **[M]**; no crash report | cannot be told from the row above |
 | **A hang that the player ends** by closing the tab | computers most | a sudden stop whose last heartbeat is as old as the hang **[M]** (57 s for a hang closed after 10 s and read 45 s later; 13, 33 and 63 s for a hung page killed after 10, 30 and 60 s) | fits the 19 of 17 to 120 s; a Windows reporter's log shows steps of 18 to 75 s **[M]** |
 | **Memory: the 896 MB block** | Windows | every page of it counts at once (`docs/web-port/memory-reserve.md`) **[R]**; refusal at the start, or out of memory later | yes: the 9 "device" reports, and Y **[M]** |
 | the same | Android, ChromeOS, Linux, Mac, iPhone | only written pages count: a block of 896 MB that is made and not written adds 0 to 2 MB **[M]** | no sign on the 8 GB phones **[M]** |
-| **The tab's whole size**: the engine's code, the canvas, sound, the JavaScript heap, cloud saves in memory | small devices, and the start | out of memory in Chrome's report; a large JavaScript heap in the breadcrumb | yes at the start: 527 and 1561 MB of JavaScript heap at two crashes in the first minute; the phones of A, B and D show 10 MB in the game **[M]** |
+| **The tab's whole size**: the engine's code, the canvas, sound, the JavaScript heap, cloud saves in memory | small devices, and the start | out of memory in Chrome's report; a large JavaScript heap in the breadcrumb | yes at the start: 1561 MB of JavaScript heap at a crash in the first minute on Windows **[M]**, and 527 MB in a phone's report, which was really reached at some moment of the 20 minutes before. The 10 MB of the phones of A, B and D is the value of the page's start, repeated: it says nothing about the game (corrected, C567) |
 | **An idle tab that grows** (6 MB a minute, 230 MB more after 40 minutes) | Chrome | explained in `docs/research/idle-memory-growth.md` (timers of the engine's sleep); its fix is in the live page code (`tickTimer`: `web/loader.js:2314-2318` on main, `1812-1816` in `d66862e1`) **[R]** | not tested here |
 | **JSPI** (a fault in the browser's stack switching) | Chrome | a crash with no reason at any time in the game, JSPI engine only | not seen: the confirmed crashes with no reason are all at the start; 164 of 167 are JSPI, so there is no group to compare **[M]** |
 | **The graphics process** dies | all | the page lives on with a lost picture; the player reloads, the close handler runs | would not be counted **[S]** |
@@ -212,7 +235,7 @@ during a match was not looked at.
 | back within 16 s, no crash report: A 44, B 10 | 54 | most likely closed and opened again by the player; else crashes in a browser that sends no reports | **[S]** |
 | back within 16 s, no crash report: D 4, five Android reporters, Windows 1, Linux 1 | 11 | cannot be told | |
 | back in 17 to 120 s | 19 | a hang or a wait that the player ended, a crash page left for a minute, or a close | **[S]** |
-| back after 2 minutes or more (without the 4 above) | 71 | most likely the browser closed or killed in the background: the live site counts each one **[M]** | **[S]** |
+| back after 2 minutes or more (without the 4 above) | 71 | most likely the browser closed or killed in the background: the live site counts each one (**[M] on Linux, [S] on Android**; corrected, C568) | **[S]** |
 
 - **At least 12** are crashes (7%). **At most 96** (57%), if every fast one and every one of 17 to 120 s were a crash and
   none of the slow ones.
@@ -221,12 +244,21 @@ during a match was not looked at.
   the background.
 - **If the tabs of A and B die: 70 to 90 crashes**, the 54 more.
 - I think the first more likely (section 6), and it is not proven. Both stand on a second leg too: that the slow ones
-  are mostly closes. Section 11 says how each can be wrong. The fix on main settles both without anything new being
-  built: after it, a stop that is still reported ended on screen.
+  are mostly closes. Section 11 says how each can be wrong. The fix on main settles both once it is on the live site
+  (a small branch of its own, section 9): after it, a stop that is still reported ended on screen.
+- **What the 15 to 35 rests on (added, C568).** Three things, none of them measured on a phone. That players A and B
+  leave the game themselves: read from the crash reports that did not come and from their pattern **[S]**. That the
+  71 slow ones are closes or kills in the background: the live code counts such a close as a stop in the Linux runs
+  **[M]**, and for Android that is supposed **[S]**, because a phone writes the mark at another moment (section 7).
+  And "up to half of the 30 that cannot be told, and a few slow ones": a guess **[S]**. If the second fails on
+  phones, slow ones are stops on screen, and the number moves towards the 96.
 
 ## 6. The four heavy Android reporters (question 3)
 
-All **[M]**. None has a save being written at the end. None is near a memory limit.
+All **[M]**, but the row of the JavaScript heap is no measurement of the game (corrected, C567: its values are all
+steps of Chrome's rounding, which Chrome repeats for 20 minutes). None has a save being written at the end. None is
+near a memory limit as far as the reports can show, which is the engine's memory; what the page holds outside it was
+not seen.
 
 | | A | B | C | D |
 |---|---|---|---|---|
@@ -242,7 +274,7 @@ All **[M]**. None has a save being written at the end. None is near a memory lim
 | engine at work at the last heartbeat | 56 of 56 | 19 of 19 | 15 of 16 | 15 of 15 |
 | save loaded | 50 to 59 MB | 30 to 40 MB | 140 to 167 MB | 91 to 97 MB |
 | guest heap high-water | 73 to 112 MB | 42 to 47 MB | up to 95 MB | up to 103 MB |
-| JavaScript heap | 10 to 273 MB | 10 MB | 10 to 527 MB | 10 MB |
+| JavaScript heap as the report has it (rounded, up to 20 minutes old) | 10 to 273 MB | 10 MB | 10 to 527 MB | 10 MB |
 | last progress line: the save's load / a save / a game day / none | 31 / 9 / 12 / 4 | 10 / 7 / 2 / 0 | 9 / 0 / 5 / 3 | 5 / 0 / 2 / 8 |
 | same game day as the stop before | 3 of 10 | 0 of 1 | 0 of 3 | 0 of 2 |
 | Chrome crash report | 0 | 0 | 1 | 1 |
@@ -262,10 +294,12 @@ All **[M]**. None has a save being written at the end. None is near a memory lim
   load. Nobody leaves there to play a match again; an accident or a dying tab ends there too. And 31 such ends in a day
   is a lot to do on purpose. The research of 18 December read the same pattern in another player as crashes.
 - **C and D are another.** They come back after hours, almost never at once: a browser that was closed or killed while
-  the game was not in front. C plays the largest saves of the four and is signed in with cloud saves (the JavaScript
-  heap holds up to 527 MB); C's one fast return is a crash that Chrome confirms, at the engine's start. D's log holds 54
-  lines of a `TypeError` of the page (`Cannot read properties of null (reading 'dataset')`), which is a defect of its
-  own and not the stop; D's one confirmed crash is also at the start.
+  the game was not in front. C plays the largest saves of the four and is signed in with cloud saves (the report's
+  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before; saves coming in from the cloud at a
+  start give such a heap, `docs/research/2026-12-26-first-minute-memory.md` on `claude/first-minute-memory`); C's one
+  fast return is a crash that Chrome confirms, at the engine's start. D's log holds 54 lines of a `TypeError` of the
+  page (`Cannot read properties of null (reading 'dataset')`), which is a defect of its own and not the stop; D's one
+  confirmed crash is also at the start.
 - **What they have in common:** Android, 8 GB or more, JSPI, engine memory 896 MB throughout. **What they do not:**
   the browser (D), the size of the save (30 to 167 MB), how long a visit lasts, how fast they are back.
 - A turn of the phone is not the trigger: 12 of A's fast returns came after a turn and 23 without; B never turns.
@@ -373,7 +407,7 @@ cross-origin isolation, no feature taken away.
 
 | # | What | For | Size | Risk | A player notices | How we know it worked | Way back |
 |---|---|---|---|---|---|---|---|
-| 1 | **Put main's fix of the count on the live site** (the last note; built, reviewed, on the preview) | knowing | none: a promote | low | nothing | stops a day fall from about 24 to under 10 **[S]**; A and B stop reporting, or do not, which answers section 5 | the release before |
+| 1 | **Put main's fix of the count on the live site** (the last note; built, reviewed, on the preview) | knowing | small: a branch of its own from what the live site runs (`deploy/main`), with 80f2b831 and the four changes of `web/lastvisit.js` after it, reviewed and deployed alone (`cloud-deploy.sh --from`). Not a promote, which would put the whole preview on the live site (corrected, C566) | low | nothing | stops a day fall from about 24 to under 10 **[S]**; A and B stop reporting, or do not, which answers section 5 | the release before |
 | 2 | **The numbers of section 10**, for every visit, for a week | knowing | small: page, server, one sentence of the privacy page, a table for admins | low; privacy text | nothing | stops per 100 visits by system, browser, app or tab, save size; under 10% of stops "cannot be told" | take the fields out; the stored ones expire with the reports |
 | 3 | **After a stop that ended on screen: say what was kept, and offer the last save.** One line in the start box ("The game stopped. Your save of <when> is here."), the save as the first button, and where Auto Save is off, a hint to turn it on | losing less, telling | small to medium: page, ten languages | low; reverses "the player is told nothing" (5 December) | a line and a button after a stop, nothing else | the share of visits after a stop that load a save within a minute; fewer "my game is gone" messages | the feature's key in `web/features.js` off |
 | 4 | **The start of a visit**: with the measurements of section 7 (1 and 2), keep what the page holds in memory low while the engine starts (cloud saves wait until the engine runs, one at a time) | fewer stops | medium; saves and sync, so its own branch and the strong review | medium | a cloud save may arrive some seconds later | confirmed crashes in the first minute per 1000 starts, before and after | a setting; the old order |
@@ -450,7 +484,9 @@ report can be missed (30 an address a day, `web/stats.mjs:95`). The reports are 
 
 ## Needs the owner
 
-- **A yes to put the fix of the count on the live site** (it is on the preview). It changes nothing for players.
+- **A yes to put the fix of the count on the live site, as a small change of its own** (corrected, C566: it is on the
+  preview, but a promote of the preview would bring everything else that waits there). The fix itself changes nothing
+  for players.
 - **A yes to the numbers of section 10 and the new words in the privacy page.**
 - **A decision: tell the player after a stop that ended on screen** (solution 3). On 5 December the owner chose
   that the player is told nothing. This would change that for one line.
