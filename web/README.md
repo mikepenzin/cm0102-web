@@ -1452,8 +1452,8 @@ place in `PLACES` there, or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
-  the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
-  workflow's matrix.
+  the browser checks in groups; a new check goes into a group in the workflow's matrix, well under its time limit. The
+  browser jobs check out `web/`, `tools/clean_files/` and `docs/web-port/` only: a check that reads a file elsewhere needs its folder there.
 - **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand** too: `test/squad-facilities-check.mjs` (the same needs, and node): the squad status of a computer club's player and a
@@ -1702,6 +1702,9 @@ list is the plain one. The design and the rule of the main events:
   `storypdf.js` writes the PDF (our own writer; the fonts in `fonts/`, Inter, whole letters and their codes, so the text can be selected),
   the canvas in `storyfile.js` paints the picture (for a chat: 1080 wide, at most 2160 high, no letter under 28; seasons it has no room for are counted in a line).
   Nothing of it goes to the server. A file goes only to who asked for it: `timeline.ts` `of` (the career, the account, the language) and `drop`.
+- While the players of the seasons are read, the sign for it stands in the space over the first club and takes no room of its own, and
+  what was read is shown once no button is held (`app/src/press.ts`): a list that moves between pressing and letting go of Review gives
+  the browser no click, and nothing opens (Firefox 115's check, 26 December 2026).
 - **Tests:** `test/story.test.js`, `test/storydraw.test.js` (`test/pdf-read.mjs` reads the PDF back), `test/storypicture.test.js`, the component tests in
   `timeline.spec.ts` (a change while a file is made), `review.spec.ts` and `careers.spec.ts`, and in the browser `test/timeline-check.mjs`.
 
@@ -2179,12 +2182,12 @@ band in six leagues, three seeds each).
     `test/stopgroups.test.js`, early-check.mjs.
   - How visits end (`visitend.js`, `stats.mjs` `ended`; 26 December 2026, the owner's yes with the privacy page's words). Only where the statistics are allowed: while the game loads or runs
     the page keeps a note of the visit in this browser (`cm0102-visit-facts`, every 30 s and at its end): tab or installed app; the save in play's size, the number of nations whose leagues run
-    and the season of its date (read from the engine's memory, `gameFacts`; no engine change), its data set; the MB of the game's working and language files in memory (`workingMB`) and
+    and the season of its date (read from the engine's memory, `gameFacts`: `wasmMemory`, a global of the engine's script, for Module has no view of it), its data set; the MB of the game's working and language files in memory (`workingMB`) and
     of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
     visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
     300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
     loaded again counts as closed.
-    The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`cm0102-save-sets`, by the save's name, in the browser
+    The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`madeHere`: a game in play and no save loaded, looked at every 5 s; `cm0102-save-sets`, by the save's name, in the browser
     alone). Only the site's own go by name (3.9.60 and the others of the engine, a library set that was not changed, by its id, which the server turns into its name); any other is
     "own". A start that failed (the game never ran) is not told. A No to the statistics (Settings, the account's answer, another tab: `forgetVisits` in loader.js) takes the note, the list and an end not sent yet. Admin: the number under Closed normally, and "Which visits stop more often": of 100 visits, how many stopped on screen, by each of these (a dash under 20 visits). Tests: `test/visitend.test.js`, `test/statspage.test.js`, lastclose-check.mjs, early-check.mjs.
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
@@ -4203,6 +4206,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   646 MB, as `.sav`, `.zip` and `.sav.gz`, each in a browser of its own; it passes when each is stored whole, the log
   says each step, and the tab's process (its peak in /proc) grows by less than 200 MB. Linux, about a minute and 2 GB of
   disk; WebKit needs its system libraries (`playwright install-deps webkit`). In no CI.
+- `NODE_PATH=$(npm root -g) node web/test/visitend-real-check.mjs <build-web folder> <game folder> [--asyncify] [--all-leagues]`: what
+  the page tells of a visit's end (leagues, season, data set) with the real engine, over a new game and a reload (a minute; every
+  league five). After a change of `visitend.js`, of the build's link settings or of the engine's layout. In no CI.
 - `PLAYWRIGHT_BROWSERS_PATH=<folder with webkit> NODE_PATH=$(npm root -g) node web/test/webkit-collect-check.mjs`: in
   WebKit with an iPhone's address space, a test page makes a memory of the engine's size and is loaded again 60 times:
   once with one try, as before (it is refused in most runs), once with the page's `makeEngine` (never). And

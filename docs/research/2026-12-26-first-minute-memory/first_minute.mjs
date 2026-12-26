@@ -18,6 +18,10 @@
 //   gets the steps from a script of this server, and presses Start by itself. CLOUD: signed in first. Not with seed, GC, DUMP, FILES, CACHE.
 //   PROBE=<probe.js of docs/research/2026-12-26-stop-experiments>   GAMEENV=NAME=value,... (the engine's ENV)   THEN=<steps after the stage>   RULES=on|off (changing_rules)
 //   FILES=1 (the files that the engine's file system holds in the page's memory at the end)
+//   FIREFOX=<the path of a real Firefox> (with BARE)   INPAGE=<a script for the page> (with BARE; /__save gives it SAVE)
+//   PLAYED=1 (the profile has played a game: its start goes straight to the start menu, without the first screen)
+//   LIVE=1 (with BARE: the page's log as it comes)
+//   CPU=<n> (the page's own thread n times slower, not with BARE)   UNTIL=<a pattern of the log: stop 8 s after it, AFTER s at the latest>
 //   DUMP=1 (Chromium's own memory dump, by allocator, at the stage and at the end; it adds memory itself)
 // Own test games only. The log is kept in the out file; no save, no picture.
 import { createRequire } from 'node:module';
@@ -46,7 +50,7 @@ const server = createApp({ ...(cloud ? { cloud } : {}), gameDir: game, buildDir:
   manifestPath: join(REPO, 'tools/clean_files/manifest.tsv'), stats: createStats({ log: () => {} }), statsMode: 'optout', yearInvite: false });
 await new Promise((r) => server.listen(PORT + (E.BARE ? 1000 : 0), '127.0.0.1', r));
 
-const FIRST = 'wait screen:0x823950 600000; 8200 click 835 362; 8500 click 1059 698; wait setup; ';
+const FIRST = E.PLAYED ? 'wait setup 600000; ' : 'wait screen:0x823950 600000; 8200 click 835 362; 8500 click 1059 698; wait setup; ';
 const NEW = `${FIRST}2500 click 443 236; wait leagues; 2500 click 1128 762; wait typing 3600000; 1000 type Test; 3000 click 896 413; 4000 type Smoke; `
   + '7000 click 1128 762; wait screen:0x821900; 1000 click 1128 762; wait screen:0x822260; 1000 click 248 217; wait screen:0x454900; 1000 click 1155 18; '
   + 'wait screen:0x822aa0; 1000 click 1128 762; wait screen:0x81ff10; 1000 click 1128 762; wait first-news 3600000';
@@ -68,6 +72,7 @@ function look() {
     if (!cmd) continue;
     if (/--type=zygote/.test(cmd)) continue;             // a tab's process begins as a copy of this one: looked at again
     const type = /--type=([\w-]+)/.exec(cmd)?.[1] ?? 'browser';
+    if (E.FIREFOX) { const a = cmd.split(/[\0 ]/).filter(Boolean); if (a.at(-1) === 'forkserver') continue; known.set(pid, a[0]?.startsWith(E.FIREFOX) && mine(pid) ? (/-contentproc/.test(cmd) ? (a.at(-1) === 'tab' ? 'renderer' : a.at(-1)) : 'browser') : null); continue; }
     known.set(pid, /chrom|headless/i.test(cmd) && mine(pid) && type !== 'zygote' && !/crashpad_handler/.test(cmd.split("\0")[0]) ? (type === 'utility' ? `utility:${/--utility-sub-type=(\w+)/.exec(cmd)?.[1]}` : type) : null);
   }
 }
@@ -141,10 +146,11 @@ try {
   if (E.BARE) {
     const http = await import('node:http'), net = await import('node:net'), { spawn } = await import('node:child_process');
     const inner = `http://127.0.0.1:${PORT + 1000}`, pieces = /pieces(\d+)/.exec(E.PATCH ?? '')?.[1];
-    const inject = `(${pageSide})(${JSON.stringify({ steps: STEPS, rules: E.RULES ?? null, nojspi: Boolean(E.NOJSPI), cloud: Boolean(E.CLOUD), more: Object.fromEntries((E.GAMEENV ?? '').split(',').filter(Boolean).map((x) => x.split('='))) })});\n${E.PROBE ? readFileSync(E.PROBE, 'utf8') : ''}`;
+    const inject = `(${pageSide})(${JSON.stringify({ steps: STEPS, rules: E.RULES ?? null, nojspi: Boolean(E.NOJSPI), cloud: Boolean(E.CLOUD), more: Object.fromEntries((E.GAMEENV ?? '').split(',').filter(Boolean).map((x) => x.split('='))) })});\n${E.PROBE ? readFileSync(E.PROBE, 'utf8') : ''}\n${E.INPAGE ? readFileSync(E.INPAGE, 'utf8') : ''}`;
     const front = http.createServer(async (q, a) => {
       const path = new URL(q.url, inner).pathname;
-      if (path === '/__fm') { let t = ''; for await (const c of q) t += c; a.end(); const x = JSON.parse(t); if (x.probe) console.log(Math.round(at() / 100) / 10, x.probe); else (x.kind === 'log' ? lines : phases).push({ t: at(), ...x }); return; }
+      if (path === '/__fm') { let t = ''; for await (const c of q) t += c; a.end(); const x = JSON.parse(t); if (E.LIVE && x.kind === 'log') console.log(at(), x.line); if (x.probe) console.log(Math.round(at() / 100) / 10, x.probe); else (x.kind === 'log' ? lines : phases).push({ t: at(), ...x }); return; }
+      if (path === '/__save') { a.writeHead(200, { 'cache-control': 'no-store' }); a.end(readFileSync(E.SAVE)); return; }
       if (path === '/__inject.js') { a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); a.end(inject); return; }
       if (path === '/' || (path === '/loader.js' && wanted.length) || (path === '/vault.js' && pieces)) {
         const g = await fetch(inner + q.url, { headers: { host: q.headers.host } }); let t = await g.text();
@@ -162,7 +168,10 @@ try {
     const wire = net.createServer({ allowHalfOpen: true }, (c) => { const s = net.connect({ port: PORT + 2000, host: '127.0.0.1', allowHalfOpen: true }); c.pipe(s); c.on('error', () => s.destroy()); s.on('error', () => c.destroy()); s.on('end', () => c.end());
       s.on('data', async (d) => { s.pause(); if (rate) { owed = Math.max(owed, Date.now() - 50) + (d.length / rate) * 1000; const w = owed - Date.now(); if (w > 4) await sleep(w); } if (c.destroyed) return; if (c.write(d)) s.resume(); else c.once('drain', () => s.resume()); }); });
     await new Promise((ok) => wire.listen(PORT, '127.0.0.1', ok));
-    var child = spawn(E.EXE ?? chromium.executablePath(), ['--headless=new', '--no-sandbox', '--no-first-run', '--enable-precise-memory-info', '--window-size=1280,950', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`,
+    if (E.FIREFOX) writeFileSync(join(profile, 'user.js'), Object.entries({ 'browser.shell.checkDefaultBrowser': false, 'datareporting.policy.dataSubmissionEnabled': false, 'toolkit.telemetry.enabled': false, 'app.update.enabled': false, 'browser.aboutwelcome.enabled': false, 'media.autoplay.default': 0,
+      'network.captive-portal-service.enabled': false, 'network.connectivity-service.enabled': false, 'network.proxy.type': 0, 'browser.sessionstore.resume_from_crash': false, 'webgl.force-enabled': true }).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
+    var child = E.FIREFOX ? spawn(E.FIREFOX, ['--headless', '--no-remote', '--profile', profile, '--window-size=1280,950', `http://127.0.0.1:${PORT}/`], { stdio: ['ignore', 'ignore', E.ERR ? openSync(E.ERR, 'w') : 'ignore'], env: { ...process.env, MOZ_DISABLE_CONTENT_SANDBOX: '1', HOME: profile } })
+      : spawn(E.EXE ?? chromium.executablePath(), ['--headless=new', '--no-sandbox', '--no-first-run', '--enable-precise-memory-info', '--window-size=1280,950', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`,
       ...(E.ARGS ? E.ARGS.split(/\s+/) : []), ...(flags ? [`--js-flags=${flags}`] : []), `http://127.0.0.1:${PORT}/${E.NOJSPI ? '' : `?engine=${ENGINE}`}`], { stdio: ['ignore', 'ignore', E.ERR ? openSync(E.ERR, 'w') : 'ignore'] });
     const stage = { load: /recomp: the save is a game of/, new: /script reached first-news/ }[DO] ?? /recomp: rules table|script reached screen:0x823950/;
     // The tab is gone when nothing has come from the page for 15 s after it spoke.
@@ -170,7 +179,8 @@ try {
     const until = Date.now() + Number(E.LIMIT ?? 900) * 1000;
     while (!died && Date.now() < until && !lines.some((l) => stage.test(l.line))) { if (gone()) died = phases.at(-1).t; await sleep(200); }
     staged = lines.find((l) => stage.test(l.line))?.t ?? null; went = phases.find((x) => x.go)?.t ?? 0;
-    for (const end = Date.now() + AFTER * 1000; !died && Date.now() < end;) { if (gone()) died = phases.at(-1).t; await sleep(200); }
+    const done = E.UNTIL && new RegExp(E.UNTIL);
+    for (const end = Date.now() + (staged || !done ? AFTER * 1000 : 0); !died && Date.now() < end;) { if (done && lines.some((l) => done.test(l.line))) { await sleep(12000); break; } if (gone()) died = phases.at(-1).t; await sleep(200); }
   } else {
   await ctx.route('**/api/report', (r) => r.fulfill({ status: 204, body: '' }));
   if (wanted.length) await ctx.route('**/loader.js*', async (r) => { const a = await r.fetch(); let b = await a.text(); for (const [from, to] of wanted) { const c = b.replace(from, to); if (c === b) console.log('PATCH did not take:', String(from).slice(0, 60)); b = c; } await r.fulfill({ response: a, body: b }); });
@@ -183,6 +193,7 @@ try {
   if (E.PROBE) p.on('console', (m) => { const t = m.text(); if (t.startsWith('PROBE')) console.log(Math.round(at() / 100) / 10, t); });
   p.on('crash', () => { died = at(); });
   const cdp0 = await ctx.newCDPSession(p);
+  if (E.CPU) await cdp0.send('Emulation.setCPUThrottlingRate', { rate: Number(E.CPU) });
   if (E.RATE) { await cdp0.send('Network.enable'); await cdp0.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: Number(E.RATE) * MB, uploadThroughput: 5 * MB }); }
   if (E.NOJSPI) await p.addInitScript(() => { delete WebAssembly.Suspending; delete WebAssembly.promising; });
   if (E.STALL) (async () => {                            // a slow disk: the process that writes the browser's cache stands still for so many ms of each 2 s
@@ -213,7 +224,7 @@ try {
     for (let k = 0; k < b.length; k += N) await p.evaluate(([x, k]) => { const FS = window.Module.FS, u = Uint8Array.from(atob(x), (c) => c.charCodeAt(0)); const h = FS.open('/user/a.sav', k ? 'r+' : 'w+'); FS.write(h, u, 0, u.length, k); FS.close(h); }, [b.subarray(k, k + N).toString('base64'), k]);
     await sleep(30000);
     console.log('seeded', b.length, await p.evaluate(async () => { const { savesInStorage } = await import('/vault.js'); return (await savesInStorage()).map((x) => `${x.name} ${x.size}`).join(); }));
-  } else if (!died) await sleep(AFTER * 1000);
+  } else if (!died) { const done = E.UNTIL && new RegExp(E.UNTIL); if (done && !staged) console.log('the stage was not reached'); else for (const end = Date.now() + AFTER * 1000; !died && Date.now() < end;) { if (done && lines.some((l) => done.test(l.line))) { await sleep(8000); break; } await sleep(200); } }
   const allocators = async (label) => {
     const b = await ctx.browser()?.newBrowserCDPSession().catch(() => null) ?? cdp0;
     const events = []; b.on('Tracing.dataCollected', (e) => events.push(...e.value));
@@ -245,7 +256,7 @@ try {
   if (E.SHOT) await p.screenshot({ path: E.SHOT }).catch(() => {});
   if (E.DUMP && !E.GC && !died) await allocators('end');
   }
-} catch (e) { console.log('stopped:', e.message.split('\n')[0]); } finally { on = false; await sampler; await ctx?.close().catch(() => {}); child?.kill(); await sleep(E.BARE ? 1500 : 0); server.closeAllConnections?.(); server.close(); }
+} catch (e) { console.log('stopped:', e.message.split('\n')[0]); } finally { on = false; await sampler; await ctx?.close().catch(() => {}); child?.kill(); await sleep(E.FIREFOX ? 6000 : E.BARE ? 1500 : 0); server.closeAllConnections?.(); server.close(); }
 
 const from = went ?? 0, during = samples.filter((s) => s.t >= from), top = (k) => during.reduce((a, s) => ((s[k] ?? 0) > (a[k] ?? 0) ? s : a), {});
 const pk = top('renderer'), all = top('all'), phaseAt = (t) => phases.filter((p) => p.t <= t).at(-1), lineAt = (t) => lines.filter((l) => l.t <= t).at(-1)?.line;

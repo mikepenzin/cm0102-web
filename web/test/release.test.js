@@ -19,6 +19,8 @@ function setUp() {
   execFileSync('git', ['clone', '-q', origin, repo]);
   mkdirSync(join(repo, 'web', 'deploy'), { recursive: true });
   copyFileSync(SCRIPT, join(repo, 'web', 'deploy', 'release.sh'));
+  copyFileSync(join(dirname(SCRIPT), 'server-settings.sh'), join(repo, 'web', 'deploy', 'server-settings.sh'));
+  writeFileSync(join(repo, 'web', 'deploy', 'server-settings.txt'), 'preview CM_ASYNCIFY_READS=all\nmain CM_ASYNCIFY_READS=memory\n');
   // The stage step: makes the folder fly deploy runs in.
   writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true }); writeFileSync(new URL('./stage-args', import.meta.url), process.argv.slice(2).join(' '));\n");
   writeFileSync(join(repo, 'web', 'build-app.mjs'), "if (process.env.OLD_NODE) { console.error('build-app: this is Node.js 20'); process.exit(1); }\n");
@@ -28,7 +30,7 @@ function setUp() {
   // cmake: nothing to build. fly: notes the commit it deployed, or fails when FLY_FAIL is set.
   mkdirSync(bin);
   writeFileSync(join(bin, 'cmake'), `#!/bin/sh\necho "$*" >> "${join(tmp, 'cmake.log')}"\nexit 0\n`);
-  writeFileSync(join(bin, 'fly'), `#!/bin/sh\n[ -n "$FLY_FAIL" ] && exit 1\ngit -C "${repo}" rev-parse HEAD >> "${log}"\n`);
+  writeFileSync(join(bin, 'fly'), `#!/bin/sh\n[ -n "$FLY_FAIL" ] && exit 1\ngit -C "${repo}" rev-parse HEAD >> "${log}"\necho "$*" >> "${join(tmp, 'fly.args')}"\n`);
   for (const f of ['cmake', 'fly']) chmodSync(join(bin, f), 0o755);
   const run = (args = [], env = {}) => spawnSync('bash', [join(repo, 'web', 'deploy', 'release.sh'), '--no-build', '--game', tmp, ...args],
     { cwd: repo, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env } });
@@ -131,4 +133,21 @@ test('cloud-deploy.sh takes --no-app too, but not with --promote, which builds n
   const promote = run('--promote', '--no-app');
   assert.equal(promote.status, 2);
   assert.match(promote.stderr, /--no-app/);
+});
+
+test('release.sh: gives the main site its settings of the commit, and a bad line stops before the build (review C597)', () => {
+  const r = setUp();
+  try {
+    const file = join(r.repo, 'web', 'deploy', 'server-settings.txt'), args = () => readFileSync(join(r.tmp, 'fly.args'), 'utf8').trim().split('\n').at(-1);
+    writeFileSync(file, 'main CM_ASYNCIFY_READS=all\n');            // in the folder only
+    const first = r.run(['--', '--wg=false']);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --wg=false');
+    writeFileSync(file, 'main nonsense\n');
+    r.git(r.repo, 'commit', '-qam', 'bad'); r.git(r.repo, 'push', '-q', 'origin', 'main');
+    const bad = r.runBuild();
+    assert.notEqual(bad.status, 0);
+    assert.equal(r.deployed().length, 1);
+    assert.deepEqual(r.cmakeLines(), []);
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
 });
