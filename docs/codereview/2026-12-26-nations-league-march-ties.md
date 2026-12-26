@@ -2,11 +2,11 @@
 
 ## Head `03a8cb03`
 
-**NOT READY: one finding, C580, in the text only.** Two commits on main `2ff2b223`, `docs/faults/faults.tsv` and `docs/research/2026-10-18-nations-league.md`. No code. A light pass, and careers for one number.
+**NOT READY: one finding, C590, in the text only.** Two commits on main `2ff2b223`, `docs/faults/faults.tsv` and `docs/research/2026-10-18-nations-league.md`. No code. A light pass, and careers for one number.
 
 What can a player no longer see or do? Nothing.
 
-### C580 (low for a player, but the decision rests on it): the ties are up to seven days off, not one to three
+### C590 (low for a player, but the decision rests on it): the ties are up to seven days off, not one to three
 
 `docs/research/2026-10-18-nations-league.md`, the end of the section on F191: "Decision of 26 December 2026: left, because the ties are one to three days off and all are played." The row of F191 says
 "one day before or three days after their day". Both hold for March 2025 and 2027. Later editions are further off. The table stops at 2029, with one career.
