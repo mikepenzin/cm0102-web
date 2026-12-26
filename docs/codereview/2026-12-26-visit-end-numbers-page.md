@@ -21,6 +21,13 @@ table by data set loses these players.
 
 **Fix:** remove only on a no that is known: the account's answer, or the browser's once the account has been asked; until then neither write nor remove. This is the same place as the outside reviewer's finding: one function for "the consent is off now", called when an answer changes.
 
+### Fix agent answer
+
+Fixed in dfc45eb9. `write()` with the consent not known writes nothing and leaves the list. Only a known No takes it: `forgetVisits` in `loader.js` (`visitEnd.clear()`: the note, the list, what is pending, and an
+end taken but not sent yet), called from Settings, from the account's answer once the server has said who it is, and on a No in another tab (`storage` event, `onElsewhere` of `stats.js`). A No of another tab holds in
+this tab over an account's Yes that it still knows, until a Yes; so a tab that was turned off there may show "off" until it is loaded again. Tests, failing first: `visitend.test.js` (stopped, running, between take and send, not known yet),
+`statspage.test.js` (another tab); `lastclose-check.mjs` has a No in another tab while the game runs, and one in Settings with no game running.
+
 ## C586: a start that failed is counted as "stopped while on the screen"
 
 **Where:** `web/loader.js`, `fail()`: `visitEnd.end('screen')` for every error box that is not quiet, also before the game runs.
@@ -33,6 +40,10 @@ like a game that stops. The groups above leave such starts out on purpose (revie
 **Severity:** P3 (numbers in Admin only). **How sure:** sure (run).
 
 **Fix:** count `screen` only once the game runs; a start that failed is sent as nothing, or as an end of its own.
+
+### Fix agent answer
+
+Fixed in dfc45eb9: before the game ran in this visit, `fail()` drops the note (`visitEnd.drop()`), so nothing is sent; after that it is `screen` as before. `lastclose-check.mjs`, "a start that failed on a game file": it sent `{"how":"screen"}` before the fix, nothing now.
 
 ## What I looked for and did not find
 
