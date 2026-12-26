@@ -529,16 +529,17 @@ and the line after a stop.
 Steps 5 and 6 touch the engine and saves: the project's rule sends such changes to the preview first, and the
 orchestrator decides.
 
-**Step 1 is not a promote (review C566; an earlier version of this table said "none: a promote").** A promote puts
-the preview's whole image on the live site (`web/deploy/README.md`, Preview, step 3), and the preview holds
-everything on main that players do not have yet: GitHub counts 1,340 commits between what the live site runs
-(`deploy/main`, 2ded988b) and the preview (`deploy/preview`, 5155f02a); the review counts 688 of them in `web/` and
-`src/`. The owner would say yes to a count and get all of it. The way for one fix while a preview runs is in the
-same notes: a branch from `deploy/main`, reviewed as usual, deployed with `cloud-deploy.sh --from`. For the count
-that is 80f2b831 and the four changes of `web/lastvisit.js` after it (b388fd6d, 82a5dd06, 9179c465, c63df3d0). It is
-small but not mechanical **[M]**: tried on a throwaway copy of `deploy/main`, the first of the five stops at a
-conflict in `web/lastvisit.js` (one block of 45 lines; an earlier change of that file, e451cbab, is not live either)
-and in two files of the checks. No live branch holds it today.
+**Step 1 is not a promote (review C566; an earlier version of this table said "none: a promote").** A promote puts the
+preview's whole image on the live site (`web/deploy/README.md`, Preview, step 3), and the preview holds everything on
+main that players do not have yet: GitHub counts 1,340 commits between what the live site runs (`deploy/main`, 2ded988b)
+and the preview (`deploy/preview`, 5155f02a); the review counts 688 of them in `web/` and `src/`. The owner would say
+yes to a count and get all of it. (Today the promote's own guard would refuse it: the live site has five commits that
+the preview lacks, `web/deploy/promote-guard.sh:13`.) The way for one fix while a preview runs is in the same notes: a
+branch from `deploy/main`, reviewed as usual, deployed with `cloud-deploy.sh --from`. For the count that is 80f2b831 and
+the four changes of `web/lastvisit.js` after it (b388fd6d, 82a5dd06, 9179c465, c63df3d0). It is small but not mechanical
+**[M]**: tried on a throwaway copy of `deploy/main`, the first of the five stops at a conflict in `web/lastvisit.js`
+(one block of 45 lines; an earlier change of that file, e451cbab, is not live either) and in two files of the checks. No
+live branch holds it today.
 
 **What a player can no longer see or do after these:** nothing. Step 4 adds a line where the owner chose silence and
 changes a default of the original for new careers: both are under "Needs the owner".
