@@ -32,16 +32,27 @@ const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day:
 // contact: the developer's address (CM_CONTACT), where a reply to the email goes.
 // christmas: christmas.mjs, whose covers(sub) says the Christmas rule has the account's cloud files (no goodbye then).
 export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '', christmas = null }) {
-  const getJson = async (key) => { const b = await s3.getBuffer(key).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
+  // null: there is none. undefined: not read (the store failed, or it is no JSON), which is never taken for none (review C378).
+  const getJson = async (key) => {
+    try { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; }
+    catch (err) { log(`cloudend: ${key} not read: ${err.message}`); return undefined; }
+  };
+  // The account's rights, or null when they are not known now. Cloud Saves seen in a part that was read are sure; none seen
+  // while a part was not read (readFailed) says nothing: planOfSub does not throw then (review C378).
+  const planNow = async (sub) => {
+    const plan = await cloud.planOfSub(sub).catch((err) => { log(`cloudend: the plan of ${sub} not read: ${err.message}`); return null; });
+    if (plan?.readFailed && !plan.cloud) { log(`cloudend: the plan of ${sub} not read in full: nothing for it now`); return null; }
+    return plan;
+  };
   const putJson = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
   const start = Date.parse(`${from}T00:00:00Z`);
   const langOf = async (sub) => { const e = await getJson(`draw/entries/${sub}.json`); return tables[e?.lang] ? e.lang : 'en'; };
   const filesOf = async (sub) => {
     const saves = (await s3.list(`saves/${sub}/`)).length, sets = (await s3.list(`sets/${sub}/`)).length;
-    // The tactics are one record (cloud.mjs): the email counts the tactics in it. A record not read counts as one, so
+    // The tactics are one record (cloud.mjs): the email counts the tactics in it. A record that is no JSON counts as one, so
     // the account is still told (and its file still goes when the two weeks end). A record with no tactics (each one
-    // removed) is nothing to download (review C172): like the year ledger, it goes without an email.
-    const record = await s3.getBuffer(`tactics/${sub}.json`).catch(() => null);
+    // removed) is nothing to download (review C172): like the year ledger, it goes without an email. A store that fails throws.
+    const record = await s3.getBuffer(`tactics/${sub}.json`);
     let tactics = 0;
     if (record) { try { tactics = (JSON.parse(record.toString()).tactics ?? []).length; } catch { tactics = 1; } }
     const emptyTactics = Boolean(record) && !tactics;
@@ -50,6 +61,8 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
     const ledger = Boolean(await s3.head(`yearledger/${sub}.json`).catch(() => null));
     return { saves, tactics, sets, pictures, any: saves + sets + tactics + pictures > 0, ledger, emptyTactics };
   };
+  // Not read (the store failed): nothing for this account now, the next hour tries again.
+  const filesNow = (sub) => filesOf(sub).catch((err) => { log(`cloudend: ${sub}: its cloud files not read: ${err.message}`); return null; });
 
   async function tick() {
     await loaded;
@@ -59,7 +72,8 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
     for (const a of accounts) {
       const key = `cloudend/${a.sub}.json`;
       const rec = await getJson(key);
-      const plan = await cloud.planOfSub(a.sub).catch(() => null);
+      if (rec === undefined) continue;                    // not read is not "never told": the next hour
+      const plan = await planNow(a.sub);
       if (!plan) continue;
       if (plan.cloud) {                                   // Cloud Saves on (again): nothing to delete
         if (rec && !rec.deleted) { await s3.delete(key); log(`cloudend: ${a.sub} has Cloud Saves again: its cloud saves stay`); }
@@ -67,6 +81,7 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
       }
       if (rec?.deleted) continue;
       const prize = await getJson(`prizes/${a.sub}.json`);
+      if (prize === undefined) continue;
       if (prize?.deleteAfter && !prize.kept) continue;    // the prize's own two weeks (draw.mjs)
       // A prize under the rules of its draw (draw.mjs originalTerms): kept until keepUntil, or not decided yet (christmas.mjs drawHolds).
       if (drawHolds(prize, now())) continue;
@@ -76,13 +91,14 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
       if (!rec) {
         // Seen once without Cloud Saves: noted, told only if still so an hour later (a failed read of a membership
         // must not tell a paying member their saves go).
-        const f = await filesOf(a.sub);
-        if (f.any || f.ledger || f.emptyTactics) await putJson(key, { seen: new Date(now()).toISOString() });
+        const f = await filesNow(a.sub);
+        if (f && (f.any || f.ledger || f.emptyTactics)) await putJson(key, { seen: new Date(now()).toISOString() });
         continue;
       }
       if (!rec.deleteAfter) {
         if (now() - Date.parse(rec.seen) < 50 * 60000) continue;
-        const f = await filesOf(a.sub);
+        const f = await filesNow(a.sub);
+        if (!f) continue;
         if (!f.any) {
           // Only the year ledger (review C95): seen twice without Cloud Saves, an hour apart: it goes, without an email.
           if (f.ledger) { await s3.delete(`yearledger/${a.sub}.json`); log(`cloudend: ${a.sub}: no Cloud Saves: its year ledger deleted`); }
@@ -108,7 +124,7 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         continue;
       }
       if (now() >= Date.parse(rec.deleteAfter)) {
-        const fresh = await cloud.planOfSub(a.sub).catch(() => null);      // once more, just before
+        const fresh = await planNow(a.sub);      // once more, just before
         if (!fresh || fresh.cloud) continue;
         await cloud.dropCloudFiles(a.sub);
         await putJson(key, { ...rec, deleted: new Date(now()).toISOString() });
