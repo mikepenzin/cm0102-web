@@ -100,6 +100,12 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
 - "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
 
+**Usage statistics: how visits end** (approved by the owner, 26 December 2026; preview only for now)
+- "… and data sets your browser keeps, with their total size, **and how each visit ended, whether the game ran as a tab or as the installed app, of the saved game in play its
+  size, its number of leagues, its season and its data set, and how much memory the game took in the tab**." *Why:* to see which games and devices stop more often.
+- "When you come back, the page also tells the server how your last visit ended (you closed it, it was closed in the background, or it stopped while on the screen); the server
+  only counts this for the day, with no id." *Why:* normal closes are counted now, so stops can be read against them.
+
 **Answers by email**
 - "When you send a report from your account, or the game sends one after an error, the developer may send the answer to your email too. That email
   repeats what you wrote in the report, or the error's message. Each of these emails has a link that stops them; we then keep a note of that with

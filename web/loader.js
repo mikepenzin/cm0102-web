@@ -26,7 +26,7 @@ import { storyPart } from './story.js';
 import { mountSetsPanel } from './setspanel.js';
 import { mountTacticsPanel } from './tactics.js';
 import { mountUserFiles } from './userfiles.js';
-import { createSetSync, listDataSets } from './datasets.js';
+import { createSetSync, fromLibrary, listDataSets } from './datasets.js';
 import { createCloudSync, downloadCloudSave, keepInCloud, legalLinks, mountAccount, plansHtml, tidyCopies } from './account.js';
 import { inviteKind, keptAccess, scoutAccess } from './scout.js';
 import './ownclub.js';                                // for its screen (web/app/src/hub/hub-ownclub.ts)
@@ -53,6 +53,7 @@ import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createMidSave, engineSaves, useMidSave } from './midsave.js';
+import { createVisitEnd, endBody, endOf, gameFacts, saveSets, setOfSettings, workingMB } from './visitend.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -173,7 +174,25 @@ const aliveNow = () => {
   visit.alive(lines, { ran: Math.round((Date.now() - visitBegan) / 1000), memory: navigator.deviceMemory ?? undefined,
     workAgo: agoS(workAt), inputAgo: agoS(inputAt), ...(gameDay ? { gameDay } : {}) }, { same: !fresh });
 };
-addEventListener('pagehide', (e) => { log(lifecycleLine('pagehide', performance.now(), e.persisted ? 'kept for the back button' : '')); visit.end({ hide: e.persisted }); });
+// How this visit ends, for the next one to tell (visitend.js): kept in this browser, only where the statistics are allowed.
+const visitSets = saveSets({ storage: (() => { try { return localStorage; } catch { return null; } })() });
+let madeSet = null;                                    // the data set of a game that this visit made, until another is loaded
+const visitEnd = createVisitEnd({ storage: (() => { try { return localStorage; } catch { return null; } })(), on: () => Boolean(stats?.counted), facts: () => {
+  const M = window.Module, path = saveInPlay(), name = path?.split('/').pop();
+  if (name && madeSet) visitSets.note(name, madeSet);
+  let size;
+  try { if (path) size = M.FS.stat(path).size / 1048576; } catch { /* not there now */ }
+  return { app: isStandalone(), ...gameFacts(M), ...(size ? { mb: size } : {}), ...((madeSet ?? (name && visitSets.of(name))) ? { set: madeSet ?? visitSets.of(name) } : {}),
+    work: workingMB(M?.FS), ...(vault?.active ? { cache: vault.cachedBytes() / 1048576 } : {}) };
+} });
+setInterval(() => visitEnd.note(), 30000);
+function noteMadeSet() {
+  try {
+    const FS = window.Module.FS;
+    madeSet = setOfSettings(FS.readFile('/user/settings.txt', { encoding: 'utf8' }), (folder) => { const set = listDataSets(FS, '/user').find((x) => x.name === folder); return fromLibrary(set) ? set.library.id : null; });
+  } catch { madeSet = null; }
+}
+addEventListener('pagehide', (e) => { visitEnd.note(); log(lifecycleLine('pagehide', performance.now(), e.persisted ? 'kept for the back button' : '')); visit.end({ hide: e.persisted }); });
 addEventListener('pageshow', (e) => { if (e.persisted) visit.resume(); });
 // In the background (another app or tab), a close by the system is iOS freeing memory, not a stop the player saw.
 visit.away(document.hidden);
@@ -200,6 +219,12 @@ if (tabMemoryHow().startsWith('the whole tab')) setInterval(() => { if (visit.ac
 for (const name of ['begin', 'step']) {
   const own = visit[name];
   visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
+}
+{
+  const { begin, end, resume } = visit;
+  visit.begin = (...a) => { begin(...a); visitEnd.begin(); };
+  visit.end = (...a) => { end(...a); visitEnd.end('closed'); };
+  visit.resume = (...a) => { resume(...a); if (visit.active) visitEnd.resume(); };
 }
 setInterval(() => visit.batch(() => { crumbs.tick(); aliveNow(); }), 5000);
 // The download breadcrumb (breadcrumb.js downloadLines): from the click on Start to the game's first step, the visit mark
@@ -254,12 +279,13 @@ function log(text) {
   visit.batch(() => {
     const making = NEW_GAME_STEP.exec(stage[1]);
     if (making && !making[2]) { visit.newGame(); makingNew = true; }
-    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); makingNew = false; keepAppFilesSoon(); }
+    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); noteMadeSet(); makingNew = false; keepAppFilesSoon(); }
     visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
     dlEnd();                                           // the game runs: the download breadcrumb has done its work
     // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
     if (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making) snowBusy();
     const loaded = loadDoneStep(stage[1]);
+    if (loaded === 'Loading game data') madeSet = null;
     if (loaded) { logLoadMemory(loaded); keepAppFilesSoon(); }
     gameDay = gameDayOf(stage[1]) ?? gameDay;
     keepLine(text);
@@ -592,6 +618,7 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // has no Send to the developer.
 // The box says where the saves are, once, beside its buttons (savesLine). stay: the report's text says it too.
 function fail(title, detail, { quiet = false, stay = false } = {}) {
+  if (!quiet) visitEnd.end('screen');
   visit.end();                                       // the page stopped and says why: not a sudden stop
   stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
@@ -3570,6 +3597,9 @@ async function start() {
   const wasLast = await lastNote.last();              // before the question below: a tab that begins meanwhile has its own mark
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
+  // How it ended, for the day's counts (visitend.js). Once the account is known: it has an answer of its own to the statistics.
+  const lastFacts = otherPlays ? null : visitEnd.take(), lastEnd = endOf(lastFacts, lastStop, wasLast);
+  if (lastEnd) account.ready.then(() => stats?.ended(endBody(lastEnd, lastFacts)), () => {});
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.

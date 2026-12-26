@@ -2132,11 +2132,22 @@ band in six leagues, three seeds each).
     those from a page without the last note (`createLastNote`; the main site up to 39fe15d7), which counts normal closes too. Such a page also
     sends no version of itself with a report, which is how the server knows it. The version is that of the page that reports, so a close on such a page that the
     player's first visit after an update finds is in "Gone while on screen" (review C375). Also not clear: a tab that ended in the background while a cloud save was
-    coming. **Closed normally**: not counted, for the page sends nothing of it, and the privacy page does not speak of how a visit ended. Beside it stand the visits of those days.
+    coming. **Closed normally**: the visits that told so (How visits end, below); "Not counted" while
+    none has. Beside it stand the visits of those days.
     Each row says its stops and players, and when a few players with five or more had most of them, that ("2 players had 54 stops"); no name. A row pressed shows its
     reports below (the page has the newest 100 automatic ones). Not in the groups, and told in a line under them: a game that did not start (the
     connection, a file, a browser that cannot run it; review C374). Reports that players sent are left out. Tests:
     `test/stopgroups.test.js`, early-check.mjs.
+  - How visits end (`visitend.js`, `stats.mjs` `ended`; 26 December 2026, the owner's yes with the privacy page's words). Only where the statistics are allowed: while the game loads or runs
+    the page keeps a note of the visit in this browser (`cm0102-visit-facts`, every 30 s and at its end): tab or installed app; the save in play's size, the number of nations whose leagues run
+    and the season of its date (read from the engine's memory, `gameFacts`; no engine change), its data set; the MB of the game's working and language files in memory (`workingMB`) and
+    of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
+    visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
+    300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
+    loaded again counts as closed.
+    The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`cm0102-save-sets`, by the save's name, in the browser
+    alone). Only the site's own go by name (3.9.60 and the others of the engine, a library set that was not changed, by its id, which the server turns into its name); any other is
+    "own". Admin: the number under Closed normally, and "Which visits stop more often": of 100 visits, how many stopped on screen, by each of these (a dash under 20 visits). Tests: `test/visitend.test.js`, early-check.mjs.
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
     memory at its start size or over it (896 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
     the report (`memoryStopLines`; report 7ksrt3, 8 December 2026). The engine has that memory from its start, so on

@@ -49,7 +49,8 @@ async function launch(dir) {
       await s('Page.enable');
       // The page's connection to the note's database, for the case where the browser closes it.
       await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open;
-        IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); if (a[0] === 'cm0102-lastnote') r.addEventListener('success', () => { window.__noteDb = r.result; }); return r; }; }` });
+        IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); if (a[0] === 'cm0102-lastnote') r.addEventListener('success', () => { window.__noteDb = r.result; }); return r; }; }
+        { const real = window.fetch; window.__ends = []; window.fetch = function (u, o) { if (String(u).includes('/api/stats/end')) window.__ends.push(o.body); return real.apply(this, arguments); }; }` });
       await s('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv81', userAgentMetadata: { platform: 'Android', platformVersion: '15', architecture: '', model: 'Phone', mobile: true } });
       await s('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
       heard.push((m) => { if (m.sessionId === sessionId && m.method === 'Page.javascriptDialogOpening') s('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
@@ -79,6 +80,13 @@ const told = async (t) => {
   return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
 };
 const hide = async (b, t) => { await (await b.tab()).front(); if (!await until(t, 'document.hidden', 5000)) throw new Error('the page is not hidden'); };
+// How the last visit ended, as this one sends it to be counted (visitend.js; web/README.md, "How visits end"): [how, the body], or null when nothing is sent.
+const sentEnd = async (t) => {
+  const all = JSON.parse(await until(t, 'window.__ends?.length ? JSON.stringify(window.__ends) : null', 6000) ?? '[]');
+  if (all.length > 1) return ['sent more than once', all.join()];
+  return all.length ? [JSON.parse(all[0]).how, all[0]] : null;
+};
+const HOW = { stop: 'screen', away: 'background', nothing: 'closed' };
 const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
 
 // The mark and the note as a visit with a cloud save coming leaves them; a tab on another page of the site.
@@ -97,6 +105,8 @@ async function seeded(b, played, how) {
 const CASES = [
   ['a reload', async (b, t) => { await t.s('Page.reload'); await sleep(1000); return t; }, 'nothing'],
   ['the tab closed', async (b, t) => { await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['the statistics are off, the tab closed', async (b, t) => { await t.ev("localStorage.setItem('cm0102-stats', 'off')"); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['an error box, then the tab closed', async (b, t) => { await t.ev('void window.Module.onAbort?.("made up")').catch(() => {}); if (!await until(t, "/stopped/i.test(document.getElementById('overlay')?.textContent ?? '')", 8000)) throw new Error('no error box'); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
@@ -179,9 +189,16 @@ async function one([what, end, want]) {
     await play(t);
     const r = await end(b, t);
     if (r === true) { await sleep(300); b = await launch(dir); }
-    const got = await told(r?.ev ? r : await b.tab(site.BASE));
+    const next = r?.ev ? r : await b.tab(site.BASE);
+    const got = await told(next);
     const wants = [want].flat(); want = wants[0];
     check(wants.includes(got), `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : want === 'closed' ? 'closed' : 'nothing'}`, wants.includes(got) ? '' : got);
+    // The cases with a made note of the last visit leave no real one here.
+    if (!/a cloud save was coming|told by the next visit/.test(what)) {
+      const sent = await sentEnd(next), how = what.startsWith('the statistics are off') ? null : what.startsWith('an error box') ? 'screen' : HOW[wants.at(-1)];
+      if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, JSON.stringify(sent));
+      else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, JSON.stringify(sent));
+    }
   } catch (e) { check(false, what, e.message); } finally {
     b?.kill();
     await sleep(200);

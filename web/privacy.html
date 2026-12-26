@@ -45,10 +45,13 @@
   <p>The page asks you once whether it may send them, with Allow and No thanks. Until you allow them it sends nothing
   for them and keeps no id for them. If you say no, only your answer goes to the server, with no id and nothing else, so
   that we can count how many people say yes and no. If you allow them: while the game runs, the page tells the server once a minute how long it was played (while the tab is visible and
-  you use it) and how many saved games, older copies and data sets your browser keeps, with their total size. With it
+  you use it) and how many saved games, older copies and data sets your browser keeps, with their total size,
+  and how each visit ended, whether the game ran as a tab or as the installed app, of the saved game in play its size,
+  its number of leagues, its season and its data set, and how much memory the game took in the tab. With it
   go a random id that your browser made for this site (not your name or email), the browser's name and system, for
   example "Chrome 142 · Mac", and the browser's language, for example "de-DE" (to learn which languages the page
-  should speak). Also with them, to learn which parts of the site players use and where they come from: how many
+  should speak). When you come back, the page also tells the server how your last visit ended (you closed it, it was closed
+  in the background, or it stopped while on the screen); the server only counts this for the day, with no id. Also with them, to learn which parts of the site players use and where they come from: how many
   times you opened each window or button of the page (for example Online, Saved games or Settings), whether a game was
   in play, and, on your first visit, the website you came from as its name only (for example "reddit.com", never the
   page or its address, and never an IP address or the name of a home or office network) and the campaign name of the link (its utm_source), if it had one. From these the server keeps,

@@ -149,6 +149,11 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },
+    // How the last visit ended (visitend.js): counted for the day, with no id.
+    ended(body) {
+      if (statsCounted(mode)) post('/api/stats/end', body, true).catch((e) => log(`page: how the last visit ended was not sent: ${e.message}`));
+    },
+    get counted() { return statsCounted(mode); },
     // What a report the player sends may say of this browser (report.js): its id only when the statistics are allowed.
     who() { return { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, ...extra() }; },
     // The player allowed them just now: the visit counts at once.

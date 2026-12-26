@@ -22,6 +22,7 @@ import { withoutNames } from './redact.js';
 import { sharedFile } from './sharedfile.mjs';
 import { stopGroups, stopOf } from './stopgroups.mjs';
 import { FEATURE_KEYS, cleanSource } from './usage.js';
+import { endCounts } from './visitend.js';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
@@ -77,6 +78,8 @@ const SENT_REPORTS_A_DAY = 200;    // reports sent a day, on this machine (each 
 const SENT_SAVES_A_DAY = 40;        // saves sent a day, on this machine: a bound on what the store takes
 const SENT_BYTES_A_DAY = 4 * 2 ** 30;           // and their packed bytes (4 GB)
 const NOTICE_MS = 90000;            // the notice of a sent report waits this long for its save (notify.mjs)
+const ENDS_AN_ADDRESS_A_DAY = 40;  // ended visits counted from one address a day (in memory only, never stored)
+const END_KEYS_A_DAY = 300;         // names of a day's ends; a new one past it is not counted
 const MAX_BEAT_SECONDS = 180;       // a beat counts at most this much play: the page sends one each minute
 const BACK_DAYS = 28;                // the days back after the first visit that a person's record keeps (act: weeks 1 to 4)
 const MAX_USES = 50;                // opens of one feature a beat counts at most
@@ -169,11 +172,11 @@ export function mergeStats(base, mine, theirs) {
     if (!m) { delete out.days[k]; continue; }
     const d = { ...(t ?? {}), active: Math.max(t?.active ?? 0, m.active ?? 0) };
     for (const f of DAY_COUNTS) d[f] = (t?.[f] ?? 0) + (m[f] ?? 0) - (b?.[f] ?? 0);
-    if (m.uses || t?.uses) {                    // the opens of each feature, as the counts: this machine's part added
-      d.uses = {};
-      for (const f of new Set([...Object.keys(t?.uses ?? {}), ...Object.keys(m.uses ?? {})])) {
-        const n = (t?.uses?.[f] ?? 0) + (m.uses?.[f] ?? 0) - (b?.uses?.[f] ?? 0);
-        if (n > 0) d.uses[f] = n;
+    for (const of of ['uses', 'ends']) if (m[of] || t?.[of]) {      // the opens of each feature and the ends of visits, as the counts: this machine's part added
+      d[of] = {};
+      for (const f of new Set([...Object.keys(t?.[of] ?? {}), ...Object.keys(m[of] ?? {})])) {
+        const n = (t?.[of]?.[f] ?? 0) + (m[of]?.[f] ?? 0) - (b?.[of]?.[f] ?? 0);
+        if (n > 0) d[of][f] = n;
       }
     }
     if (m.by || t?.by) {                        // the counts of each engine version, the same way
@@ -604,6 +607,24 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const d = dayOf(day(t));
     d[allowed ? 'allowed' : 'declined'] = (d[allowed ? 'allowed' : 'declined'] ?? 0) + 1;
     dirty = true;
+  }
+
+  // How a visit ended, told by the next one (visitend.js): counts of the day, with no id. ua: for the system alone. address: the sender's
+  // (yearlink.mjs addressKey), for the limit in memory only. False: not counted.
+  let endsDay = '', endsBy = new Map();
+  async function ended(body, ua = '', address = '', { libraryName = () => null } = {}) {
+    await ready;
+    const t = now(), names = endCounts(body, { system: browserOf(ua).split(' · ')[1], libraryName });
+    if (!names.length) return false;
+    rollDay(t);
+    if (endsDay !== day(t)) { endsDay = day(t); endsBy = new Map(); }
+    const had = endsBy.get(address) ?? 0;
+    if (had >= ENDS_AN_ADDRESS_A_DAY || (!had && endsBy.size >= 50000)) return false;
+    endsBy.set(address, had + 1);
+    const ends = (dayOf(day(t)).ends ??= {});
+    for (const k of names) if (k in ends || Object.keys(ends).length < END_KEYS_A_DAY) ends[k] = (ends[k] ?? 0) + 1;
+    dirty = true;
+    return true;
   }
 
   // A browser moved its saves to the new address (move.js): counts of the day, nothing of the player.
@@ -1428,7 +1449,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, ended, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

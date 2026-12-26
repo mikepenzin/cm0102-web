@@ -972,6 +972,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,
+    cachedBytes: () => [...pieces.values()].reduce((n, p) => n + p.length, 0),      // the read cache
   };
 }
 

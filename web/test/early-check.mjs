@@ -647,7 +647,12 @@ try {
     const words = (await row.textContent()).replace(/\s+/g, ' ');
     check('Errors, the groups: a match is told as one, under Crashes, with its reason', await a.locator('[data-stops="crash"] [data-stop="chrome"]').count() === 1
       && /Very likely the same one/.test(words) && /1 player\. Reason: out of memory ×1\./.test(words), words);
-    check('Errors, the groups: normal closes have no number, and it says why', /Not counted/.test(await a.textContent('[data-stops="closed"]')) && /sends nothing when a visit closes normally/.test(await a.textContent('[data-stops="closed"]')));
+    check('Errors, the groups: no visit has told how it ended: no number, and it says why', /Not counted/.test(await a.textContent('[data-stops="closed"]')) && /No visit has told how it ended yet/.test(await a.textContent('[data-stops="closed"]')) && await a.isHidden('#ends-panel'));
+    // A visit tells how the last one ended: counted for the day, and Admin has the number (visitend.js).
+    const ended = await fetch(`${BASE}/api/stats/end`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA }, body: JSON.stringify({ how: 'closed', app: true, mb: 62, leagues: 5, season: 2003, set: '3.9.60', work: 80, cache: 12 }) });
+    await a.click('#refresh');
+    await a.waitForFunction(() => /1\s+visit/.test(document.querySelector('[data-stops="closed"]')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
+    check('Errors, the groups: a visit that closed normally is counted', ended.ok && /Closed normally\s*1 visit/.test(await a.textContent('[data-stops="closed"]')), `${ended.status} ${await a.textContent('[data-stops="closed"]')}`);
     await row.click();
     check('Errors, the groups: a row shows its reports, of every state', await listed() === 1 && /crash check/.test(await a.textContent('#reports')) && await a.getAttribute('[data-es="all"]', 'aria-pressed') === 'true'
       && /reported a crash at that time/.test(await a.textContent('#err-active')));
@@ -659,6 +664,10 @@ try {
       const m = await browser.newContext({ extraHTTPHeaders: auth, viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }), p = await m.newPage();
       p.on('pageerror', (e) => check('no page error (the groups)', false, e.message));
       await m.route('**/api/admin/stats', async (r) => { const j = await r.fetch().then((x) => x.json()).catch(() => null); if (!j) return r.abort().catch(() => {});
+        const ends = { closed: 1290, background: 61, screen: 58 };
+        for (const [k, c, b, w] of [['app:tab', 1100, 50, 52], ['app:app', 190, 11, 6], ['system:Android', 300, 40, 41], ['system:Windows', 990, 21, 17], ['mb:0', 200, 10, 2], ['mb:50', 700, 30, 20], ['mb:200', 90, 9, 24], ['leagues:1', 500, 20, 9], ['leagues:16', 80, 9, 21],
+          ['season:2001', 700, 30, 18], ['season:2014', 9, 1, 3], ['set:3.9.60', 800, 30, 20], ['set:own', 60, 5, 9], ['set:Season 2025/26, a long name of a set in the library', 210, 9, 12], ['work:50', 700, 20, 15], ['work:200', 40, 6, 19], ['cache:0', 900, 40, 25], ['cache:30', 90, 8, 18]]) Object.assign(ends, { [`${k}|closed`]: c, [`${k}|background`]: b, [`${k}|screen`]: w });
+        j.days = j.days.map((d, i) => (i === j.days.length - 1 ? { ...d, ends } : d));
         return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 160, people: 34 } }, rows: [
           { key: 'error', group: 'crash', n: 11, people: 9 }, { key: 'memory', group: 'crash', n: 4, people: 3 }, { key: 'page', group: 'crash', n: 2, people: 2 }, { key: 'chrome', group: 'crash', n: 7, people: 7, reasons: { none: 4, oom: 3 } },
           { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'unclear', n: 2, people: 2 }, { key: 'start', group: 'start', n: 14, people: 11 }] } } }); });
@@ -668,7 +677,12 @@ try {
       check('Errors, the groups: many stops of a few players are told together', /9 players; 2 players had 54 stops\./.test(heavy), heavy);
       const start = (await p.textContent('#stops-start')).replace(/\s+/g, ' ');
       check('Errors, the groups: a start that failed is in none, and is told', /Not in the groups: The game did not start, 14 × \(11 players\)/.test(start), start);
-      const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#stops section, #stops button')].every((x) => x.scrollWidth <= x.clientWidth + 1));
+      await p.click('#ends-panel summary');
+      const endRow = async (t) => (await p.locator(`#ends tr:has-text("${t}")`).first().textContent()).replace(/\s+/g, ' ');
+      check('Errors, the groups: closed normally has its number', /1,290 visits.*61 more closed in the background, 58 stopped while on/.test((await p.textContent('[data-stops="closed"]')).replace(/\s+/g, ' ')), await p.textContent('[data-stops="closed"]'));
+      const rows = [await endRow('200 or more'), await endRow('The installed app'), await endRow('2014/15'), await endRow('A set of the player')];
+      check('Errors, the groups: how many of 100 visits stopped, by range; too few visits: no share', /12324.*19\.5/.test(rows[0].replace(/ /g, '')) && /2.9/.test(rows[1]) && /–/.test(rows[2]) && /12\.2/.test(rows[3]), rows.join(' / '));
+      const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#stops section, #stops button, #ends, #ends table')].every((x) => x.scrollWidth <= x.clientWidth + 1));
       const wide = await fits();
       await shot(p, 'errors-groups');
       await p.setViewportSize({ width: 390, height: 844 });

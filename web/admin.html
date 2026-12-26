@@ -141,6 +141,8 @@
   .stops .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
   .stops button { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; width: 100%; text-align: left; white-space: normal; min-height: 0; padding: 8px 10px; }
   .stops button b { grid-row: span 2; min-width: 26px; }
+  #ends { grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 18px 28px; margin-top: 10px; }
+  #ends th, #ends td { padding: 6px; } #ends th { white-space: normal; vertical-align: bottom; } #ends td:first-child { overflow-wrap: anywhere; } #ends .num { width: 62px; }
   .stops button[aria-pressed="true"] { border-color: var(--warn); }
   .group { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px; min-height: 0; background: var(--bg); white-space: normal; }
   .group[aria-pressed="true"] { border-color: var(--warn); }
@@ -329,7 +331,8 @@
   </div>
 
   <div class="view" id="view-errors">
-    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div><p class="small muted" id="stops-start" style="margin:10px 0 0"></p></div>
+    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div><p class="small muted" id="stops-start" style="margin:10px 0 0"></p>
+      <details id="ends-panel" hidden><summary>Which visits stop more often <span class="small muted">stopped while on the screen, of the visits that told how they ended in the same days</span></summary><div class="stops" id="ends"></div></details></div>
     <div class="panel" id="crash-panel" hidden><h2>Chrome's crash reports <span class="spacer"></span><span class="small muted">the last 30 days, sent by the browser itself</span></h2><div class="small" id="crash-counts"></div></div>
     <div class="panel" id="groups-panel"><h2>Causes <span class="spacer"></span><span class="small muted" id="groups-note"></span></h2><div class="groups" id="groups"></div><div class="more-row" id="groups-more"></div>
       <details id="messages-panel"><summary>Messages that come most <span class="small muted" id="messages-note"></span></summary><div class="groups" id="messages"></div></details></div>
@@ -1312,9 +1315,35 @@ function renderStops() {
       return `<button ${pressed(r.key)}><b>${num(r.n)}</b><span>${esc(texts[r.key]?.[0] ?? r.key)}</span><span class="small muted">${of}${why ? `. Reason: ${why}` : ''}. ${esc(texts[r.key]?.[1] ?? '')}.</span></button>`; }).join('')}</section>`;
   };
   const start = s.rows.find((r) => r.key === 'start');
-  setHtml($('stops'), `${card('crash')}${card('unclear')}<section data-stops="closed"><h3>Closed normally</h3><div class="big"><small>Not counted</small></div><div class="small muted">The page sends nothing when a visit closes normally, so there is no number of them.${
+  // How visits ended (visitend.js), in the same days: { closed, background, screen } of all, and by each range.
+  const ends = new Map();
+  for (const d of data.days) if (d.day >= s.since.slice(0, 10)) for (const [k, n] of Object.entries(d.ends ?? {})) { const [of, how] = k.includes('|') ? k.split('|') : ['', k], e = ends.get(of) ?? { closed: 0, background: 0, screen: 0 }; e[how] += n; ends.set(of, e); }
+  const told = ends.get('');
+  setHtml($('stops'), `${card('crash')}${card('unclear')}<section data-stops="closed"><h3>Closed normally</h3>${told ? `<div class="big">${num(told.closed)} <small>${told.closed === 1 ? 'visit' : 'visits'}</small></div><div class="small">${num(told.background)} more closed in the background, ${num(told.screen)} stopped while on the screen.</div><div class="small muted">Told by the player's next visit in the same browser, so a visit after which nobody came back is not here. A page loaded again counts as closed. Versions of before 26 December tell nothing.`
+    : '<div class="big"><small>Not counted</small></div><div class="small muted">No visit has told how it ended yet: versions of the page of before 26 December do not.'}${
     s.visits ? ` To compare: ${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'} in these days, of players who allowed statistics.` : ''}</div></section>`);
+  setHtml($('ends'), endsHtml(ends));
+  $('ends-panel').hidden = !told;
   setHtml($('stops-start'), start ? `Not in the groups: <button class="linkish small" ${pressed('start')}>${STOPS.start[1].start[0]}, ${num(start.n)} ×</button> (${players(start.people)}): ${STOPS.start[1].start[1]}.` : '');
+}
+// The ends of visits by what is known of them: how many stopped while on the screen, of 100.
+const END_KINDS = { app: ['Tab or app', { tab: 'In a tab', app: 'The installed app' }], system: ['System'], mb: ['Size of the save, MB'], leagues: ['Leagues in the game'], season: ['Season of the game'], set: ['Data set of the game', { own: 'A set of the player\'s own' }],
+  work: ['The game\'s files in memory, MB'], cache: ['Read cache, MB'] };
+const END_RANGES = { mb: [0, 25, 50, 100, 200], leagues: [1, 4, 8, 16], work: [0, 50, 100, 200], cache: [0, 10, 30] };
+function endName(kind, v) {
+  const list = END_RANGES[kind], from = Number(v);
+  if (kind === 'season') return `${v}/${String((from + 1) % 100).padStart(2, '0')}`;
+  if (!list) return END_KINDS[kind]?.[1]?.[v] ?? v;
+  const next = list[list.indexOf(from) + 1];
+  return next === undefined ? `${from} or more` : kind === 'leagues' ? `${from} to ${next - 1}` : from ? `${from} to ${next}` : `under ${next}`;
+}
+function endsHtml(ends) {
+  return Object.entries(END_KINDS).map(([kind, [title]]) => {
+    const rows = [...ends].filter(([k]) => k.startsWith(`${kind}:`)).map(([k, e]) => ({ v: k.slice(kind.length + 1), e, n: e.closed + e.background + e.screen }));
+    rows.sort((a, b) => (END_RANGES[kind] || kind === 'season' ? a.v - b.v : b.n - a.n));
+    return rows.length ? `<table data-ends="${kind}"><thead><tr><th>${title}</th><th class="num">Visits</th><th class="num">Stopped</th><th class="num">of 100</th></tr></thead><tbody>${rows.map(({ v, e, n }) =>
+      `<tr><td>${esc(endName(kind, v))}</td><td class="num">${num(n)}</td><td class="num">${num(e.screen)}</td><td class="num">${n < 20 ? '<span class="muted" title="Fewer than 20 visits: too few to say">–</span>' : (100 * e.screen / n).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : '';
+  }).join('');
 }
 $('stops-panel').onclick = (e) => {
   const k = e.target.closest('[data-stop]')?.dataset.stop;
