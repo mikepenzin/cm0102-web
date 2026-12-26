@@ -162,6 +162,7 @@ The small points, taken although no answer was asked (044381f3):
 - The server setting for browsers without JSPI exists as described (`readsFromCache`, `web/engine.js:54`; `CM_ASYNCIFY_READS`, `web/deploy/README.md:775`).
 - Small point, no answer needed: the 667 MB "a minute into a game" (sections 3 c and 5, from `docs/research/idle-memory-growth.md:68`) also comes from a first visit under Playwright (`idle_probe.mjs`; its line 77 speaks of "the game files of the first visit").
   So it may be too high by up to about 190 MB; not measured. No verdict changes: the look's 50 MB is then about a tenth of the tab, and the two engines are compared under the same tool.
+- c1ee2c05 (one commit later, read): the 667 MB is marked so, wherever it is used. Still no open finding; this is the head to merge.
 - Still open by the document's own word: runs A, C and D with the real engine. When they are added, only those numbers need a look.
 
 ## What can a player no longer see or do after it?
