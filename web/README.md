@@ -403,6 +403,12 @@ copy to make in the browser: it goes too.
   database that does not open is no answer, not an empty one (C362). In the open page the vault's round sees that its records are
   gone (`onLost`): the card comes at once and says to save in the game now. A file still in memory is stored again; where that fails it is
   only in this tab, so it gets the card with the download (C363).
+- *What is not in the cloud yet* (25 December 2026). The deletion comes at once after a write that met the full disk, so also in the middle of a
+  sync. It is Chromium's own deletion of a site, not an error of the storage that the page answers: measured with 20 MB free on a disk of
+  900 MB, IndexedDB, OPFS and Cache API went together and localStorage stayed, in 10 of 10 runs of the whole Chromium without the promise and in
+  0 of 5 with it. A small save that waited behind a large one was then in neither place. So the sync sends the small saves before it
+  gets anything (*The order of a sync*, below; `test/smalldisk-check.cjs`), and a save whose record is gone does not hold up the others (review
+  C560). A save deleted before its sync begins is still lost, and a large one (20 MB or more) can be when a download at the start meets the full disk.
 - *A full disk.* With no room at all Chromium does not open the storage, though the saves may well be there. The card and Saved games then
   say so, instead of an empty list, and the list stays as it is.
 
@@ -1002,6 +1008,17 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   When the cloud's is the newer, both are kept, nothing is lost: the other
   device's version as "<name> (other device).sav", in both places. A player asked for it (21 November 2026): "if the
   browser's version is newer than the cloud's, use it and update the cloud".
+- *The order of a sync* (`account.js` planSync; `test/cloudorder.test.js`; 26 December 2026):
+  1. up, the saves under 20 MB, the small ones first: they are only in this browser, and a full disk can empty it (*What is not in the cloud yet*);
+  2. down, the saves here that another device played on: a large upload that does not get through, or "Start without them", must not leave the
+     old career here to be played on (review C561);
+  3. the saves kept twice, and those set aside; 4. up, the large saves; 5. down, what is new from elsewhere;
+  6. up, the new saves for which the cloud has no place (the server says so once).
+- *No place left in the cloud* (30 saves). The free places go first to the versions kept twice or set aside, then to the newest new saves. A save goes
+  over another device's version only once that version's copy is in the cloud; where the copy finds no place, the server keeps the version
+  itself (`x-over`, as above: 30 days) or refuses, and then nothing goes over it. The state remembers the copy (`beside`), so a sync that
+  was cut goes on from there, with no second copy. A message says that the copy is only in this browser and that a save has to be
+  removed from the cloud; after that it goes up by itself. Before, the other device's version was written over and kept nowhere in the cloud.
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab
   closed (a large save goes when the tab is left), and the page then never recorded the cloud's new etag: the next start
   took the copy for another device's and brought it down as "(other device)", at every reload (an iPhone, 21 November

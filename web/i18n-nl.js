@@ -25,6 +25,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; de cloud neemt maximaal {most}",
   "{size} packed; the cloud takes {most}": "{size} ingepakt; de cloud neemt maximaal {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} is ook op een ander apparaat opgeslagen. Die versie is bewaard als {other}.",
+  "{name} was also saved on another device. That version is kept as {other}, but only in this browser: the cloud holds {n} saves at most. Remove one from the cloud, and it goes up.": "{name} is ook op een ander apparaat opgeslagen. Die versie is bewaard als {other}, maar alleen in deze browser: de cloud bewaart hoogstens {n} savegames. Haal er een uit de cloud, dan wordt ze geüpload.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} is eerder ook op een ander apparaat opgeslagen. Het latere spel, van dit apparaat, is bewaard. Je kunt het andere 30 dagen lang terughalen: Savegames, ⋯ naast het spel.",
   "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Wat van een ander apparaat is bewaard, kun je de rest van de 30 dagen nog terughalen: ⋯ naast het spel.",
   "What is kept from another device goes too.": "Wat van een ander apparaat is bewaard, wordt ook verwijderd.",

@@ -25,6 +25,7 @@ export default {
   "{size}; the cloud takes {most}": "{size}; skyen tager {most}",
   "{size} packed; the cloud takes {most}": "{size} pakket; skyen tager {most}",
   "{name} was also saved on another device. That version is kept as {other}.": "{name} blev også gemt på en anden enhed. Den version beholdes som {other}.",
+  "{name} was also saved on another device. That version is kept as {other}, but only in this browser: the cloud holds {n} saves at most. Remove one from the cloud, and it goes up.": "{name} blev også gemt på en anden enhed. Den version beholdes som {other}, men kun i denne browser: skyen har plads til højst {n} gemte spil. Fjern et fra skyen, så bliver den uploadet.",
   "{name} was also saved on another device, earlier. The later save, from this device, was kept. You can bring the other one back for 30 days: Saved games, ⋯ beside the save.": "{name} blev også gemt på en anden enhed, tidligere. Det seneste gemte spil, fra denne enhed, blev beholdt. Du kan hente det andet tilbage i 30 dage: Gemte spil, ⋯ ud for spillet.",
   "What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.": "Det, der er gemt fra en anden enhed, kan stadig hentes tilbage i resten af de 30 dage: ⋯ ud for spillet.",
   "What is kept from another device goes too.": "Det, der er gemt fra en anden enhed, slettes også.",
