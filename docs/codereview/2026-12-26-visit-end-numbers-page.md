@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
 
-**Verdict at 19c98fd0, and at claude/account-no-live 2cc642fa: the page's side is ready in both.** C593 is fixed. Before a merge: a whole green run of CI's workflow Web on each head (none had begun when I looked), reviewer 3's word on C381, and for visit-end-numbers C380 (the privacy page's words).
+**Verdict at 19c98fd0, and at claude/account-no-live 2cc642fa: the page's side is ready in both.** C593 is fixed. Before a merge: a whole green run of CI's workflow Web on each head (account-no-live: 51951852285, still running; visit-end-numbers: none yet), reviewer 3's word on C381, and for visit-end-numbers C380 (the privacy page's words).
 
 **Verdict at 31f1f44b, and at claude/account-no-live e5921de8 (from the live f8cb11ff): not ready, one small finding, C593 (P3), the same in both.** What the commit sets out to do for a player whose account is known works in every order that I
 tried. Nothing in the live form is worse than the live site today: C593 is there now too. CI: Web 51946847888 on e5921de8 was cancelled, and 31f1f44b had no run yet; each needs a whole run before a merge.
