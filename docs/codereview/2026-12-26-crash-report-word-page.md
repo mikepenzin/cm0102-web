@@ -33,6 +33,13 @@ then "Initialising Leagues", then the error box: `cloud` each time; `box` only w
 
 **Fix:** let `cloud` win only over `open` and `game`; a stored save being read (`read`) can stay before all.
 
+### Fix agent answer
+
+Fixed as suggested, in both: ab004939 (main) and 276c0aad (live), the same lines. `cloud` is told only when no phase runs and the step's word is `open` or `game`; a stored
+save being read stays before all, also when a sync begins after it. Test first (`crashword.test.js`, "an upload beside the game gives way to what the game does"): it
+failed with `cloud` instead of `load`, and passes now. Whole `npm test`: main form 2085 pass, 0 fail, 7 skipped; live form 1173, 0, 7; `crashreport-check.mjs` ran on both.
+`crashWordsIn`, `CRASH_WORDS` and `stats.mjs` did not change.
+
 ## Small points (no answer needed)
 
 - `load: again` counts the tab's own storage, which a duplicated tab takes with it: its first load says `again`.
