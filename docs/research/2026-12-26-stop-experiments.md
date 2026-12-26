@@ -379,10 +379,10 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
 - **One thing more speaks for the first of these in C's case [S].** The memory number of C's report in that visit is
   527 MB (yesterday's table of the seven): a rounded number, which Chrome keeps for 20 minutes within a process
   (section 2). The visit was under 30 s old, and no page of the game reaches such a number in its first seconds (the
-  highest of any run of the lab is 490 MB, section 2). So a page of the site had run in the same process shortly before. That
-  is what a Play with a game in play leaves behind: the page is loaded again, and the game opens the save right
-  after its start. Q's number, 180 MB and exact, is what a fresh page can have at the engine's start and says
-  nothing either way.
+  highest of any run of the lab is 490 MB, section 2). So a page of the site had run in the same process shortly
+  before. That is what a Play with a game in play leaves behind: the page is loaded again, and the game opens the
+  save right after its start. Q's number, 180 MB and exact, is what a fresh page can have at the engine's start and
+  says nothing either way.
 - None is proved: a tab that crashes by itself is reported without a reason too. What would tell is the page's word
   in Chrome's own crash report (order 4): it named the step in every kill of the lab.
 - The fast group of players A and B, 54 stops with no crash report, is not explained by it: this kill sends a report
