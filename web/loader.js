@@ -8,7 +8,7 @@
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, download as downloadSave, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
+import { accountSaidNo, accountSaysNo, createAccountTeller, forgetAccountNo, needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
@@ -277,6 +277,8 @@ function folderState() {
   return { saves: of(saves), older: of(backups), sets: of(sets) };
 }
 
+let showStatsChoice = () => {};                        // Settings' box of the statistics, drawn again (mountStatsChoice)
+let tellUnsentNo = async () => null;                   // an account's No that the server does not have yet, sent again (mountStatsChoice)
 // The statistics: the player's answer in Settings, the question (the consent card) while there is none, and the notice to
 // a signed-in account made before accounts were counted (stats.js; the account's answer: cloud.mjs statsOf).
 function mountStatsChoice(info) {
@@ -285,29 +287,40 @@ function mountStatsChoice(info) {
   const mode = info.stats.mode;
   box.hidden = false;
   let answered = false;                                // the question was answered in this visit
+  let earlyNo = false;                                 // a No before the server has said who is signed in: the account's too
   const show = () => {
     input.checked = statsCounted(mode);
     if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
   };
+  showStatsChoice = show;
   // No account answers: the browser's answer.
   const answer = (on) => {
     answered = true;
+    earlyNo = !on && !account.me;
     setStatsAllowed(on, { tell: true });
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
     show();
     if (on) { stats?.allowed(); answersPanel?.refresh(); }   // the browser has its id now: its answers, if any
   };
-  // Signed in: the account's answer, kept on the server. Off is off in this browser too.
+  // Signed in: the account's answer, kept on the server. A No holds here from the click, also when the server does not answer (stats.js).
+  const tellerOf = createAccountTeller({ id: () => (account.me?.user ? account.me.user.id ?? '' : null), send: (on) => account.setStats(on) });
+  tellUnsentNo = () => tellerOf.retry().then((said) => { if (said) log(`page: statistics of the account off, sent again: ${said}`); return said; });
   const answerAccount = async (on) => {
     notice.hidden = true;
-    if (!on) setStatsAllowed(false);
-    const ok = await account.setStats(on);
-    if (!ok) toast(t('Not changed: the server did not answer. Try again in Settings, Options.'), { kind: 'bad', ms: 8000 });
-    log(`page: statistics of the account ${on ? 'on' : 'off'}${ok ? '' : ': the server did not take it'}`);
+    earlyNo = false;
+    const told = tellerOf.answer(on);
+    if (!on) show();
+    const said = await told;
+    log(`page: statistics of the account ${on ? 'on' : 'off'}${said === 'ok' ? '' : `: ${said === 'failed' ? 'the server did not take it' : said}`}`);
+    if (said === 'failed') {
+      toast(on ? t('Not changed: the server did not answer. Try again in Settings, Options.')
+        : t('Statistics are off in this browser. The server did not answer, so your account does not know it yet: the page tells it at your next visit.'), { kind: 'bad', ms: 8000 });
+    }
     follow(account.me);
-    if (on && ok) stats?.allowed();
+    if (on && said === 'ok') stats?.allowed();
   };
   input.onchange = () => (account.me?.user ? answerAccount(input.checked) : answer(input.checked));
+  addEventListener('online', () => tellUnsentNo());
   if (card) {
     $('consent-yes').onclick = () => answer(true);
     $('consent-no').onclick = () => answer(false);
@@ -320,14 +333,15 @@ function mountStatsChoice(info) {
     notice.hidden = false;
   };
   const follow = (me) => {
-    setAccountStats(me?.user ? me.user.stats ?? null : undefined);
-    const untold = Boolean(me?.user) && me.user.stats === null;
+    if (me && earlyNo) { earlyNo = false; if (me.user && me.user.stats !== 'off') accountSaysNo(me.user.id ?? ''); }
+    setAccountStats(me?.user ? me.user.stats ?? null : undefined, me?.user?.id);
+    const untold = Boolean(me?.user) && me.user.stats === null && !accountSaidNo();
     if (untold) drawNotice(); else notice.hidden = true;
     show();
   };
   onLanguage(() => { if (!notice.hidden) drawNotice(); });
-  account.onAccountChange(follow);
-  account.ready.then(follow);
+  account.onAccountChange((me) => { follow(me); tellUnsentNo(); });
+  account.ready.then((me) => { follow(me); return tellUnsentNo(); });
   follow(account.me);
 }
 
@@ -705,7 +719,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 
 // ---- The account and the cloud saves (account.js). ----
 
-const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; } });
+const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = true; }, onDeleted: (id) => forgetAccountNo(id), onSignOut: () => tellUnsentNo() });
 // After Christmas (christmas.mjs): the prize's warm line, once in this browser for the account (every time while an admin
 // pretends), at the page's start: never over a game in play. Account shows it with the saves to download.
 account.ready?.then((me) => {
@@ -2923,7 +2937,7 @@ async function start() {
     return;
   }
   stats = startStats({ info, log, isRunning: () => running, inGame: () => Boolean(window.Module?._rt_web_in_game?.()), state: folderState, inPlay: () => saveInPlay(), signedIn: () => Boolean(account.me?.user),
-    names: () => namesIn(window.Module?.FS),
+    names: () => namesIn(window.Module?.FS), onElsewhere: () => showStatsChoice(),
     extra: () => ({ engine: `${info.chosen.suspend ?? 'unknown'} ${info.chosen.version}`, vault: Boolean(vault?.active), cloud: Boolean(account.me?.user?.cloud) }) });
   mountStatsChoice(info);
   // The page's footer, with the video guides (CM_YOUTUBE_URL), again in a language chosen later.

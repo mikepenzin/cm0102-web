@@ -55,14 +55,66 @@ export function statsAllowed(mode) {
 
 // A signed-in account's own answer (/api/me user.stats, cloud.mjs statsOf): 'on', 'off', null (an account made before
 // accounts were counted, not told yet: the notice of loader.js asks), or undefined: not signed in. Set by loader.js.
-let accountStats;
-export function setAccountStats(v) { accountStats = v; answerChanged(); }
-export const accountAnswered = () => accountStats === 'on' || accountStats === 'off';
+// id: the account (/api/me user.id, no email).
+let accountStats, accountId = null;
+export function setAccountStats(v, id = null) { accountStats = v; accountId = v === undefined ? null : id ?? ''; answerChanged(); }
+// An account's No holds in this visit from the click, whatever the server's answer that this tab knows says, until a Yes of the player: heldNo, by
+// account. One that the server has not taken yet stays in this browser too (UNSENT_KEY: the accounts' ids), for the next visit to hold and to send.
+const UNSENT_KEY = 'cm0102-stats-no', heldNo = new Set();
+const idsOf = (text) => { try { const l = JSON.parse(text ?? '[]'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+const unsentNos = () => idsOf(get(UNSENT_KEY));
+const keepUnsent = (ids) => (ids.length ? set(UNSENT_KEY, JSON.stringify(ids)) : drop(UNSENT_KEY));
+const sentNo = (id) => { if (unsentNos().includes(id)) keepUnsent(unsentNos().filter((x) => x !== id)); };
+export const accountSaidNo = () => accountId !== null && (heldNo.has(accountId) || unsentNos().includes(accountId));
+export function accountSaysNo(id) {
+  heldNo.add(id);
+  keepUnsent([...new Set([...unsentNos(), id])]);
+  setStatsAllowed(false);                              // off is off in this browser too
+}
+// The player's Yes, taken by the server; or the account is deleted, and nothing of it stays here.
+export function accountSaidYes(id) { heldNo.delete(id); sentNo(id); answerChanged(); }
+export const forgetAccountNo = accountSaidYes;
+export const accountAnswered = () => accountStats === 'on' || accountStats === 'off' || accountSaidNo();
+
+// Tells the server the account's answer (loader.js). id(): the account signed in, or null; send(on): true when the server took it; onNo(): the page's own part of a No.
+// One request at a time, so that the last answer is the one that the server keeps: of those that wait only the last goes.
+export function createAccountTeller({ id, send, onNo = () => {} }) {
+  let turn = 0, lane = Promise.resolve(), busy = 0;
+  const tell = (on, who) => {
+    const mine = ++turn;
+    busy++;
+    const sent = lane.then(async () => {
+      if (mine !== turn || id() !== who) return 'superseded';
+      const ok = await Promise.resolve(send(on)).catch(() => false);
+      if (ok && !on) sentNo(who);
+      if (mine !== turn) return 'superseded';
+      if (ok && on) accountSaidYes(who);
+      return ok ? 'ok' : 'failed';
+    }).finally(() => { busy--; });
+    lane = sent.catch(() => {});
+    return sent;
+  };
+  return {
+    // The player's answer: 'ok', 'failed' (a No holds here all the same), or 'superseded' by a later one.
+    answer(on) {
+      const who = id();
+      if (!on) { accountSaysNo(who); onNo(); }
+      return tell(on, who);
+    },
+    // A No that the server has not taken yet, sent again.
+    async retry() {
+      const who = id();
+      if (busy || who === null || !unsentNos().includes(who)) return null;
+      heldNo.add(who);                                 // the note goes once the server has it; the Yes that this tab read is older
+      return tell(false, who);
+    },
+  };
+}
 
 // Whether this visit's play is counted: a signed-in account's answer first, else the browser's.
 export function statsCounted(mode) {
   if (!mode) return false;
-  return accountAnswered() ? accountStats === 'on' : statsAllowed(mode);
+  return accountAnswered() ? accountStats === 'on' && !accountSaidNo() : statsAllowed(mode);
 }
 
 // Whether the page asks: the server wants consent, the player has not answered, and no account answers for them.
@@ -72,6 +124,7 @@ export const needsChoice = (mode) => mode === 'optin' && statsChoice() === null 
 // of answers on the admin page.
 export function setStatsAllowed(on, { tell = false } = {}) {
   visitChoice = on ? 'on' : 'off';
+  if (!on) drop(CHOICE_KEY);                           // so that the other tabs hear a No also when the answer was No before
   set(CHOICE_KEY, visitChoice);
   if (!on) drop(ANON_KEY);
   answerChanged();
@@ -81,7 +134,7 @@ export function setStatsAllowed(on, { tell = false } = {}) {
 // info: files.json; state(): { saves, older, sets } as { n, bytes }; extra(): { engine, vault, cloud }; isRunning().
 // inPlay(): the path of the save the game has in play (report.js, watchSaveInPlay), or null: its name goes with a report,
 // only when signedIn() (an account: the support route can use it only then, and the privacy page says so; review C40).
-export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inGame = () => false, inPlay = () => null, signedIn = () => false, names = () => [], log = () => {} }) {
+export function startStats({ info, state, extra = () => ({}), isRunning = () => true, inGame = () => false, inPlay = () => null, signedIn = () => false, names = () => [], onElsewhere = () => {}, log = () => {} }) {
   const mode = info?.stats?.mode ?? null;
   const session = uuid();
   let played = 0, lastInput = Date.now(), reports = 0, game = false, uses = {};
@@ -123,6 +176,14 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
 
   // Play time counts only while the statistics are on; turning them off drops what was counted and not sent yet.
   answerChanged = () => { if (!statsCounted(mode)) { played = 0; uses = {}; game = false; } };
+  // The answer given in another tab: the browser's, or an account's No (its note, by id; a No there holds here too, for the Yes that this tab knows is older).
+  addEventListener('storage', (e) => {
+    const no = e.key === CHOICE_KEY && e.newValue === 'off' && accountId !== null ? [accountId] : e.key === UNSENT_KEY ? idsOf(e.newValue) : [];
+    if (!no.length && e.key !== CHOICE_KEY) return;
+    for (const x of no) heldNo.add(x);
+    answerChanged();
+    onElsewhere();
+  });
   setInterval(() => {
     if (!statsCounted(mode)) { played = 0; return; }
     try { if (inGame()) game = true; } catch { /* no engine yet */ }

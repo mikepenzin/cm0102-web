@@ -1105,6 +1105,7 @@ export default {
   "The attribute numbers in the game, from the next screen it opens, and in Squad Hub.": "Os números dos atributos no jogo, a partir da próxima tela que abrir, e no Squad Hub.",
   "While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser's language) count for your account. You can turn them off any time in Settings, Options.": "Enquanto você estiver conectado, suas estatísticas de uso (tempo de jogo, quantos saves e bancos de dados você tem, o idioma do navegador) contam para a sua conta. Você pode desligá-las quando quiser em Ajustes, Opções.",
   "Not changed: the server did not answer. Try again in Settings, Options.": "Nada mudou: o servidor não respondeu. Tente de novo em Ajustes, Opções.",
+  "Statistics are off in this browser. The server did not answer, so your account does not know it yet: the page tells it at your next visit.": "As estatísticas estão desativadas neste navegador. O servidor não respondeu, então sua conta ainda não sabe disso: a página avisa na sua próxima visita.",
   "Screen": "Tela",
   "Display mode": "Modo de exibição",
   "When the page loads again": "Quando a página carregar de novo",

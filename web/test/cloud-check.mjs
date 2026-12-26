@@ -1109,6 +1109,67 @@ try {
     await p.uncheck('#help-stats-on');
     await waitFor('off', async () => (await meStats()) === 'off');
     check('Settings, Options turns the account off', await meStats() === 'off');
+    // An account's No while the server answers late, or not at all (stats.js createAccountTeller): off here at once, kept for the next visit, sent then.
+    const NOTE = "localStorage.getItem('cm0102-stats-no')";
+    const box = () => p.evaluate(() => document.getElementById('help-stats-on').checked), again = async () => {
+      await p.reload();
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+      await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    };
+    await p.check('#help-stats-on');
+    await waitFor('on again', async () => (await meStats()) === 'on' && await box());
+    await again();
+    const counted = [];
+    p.on('request', (r) => { if (/\/api\/(?:stats\/(?:beat|end)|report)$/.test(new URL(r.url()).pathname)) counted.push(r.url()); });
+    let letGo; const held = new Promise((r) => { letGo = r; });
+    await p.route('**/api/account/stats', async (r) => { await held; await r.abort(); });
+    await p.click('#settings-open');
+    counted.length = 0;
+    await p.uncheck('#help-stats-on');
+    await p.waitForTimeout(300);
+    check('the request of a No held back: the note of the No is kept', /^\["[0-9a-f]{16}"\]$/.test(await p.evaluate(NOTE) ?? ''), await p.evaluate(NOTE));
+    await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    letGo();
+    const off = p.locator('text=Statistics are off in this browser. The server did not answer');
+    await off.first().waitFor({ timeout: 10000 }).catch(() => {});
+    check('the request failed: the page says that they are off here, and the box stays off', await off.count() > 0 && await box() === false && await meStats() === 'on');
+    check('nothing was counted after the No', counted.length === 0, counted.join());
+    await shot(p, 'stats-no-unsent');
+    await again();
+    await p.waitForTimeout(4500);                      // a visit's first beat is after 3 s
+    check('a new visit, the server still not reached: off, though the account says on', await box() === false && await meStats() === 'on' && counted.length === 0, `${await box()} ${await meStats()} ${counted.join()}`);
+    await p.unroute('**/api/account/stats');
+    await again();
+    await waitFor('the No is sent again', async () => (await meStats()) === 'off');
+    await waitFor('the note is gone', () => p.evaluate(() => localStorage.getItem('cm0102-stats-no') === null));
+    check('the next visit tells the account, and the note is gone', await box() === false && counted.length === 0, counted.join());
+    // A No given before the server has said who is signed in is the account's too.
+    await p.evaluate(async () => { localStorage.setItem('cm0102-stats', 'on'); await fetch('/api/account/stats', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: '{"on":true}' }); });
+    let tellMe; const meHeld = new Promise((r) => { tellMe = r; });
+    await p.route('**/api/me', async (r) => { await meHeld; await r.continue(); });
+    await p.reload();
+    await p.waitForFunction(() => document.getElementById('help-stats-on')?.checked, null, { timeout: 30000 });
+    await p.evaluate(() => document.getElementById('help-stats-on').click());
+    tellMe();
+    await p.unroute('**/api/me', { behavior: 'wait' });
+    await waitFor('the account is told', async () => (await meStats()) === 'off');
+    check('a No before the account is known is told to the account, and holds', await box() === false && await p.evaluate(NOTE) === null);
+    // Signing out sends what is not sent yet, and leaves nothing.
+    await p.click('#settings-open');
+    await p.check('#help-stats-on');
+    await waitFor('on once more', async () => (await meStats()) === 'on' && await box());
+    await p.route('**/api/account/stats', (r) => r.abort());
+    await p.uncheck('#help-stats-on');
+    await waitFor('the note', () => p.evaluate(() => localStorage.getItem('cm0102-stats-no') !== null));
+    await p.waitForTimeout(500);
+    await p.unroute('**/api/account/stats');
+    await p.keyboard.press('Escape');
+    await p.click('#account-open');
+    const taken = p.waitForResponse((r) => r.url().endsWith('/api/account/stats'));
+    await p.click('#account-signout');
+    check('Sign out tells the server first, and no note stays', (await taken).ok());
+    await waitFor('signed out, no note', () => p.evaluate(() => localStorage.getItem('cm0102-stats-no') === null && document.querySelector('#account-open span')?.textContent === 'Sign in'));
     await sctx.close();
   }
 
