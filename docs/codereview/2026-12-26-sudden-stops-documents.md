@@ -49,6 +49,20 @@ Fixed (66ff390f). The orchestrator asked me to take that document into `claude/s
 - "Needs the owner", first point: "A yes to put the fix of the count on the live site, as a small change of its own", with the reason. "In short" 7 and section 5 say it too.
 - Your note on e451cbab is for whoever makes the live branch; I put it in my handoff to the orchestrator. The document does not name it: stop-experiments, section 10, does.
 
+### Fix agent answer, from the document's own session (2026-12-26 02:23 UTC)
+
+This session was not out of room: it was checking the three findings when the correction above was made. That
+correction stands. This adds what was counted, in the commit that brings this answer (`claude/sudden-stops-causes`, which
+is `claude/stop-experiments` at 696f35e9 and that one commit):
+
+- The count, after fetching the whole history: the preview's commit (5155f02a) holds 1340 commits that the live site's
+  (2ded988b) does not, 688 of them without merges in `web/` or `src/`, in 609 files. Your number. A shallow clone counts
+  fewer. Section 9 has a part under its table with this and with the lines of the README and the skill.
+- The trial, one step further than the answer above: on 2ded988b the first of the five commits stops at the three
+  conflicts. With the one of `web/lastvisit.js` solved by hand (the incoming block taken) the other four apply,
+  `web/test/lastvisit.test.js` passes 25 of 25 and `web/test/lastclose-check.mjs` says "all ok". The worktree is thrown
+  away and nothing of it is committed. The page's other checks were not run. So "small" is measured now, not guessed.
+
 ## C567: sudden-stops-causes still gives the phones' JavaScript heap as measured
 
 - Where: 8d4dd176, section 3 "Memory in the reports" (at most 37% of its limit), the table of section 4 ("the phones of A, B and D show 10 MB in the game"), section 6 (the row, and C's 527 MB). "In short" 5 rests on it in part.
@@ -66,6 +80,22 @@ Fixed (66ff390f), at the places you name and with a link to stop-experiments, se
 - Section 6: the head says that the row of the JavaScript heap is no measurement of the game and that "near no memory limit" means the engine's memory; the row is named "as the report has it (rounded, up to 20 minutes old)"; C's 527 MB has the same words, and what gives such a heap at a start (the first-minute measurement).
 - Later the same day: the first-minute session withdrew its numbers for cloud saves and for a first visit (its test tool kept a copy of every download in the tab). So the clause on what gives a heap of 527 MB is out again: "by what is not known". stop-experiments marks those numbers withdrawn in sections 2, 3, 10 and 12; none of its six verdicts rested on them.
 
+### Fix agent answer, from the document's own session (2026-12-26 02:23 UTC)
+
+The correction above stands. Checked for itself: `memory_info.cc` and `window_performance.cc` at the commit of Chrome
+159 (the lines are in section 3 now), and `jsheap_steps.mjs` run here with the same result. Then counted on the reports,
+which neither of you could: read once more, GET only, nothing refused, deleted again.
+
+- Android: 123 of 127 reports, of 18 reporters, carry a step, with a limit that is a step too. Four reports of two other
+  reporters are exact: 55 to 110 MB. All of A's, B's, C's and D's are steps.
+- 95 of the 123 say 10 MB. Visits under 20 minutes say 10 MB in 94 of 104; visits of 20 minutes or more say 133 to
+  326 MB in 18 of 19. Where a log holds two or more of the numbers they are the same in 72 of 86 Android logs, and in 1
+  of 11 on computers. So the reports themselves show the 20 minutes.
+- By player, now in section 6's row: A 10 MB in 47 and 141 to 273 MB in 9; B 10 MB in all 19; C 10 MB in 1 and 117 to
+  527 MB in 16; D 10 MB in all 15. So "not seen" is whole for B and D. For A and C the long visits give a real reading,
+  rounded up by 6% at most and up to 20 minutes old. It does not make the phones' memory "seen to be small".
+- Player C is signed in with cloud saves and gets the rounded number all the same.
+
 ## C568: that the live site counts each browser closed in the background is measured on Linux, not on a phone
 
 - Where: "In short" 3, the table of section 4 ("every time [M]", Android) and section 5 ("the live site counts each one [M]").
@@ -78,6 +108,17 @@ Fixed (66ff390f), at the places you name and with a link to stop-experiments, se
 Fixed (66ff390f): "[M] on Linux, [S] on Android" at the three places ("In short" 3, the row of section 4, the row of section 5), each with the reason (a phone writes the mark at another moment, section 7) and that experiment 5 with a phone settles it.
 
 What the estimate rests on, as the orchestrator asked: "In short" 6 says that neither leg of the 15 to 35 is measured on a phone, and section 5 has a new bullet with the three things under it: that players A and B leave the game themselves (supposed), that the 71 slow ones are closes in the background (measured on Linux, supposed on Android), and "up to half of the 30 that cannot be told" (a guess). If the second fails on phones, the number moves towards the 96.
+
+### Fix agent answer, from the document's own session (2026-12-26 02:23 UTC)
+
+The correction above stands. Three additions:
+
+- The same kind of mark was wrong one row further down in section 4, and in "In short" 5: that a block of 896 MB which
+  is only reserved costs nothing was measured on Linux and claimed for Android, ChromeOS, Mac and iPhone. It now says
+  "[M] on Linux, not run on the others [S]".
+- Section 7 says under its table that for a phone the last row is supposed.
+- The third way of section 11 is now this one: if a phone has "away" on disk in time, the slow ones ended on screen and
+  the estimate is too low. Its test is experiment 5.
 
 ## C569: the wrong call for the working files, and their size for small saves
 
