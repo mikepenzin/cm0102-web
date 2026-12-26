@@ -302,3 +302,28 @@ otherwise the note is dropped, and the copy is a save like any other and goes up
 - **Tests, red first:** `cloudorder.test.js` (the later copy deleted, with and without a sync after it; the later copy only here and unreadable) and `info.test.js`.
 - **Random sequences** with the reviewer's script, begun with this case, deleting from the cloud too, and with the rule that a copy the player kept, or a later play from it,
   is somewhere at the end: 190, nothing lost. 290953bd loses such a copy in 2 of 80.
+
+# claude/outdated-copy-identity (from main 2ff2b223): the owner's outside finding on C570's fix
+
+`isOutdated` and `dropOutdated` trusted the later copy's name alone. Deleted, and its name given to another career (here or in the cloud): the next start deleted the
+earlier copy, the last one of that game.
+
+### Fix agent answer
+
+**Fixed.** The note keeps the later version as it came (name, size, time, fingerprint). The earlier copy goes only when that very version is here, its fingerprint read again
+from the file, and the cloud has no other version of its name. In every other case the note is dropped, and the copy is a save like any other and goes up:
+
+- the later copy deleted, played on, renamed, or not to be read (also when it is safe in the cloud: before, that was enough);
+- its name given to another career, here or in the cloud; also while the later copy is still here, as the cloud's would take its place in the same sync (found by the random sequences);
+- a note of before, with the name alone or none; a version without a fingerprint, or a browser that cannot work one out.
+
+The cost: at times one more copy than needed. The mark in Saved games follows the same note. It does not read the file: with another career of the very same size and
+time (to the millisecond) it would say "goes" until the next start, which keeps the copy.
+
+**A second fault of the same kind, older, found on the way:** `beside`. After a cut sync the other device's version waits here as a copy. Deleted and its name reused, or
+played on, that name still counted as the copy: the career went over the other device's version, and the server was not asked to keep it (where the copy is only deleted, it is).
+Now the copy has to be as it came (`besideAs`, with the fingerprint) in the plan, in `overCopy` and when a save has gone up; else the server keeps that version 30 days.
+`remove` also forgets the fingerprint of a deleted file.
+
+- **Tests, red first:** `cloudorder.test.js`, 13 for the outdated copy, 6 for `beside`, and the plan's.
+- **Random sequences** (`2026-12-26-name-reuse-fuzz.mjs`): 135, nothing lost. Main 2ff2b223 loses the last copy of a game in 5 of 50.
