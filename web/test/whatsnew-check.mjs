@@ -179,6 +179,32 @@ try {
     await ctx.close();
   }
 
+  // The panel opens by itself over Help, whose What's new has the focus: the key that closes the panel is not the line's below it.
+  // And opened again from Help before the browser tells that it closed (it does so with the next picture): the start goes on.
+  // Each waited at "Checking the files…" for good (26 December 2026).
+  for (const [name, close] of [
+    ['Enter', (p) => p.keyboard.press('Enter')],
+    ['Enter on Got it', async (p) => { await p.focus('#whatsnew-ok'); await p.keyboard.press('Enter'); }],
+    ['closed and at once opened from Help', (p) => p.evaluate(() => { document.getElementById('whatsnew-ok').click(); document.getElementById('help-news').click(); })],
+  ]) {
+    const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': '2026-01-01', 'cm0102-stats': 'off' } });
+    await ctx.route('**/api/me', async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.continue(); });
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('help-news').onclick);
+    await p.click('#help-open');
+    await p.focus('#help-news');
+    await p.waitForFunction(() => document.getElementById('whatsnew').open, null, { timeout: 30000 });
+    await close(p);
+    await p.waitForTimeout(500);
+    const again = await panelOpen(p);
+    check(`over Help, ${name}: the panel is ${name.startsWith('Enter') ? 'closed' : 'there again'}`, again === !name.startsWith('Enter'));
+    if (again) await p.click('#whatsnew-ok');
+    await p.evaluate(() => { if (document.getElementById('help').open) document.getElementById('help').close(); });
+    check(`over Help, ${name}: then the start box, and the game starts`, await p.waitForFunction(() => document.getElementById('go')?.offsetParent, null, { timeout: 5000 }).then(() => toGame(p)).then(() => true, () => false),
+      await p.textContent('#status'));
+    await ctx.close();
+  }
+
   // The release seen: no panel.
   {
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': LATEST, 'cm0102-stats': 'off' } });
