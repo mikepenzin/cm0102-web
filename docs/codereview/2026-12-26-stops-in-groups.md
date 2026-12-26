@@ -6,7 +6,7 @@
 
 **Read:** web/stopgroups.mjs, the changes of stats.mjs, admin.html, server.mjs and the README; causes.mjs (what each kind holds), lastvisit.js, `fail()` and its callers in loader.js, stats.js `report`; the same page files at 39fe15d7; the research on claude/sudden-stops-causes.
 
-**Run here:** the tests of stopgroups, causes and stats (47 pass); early-check (156 ok) and its two pictures; eleven error boxes and a stop in the background through `report` and `summary`; a visit of a page without the last note, found by a new page.
+**Run here:** the tests of stopgroups, causes and stats (47 pass); early-check (156 ok) and its two pictures; ten error boxes and a stop in the background through `report` and `summary`; a visit of a page without the last note, found by a new page.
 
 **CI at this time (jobs):**       7 in_progress       3 success 
 
@@ -16,13 +16,13 @@
 
 **What goes wrong:** the cause kind `page` is everything that is no other kind (causes.mjs, last lines), so also the boxes that come before any game runs. A player whose connection drops while the game files load is a "Crash", "Certain".
 
-**Seen:** each of these, sent as `fail()` sends it, came back with `stop: 'page'` and was counted in `groups.crash`: "A game file did not load: TypeError: Failed to fetch." (and Safari's "Load failed."), "The engine did not load: The server did not give …", "The page did not start: Error: HTTP 503 …", "12 game files are missing or of another size", "The save did not load". Of the twelve reports I sent the panel counted 11 as crashes; one was a game that crashed.
+**Seen:** each of these, sent as `fail()` sends it, came back with `stop: 'page'` and was counted in `groups.crash`: "A game file did not load: TypeError: Failed to fetch." (and Safari's "Load failed."), "The engine did not load: The server did not give …", "The page did not start: Error: HTTP 503 …", "12 game files are missing or of another size". Of the eleven reports I sent the panel counted 10 as crashes; one was a game that crashed. (A save that the game refuses sends no report: `quiet`.)
 
 **Severity:** medium: the first number of the panel is the one to act on, and a bad hour of the network or a deploy raises it.
 
 **How sure:** certain (run). How many of the live reports are such ones I can't see; the research found 2 of kind `page` in 200.
 
-**Fix:** only "The game stopped" is an end of a running game. Put the others in a row of their own outside Crashes ("The game did not start": the connection, a file, the start), or leave them out as `device` is.
+**Fix:** in this kind only "The game stopped", and perhaps "A game file could not be read" (the engine had started), are ends of a game. Put the others in a row of their own outside Crashes ("The game did not start": the connection, a file, the start), or leave them out as `device` is.
 
 ## C375: the first visit after the update tells an old page's close as "gone while on screen"
 
