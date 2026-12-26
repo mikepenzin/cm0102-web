@@ -97,7 +97,7 @@ test('time alone releases nothing: half a year with restarts, a store that does 
   let t = start;
   const server = () => createEarly({ s3: store, starts: true, now: () => t }), nothing = async (e, what) => {
     for (const level of ['free', 'squad', 'legend']) {
-      const { hidden, ...rest } = await e.page({ level });
+      const { hidden, knows, ...rest } = await e.page({ level });
       assert.deepEqual([...hidden].sort(), [...WAITING].sort(), `${what}, ${level}`);
       for (const k of WAITING) assert.equal(JSON.stringify(rest).includes(`"${k}"`) || await e.allows(k, { level }), false, `${what}, ${level}: ${k}`);
     }
@@ -503,15 +503,15 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
   const base = `http://127.0.0.1:${server.address().port}`, bareBase = `http://127.0.0.1:${bare.address().port}`;
   try {
     const day = addDays(todayUTC(), 14);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [], since: {} }, 'signed out');
-    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [], since: {} } }, 'no accounts');
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], since: {} }, 'signed out');
+    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], since: {} } }, 'no accounts');
     google.user = { sub: '5000001', email: 'boss@example.com', email_verified: true, name: 'Boss' };
     const start = await fetch(`${base}/auth/google/start`, { redirect: 'manual' });
     const oauth = start.headers.getSetCookie()[0].split(';')[0];
     const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
     const back = await fetch(atGoogle.headers.get('location'), { redirect: 'manual', headers: { cookie: oauth } });
     const cookie = back.headers.getSetCookie().filter((c) => c.startsWith('cm_session=')).map((c) => c.split(';')[0]).join('; ');
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], unreleased: [], released: { scout2: todayUTC() }, since: { scout2: { legends: todayUTC() } } }, 'an admin');
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], unreleased: [], released: { scout2: todayUTC() }, since: { scout2: { legends: todayUTC() } } }, 'an admin');
     // The admin routes.
     const auth = { authorization: `Bearer ${ADMIN}` };
     const put = (body, headers = { ...auth, 'x-cm': '1' }) => fetch(`${base}/api/admin/early`, { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } });
@@ -531,8 +531,8 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
     // Taken back in one wave: the players are told nothing but the key, an admin has it still.
     got = await (await put({ changes: [{ key: 'scout2', legends: null, everyone: null, was: { legends: todayUTC(), everyone: todayUTC() } }] })).json();
     assert.deepEqual(got.features, [{ key: 'scout2', name: 'Scout 2', state: 'hidden', legends: null, everyone: null }]);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'], since: {} });
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], unreleased: ['scout2'], released: {}, since: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'], knows: ['scout2'], since: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], knows: ['scout2'], unreleased: ['scout2'], released: {}, since: {} });
     assert.equal((await put({ changes: [{ key: 'scout2', legends: todayUTC(), everyone: null, was: { legends: todayUTC(), everyone: null } }] })).status, 409);
   } finally {
     server.close();
@@ -610,18 +610,23 @@ test('the page takes noday from the answer: its own line, never the day an older
   assert.deepEqual([withNoDays(null), withNoDays({ auth: false })], [null, { auth: false }]);
 });
 
-test('the page is newer than the server: a feature that the server does not know is hidden, whatever else it says', async () => {
-  const E = await import('../early.js?newer'), waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), [added, waiting, legends, open, long] = waits, rest = waits.slice(5);
-  const answer = (more) => E.withNoDays({ early: { legend: false, features: { [legends]: '2099-01-01' }, opened: { [open]: '2026-12-01' }, hidden: [waiting, ...rest], ...more } });
-  assert.deepEqual(E.hiddenKeys(answer({ since: { [open]: {}, [long]: {} } })), [added, waiting, ...rest].sort((a, b) => waits.indexOf(a) - waits.indexOf(b)));
-  assert.equal(E.earlyState(answer({ since: { [open]: {}, [long]: {} } }), legends), 'locked', 'with Club Legends: its line, as ever');
-  assert.deepEqual(E.hiddenKeys(E.withNoDays({ early: { legend: false, features: {}, opened: {}, hidden: waits.slice(1), unknown: true } })), waits, 'and when its store does not answer');
-  // An admin on such a server has what it knows, and not the added one.
-  assert.deepEqual(E.hiddenKeys(E.withNoDays({ early: { legend: true, features: {}, opened: {}, hidden: [], unreleased: waits.slice(1), since: {} } })), [added]);
-  // The real server of this version leaves nothing out: main and preview, every level.
-  for (const starts of [true, false]) for (const who of [{}, { level: 'legend' }, { level: 'legend', admin: true }]) {
-    const early = await createEarly({ s3: memStore({ 'early/features.json': { shortlist: '2026-12-01' } }), starts }).page(who);
-    assert.deepEqual(E.withNoDays({ early: structuredClone(early) }).early.hidden, early.hidden, JSON.stringify([starts, who]));
+test('the page is newer than the server: a feature that the server does not know is hidden, and none that it knows', async () => {
+  const E = await import('../early.js?newer'), waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), [added, ...told] = waits;
+  const knows = FEATURES.map((f) => f.key).filter((k) => k !== added), hidden = (more) => E.hiddenKeys(E.withNoDays({ early: { legend: false, features: {}, opened: {}, hidden: [], knows, ...more } }));
+  assert.deepEqual(hidden({ hidden: told }).sort(), [...waits].sort());
+  assert.deepEqual(hidden({ hidden: told, unknown: true }).sort(), [...waits].sort(), 'and when its store does not answer');
+  assert.deepEqual(hidden({ unreleased: told }), [added], 'an admin of that server');
+  // C387: open to everyone for more than 90 days (no longer in opened), the feature it needs with Club Legends alone (so not in since).
+  const day = (n) => addDays('2027-06-01', n), store = memStore(), list = [{ key: 'season-review', name: 'R' }, { key: 'career-timeline', name: 'T', needs: ['season-review'] }];
+  store.write('early/release.json', { features: { 'season-review': { legends: day(-200), everyone: day(30) }, 'career-timeline': { legends: day(-200), everyone: day(-120) } } });
+  const answer = await createEarly({ s3: store, starts: true, features: list, now: () => Date.parse(`${day(0)}T12:00:00Z`) }).page();
+  assert.deepEqual([answer.opened, answer.since, answer.hidden, E.isHidden(E.withNoDays({ early: answer }), 'career-timeline')], [{}, {}, [], false]);
+  // The real server of this version leaves nothing out: main and preview, every level, the store there or not.
+  for (const starts of [true, false]) for (const who of [{}, { level: 'legend' }, { level: 'legend', admin: true }]) for (const broken of [false, true]) {
+    const s3 = memStore({ 'early/features.json': { shortlist: '2026-12-01' } });
+    s3.broken = broken;
+    const early = await createEarly({ s3, starts }).page(who);
+    assert.deepEqual(E.withNoDays({ early: structuredClone(early) }).early.hidden, early.hidden, JSON.stringify([starts, who, broken]));
   }
 });
 test('a way back while a tab is open: an answer that no longer says what is hidden shows nothing that waits', async () => {

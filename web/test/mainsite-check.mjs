@@ -224,7 +224,7 @@ async function week(label, at) {
     // The server's own answers.
     const poll = POLLS.find((x) => KEYS_W.includes(x.key));
     for (const x of PLAYERS.slice(0, 4)) {
-      const tag = `${label}, ${x.who}, the server`, { early } = (await json('/api/me', x.cookie)).body, { hidden, ...rest } = early;
+      const tag = `${label}, ${x.who}, the server`, { early } = (await json('/api/me', x.cookie)).body, { hidden, knows, ...rest } = early;
       check(`${tag}: /api/me has each as hidden, and a day, a level or a moment of none`, KEYS_W.every((k) => hidden.includes(k)) && hidden.length === KEYS_W.length && !KEYS_W.some((k) => JSON.stringify(rest).includes(`"${k}"`)), early);
       const mine = await json('/api/report/mine?anon=11111111-2222-4333-8444-555555555555', x.cookie);
       check(`${tag}: Your reports are refused, with no word of whose they are`, mine.status === 403 && JSON.stringify(mine.body) === '{"error":"not found"}', mine);

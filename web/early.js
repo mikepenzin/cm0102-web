@@ -35,14 +35,12 @@ export function rememberFeatures(me) {
 // machines in the middle of a deploy, or the browser's kept copy of the page after a way back. Two kinds of such a server:
 // - One that knows no release (no early.hidden in the answer): all that waits is hidden, but for what this browser's player had, as when the
 //   store does not answer.
-// - One that knows releases, but not yet a feature that came after it: that one is hidden. What a server knows stands in its answer:
-//   hidden (unreleased, for an admin), a day, or since, what this player has.
+// - One that knows releases, but not yet a feature that came after it: that one is hidden. The server names those it knows (early.knows; C387).
 export function withNoDays(me) {
   const early = me?.early;
   if (!early) return me;
   if (!early.hidden) return { ...me, early: { ...early, hidden: WAITS, unknown: true } };
-  const known = (k) => early.hidden.includes(k) || early.unreleased?.includes(k) || [early.features, early.opened, early.since].some((l) => l && k in l);
-  const not = early.since || early.unknown ? WAITS.filter((k) => !known(k)) : [];
+  const not = early.knows ? WAITS.filter((k) => !early.knows.includes(k)) : [];
   if (!not.length && !early.noday) return me;
   return { ...me, early: { ...early, ...(not.length ? { hidden: [...early.hidden, ...not] } : {}),
     ...(early.noday ? { features: { ...early.features, ...Object.fromEntries(early.noday.map((k) => [k, NO_DAY])) } } : {}) } };
