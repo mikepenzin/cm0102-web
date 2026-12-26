@@ -12,6 +12,7 @@
 //   it is; others are stored relative to current ability and converted by 0x544380 (or 0x5442f0, which takes a
 //   tenth of the ability, for some attributes depending on the goalkeeper rating at +0x0f).
 // - Dates are Date.cpp's: the day of the year from 0 (1 January), the year, and a leap flag (FUN_00549f70).
+import { asFile, joined } from './partsfile.js';
 
 const HEADER = 0x416ec, ENTRY = 0x10c, MAX_ENTRIES = 1000;
 const INDEX_ENTRIES = 22, INDEX_ENTRY = 0x43;
@@ -63,7 +64,8 @@ export function encodeRuns(data) {
 export class SaveFile {
   constructor(bytes) { this._init(bytes, bytes, bytes.length); }
 
-  static async open(blob) {
+  static async open(from) {
+    const blob = asFile(from);                    // a kept save's parts, as a worker gets them (partsfile.js)
     if (blob.size < HEADER) throw Object.assign(new Error('it is too short to be a saved game'), { key: 'it is too short to be a saved game' });
     const f = Object.create(SaveFile.prototype);
     f._init(new Uint8Array(await blob.slice(0, HEADER).arrayBuffer()), blob, blob.size);
@@ -153,10 +155,11 @@ export class SaveFile {
     return out;
   }
 
-  // The whole file as a Blob: the members that did not change go as slices of the file, not through memory.
+  // The whole file to store or to read: the members that did not change go as slices of the file, not through memory. A Blob, or
+  // a PartsFile where the save is one (partsfile.js): saves.js storeSave takes both; a download or a zip needs a Blob.
   toBlob() {
     const { header, parts } = this._parts();
-    return new Blob([header, ...parts]);
+    return joined([header, ...parts]);
   }
 }
 

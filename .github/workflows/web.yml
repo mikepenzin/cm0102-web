@@ -95,7 +95,7 @@ jobs:
             checks: cloud-check.mjs draw-check.mjs online-check.mjs
           - name: vault, editor, create club, scout, early
             timeout: 20
-            checks: vault-check.cjs vault-keep-check.cjs setsync-check.cjs editor-check.mjs ownclub-check.mjs hub-look-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
+            checks: vault-check.cjs vault-keep-check.cjs keptread-check.mjs setsync-check.cjs editor-check.mjs ownclub-check.mjs hub-look-check.mjs scout-check.mjs early-check.mjs previewplayers-check.mjs focus-check.mjs
           - name: what is typed in Squad Hub is in the file
             timeout: 25
             checks: typed-check.mjs

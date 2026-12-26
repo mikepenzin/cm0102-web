@@ -209,6 +209,13 @@ stored in part records of 4 MB, each written on its own (`vault.adoptStream`; ke
 `{ size, mtime, partsId, parts }`), so no more than a part is in memory; even with the cloud route through the server,
 an iPhone still closed the tab when the whole save was one Blob. Readers join the parts into one Blob of the storage
 (`blobOf`), a rename or an older copy keeps or shares them, and each start removes the parts that no record names.
+In browsers made from Chromium only a download and a zip take that joined Blob. The start, the game and
+all that only reads a save (`vault.file`, `saves.js` `readSave`) get a `PartsFile` (`partsfile.js`): it reads each part through its own
+handle and makes no Blob from a stored one. Chromium could otherwise end the tab, seen 7 to 8 s after a load in 9 of 102
+loads, and at a start with many stored saves (`docs/research/2026-12-26-first-minute-memory.md`, section 1). It throws where it is
+put into a `new Blob`. A part whose file is gone from the disk: the start names the save as lost, whichever part
+it is (the first part of every save, the others for a second at most; the game's open looks at all of a save's), and a part cut short
+never reads as fewer bytes (`check`, `stream`). An uploaded save is stored in parts there too; one that an older page stored whole is still cut.
 
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
@@ -3890,6 +3897,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   closed before the files are stored, no room, half of the files stored, no connection; the newer one is never lost.
 - `NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs`: the version before of a save stays in the storage until the
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
+- `NODE_PATH=$(npm root -g) node web/test/keptread-check.mjs [seconds]`: a kept save read again and again by the page, a worker and the
+  page before the game runs, and starts with reloads in the same tab, each as the browser collects the read before: the tab
+  lives. A replaced and a removed save give their room back, also with a tab open that read them for the year story. A part's file gone
+  or cut short, in both of Chromium's storage forms: named at the start, never read as whole.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/gonesaves-check.mjs [folder]`: the saves that the browser deleted: the card at the next visit

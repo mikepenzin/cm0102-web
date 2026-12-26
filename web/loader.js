@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -1421,7 +1421,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
 // go to the year ledger (yearbook.js fill).
 let gameFS = null;
 const yearSaves = async () => (gameFS
-  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
+  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readSave(gameFS, `${SAVE_DIR}/${f.name}`) }))
   : savesInStorage());
 const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
 // The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
@@ -2836,11 +2836,11 @@ function runEngine(files, info) {
       gameFS = FS;                                     // the year story reads the game's user folder from now on
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
-      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      yearLedger = createYearLedger({ FS, readBlob: readSave, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'), account,
+      const review = mountReview({ FS, readBlob: readSave, dir: SAVE_DIR, log, toast, screens: appScreens, access: () => featureAccess('season-review'), account,
         onCareer: (career) => yearLedger?.fillFrom(career), });     // the year ledger's facts of its seasons (yearbook.js)
       reviewPart = review.part;
       account.onAccountChange(review.accountChanged);
@@ -2857,7 +2857,7 @@ function runEngine(files, info) {
       leaguesPart = createLeagues({ log, playing, phone: leaguesPhone && leaguesTest
         ? { alone: Boolean(editorAlone?.leagues), cut: leaguesCut, storage: tabStorage, step: (s) => visit.step(s ? `adding leagues: ${s}` : 'Add leagues on its own'), game: () => { $('leagues').close(); gameAgain(); },
           open: () => { $('leagues').close(); reloadForEditor('Add leagues', () => askAlone(tabStorage, { leagues: true }), () => t('Add leagues to a career')); } } : null,
-        saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readBlob(FS, `${SAVE_DIR}/${name}`),
+        saves: () => listSaves(FS).saves.map((f) => f.name), read: (name) => readSave(FS, `${SAVE_DIR}/${name}`),
         data: (file) => readBytes(FS, `/game/Data/${file}`), engine: async () => ({ info, chosen: info.chosen }),
         store: async (name, bytes) => { const r = await uploadSave(FS, { name, size: bytes.length, blob: () => new Blob([bytes]) }, { log }); if (!r.why) { sync(); savesRedraw?.(); } return r; },
         close: () => $('leagues').close(), download: (name, bytes) => saveLink(new Blob([bytes], { type: 'application/octet-stream' }), name),
@@ -2874,7 +2874,7 @@ function runEngine(files, info) {
       // a save that is in the game's memory only is not copied for it.
       progressPart = {
         book: createSquadBook({ files: () => hub.saves(), saving: () => crumbs.saving(), log,
-          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readBlob(FS, path)) }),
+          blobOf: async (path) => await storedBlob(FS, path) ?? (appleMobile() !== null ? null : await readSave(FS, path)) }),
         // What the game shows of the attributes by its own options. Stars are numbers here, as in the rest of Squad Hub.
         attributes: () => (gameHas('attribute-display', 'attribute_display', 'hidden') ? 'none' : gameHas('hidden-attributes', 'hidden_attributes', 'on') ? 'more' : 'usual'),
       };
