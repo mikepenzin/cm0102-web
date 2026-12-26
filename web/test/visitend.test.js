@@ -1,7 +1,7 @@
 // How a visit ended (visitend.js), and the server's count of it for the day (stats.mjs ended). Made-up visits only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createVisitEnd, endBody, endCounts, endOf, gameFacts, inRange, rangeText, saveSets, setOfSettings, workingMB } from '../visitend.js';
+import { createVisitEnd, endBody, endCounts, endOf, gameFacts, inRange, madeHere, rangeText, saveSets, setOfSettings, workingMB } from '../visitend.js';
 import { createStats, mergeStats } from '../stats.mjs';
 
 const storage = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
@@ -32,17 +32,24 @@ test('how it ended: what the page wrote, else the mark, else the last note; not 
 });
 
 test('of the game: leagues and season from its memory; the working files; ranges', () => {
-  const m = new Uint8Array(0xb00000 + 4096), v = new DataView(m.buffer), table = 0xb00000;
+  // As the real engine: no view of its memory on Module; the memory is a global of its script (wasmMemory).
+  const engine = { _rt_web_in_game: () => 1 }, m = new Uint8Array(0xb00000 + 4096), memory = { buffer: m.buffer }, v = new DataView(m.buffer), table = 0xb00000;
   v.setUint32(0xae23a8, table, true); v.setUint32(0xae2350, 5, true);
   for (const i of [0, 3]) m[table + i * 0x122 + 0x11c] = 2;
-  const at = (day, year) => { v.setInt16(0xae2c90, day, true); v.setInt16(0xae2c92, year, true); return gameFacts({ HEAPU8: m, _rt_web_in_game: () => 1 }); };
+  const at = (day, year) => { v.setInt16(0xae2c90, day, true); v.setInt16(0xae2c92, year, true); return gameFacts(engine, memory); };
   assert.deepEqual(at(200, 2004), { season: 2004, leagues: 2 }); assert.equal(at(100, 2005).season, 2004); assert.equal(at(180, 2005).season, 2004); assert.equal(at(181, 2005).season, 2005);
-  assert.deepEqual(gameFacts({ HEAPU8: m, _rt_web_in_game: () => 0 }), {}); assert.deepEqual(gameFacts(null), {});
-  v.setUint32(0xae2350, 1e9, true); assert.deepEqual(at(200, 2004), { season: 2004 }, 'no table to believe'); assert.deepEqual(gameFacts({ HEAPU8: new Uint8Array(8), _rt_web_in_game: () => 1 }), {});
+  assert.deepEqual(gameFacts({ _rt_web_in_game: () => 0 }, memory), {}); assert.deepEqual(gameFacts(engine), {}, 'no memory, or let go'); assert.deepEqual(gameFacts(null), {});
+  v.setUint32(0xae2350, 1e9, true); assert.deepEqual(at(200, 2004), { season: 2004 }, 'no table to believe'); assert.deepEqual(gameFacts(engine, { buffer: new ArrayBuffer(8) }), {});
   const FS = { lookupPath: () => ({ node: { contents: { 'a.tmp': { contents: new Uint8Array(3 << 20) }, 'My Name.sav': { contents: new Uint8Array(9 << 20) }, 'b.lng': { contents: new Uint8Array(1 << 20) }, 'c.tmp': { vault: 'out', contents: new Uint8Array(1 << 20) }, Databases: { contents: {} } } } }) };
   assert.equal(workingMB(FS), 4); assert.equal(workingMB(null), undefined);
   assert.deepEqual([0, 24.9, 25, 199, 5000].map((n) => inRange('mb', n)), [0, 0, 25, 100, 200]); assert.equal(inRange('mb', NaN), null); assert.equal(inRange('leagues', 0), null);
   assert.deepEqual([['mb', 0], ['mb', 50], ['mb', 200], ['leagues', 4]].map((x) => rangeText(...x)), ['under 25', '50 to 100', '200 or more', '4 to 7']);
+});
+
+test('a game made in this visit: in play, and no save loaded', () => {
+  const m = (game, loaded) => ({ _rt_web_in_game: () => game, _rt_web_save_loaded: () => loaded });
+  assert.equal(madeHere(m(1, 0)), true); assert.equal(madeHere(m(0, 0)), false); assert.equal(madeHere(m(1, 9e6)), false);
+  assert.equal(madeHere({ _rt_web_in_game: () => 1 }), false, 'an engine that does not say'); assert.equal(madeHere(null), false);
 });
 
 test('the data set: only the site\'s own are named; a player\'s is "own"', () => {
