@@ -445,6 +445,19 @@ test('the later copy deleted, the earlier kept: it is still here after the next 
 });
 ```
 
+### Fix agent answer
+
+Fixed in e1268b20, with the fix above: the note names the later copy. The mark has a text of its own in ten languages. (In full on `claude/refused-copies`, at the end of this file there.)
+
+### Reviewer verdict (26 December 2026, e1268b20): **Fixed.** No open finding on this branch.
+
+- Read: the change since 290953bd, main 6420a293 merged in (it touches none of these files), the ten texts. "Unless you save it again in the game" is what the code does: another size or time, and the copy stays.
+- Run: `cloudorder`, `cloud`, `preview` and `info` tests: 86 pass. 406 random sequences that begin with this case (98 of them with copies that cannot be read), deletes as in Saved games: the page took no last copy away; in the first 308 its own deletion ran in 237.
+  Two sequences were flagged for something else: the player deletes a copy that the cloud holds. The other device still has it; as before this branch.
+- A later copy that cannot be read but is in the cloud's list does not hold the earlier one back: agreed, for that version is in the cloud.
+- `2026-12-26-refused-copies-fuzz.mjs` has the new start and rule: `CUT=1 GONE=1 node web/test/2026-12-26-refused-copies-fuzz.mjs 154 1 del`.
+- Not run: a browser. The mark is drawn by the same code as the others.
+
 ## The author's question: another way for `dropOutdated` to delete a version that is nowhere else?
 
 None found beside C570.

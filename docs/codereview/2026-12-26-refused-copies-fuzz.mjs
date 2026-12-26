@@ -1,6 +1,8 @@
 // The runs of the review of claude/refused-copies 219cf4e9 (2026-12-25-full-disk-to-cloud.md): as 2026-12-26-sync-order-fuzz.mjs, and at the end all is
 // well again and two starts of each device must bring its career into the cloud. UN=1: copies cannot be read at a start, and at times read again;
-// REFUSE=1: the server often cannot keep a replaced version. Put it in web/test/ there: node web/test/2026-12-26-refused-copies-fuzz.mjs <runs> <first seed> [del]
+// REFUSE=1: the server often cannot keep a replaced version. CUT=1: each run begins with a cut sync,
+// the phone playing on and the laptop syncing in the same visit; GONE=1: a delete goes from the cloud too, as in Saved games, and no copy that the page takes away may
+// be the last of its line (review C570). Put it in web/test/ there: node web/test/2026-12-26-refused-copies-fuzz.mjs <runs> <first seed> [del]
 // The order of a sync (account.js planSync), and what it must never cost: a career played on another device comes down though a large
 // upload does not get through; and with no place left in the cloud (the most saves an account keeps), or one that a new save
 // wants too, the other device's version is never written over unless it is kept somewhere else in the cloud. Whole devices
@@ -75,8 +77,8 @@ function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let x = Math.im
 for (const f of hooks.b) await f();
 const bad = [], stat = { runs: 0, over: 0, copies: 0, full: 0, errors: 0 };
 for (let seed = SEED0; seed < SEED0 + RUNS; seed++) {
-  const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], max = pick([2, 2, 3, 4]);
-  const c = await conflict(max, 1, { changed: R() < 0.5 });
+  const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], max = process.env.CUT ? pick([4, 5, 30]) : pick([2, 2, 3, 4]);
+  const c = await conflict(max, 1, { changed: process.env.CUT ? true : R() < 0.5 });
   const known = new Map(), key = (b) => Buffer.from(b).toString('latin1');     // bytes -> { id, parent, kids }
   const reg = (b, parent, id) => { known.set(key(b), { id, parent, kids: 0 }); if (parent) parent.kids++; };
   reg(v1, null, 'v1'); reg(phones, known.get(key(v1)), 'phone1'); reg(laptops, known.get(key(v1)), 'laptop1');
@@ -87,13 +89,20 @@ for (let seed = SEED0; seed < SEED0 + RUNS; seed++) {
     D.page = c.device(D.FS, d, { unreadable: () => new Map([...D.un].map(([f, x]) => [f, { size: x.size, mtime: x.mtime }])) }); };
   const saves = (FS) => [...FS.files.keys()].filter((p) => /^\/user\/Career.*\.sav$/.test(p));
   const seen = new Set(); page('laptop'); page('phone');
+  if (process.env.CUT) { c.s3fake.faults.failPuts = 1000; await dev.laptop.page.run({ replace: false }); c.s3fake.faults.failPuts = 0;
+    const from = known.get(key(phones)), b = Buffer.concat([Buffer.from(fakeSaveBytes(50, 9000)), Buffer.from(`cut ${seed}`)]); reg(b, from, 'phone2'); clock += 60000; c.save(c.phoneFS, 'Career.sav', b, clock); await dev.phone.page.run({ replace: false });
+    await dev.laptop.page.run({ replace: false }); ops.push('cut, the phone plays on, the laptop syncs in the same visit'); }
   for (let step = 0; step < 12 && !bad.some((b) => b.seed === seed); step++) {
     const d = pick(['laptop', 'phone']), FS = dev[d].FS, r = R();
     if (r < 0.3) { const p = saves(FS); if (p.length) { const f = R() < 0.85 ? '/user/Career.sav' : pick(p); if (!FS.files.has(f)) continue; const from = known.get(key(FS.readFile(f))); const b = Buffer.concat([Buffer.from(fakeSaveBytes(50, 9000)), Buffer.from(`${seed}:${++n}`)]); clock += 5000; reg(b, from, `${d}#${n}<${from?.id}`); c.save(FS, f.slice(6), b, clock); ops.push(`${d} plays ${f.slice(6)}`); } }
     else if (r < 0.38) { clock += 5000; c.save(FS, `New${++n}.sav`, fakeSaveBytes(60 + n, 200), clock); ops.push(`${d} new save`); }
-    else if (DEL && r < 0.44) { const p = saves(FS).filter((x) => /other/.test(x)); if (p.length) { const f = pick(p); known.get(key(FS.readFile(f))).deleted = true; FS.unlink(f); ops.push(`${d} deletes ${f.slice(6)}`); } }
+    else if (DEL && r < 0.44) { const p = saves(FS).filter((x) => /other/.test(x)); if (p.length) { const f = pick(p); known.get(key(FS.readFile(f))).deleted = true; const held = process.env.GONE && dev[d].page.holds(f.slice(6)); FS.unlink(f); if (held) { try { await dev[d].page.remove(f.slice(6), { deleted: true }); } catch { /* */ } } ops.push(`${d} deletes ${f.slice(6)}`); } }
     else { const restart = R() < 0.4; if (restart) page(d); const m = R(); cutAt = -1; lost = false; if (m < 0.35) { cutAt = count + Math.floor(R() * 9); lost = R() < 0.5; } const fault = m >= 0.35 && m < (process.env.REFUSE ? 0.75 : 0.5); if (fault) Object.assign(c.s3fake.faults, { failPuts: 1000, failMatch: (process.env.REFUSE ? /^backup\// : pick([/^backup\//, /^saves\//])) });
-      let res; try { res = await dev[d].page.run({ replace: restart }); } catch (e) { stat.errors++; res = e; } cutAt = -1; c.s3fake.faults.failPuts = 0; delete c.s3fake.faults.failMatch; ops.push(`${d} sync${restart ? ' at a start' : ''}${m < 0.35 ? (lost ? ' answer lost' : ' cut') : fault ? ' store fails' : ''}${res === null ? ' (failed)' : ''}`); }
+      const had = process.env.GONE ? saves(FS).filter((p) => /other/.test(p)).map((p) => [p, key(FS.readFile(p))]) : []; let res; try { res = await dev[d].page.run({ replace: restart }); } catch (e) { stat.errors++; res = e; } if (process.env.GONE) globalThis.HAD = had; cutAt = -1; c.s3fake.faults.failPuts = 0; delete c.s3fake.faults.failMatch; ops.push(`${d} sync${restart ? ' at a start' : ''}${m < 0.35 ? (lost ? ' answer lost' : ' cut') : fault ? ' store fails' : ''}${res === null ? ' (failed)' : ''}`); }
+    if (globalThis.HAD) { const had = globalThis.HAD; globalThis.HAD = null;
+      const all = [c.laptopFS, c.phoneFS], anywhere = (k) => all.some((F) => saves(F).some((p) => key(F.readFile(p)) === k)) || Object.values(dev).some((D) => [...(D.un ?? new Map()).values()].some((x) => key(x.b) === k)) || c.inCloud(Buffer.from(k, 'latin1')).length > 0;
+      const from = (v, a) => { for (let x = v; x; x = x.parent) if (x === a) return true; return false; };
+      for (const [p, k] of had) { const a = known.get(k); if (a && !anywhere(k) && ![...known].some(([kk, v]) => from(v, a) && anywhere(kk))) bad.push({ seed, max, what: `the page took ${p.slice(6)} (${a.id}) away: neither it nor anything played on from it is left`, ops: [...ops] }); } }
     stat.most = Math.max(stat.most ?? 0, c.copies().length);
     const cloudHas = (b) => [...c.s3fake.objects].some(([k, o]) => /^(saves|backup)\//.test(k) && (() => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(b); } catch { return false; } })());
     const FSs = [c.laptopFS, c.phoneFS];
@@ -105,7 +114,7 @@ for (let seed = SEED0; seed < SEED0 + RUNS; seed++) {
   // all well again: two starts of each device bring each device's career into the cloud
   if (!bad.some((x) => x.seed === seed)) { for (let i = 0; i < 2; i++) for (const d of ['laptop', 'phone']) { dev[d].heal = true; page(d); await dev[d].page.run({ replace: true }); }
     for (const d of ['laptop', 'phone']) { const F = dev[d].FS, k = F.files.has('/user/Career.sav') ? Buffer.from(F.readFile('/user/Career.sav')) : null; if (k && !c.inCloud(k).length) bad.push({ seed, max, what: `END: the career of the ${d} is not in the cloud`, ops: [...ops], state: Buffer.from(F.readFile('/user/.cloud-sync.json')).toString().slice(0, 500) }); } }
-  stat.runs++; if (c.lines.some((l) => /over another device's/.test(l))) stat.over++; if (c.copies().length) stat.copies++; if (c.lines.some((l) => /507/.test(l)) || c.toasts.some((x) => /at most/.test(x))) stat.full++;
+  stat.runs++; stat.outdated = (stat.outdated ?? 0) + (c.lines.some((l) => /goes: a later version/.test(l)) ? 1 : 0); if (c.lines.some((l) => /over another device's/.test(l))) stat.over++; if (c.copies().length) stat.copies++; if (c.lines.some((l) => /507/.test(l)) || c.toasts.some((x) => /at most/.test(x))) stat.full++;
   for (const f of hooks.e) await f();
 }
 console.log(JSON.stringify(stat)); console.log('BAD', bad.length); for (const b of bad.slice(0, 4)) console.log(JSON.stringify(b));
