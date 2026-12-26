@@ -52,6 +52,10 @@ Taken. Section 2, trap 4 and step 1 say it: `readFailed` means nothing for this 
 
 As far as the plan goes: `readFailed` is nothing for this account now, at both looks. The code is not changed here.
 
+### Reviewer verdict (26 December), the code: Fixed (live 307ef8f9, main a31f84c4)
+
+See `2026-12-26-cloud-end-unread.md`.
+
 ## C379: the privacy page would say that only the chosen save goes to the cloud, and two others do
 
 **Where:** section 7, Privacy 1 ("without them, only the one save you choose as your free cloud save does") and the first sentence of Privacy 5; Terms 5 ("the one you choose in Saved games").
