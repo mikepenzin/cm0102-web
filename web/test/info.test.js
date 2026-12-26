@@ -69,6 +69,7 @@ test('savesRisk: one short line above the list, shorter still with the browser\'
 test('markInfo: a mark of the Cloud column that does not say it all has its meaning; the clear ones have none', () => {
   assert.match(markInfo('here', { auto: true }).key, /Auto Save/);
   assert.match(markInfo('here', { auto: false }).key, /was removed from the cloud/);
+  assert.match(markInfo('goes').key, /later version.*next start/);
   assert.match(markInfo('waiting').key, /not in the cloud yet/);
   assert.match(markInfo('later').key, /10 minutes/);
   for (const clear of ['cloud', 'up', 'big']) assert.equal(markInfo(clear), null);

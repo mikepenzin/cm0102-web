@@ -245,6 +245,26 @@ test('the same, and the outdated copy was played on here: it is a save like any 
   assert.deepEqual(c.inCloud(last), [SECOND]);
 });
 
+// Review C570. The later copy is no more, or not to be read now: the outdated one is the only one here, and stays.
+for (const how of ['the player deletes the later copy', 'the player deletes the later copy, and closes the page at once', 'the later copy cannot be read at the next start']) {
+  test(`the same, and ${how}: the copy that is left stays, and goes up`, async () => {
+    const { c, page } = await cutThenPlayed(), unread = /read/.test(how), later = { size: phones.length, mtime: T + 150000 };
+    await page.run({ replace: false });
+    assert.equal(page.status(OTHER, { size: phones.length, mtime: T + 90000 }), 'goes', 'Saved games says that it goes');
+    c.laptopFS.unlink(`/user/${SECOND}`);
+    if (!unread) await page.remove(SECOND, { deleted: true });
+    if (!unread) assert.equal(page.status(OTHER, { size: phones.length, mtime: T + 90000 }), 'waiting', 'and no longer says so');
+    if (/copy$/.test(how)) await page.run({ replace: false });
+    const more = unread ? { unreadable: () => new Map([[SECOND, later]]) } : {};
+    for (let start = 1; start <= 2; start++) {
+      await c.laptop(more).run({ replace: true });
+      assert.ok(c.copies().includes(OTHER), `start ${start}`);
+      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(phones));
+    }
+    assert.deepEqual(c.inCloud(phones), [OTHER]);
+  });
+}
+
 test('a new copy does not take the name of a save that cannot be read here', async () => {
   const c = await conflict(30, 0);
   await c.laptop({ unreadable: () => new Map([[OTHER, { size: 9000, mtime: T }]]) }).run({ replace: true });
