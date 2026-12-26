@@ -1,7 +1,7 @@
-# Review: claude/sudden-stops-causes @ 8d4dd176 and claude/stop-experiments @ 2fde0b36 (two documents on the sudden stops)
+# Review: claude/sudden-stops-causes @ 8d4dd176 and claude/stop-experiments @ f6f8ae6f (two documents on the sudden stops)
 
 26 December 2026 (UTC). A light pass, as asked: do the claims about the code hold where the owner would decide on them? No browser run. stop-experiments was
-announced at 57733e15; it moved twice meanwhile, and 2fde0b36 is what was read.
+announced at 57733e15 and moved several times meanwhile: 2fde0b36 was read whole, and f6f8ae6f, which adds the saves that come in from the cloud, as a difference. The findings are the same on both.
 
 - **Verdict: the reasoning holds. Correct C566 and C567 before the owner decides on them;** C568 and C569 are small.
 - Read: both documents; the code they rest on; Chromium at the commit they name (`memory_info.cc`, `window_performance.cc`,
