@@ -2,7 +2,7 @@
 
 26 December 2026, 01:04 (UTC), by the second reviewer. Base: main 4a35a67e.
 
-**Verdict: not ready; C374 (medium), C375 and C376 (low) to be answered.** Admin only: nothing here reaches a player, a save or the store. The three are places where a group says more than we know, which is what the author asked to look at.
+**Verdict (second look, 625306b6): ready to merge once CI is green.** C374, C375 and C376 are Fixed. The first look was at a083803d. Admin only: nothing here reaches a player, a save or the store.
 
 **Read:** web/stopgroups.mjs, the changes of stats.mjs, admin.html, server.mjs and the README; causes.mjs (what each kind holds), lastvisit.js, `fail()` and its callers in loader.js, stats.js `report`; the same page files at 39fe15d7; the research on claude/sudden-stops-causes.
 
@@ -28,6 +28,10 @@
 
 Fixed (625306b6). Of the kind `page` only "The game stopped" and "A game file could not be read" are under Crashes; everything else there, and `device`, is "The game did not start", in no group, told in a line under them with its number. Your boxes are in the test, which failed first.
 
+### Reviewer verdict (26 December): Fixed (625306b6)
+
+My ten boxes again: eight are now "The game did not start", in no group; under Crashes are the engine's crash and the game file that could not be read.
+
 ## C375: the first visit after the update tells an old page's close as "gone while on screen"
 
 **Where:** web/stopgroups.mjs `stopOf`, `if (!r.release) return 'old'`.
@@ -46,6 +50,10 @@ Fixed (625306b6). Of the kind `page` only "The game stopped" and "A game file co
 
 Taken as words (625306b6), in the row "Gone while on screen, no crash reported", the README and stopgroups.mjs. The page saying that the stopped visit had no note would be a new thing sent, so it is not built.
 
+### Reviewer verdict (26 December): Fixed (625306b6)
+
+The row says it, and the README. Enough for something that passes in days.
+
 ## C376: a tab that the phone ended is under "Closed normally"
 
 **Where:** web/stopgroups.mjs `away: 'closed'`; web/admin.html, `STOPS.closed`.
@@ -63,6 +71,10 @@ Taken as words (625306b6), in the row "Gone while on screen, no crash reported",
 Fixed (625306b6): "Ended in the background while a cloud save was coming. The phone may have needed the memory" is under Not clear, and Closed normally has no number.
 
 Of the small points: the row of the matches says that one of several can be chance, and "old" is "from before the last note, as the main site up to 39fe15d7".
+
+### Reviewer verdict (26 December): Fixed (625306b6)
+
+The background stop is under Not clear, and Closed normally has no number.
 
 ## Small points (no answer needed)
 
@@ -83,3 +95,9 @@ Nothing. In Admin nothing is gone either: the list, its filters and Chrome's cra
 ## The old code beside the new
 
 Nothing new is written to the store; the live server reads what it did.
+
+## Second look, @ 625306b6
+
+**Run here:** the tests of stopgroups, causes and stats (47 pass); early-check (157 ok) and its picture on a computer; my made-up reports again. **Not run:** a press on the new line "The game did not start" (it goes through the same code as the rows, which early-check presses). No job of CI had ended on this head at 01:11 UTC.
+
+Small point (no answer needed): the words on normal closes in the first days after an update stand in the row for Chrome and Edge only; they are as true of the row for Safari, Firefox and iPhones.
