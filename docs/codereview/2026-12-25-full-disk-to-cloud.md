@@ -325,5 +325,5 @@ played on, that name still counted as the copy: the career went over the other d
 Now the copy has to be as it came (`besideAs`, with the fingerprint) in the plan, in `overCopy` and when a save has gone up; else the server keeps that version 30 days.
 `remove` also forgets the fingerprint of a deleted file.
 
-- **Tests, red first:** `cloudorder.test.js`, 13 for the outdated copy, 6 for `beside`, and the plan's.
+- **Tests, red first:** `cloudorder.test.js`, 12 for the outdated copy, 6 for `beside`, and the plan's.
 - **Random sequences** (`2026-12-26-name-reuse-fuzz.mjs`): 135, nothing lost. Main 2ff2b223 loses the last copy of a game in 5 of 50.
