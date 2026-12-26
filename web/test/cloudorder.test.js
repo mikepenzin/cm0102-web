@@ -327,6 +327,33 @@ for (const [how, act] of Object.entries(laterCases)) for (const synced of [false
   });
 }
 
+// The same for a copy that waits (beside): only while it is as it came does it stand for the other device's version. Else the server keeps that one.
+for (const [how, act] of Object.entries({
+  'its name is another career\'s by now': async (c, page) => { c.laptopFS.unlink(`/user/${OTHER}`); await page.remove(OTHER, { deleted: true }); c.save(c.laptopFS, OTHER, another, T + 500000); },
+  'its name is another career\'s by now, with its size and time': async (c, page) => { c.laptopFS.unlink(`/user/${OTHER}`); await page.remove(OTHER, { deleted: true }); c.save(c.laptopFS, OTHER, another, T + 90000); },
+  'it was played on here': async (c) => c.save(c.laptopFS, OTHER, another, T + 500000),
+})) for (const cut of [false, true]) {
+  test(`a cut sync left the other device's version here, and ${how}${cut ? '; the career goes a sync later' : ''}: the career goes up, and the server keeps that version`, async () => {
+    const c = await conflict(30, 1), page = c.laptop();
+    c.s3fake.faults.failPuts = 1000;
+    await page.run({ replace: false });
+    c.s3fake.faults.failPuts = 0;
+    assert.deepEqual(c.copies(), [OTHER]);
+    await act(c, page);
+    if (cut) {                                                  // only the copy's name goes up in this one
+      const real = globalThis.fetch;
+      globalThis.fetch = (u, o) => (/Career\.sav/.test(decodeURIComponent(String(u))) && o?.method && o.method !== 'GET' ? Promise.resolve(new Response('', { status: 503 })) : real(u, o));
+      await page.run({ replace: false });
+      globalThis.fetch = real;
+      assert.deepEqual(c.inCloud(another), [OTHER]);
+    }
+    await page.run({ replace: false });
+    assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+    assert.deepEqual(c.inCloud(another), [OTHER]);
+    assert.deepEqual(c.inCloud(phones), ['kept: Career.sav']);
+  });
+}
+
 test('a new copy does not take the name of a save that cannot be read here', async () => {
   const c = await conflict(30, 0);
   await c.laptop({ unreadable: () => new Map([[OTHER, { size: 9000, mtime: T }]]) }).run({ replace: true });
