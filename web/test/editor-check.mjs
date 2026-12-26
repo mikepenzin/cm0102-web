@@ -498,6 +498,8 @@ async function whileWritten(p, label) {
 try {
   for (const [label, viewport, touch] of [['computer', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+    // The page's words for Chrome's crash report (crashword.js), as a stand-in keeps them.
+    await ctx.addInitScript(() => { window.__words = []; Object.defineProperty(window, 'crashReport', { configurable: true, value: { initialize: async () => {}, set: (k, v) => window.__words.push(`${k}:${v}`) } }); });
     const p = await ctx.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -513,6 +515,11 @@ try {
     await p.click('#saves-list tr:has-text("Juventus 2001-07-29.sav") button[data-edit]');
     await p.waitForSelector('#editor[open] .ed-row');
     check(`${label}: the breadcrumb's phase is "editor open" while a save is open`, (await crumbPhase(p)) === 'editor open', await crumbPhase(p));
+    {
+      const words = await p.evaluate(() => window.__words), at = (w) => words.indexOf(w);
+      check(`${label}: the words for Chrome's crash report follow the page, and only they go`, at('load:first') >= 0 && at('doing:open') >= 0 && at('doing:open') < at('doing:engine') && at('doing:engine') < at('doing:game')
+        && words.at(-1) !== 'doing:game' && words.includes('doing:hub') && words.every((w) => /^(?:doing:[a-z]+|load:first)$/.test(w)), words.join(' '));
+    }
     check(`${label}: an open save's title is its name`, (await p.textContent('#editor-title')) === 'Juventus 2001-07-29.sav'
       && (await p.textContent('#editor-home-button')).trim() === '← Squad Hub');
     check(`${label}: Edit opens the save, its players best first`, (await p.$$eval('.ed-row b', (b) => b.map((x) => x.textContent))).join() === 'Gianluigi Buffon,Alessandro Del Piero');
@@ -653,6 +660,8 @@ try {
     await p.waitForFunction(() => /cannot be edited/.test(document.getElementById('editor-note').textContent));
     check(`${label}: a file that is not a full saved game is refused`, /cannot be edited/.test(await p.textContent('#editor-note')));
     await p.click('#editor-close');
+    await p.waitForFunction(() => window.__words.at(-1) === 'doing:game', null, { timeout: 9000 }).catch(() => {});       // a stored save read a moment ago has its word for 3 s
+    check(`${label}: with the editor closed the word is the game's again`, await p.evaluate(() => window.__words.at(-1)) === 'doing:game', await p.evaluate(() => window.__words.slice(-6).join(' ')));
     check(`${label}: the Close button too leaves no editor phase`, !/^editor/.test((await crumbPhase(p)) ?? ''), await crumbPhase(p));
     if (!touch) { await whileWritten(p, label); await dataSets(p, label); await setsPanel(p, label); }
     check(`${label}: no page errors`, errors.length === 0, errors.join('; '));

@@ -22,6 +22,7 @@ import { withoutNames } from './redact.js';
 import { sharedFile } from './sharedfile.mjs';
 import { stopGroups, stopOf } from './stopgroups.mjs';
 import { FEATURE_KEYS, cleanSource } from './usage.js';
+import { crashWordText, crashWordsIn } from './crashword.js';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
@@ -653,7 +654,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       const visibility = body.visibility_state === 'visible' || body.visibility_state === 'hidden' ? body.visibility_state : null;
       crashes.push({ at: new Date(at).toISOString(), type: 'crash', reason: CRASH_REASONS.includes(body.reason) ? body.reason : null, path: text(u.pathname, 100),
         browser: browserOf(r.user_agent), ...(release ? { release: text(release, 40) } : {}), ...(engine === 'asyncify' || engine === 'jspi' ? { engine } : {}),
-        ...(visibility ? { visibility } : {}), ...tagged,
+        ...(visibility ? { visibility } : {}), ...crashWordsIn(body), ...tagged,       // the page's own fixed words (crashword.js)
         key: `${at}-${randomBytes(4).toString('hex')}` });
     }
     if (!crashes.length && !notes.length) return { error: 'no report of type crash, intervention or deprecation (with an id), of the last hour', status: 400 };
@@ -691,21 +692,24 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return out;
   }
 
-  // The browser's reports of the last 30 days by type and reason, most first: [{ type, reason, n, last }] (last: a
+  // The browser's reports of the last 30 days by type and reason, most first: [{ type, reason, n, last, words? }] (words: what the page
+  // was doing, [{ text, n }], crashword.js) (last: a
   // crash's time; a deprecation's or intervention's day).
   function crashCounts() {
     const since = new Date(now() - 30 * 86400e3).toISOString(), by = new Map();
-    const add = (type, reason, n, at) => {
+    const add = (type, reason, n, at, word = '') => {
       const k = `${type}\n${reason ?? ''}`;
       const g = by.get(k) ?? { type, reason: reason ?? null, n: 0, last: at };
       g.n += n; if (at > g.last) g.last = at;
+      if (word) { const w = (g.words ??= []).find((x) => x.text === word); if (w) w.n += n; else g.words.push({ text: word, n }); }
       by.set(k, g);
     };
-    for (const c of data.crashes ?? []) if (c.at >= since) add(c.type, c.reason, 1, c.at);
+    for (const c of data.crashes ?? []) if (c.at >= since) add(c.type, c.reason, 1, c.at, crashWordText(c));
     for (const [d, counts] of Object.entries(data.browserNotes ?? {})) {
       if (d < since.slice(0, 10)) continue;
       for (const [k, n] of Object.entries(counts)) { const [type, id] = k.split('\n'); add(type, id, n, d); }
     }
+    for (const g of by.values()) g.words?.sort((a, b) => b.n - a.n);
     return [...by.values()].sort((a, b) => b.n - a.n || (a.type < b.type ? -1 : 1));
   }
 
@@ -1051,7 +1055,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const known = await decisions(fresh), { records } = known;
     const chrome = crashOfStops(data.reports ?? []);
     const rows = (data.reports ?? []).map((r) => ({ ...rowOf(r, known),
-      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }))
+      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}),
+        ...(crashWordText(chrome.get(r.key)) ? { chromeWord: crashWordText(chrome.get(r.key)) } : {}) } : {}) }))
       .map((r) => { const stop = stopOf(r); return stop ? { ...r, stop } : r; });                      // its group in Admin (stopgroups.mjs)
     // Seen to be back, and not written down yet (another server took the report, or the write failed): now, or it would be
     // Fixed again once the report has left the list.

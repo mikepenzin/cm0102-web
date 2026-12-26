@@ -2113,7 +2113,7 @@ band in six leagues, three seeds each).
     days): the reason (`oom`, `unresponsive`, or none when Chrome gives none), the page's path (no query, except
     `?engine=asyncify|jspi` as `engine`), the browser and system (`browserOf`), when (now − `age`), this server's
     release, and whether the tab was on screen (`visibility`: the body's `visibility_state`, `visible` or `hidden`
-    only; the owner, 17 December 2026). A deprecation or an intervention (one for each page load that uses such a feature) is only counted, by its
+    only; the owner, 17 December 2026), and what the page was doing (`doing`, `load`: `crashword.js`, below). A deprecation or an intervention (one for each page load that uses such a feature) is only counted, by its
     id and day (`browserNotes`, at most 100 ids a day), so they cannot push the crashes out. No IP, account, cookie or
     the rest of the report (`is_top_level`, a message or file): a crash report comes from every visitor, whether or
     not they allowed the statistics (the owner's yes, 17 December 2026; privacy.html says so), so nothing in it can
@@ -2125,6 +2125,14 @@ band in six leagues, three seeds each).
     screen" (or "the page was unresponsive", "it crashed, no reason given"; "in the background"), and a panel
     "Chrome's crash reports" counts the last 30 days by
     type and reason. Admin only: no player-facing text, no early access.
+  - What the page was doing, in that report (`crashword.js`; 26 December 2026, the owner's yes; why: `docs/research/2026-12-26-stop-experiments.md` on
+    `claude/stop-experiments`, section 10). Where the browser has `window.crashReport` (Chromium 159 does; elsewhere nothing happens), the page leaves one of its own
+    fixed words there (`CRASH_WORDS`: the start box, the files, the engine, the stored saves at the start, cloud saves, a new game, opening a save, in the game, saving, reading a stored
+    save, Squad Hub, an error box) and whether it had been loaded before in the same tab. The words come from the visit's step, the start's phases and the memory
+    breadcrumb's; a step's own text can hold a save's name and never goes. A read of a stored save counts for 3 s more, for its Blob is read just after it is given; of two that overlap
+    the end of one leaves the other's word. The report comes also from players who said no to the statistics, so it has no id and no name, and the server keeps a word of
+    the list and drops anything else (`crashWordsIn`). Admin says it beside the matched stop ("The page: opening a saved game") and in the counts of Chrome's reports. A new
+    word: in `CRASH_WORDS`, and the page and the server have it. Tests: `test/crashword.test.js`; `test/crashreport-check.mjs` with a real Chromium.
   - Sudden stops in three groups (`stopgroups.mjs`; 26 December 2026; why: `docs/research/2026-12-25-sudden-stops-causes.md` on
     `claude/sudden-stops-causes`). Over the Errors tab's list, for the automatic reports that the list keeps (the newest 200, of every state): **Crashes**: the game's
     own error box (an error, memory, an error of the page once a game ran), and sudden stops with a browser's crash report near their time, told as "very likely the same
