@@ -33,6 +33,10 @@ Fixed in 29782e9b. The owner said yes to the new words for the preview (told by 
 the later sentence is yours with "once and with no id", and "with your browser's system" at its end, for the system is counted too. The same words are in `docs/live-readiness.md`, as approved for the preview only; the
 main site is asked again. The small point about the list is done as well: a No takes `cm0102-save-sets`.
 
+### Reviewer verdict (26 December 2026, 18:43 UTC): Fixed (029a987c, in 29782e9b)
+
+Each new sentence is right against visitend.js, stats.js and stats.mjs: once, at the next visit, with no id; the note and the list of data sets in the browser until then; the day's counts with the system. The words in docs/live-readiness.md are the same.
+
 ## Small points (no answer needed)
 
 - The list of saves and their data sets (`cm0102-save-sets`) stays in the browser after a player says No to the statistics. `setStatsAllowed` takes the random id away then; this could go with it.
@@ -47,3 +51,11 @@ Nothing.
 **The server side is as it was at f3553fe0,** checked: no difference in stats.mjs, server.mjs and privacy.html, and in visitend.js only the page's part changed. The code stays ready. The small point on the list of saves is done: a No takes the note and the list away, from any tab.
 
 **C380 is still Open:** the new words wait for the owner's yes. CI has not run on this head; it is needed once on the last one. Nothing was run here for this look; the page's changes (C585, C586) are Reviewer 2's.
+
+## Third look, @ 29782e9b (18:43 UTC)
+
+**READY once CI is green** (12 jobs running when I looked), for the preview; the owner's yes to the words is for the preview only, as the orchestrator passed it on. C380 is Fixed.
+
+**The merge with main 1b980b1b (the poll):** the branch's own change of stats.mjs and server.mjs is the same as the one reviewed, but for the list of the page's files, and that list has every file of both sides. **Run here:** visitend, stats, statspage, server, polls and cloud tests: 106 pass. **Not run:** a browser.
+
+**Small point, for when the main site's words are asked (no answer needed now):** the sentence after the new ones begins "Also with them", and meant the minute's message. It now follows "once and with no id", so a reader can take the opened windows and the website they came from as sent with no id too; they go with the id, as the next sentence but one says. The new sentences, unchanged, would stand better just before "Nothing you type is sent for them."
