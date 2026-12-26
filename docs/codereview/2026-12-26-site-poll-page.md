@@ -1,8 +1,8 @@
-# A poll on the site, the page's side: claude/site-poll @ 38b47790
+# A poll on the site, the page's side: claude/site-poll @ 38b47790, then bde8b6df
 
 26 December 2026 (UTC). Base: origin/main 2ff2b223. The server's side has its own file (`2026-12-26-site-poll-server.md`).
 
-**Verdict: not ready: two small findings, C588 and C589 (both P3).** No save, account or payment is touched, and nothing private leaves the browser from the page.
+**Verdict at bde8b6df: the page's side is ready** once CI's workflow Web is green on it; C588 and C589 are fixed. (At 38b47790: not ready, for those two, both P3.) No save, account or payment is touched, and nothing private leaves the browser from the page.
 
 Read: `poll.js`, `polls.js`, `app/src/poll`, the wiring in `loader.js` and `index.html`, `cards.js`, `early.js`, `move.js`, the privacy text, `poll-check.mjs`.
 Run: `poll-check.mjs` on a fresh build (all ok, pictures looked at); five cases of my own on the stand-in site. CI Web 51937067439: success.
@@ -27,6 +27,13 @@ row is empty and the tour opens, over the career.
 
 **Fix:** no card while a tour is still wanted and not seen (`tour.seenHere`, or the account's), or `returning` for the poll only where the tour was seen. A case in `poll-check.mjs` with the question open and no tour seen.
 
+### Fix agent answer
+
+Fixed. The card waits until the tour was seen (here or in the account) and is closed (`calm` in `loader.js`), so it is not in the row behind the statistics' question and the tour comes first.
+`poll-check.mjs`, "a tour still to come": the question open and no tour seen, then the question answered, the tour, the card after it, and a career that starts with no tour over it. It failed on 38b47790.
+
+### Reviewer verdict (26 December 2026, bde8b6df): **Fixed.** The new case follows the steps of the finding; `poll-check.mjs` twice on a fresh build, all ok.
+
 ## C589: Move my saves leaves the note behind, so a player who answered or said no is asked again
 
 **Where:** `web/move.js:65-66` (`SETTINGS`, `movableSetting`), with `KEY` in `web/poll.js`.
@@ -40,10 +47,20 @@ again at the new one, and can be counted twice without meaning to. The page says
 
 **Fix:** `|| k.startsWith('cm0102-poll:')` in `movableSetting`, with a line in `move.test.js`. Where both addresses have a note, `sent` should win over `seen`.
 
+### Fix agent answer
+
+Fixed. `movableSetting` takes `cm0102-poll:`, and `takesSetting` (new, `web/move.js`) decides what is written at the new address: what is there stays, but `sent` wins over `seen`. `move.test.js` has both; it failed first.
+
+### Reviewer verdict (26 December 2026, bde8b6df): **Fixed.** `move.test.js`; `receiveMove` asks `takesSetting`, and what is taken at the old address goes by `movableSetting`. The move between two sites was not run by me.
+
+For the merge: claude/whats-new-by-level (C587) changes the line above in `web/move.js`. Both changes have to stay.
+
 ## Small points (no answer needed)
 
 - A Send that gets no answer at all says "Sending…" for as long as the browser waits (20 s in my run, with no end in sight). Closing the window and opening it from Help gives Send again while the first is still on its way, so one player can count twice.
   An end after some seconds (`AbortSignal.timeout`, Chrome 103, Firefox 100) and one send at a time for each poll would close both.
+  **Fix agent answer:** taken. A send ends after 20 s ("Not sent"), and there is one at a time for each poll: Send in the reopened window waits for the first one's answer. The new case also found an Angular error (NG0911)
+  when the window was closed during a send; fixed. Left: an answer that the server counted but whose reply never came can be sent again.
 - After No thanks the focus is on the page's body, not on the game. The statistics' question does the same today.
 - `/api/me` not answering: no card and no line in Help before the release, as it should be (run).
 
