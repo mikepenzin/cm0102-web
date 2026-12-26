@@ -1,6 +1,6 @@
 # The tab's memory in the first minute, with the real engine
 
-26 December 2026. Measurements and proposals only: nothing here is built. Branch `claude/first-minute-memory`, docs only.
+26 December 2026. Measurements and proposals; only the first proposal is built (section 1). Branch `claude/first-minute-memory`, docs only.
 It answers section 7, runs 1 and 2, of `docs/research/2026-12-25-sudden-stops-causes.md`: five of that week's seven
 certain crashes came in the first minute of a visit.
 
@@ -65,7 +65,57 @@ parts, read again and again, a collection forced close to each read, 45 s a run)
 
 Without the forced collection it did not happen in thousands of reads, and 22,000 repeated reads in one running game did not do it
 either: it is a matter of the moment. How many of the players' crashes are this one is not known. **The Career diary is
-not on the live site**, so there another reader would have to meet the moment.
+not on the live site**: what that means is below.
+
+### Later the same day: how often, where, and the fix
+
+Built on `claude/save-parts-held` (`web/vault.js` `createHolder`; the same change for the live site's code on
+`claude/save-parts-held-live`): each read of a kept save holds the handles of its parts until those parts go.
+
+**The real page [M]**, plain Chromium 159, the 38 MB save, one load a visit, 11 s watched after it. Three visits ran at a time on
+four processors, beside other tests, so the machine was busier than for the 41 loads above; the two versions took turns.
+
+| Code | Loads | Ended by Chromium |
+|---|---|---|
+| main's page (`ddb499bd`, with the Career diary) | 102 | **9**, each 7 to 8 s after the load |
+| the same with the handles held | 102 | **0** |
+| the live site's page and engine (`2ded988b`) | 51 | 0 |
+| the same with the handles held | 51 | 0 |
+
+So on the live site's code no ordinary load ended; with 51 loads a rate of up to about 6 in 100 could still hide.
+
+The tab's peak is the same on main's page with and without the holding (median 557 MB, 421 to 610 against 437 to 605).
+
+**The live site [M] [R].** It has the same fault: its own `vault.js`, read again and again with a forced collection
+(`web/test/parts-held-check.mjs`), was ended in 9 of 9 runs within 7 s. It has no diary, so in a visit it reads a save again
+less often: at the start (each save's first byte), 20 s later for the year ledger (only a save that is new or
+changed), when the game reads it, a while after each save of the game (the year ledger; with Cloud Saves also the fingerprint and
+the upload), and when the player opens Squad Hub, Season review, the year card, a download or a report. Those after a save
+and those a player opens were not run in the real page.
+
+**The small page, wider [M]** (`blob_join2.mjs`: who reads, who holds; 45 to 120 s a run). "Old store" is the storage format most
+players have (LevelDB with files), "new store" the one Chromium 159 gives a new profile (SQLite). The fault is in both.
+
+| | Nothing held | Held |
+|---|---|---|
+| Joined in the page | ended, both stores | lived, both |
+| A part only cut, never joined | ended, both stores (4 and 11 s) | lived |
+| Read in a worker | ended, both stores (5 and 23 s) | lived |
+| Two tabs | old store: ended once at 78 s; new store: lived | lived, also when only one of the tabs holds |
+| A save of a single part | lived, 31,000 reads: not seen, not proved safe | (held all the same) |
+
+So **reading the parts one by one, without joining, is not a way out**: the readers cut the parts, and a cut can end the tab too.
+
+**Versions [M].** Chromium 137 (the first with JSPI): ended without holding (joined 1 of 3 runs, cut 2 of 3, worker 1 of 1),
+lived with it. Chromium 120: not seen in about 34,000 reads without holding (three runs that read nothing are left out). 113: the small page did not run there. The
+fault is in how the browser reads its storage, not in the engine: an Asyncify engine whose saves are in the vault reads them the same
+way. Most Chromium browsers on Asyncify do not (their saves come into memory, `CM_ASYNCIFY_READS`).
+
+**Room on the disk [M].** The held handles wait in a message channel that nobody reads. Closing it gives a replaced or
+removed save's room back exactly as main does (9 s and 13 s after, 5 of 5 runs each); the same handles in a plain list kept
+the deleted files for the whole 80 s watched, 5 of 5. In a page that writes nothing Chromium can keep the files of a removed save
+for over 80 s by itself, on main as well. **Cost:** about 30 KB of the browser's own memory and 3 KB of the tab's for each 4 MB
+part (71 MB for 2,400 parts, 9.6 GB of saves read in one visit), no measurable time.
 
 ## 2. What was run
 
@@ -141,7 +191,7 @@ ends at 1,000. A real device of 2 GB also holds its system and other apps, so th
 
 | | Change | What it gives | Risk |
 |---|---|---|---|
-| 1 | **Keep the handles of a save's parts** (section 1) | The crash after a load. Not memory. | It touches how saves are read. A replaced save must never be read from old handles, and a held handle can keep a deleted file on the disk. |
+| 1 | **Keep the handles of a save's parts** (section 1): built, `claude/save-parts-held` | The crash after a load. Not memory. | It touches how saves are read. A replaced save must never be read from old handles, and a held handle can keep a deleted file on the disk. |
 | 2 | **The club records without two whole copies** | About 115 MB of every new game, for as long as it runs | Engine code. The merged files must stay byte for byte the same. |
 | 3 | **Browsers without JSPI read the files from the cache too** (`CM_ASYNCIFY_READS=all`, a server setting that exists) | About 500 MB at the start | No code, but each first read then waits for the cache, on old and slow devices. The speed is not measured yet. |
 | 4 | **Room at once for the work files; the read store emptied after a load** | 40 MB less after a load, fewer copies. The peak: at most about 35 MB. | Small gain. |
