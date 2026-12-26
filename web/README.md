@@ -2186,7 +2186,8 @@ band in six leagues, three seeds each).
     of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
     visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
     300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
-    loaded again counts as closed.
+    loaded again counts as closed. A few normal closes stand under "in the background": the browser hides the page before it closes it, and on a busy device the page's last
+    word ("closed") does not always reach the disk. None of them is a stop on screen.
     The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`madeHere`: a game in play and no save loaded, looked at every 5 s; `cm0102-save-sets`, by the save's name, in the browser
     alone). Only the site's own go by name (3.9.60 and the others of the engine, a library set that was not changed, by its id, which the server turns into its name); any other is
     "own". A start that failed (the game never ran) is not told. A No to the statistics (Settings, the account's answer, another tab: `forgetVisits` in loader.js) takes the note, the list and an end not sent yet. Admin: the number under Closed normally, and "Which visits stop more often": of 100 visits, how many stopped on screen, by each of these (a dash under 20 visits). Tests: `test/visitend.test.js`, `test/statspage.test.js`, lastclose-check.mjs, early-check.mjs.

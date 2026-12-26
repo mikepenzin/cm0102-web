@@ -142,7 +142,9 @@ const CASES = [
     await b.send('Target.closeTarget', { targetId: u.targetId }); await sleep(500);
   }, 'nothing'],
   ['an error box, then the tab closed', async (b, t) => { await t.ev('void window.Module.onAbort?.("made up")').catch(() => {}); if (!await until(t, "/stopped/i.test(document.getElementById('overlay')?.textContent ?? '')", 8000)) throw new Error('no error box'); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
-  ['the browser closed as usual, the game on screen', async (b) => { await sleep(KEPT); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, 'nothing'],
+  // Chrome hides the page before it closes it, and on a busy machine the page's last word does not always reach the disk: "closed in the background" is a
+  // known answer too (8 of 25 with every core busy, 26 December 2026; web/README.md, "How visits end"). A sudden stop is not.
+  ['the browser closed as usual, the game on screen', async (b) => { await sleep(KEPT); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, ['nothing', 'away']],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
@@ -231,7 +233,7 @@ async function one([what, end, want]) {
     check(wants.includes(got), `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : want === 'closed' ? 'closed' : 'nothing'}`, wants.includes(got) ? '' : got);
     // The cases with a made note of the last visit leave no real one here.
     if (!/a cloud save was coming|told by the next visit/.test(what)) {
-      const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : HOW[wants.at(-1)];
+      const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : what.startsWith('the browser closed as usual') ? HOW[got] : HOW[wants.at(-1)];
       if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, JSON.stringify(sent));
       else if (what.startsWith('a game in play')) check(sent?.[0] === how && /"leagues":2,"season":2003/.test(sent[1]) && /"set":"3\.9\.60"/.test(sent[1]) === !what.includes('loaded'), `${what}: counted with its leagues and season, its data set only when it was made here`, JSON.stringify(sent));
       else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, JSON.stringify(sent));
