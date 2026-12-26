@@ -605,6 +605,10 @@ play counts only with the browser's yes until the page's notice (`#stats-notice`
 (`on`), and Settings, Options to turn them off. A No said in the browser before does not carry over to the account:
 the player turns them off in Settings once more (the privacy page says so). While signed in the account's answer wins: `on` beats need no browser id,
 `off` beats are dropped by the server (server.mjs, `cloud.statsOf`), and Settings, Options changes the account's answer.
+A signed-in player's No holds in the page from the click (`createAccountTeller` and `accountSaidNo` in stats.js), whatever the server says or does not say: no beat, no use, no error
+report, also when an older `on` of the account comes late or another tab said it. Until the server has taken it, its note stays in the browser (localStorage `cm0102-stats-no`: the ids of the
+accounts, `/api/me` `user.id`, no email); the next visit holds it for that account alone, and sends it again (also at Sign out and when the connection is back). A Yes that the server took, or the
+account's deletion, removes it. A No given before `/api/me` has answered goes to the account that it names. Tests: `test/statspage.test.js`, `cloud-check.mjs`.
 A person is an account, or without one a browser with a random id (localStorage `cm0102-anon`); no name, email or IP
 address of an anonymous player is kept. When a browser signs in, its record points at the account and its play counts
 for it. The server (`stats.mjs`) keeps one object in the bucket (`stats/stats.json`, written every 2 minutes and when

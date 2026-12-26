@@ -993,7 +993,7 @@ const christmasDay = (until) => new Date(Date.parse(until) - 1).toLocaleDateStri
 
 // The Account button and dialog: the plans, the sign-in, buying and managing Membership (Cloud Saves and the Scout). isRunning: whether a game
 // runs (then the sign-in must not leave the page); leave(): the page is about to be left on purpose.
-export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDeleted = () => {}, notKept = () => null }) {
+export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDeleted = () => {}, onSignOut = () => {}, notKept = () => null }) {
   const dialog = $('account'), body = $('account-body'), note = $('account-note'), button = $('account-open');
   let me = null, cloud = null;
   const listeners = new Set();
@@ -1244,6 +1244,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
   }
 
   async function signOut() {
+    await Promise.race([Promise.resolve(onSignOut()).catch(() => {}), new Promise((r) => { setTimeout(r, 5000); })]);   // what the server does not have yet of this account
     await fetch('/auth/logout', { method: 'POST', headers: CHANGE }).catch(() => {});
     cloud?.stop();
     await refresh();
@@ -1350,7 +1351,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     // The account's answer about the statistics (cloud.mjs setStats): true when the server took it.
     async setStats(on) {
       const r = await fetch('/api/account/stats', { method: 'POST', credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ on }) }).catch(() => null);
+        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ on }), signal: AbortSignal.timeout(15000) }).catch(() => null);
       if (!r?.ok) return false;
       await refresh();
       return true;

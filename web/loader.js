@@ -10,7 +10,7 @@ import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { allowedHere, needsChoice, saidNo, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
+import { accountSaidNo, accountSaysNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { deviceKind, firstSize } from './firstsize.js';
@@ -350,6 +350,7 @@ function folderState() {
   return { saves: of(saves), older: of(backups), sets: of(sets) };
 }
 
+let tellUnsentNo = async () => null;                   // an account's No that the server does not have yet, sent again (mountStatsChoice)
 // The statistics: the player's answer in Settings, the question (the consent card) while there is none, and the notice to
 // a signed-in account made before accounts were counted (stats.js; the account's answer: cloud.mjs statsOf).
 function mountStatsChoice(info) {
@@ -358,6 +359,7 @@ function mountStatsChoice(info) {
   const mode = info.stats.mode;
   box.hidden = false;
   let answered = false;                                // the question was answered in this visit
+  let earlyNo = false;                                 // a No before the server has said who is signed in: the account's too
   const show = () => {
     input.checked = statsCounted(mode);
     if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
@@ -366,24 +368,32 @@ function mountStatsChoice(info) {
   // No account answers: the browser's answer.
   const answer = (on) => {
     answered = true;
+    earlyNo = !on && !account.me;
     setStatsAllowed(on, { tell: true });
     if (!on) forgetVisits();
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
     show();
     if (on) { stats?.allowed(); answersPanel?.refresh(); }   // the browser has its id now: its answers, if any
   };
-  // Signed in: the account's answer, kept on the server. Off is off in this browser too.
+  // Signed in: the account's answer, kept on the server. A No holds here from the click, also when the server does not answer (stats.js).
+  const tellerOf = createAccountTeller({ id: () => (account.me?.user ? account.me.user.id ?? '' : null), send: (on) => account.setStats(on), onNo: forgetVisits });
+  tellUnsentNo = () => tellerOf.retry().then((said) => { if (said) log(`page: statistics of the account off, sent again: ${said}`); return said; });
   const answerAccount = async (on) => {
     notice.hidden = true;
-    if (!on) { setStatsAllowed(false); forgetVisits(); }
-    const ok = await account.setStats(on);
-    if (!ok) toast(t('Not changed: the server did not answer. Try again in Settings, Options.'), { kind: 'bad', ms: 8000 });
-    if (on && ok) allowedHere();
-    log(`page: statistics of the account ${on ? 'on' : 'off'}${ok ? '' : ': the server did not take it'}`);
+    earlyNo = false;
+    const told = tellerOf.answer(on);
+    if (!on) show();
+    const said = await told;
+    log(`page: statistics of the account ${on ? 'on' : 'off'}${said === 'ok' ? '' : `: ${said === 'failed' ? 'the server did not take it' : said}`}`);
+    if (said === 'failed') {
+      toast(on ? t('Not changed: the server did not answer. Try again in Settings, Options.')
+        : t('Statistics are off in this browser. The server did not answer, so your account does not know it yet: the page tells it at your next visit.'), { kind: 'bad', ms: 8000 });
+    }
     follow(account.me);
-    if (on && ok) stats?.allowed();
+    if (on && said === 'ok') stats?.allowed();
   };
   input.onchange = () => (account.me?.user ? answerAccount(input.checked) : answer(input.checked));
+  addEventListener('online', () => tellUnsentNo());
   if (card) {
     $('consent-yes').onclick = () => answer(true);
     $('consent-no').onclick = () => answer(false);
@@ -396,15 +406,16 @@ function mountStatsChoice(info) {
     notice.hidden = false;
   };
   const follow = (me) => {
-    setAccountStats(me?.user ? me.user.stats ?? null : undefined);
+    if (me && earlyNo) { earlyNo = false; if (me.user && me.user.stats !== 'off') accountSaysNo(me.user.id ?? ''); }
+    setAccountStats(me?.user ? me.user.stats ?? null : undefined, me?.user?.id);
     if (me && saidNo()) forgetVisits();                // me: the server said who it is; before that a browser's No may be an account's Yes
-    const untold = Boolean(me?.user) && me.user.stats === null;
+    const untold = Boolean(me?.user) && me.user.stats === null && !accountSaidNo();
     if (untold) drawNotice(); else notice.hidden = true;
     show();
   };
   onLanguage(() => { if (!notice.hidden) drawNotice(); });
-  account.onAccountChange(follow);
-  account.ready.then(follow);
+  account.onAccountChange((me) => { follow(me); tellUnsentNo(); });
+  account.ready.then((me) => { follow(me); return tellUnsentNo(); });
   follow(account.me);
 }
 
@@ -817,7 +828,7 @@ $('saves').querySelector('.tabs').addEventListener('click', (e) => { const b = e
 // ---- The account and the cloud saves (account.js). ----
 
 const account = mountAccount({ log, toast, isRunning: () => running, isStandalone, leave: () => { leaving = !keeper.atRisk().length; }, notKept: () => notKeptLine(),
-  onDeleted: (id) => forgetDiary(id) });
+  onDeleted: (id) => { forgetAccountNo(id); return forgetDiary(id); }, onSignOut: () => tellUnsentNo() });
 // What is not released to this player is off the page (early.js): first of all, before any other part hears of a change.
 applyGates(account.me);
 account.onAccountChange(() => applyGates(account.me));

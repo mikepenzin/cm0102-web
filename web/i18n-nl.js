@@ -1149,6 +1149,7 @@ export default {
   "The attribute numbers in the game, from the next screen it opens, and in Squad Hub.": "De cijfers van de attributen in het spel, vanaf het volgende scherm dat het opent, en in Squad Hub.",
   "While you are signed in, your usage statistics (play time, how many saves and data sets you have, the browser's language) count for your account. You can turn them off any time in Settings, Options.": "Zolang je bent ingelogd, tellen je gebruiksstatistieken (speeltijd, hoeveel saves en datasets je hebt, de taal van de browser) voor je account. Je kunt ze altijd uitzetten in Instellingen, Opties.",
   "Not changed: the server did not answer. Try again in Settings, Options.": "Niet gewijzigd: de server antwoordde niet. Probeer het opnieuw in Instellingen, Opties.",
+  "Statistics are off in this browser. The server did not answer, so your account does not know it yet: the page tells it at your next visit.": "De statistieken staan uit in deze browser. De server antwoordde niet, dus je account weet het nog niet: de pagina geeft het door bij je volgende bezoek.",
   "Screen": "Scherm",
   "Display mode": "Weergave",
   "Text size": "Tekstgrootte",
