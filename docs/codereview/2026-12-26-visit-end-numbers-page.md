@@ -2,6 +2,8 @@
 
 26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
 
+**The newest look, at d7a98337 (main merged in), is at the end: the page's side is ready.**
+
 **Verdict at 19c98fd0, and at claude/account-no-live 2cc642fa: the page's side is ready in both.** C593 is fixed. Before a merge: a whole green run of CI's workflow Web on each head (account-no-live: 51951852285, still running; visit-end-numbers: none yet), reviewer 3's word on C381, and for visit-end-numbers C380 (the privacy page's words).
 
 **Verdict at 31f1f44b, and at claude/account-no-live e5921de8 (from the live f8cb11ff): not ready, one small finding, C593 (P3), the same in both.** What the commit sets out to do for a player whose account is known works in every order that I
@@ -122,3 +124,16 @@ The live site beside the preview does not know the note: it goes by the account'
 ## What can a player no longer see or do after it?
 
 Nothing.
+
+## claude/visit-end-numbers @ d7a98337 (main 0ecc3b83 merged in): the merge
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: the page's side is ready,** no new finding. Before its merge into main: the owner's yes to the privacy page's words (C380), reviewer 3's word on C381, and one whole green run of CI on the last head.
+
+Read: the merge against both parents, and the new part of `stopsave-check.mjs`. Every conflict keeps both sides; no name of PAGE_FILES and no check of the workflow is lost. The new imports in `loader.js` have `readSave` and no `readBlob`, and nothing in the file still calls a loose `readBlob`. The count of ends reads no save by itself.
+Run on d7a98337: `stopsave-check.mjs` four times, three of them at once, and `lastclose-check.mjs`, all ok; the unit tests of visitend, stopsave, lastvisit, stats and crashword, 73 of 73; the script of C593 (`2026-12-26-visit-end-numbers-early-no.mjs`): a No holds in every order as it did at 19c98fd0.
+
+The card after a stop and the count of ends read the same last visit, and neither takes it from the other: with the statistics on, the card comes and one end, "screen", is sent; after a No the card still comes and nothing is sent.
+
+What can a player no longer see or do after it? Nothing.
+
+Small point, for whoever merges: `docs/live-readiness.md` says of the words on how visits end "approved by the owner, 26 December 2026", while C380's new words still wait. Put the words that the owner approves in the end into both files.
