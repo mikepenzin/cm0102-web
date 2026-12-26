@@ -36,9 +36,11 @@ const setUp = async ({ parts, size, whole }) => {
     for (let i = 0; i < parts; i++) await put({ part: true, blob: bytes(i) }, `~part:first:${String(i).padStart(6, '0')}`);
     await put({ size: parts * size, mtime: 1, partsId: 'first', parts }, '/user/Kept.sav');
   }
-  d.close();
   vault.active = true; await vault.mount();
-  window.t = { vault, FS, savesInStorage };
+  // A small write: Chromium deletes the files that nothing holds any more at a later write, not by itself (main, without
+  // any holding, kept 9 MB for over 80 s in 3 of 5 runs of a page that wrote nothing).
+  let n = 0;
+  window.t = { vault, FS, savesInStorage, touch: () => put({ size: 1, mtime: n++, blob: new Blob(['x']) }, '/user/settings.txt') };
 };
 // The reads, for ms: each asked for, then a collection 0.3 to 1.8 ms later. inWorker: another thread cuts the Blob, as the diary does.
 const again = async ({ ms, by }) => {
@@ -79,7 +81,7 @@ try {
   await page.evaluate(setUp, { parts: 6, size: 4 << 20 });
   const r = await page.evaluate(async () => {
     const { vault, FS } = window.t, name = '/user/Kept.sav', used = () => window.onDisk(), first = async () => new Uint8Array(await (await vault.blob(name)).slice(0, 1).arrayBuffer())[0];
-    const fall = async (to) => { const t0 = Date.now(); while (Date.now() - t0 < 40000 && await used() > to) await new Promise((done) => setTimeout(done, 200)); return { used: Math.round(await used()), s: Math.round((Date.now() - t0) / 1000) }; };
+    const fall = async (to) => { const t0 = Date.now(); while (Date.now() - t0 < 40000 && await used() > to) { await window.t.touch(); await new Promise((done) => setTimeout(done, 1000)); } return { used: Math.round(await used()), s: Math.round((Date.now() - t0) / 1000) }; };
     const quiet = async () => { for (let i = 0; i < 3; i++) { await new Promise((done) => setTimeout(done, 1000)); gc(); } await new Promise((done) => setTimeout(done, 2000)); };      // read a while ago
     const out = { old: await first(), start: Math.round(await used()) };
     await quiet();

@@ -87,8 +87,8 @@ const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
 const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 
 // Chromium ends the whole tab ("Bad blob references in BlobRegistry::Register") when the page joins or cuts a stored Blob
-// that it had read before, if the last handle of that read is collected at the same moment: seen about 7 s after a load,
-// 2 of 41 (26 December 2026, docs/research/2026-12-26-first-minute-memory.md). While the page keeps a handle to each part
+// that it had read before, if the last handle of that read is collected at the same moment: seen 7 to 8 s after a
+// load, in 9 of 102 (26 December 2026, docs/research/2026-12-26-first-minute-memory.md). While the page keeps a handle to each part
 // it does not happen, in this page, a worker or another tab. So each read of a kept file holds its parts' handles (not their
 // bytes) until those parts go. They wait in a message channel nobody reads: closing it frees them at once, where a list
 // would keep a deleted save on the disk until the browser next collects. Safari and Firefox: nothing is held.
@@ -267,7 +267,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     t.onerror = no;
   });
   const put = (key, value) => request('readwrite', (s) => committed(s, s.put(value, key))).then((r) => { holder.letGo(key); return r; });
-  const del = (key) => { holder.letGo(key); return request('readwrite', (s) => committed(s, s.delete(key))); };
+  // Let go before, so that the room comes back at once, and after, for a read that was on its way (the delete waits for it).
+  const lettingGo = async (id, remove) => { holder.letGo(id); try { return await remove(); } finally { holder.letGo(id); } };
+  const del = (key) => lettingGo(key, () => request('readwrite', (s) => committed(s, s.delete(key))));
   const keys = () => request('readonly', (s) => done(s.getAllKeys()));
   // A record's Blob: its own, or its parts joined (a Blob of the storage's own, read from disk; never in memory whole).
   // key: the record's, for a file stored whole (holder).
@@ -290,7 +292,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     if (!rec) throw Object.assign(new Error(`the browser's storage has no ${node.vaultKey}`), { key: 'the browser\'s storage has no {name}', vars: { name: node.vaultKey } });
     return blobOf(rec, node.vaultKey);
   }
-  const dropParts = (id) => { holder.letGo(id); return request('readwrite', (s) => committed(s, s.delete(IDBKeyRange.bound(`${PART}${id}:`, `${PART}${id}:\uffff`)))); };
+  const dropParts = (id) => lettingGo(id, () => request('readwrite', (s) => committed(s, s.delete(IDBKeyRange.bound(`${PART}${id}:`, `${PART}${id}:\uffff`)))));
   const newPartsId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const writing = new Set();                    // the ids of parts being written, whose main record is not there yet
 

@@ -211,7 +211,7 @@ an iPhone still closed the tab when the whole save was one Blob. Readers join th
 (`blobOf`), a rename or an older copy keeps or shares them, and each start removes the parts that no record names.
 In browsers made from Chromium the page also holds a handle to each part it has read (`createHolder`; about 30 KB of the
 browser's memory each, none of the save's bytes) until the part goes: without it Chromium could end the tab when the save
-was read again, seen about 7 s after a load (`docs/research/2026-12-26-first-minute-memory.md`, section 1).
+was read again, seen 7 to 8 s after a load, in 9 of 102 loads (`docs/research/2026-12-26-first-minute-memory.md`, section 1).
 
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
