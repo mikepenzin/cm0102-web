@@ -33,4 +33,6 @@ The test says FAIL for the saves from day 295 on, because the groups keep their 
 - The same save after 300 days (2022, rules on) and after 720 days (2010, rules off): equal to main's.
 - No box, no fault.
 
-Not run: `season_wc48_run.py` (it asks for the databases under fixed names of another machine), and no look at the screens.
+Not run: `season_wc48_run.py` (it asks for the databases under fixed names of another machine).
+
+Later the same day, on screen: C592 in `2026-12-26-world-cup-48-round-of-32.md`, low, about the Schedule tab of careers with the groups drawn. This head stays READY.
