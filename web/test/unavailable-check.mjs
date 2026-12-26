@@ -22,7 +22,7 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const LATER = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
 const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } };
 const me = (u, day) => ({ auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, user: u,
-  early: { legend: u?.level === 'legend', features: day ? { [KEY]: day } : {} } });
+  early: { hidden: [], legend: u?.level === 'legend', features: day ? { [KEY]: day } : {} } });
 const ME = { legend: me(user, LATER), free: me({ ...user, level: 'free', cloud: false }, LATER), out: me(null, LATER), open: me({ ...user, level: 'free', cloud: false }, null) };
 const LAPTOP = { viewport: { width: 1280, height: 800 } }, PHONE = devices['iPhone 15'];
 

@@ -23,7 +23,7 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
-const me = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, early: { legend: true, features: {} },
+const me = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, early: { hidden: [], legend: true, features: {} },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 // The runtime's test script (user32.c), widescreen positions: the intro, the settings screen of a first start, then
 // Setup Game's Bosman Edition Options and the box's fourth tab (Transfers in the browser: x 480..575 of 800).

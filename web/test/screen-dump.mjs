@@ -343,7 +343,7 @@ const states = ['out', 'free', 'squad', 'legend'].flatMap((who) => ['early', 'op
 async function one({ who, day, device, game, name }) {
   const lines = [], phone = device === 'phone', ctx = await browser.newContext(phone ? devices['iPhone 15'] : { viewport: { width: 1280, height: 800 } });
   ctx.setDefaultTimeout(30000);
-  const me = { auth: true, offer: OFFER, user: user(who), early: { legend: who === 'legend', features: day === 'early' ? Object.fromEntries(w.keys.map((k) => [k, LATER])) : {} } };
+  const me = { auth: true, offer: OFFER, user: user(who), early: { hidden: [], legend: who === 'legend', features: day === 'early' ? Object.fromEntries(w.keys.map((k) => [k, LATER])) : {} } };
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.route('**/api/saves**', (r) => r.fulfill({ contentType: 'application/json', body: '{"saves":[],"used":0}' }));
   if (w.still) await ctx.addInitScript(() => { Math.random = () => 0.5; });

@@ -79,7 +79,7 @@ const clean = (name, w) => {
   check(`${name}: no card over the panel or the tour`, !w.over.length, [...new Set(w.over)].join(', '));
 };
 const SIGNED_IN = (news) => ({ auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/club', coffee: true }, maxSaves: 30,
-  early: { legend: false, features: { shortlist: '2099-01-09' }, opened: {} },
+  early: { hidden: [], legend: false, features: { shortlist: '2099-01-09' }, opened: {} },
   user: { email: 'player@example.com', name: 'P', level: 'free', cloud: false, stats: 'off', options: {}, shown: { news, tour: true } } });
 
 try {
@@ -179,6 +179,32 @@ try {
     await ctx.close();
   }
 
+  // The panel opens by itself over Help, whose What's new has the focus: the key that closes the panel is not the line's below it.
+  // And opened again from Help before the browser tells that it closed (it does so with the next picture): the start goes on.
+  // Each waited at "Checking the files…" for good (26 December 2026).
+  for (const [name, close] of [
+    ['Enter', (p) => p.keyboard.press('Enter')],
+    ['Enter on Got it', async (p) => { await p.focus('#whatsnew-ok'); await p.keyboard.press('Enter'); }],
+    ['closed and at once opened from Help', (p) => p.evaluate(() => { document.getElementById('whatsnew-ok').click(); document.getElementById('help-news').click(); })],
+  ]) {
+    const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': '2026-01-01', 'cm0102-stats': 'off' } });
+    await ctx.route('**/api/me', async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.continue(); });
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('help-news').onclick);
+    await p.click('#help-open');
+    await p.focus('#help-news');
+    await p.waitForFunction(() => document.getElementById('whatsnew').open, null, { timeout: 30000 });
+    await close(p);
+    await p.waitForTimeout(500);
+    const again = await panelOpen(p);
+    check(`over Help, ${name}: the panel is ${name.startsWith('Enter') ? 'closed' : 'there again'}`, again === !name.startsWith('Enter'));
+    if (again) await p.click('#whatsnew-ok');
+    await p.evaluate(() => { if (document.getElementById('help').open) document.getElementById('help').close(); });
+    check(`over Help, ${name}: then the start box, and the game starts`, await p.waitForFunction(() => document.getElementById('go')?.offsetParent, null, { timeout: 5000 }).then(() => toGame(p)).then(() => true, () => false),
+      await p.textContent('#status'));
+    await ctx.close();
+  }
+
   // The release seen: no panel.
   {
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': LATEST, 'cm0102-stats': 'off' } });
@@ -224,7 +250,7 @@ try {
     const store = { alice: null, bob: null, carol: null, dave: null };
     let who = 'alice', slow = 0;
     const meOf = (name) => (name ? { ...SIGNED_IN(store[name]), user: { ...SIGNED_IN(store[name]).user, email: `${name}@example.com`, name } }
-      : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } });
+      : { auth: true, user: null, offer: SIGNED_IN(null).offer, maxSaves: 30, early: { hidden: [], legend: false, features: {}, opened: {} } });
     await ctx.route('**/api/me', async (r) => {
       if (slow) await new Promise((w) => setTimeout(w, slow));
       r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }).catch(() => {});
@@ -296,7 +322,7 @@ try {
   {
     const legend = SIGNED_IN('2026-01-01');
     legend.user.level = 'legend';
-    legend.early = { legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {},
+    legend.early = { hidden: [], legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {},
       since: { shortlist: { legends: '2026-12-10' }, 'game-options': { legends: '2026-12-10' } } };
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off' }, me: legend, shown: [] });
     await p.goto(site.BASE);

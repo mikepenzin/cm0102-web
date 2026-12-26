@@ -47,10 +47,10 @@ const browser = await chromium.launch();
 const shot = async (page, name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `userfiles-${name}.png`) }); } };
 const OFFER = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const LATER = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-const LEGEND = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { legend: true, features: { 'user-files': LATER } } };
-const FREE = { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { legend: false, features: { 'user-files': LATER } } };
-const OUT = { auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'user-files': LATER } } };
-const OPEN = { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { legend: false, features: {} } };
+const LEGEND = { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: true, features: { 'user-files': LATER } } };
+const FREE = { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: false, features: { 'user-files': LATER } } };
+const OUT = { auth: true, user: null, offer: OFFER, early: { hidden: [], legend: false, features: { 'user-files': LATER } } };
+const OPEN = { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: false, features: {} } };
 
 // The game's files (userfiles.js): a training schedule (0x200CB, 1; 143 bytes), a search (0x24A9E, 1, its kind; a
 // password at +0x134), a printout.

@@ -136,7 +136,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     const clouds = { 'a@example.com': new Map(), 'b@example.com': new Map() }, deleted = { 'a@example.com': new Set(), 'b@example.com': new Set() };
     const calls = [];
-    const meOf = (email) => ({ auth: true, offer: { free: false, url: 'https://example.com/join' }, maxSaves: 30, early: { legend: true, features: {} },
+    const meOf = (email) => ({ auth: true, offer: { free: false, url: 'https://example.com/join' }, maxSaves: 30, early: { hidden: [], legend: true, features: {} },
       user: { shown: { news: '9999-12-31', tour: true }, email, level: 'legend', cloud: true, stats: 'on', options: {} } });
     let who = 'a@example.com', cookieOf = null;          // cookieOf: another tab signed in to another account (the cookie's)
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(meOf(who)) }));
@@ -297,7 +297,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-    const me = { auth: true, offer: { free: false }, maxSaves: 30, early: { legend: false, features: { backgrounds: day } },
+    const me = { auth: true, offer: { free: false }, maxSaves: 30, early: { hidden: [], legend: false, features: { backgrounds: day } },
       user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', level: 'squad', cloud: true, stats: 'on', options: {} } };
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     const p = await open(ctx);
