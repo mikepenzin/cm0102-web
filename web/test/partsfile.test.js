@@ -39,6 +39,10 @@ test('the first bytes of a part come from its stream, and small cuts of one part
   assert.deepEqual(await bytes(new PartsFile([b]).slice(2, 9)), Array(7).fill(3));
   assert.deepEqual(asked, ['stream']);
 });
+test('a whole part comes as the browser gave it, with no second copy in memory', async () => {
+  const buffer = new ArrayBuffer(100), blob = { size: 100, arrayBuffer: async () => buffer };
+  assert.equal(await new PartsFile([new Blob([all.subarray(0, 50)]), blob]).slice(50, 150).arrayBuffer(), buffer);
+});
 test('a worker gets it as plain data and makes it again', async () => {
   const sent = structuredClone(new PartsFile([new Blob([all.subarray(0, 100)]), new Blob([all.subarray(100)])]).slice(90, 110));
   assert.equal(sent instanceof PartsFile, false);
