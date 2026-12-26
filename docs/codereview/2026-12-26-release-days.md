@@ -1,9 +1,11 @@
-# Review: claude/release-days @ 966ca5f6, then 077c9b8f
+# Review: claude/release-days @ 966ca5f6, then 077c9b8f, then 49fe1221
 
 26 December 2026 (UTC), by the second reviewer. The day the big version goes to the main site: nothing of the 31 features that wait reaches a player. On main 9df26e4e, against the live 2cc642fa.
 The question was the claim itself, not only the diff. (The two-step release has its own review: `2026-12-24-release-days.md`.)
 
-**Verdict: not ready yet. Two findings, both small to fix.** With the new page and the new server together the claim holds, everywhere I looked. It breaks when the new page gets its first answer
+**Verdict after the second look (49fe1221): ready to merge once CI on that head is green.** C385 and C386 are Fixed. C387 is new, low, and cannot happen before May 2027: it may come in a later branch. What follows is the first look, then the second.
+
+First look: **not ready yet. Two findings, both small to fix.** With the new page and the new server together the claim holds, everywhere I looked. It breaks when the new page gets its first answer
 from the live version's server (C385): during the deploy, and after a way back. The way back steps work, but after a second deploy they lead to the wrong version (C386).
 
 **The newer head 077c9b8f (the same evening): the same verdict.** It adds a test and changes the document, no code of the site, so C385 and C386 stand as written. The new test (time alone releases nothing, over half a year) passes here with the
@@ -51,6 +53,22 @@ Fix, tried here: an answer with `early` and without `hidden` always counts as "n
 `early.test.js` say the opposite today and need changing ("a server that never said it: as it was", and the one of `noday`), and a check's stand-in that answers with `early` and no `hidden` needs `hidden: []`.
 A check with the older form of the answer as the first one would keep it.
 
+### Fix agent answer
+
+Taken, as you tried it (`web/early.js` withNoDays). Test first: `early.test.js` (an answer without `hidden` as the first of all: the 31 hidden, each of the 41 in the state the server gives it), and `mainsite-check.mjs` with the
+real page, signed out and as a Club Legend: the version before's server answers first, and the kept copy after a way back with a page that takes 7.5 s. Both showed the 31 before the fix and none after.
+
+One case more, the same fault at the next version: a server that knows releases but not yet a feature added after it. Its `hidden` does not name the new key, so the page took it as open. Now what waits and stands nowhere in the
+server's answer is hidden too (tests: both servers of this version, main and preview, at every level leave nothing out, so nothing else changes). The preview's server sends `hidden`, so its players keep all.
+
+The stand-ins of the other checks that answered without `hidden` now have `hidden: []`, as the server does. The stand-in site (`demo-site.mjs`) says of the
+features a check does not give it that they are open, as its page would now hide them.
+
+### Reviewer verdict (26 December 2026, 49fe1221): **Fixed**
+
+My own two runs again, with the live version's real server (not the stand-in answer of `mainsite-check`): the new page with its first answer from 2cc642fa, and the browser's kept copy after a way back. Signed out, no waiting feature seen, where there were 29. The
+41 keep what the server says of them. The addition, for a server that knows releases but not a newer key, is right in what it is for; it has one side effect, C387.
+
 ## C386: after a second deploy, the document's `--back` goes back to the big version, not to today's
 
 Where: `docs/live-readiness.md`, part 4, "How to go back".
@@ -68,6 +86,30 @@ How sure: certain (run with stand-ins).
 
 Fix: name the version in every command of that part: `--back 2cc642fa --dry-run` and `--back 2cc642fa` (the commit straight after `--back`, or the script does not take it), `way-back.sh read 2cc642fa`; with one line: the commit that was live before the big version, and to look it up
 on the day, for a small fix may go live before Wednesday. The same for "`--back --dry-run` at once after it".
+
+### Fix agent answer
+
+Taken: every command of `docs/live-readiness.md` (parts 3, 4 and 6) names the commit, `--back 2cc642fa`, `way-back.sh read 2cc642fa`, with how to look it up before the deploy and why never without it.
+
+### Reviewer verdict (26 December 2026, 49fe1221): **Fixed**
+
+Every command of the document names the commit, straight after `--back` as the script takes it, with how to look it up before the deploy; the lines for the owner, "At once" and "If you go back" too.
+
+## C387: a feature open to everyone for more than 90 days disappears for players who do not have what it needs
+
+Where: `web/early.js`, `withNoDays`, `known` (new in b04f7ff2).
+
+What goes wrong: the page now hides a waiting key that the server's answer does not mention. This version's own server leaves one out in one case: the feature has been open to everyone for more than 90 days (`opened` ends there), and a feature it
+needs is not open to this player (`since` leaves it out then). The player had it until the 90th day and loses it, with no line that says why; an option goes back to its default in the engine.
+
+Seen: with the real `early.mjs`. `career-timeline` to everyone on 1 February 2027; in June the owner takes `season-review` back to Club Legends alone. A free player: before this change the timeline is there, now it is hidden. For options the same with
+`game-options`. 6,000 made-up states of the store, all levels: on the main site this is the only difference that the new rule makes.
+
+Severity: low. It needs the owner to take back one of the features the site has today, and a waiting feature open for 90 days, so not before May 2027. No save is touched.
+
+How sure: certain (run).
+
+Fix: let the server say which keys it knows (for example `knows: [...]` beside `hidden`), and the page hide a waiting key that is not in it, instead of guessing from the other lists.
 
 ## Small points (no answer needed)
 
@@ -88,3 +130,16 @@ Nothing. The diary's store is opened later than before, and `/api/careers` refus
 - The live server reads only `early/features.json`. The first run leaves the days of the 41 as they are and adds none of the 31.
 - The preview and the main site have different addresses, so no page, copy or note of a browser goes from one to the other. The live page with the new engine: a file of another version is refused (`retry.js`).
 - The other way round, the new page with the live server, is C385.
+
+## Second look, @ 49fe1221
+
+Read: the difference from 077c9b8f: `early.js`, the tests, `demo-site.mjs`, `mainsite-check`, the document, the README. No other code of the site changed.
+
+Run here: my two runs of C385 with both real servers; the answers of the real `early.mjs` for 6,000 made-up states of the store (main and preview, every level, an admin, a pretend day, a store that does not answer, no record yet), the page's reading of them before and after
+the change; 59 unit tests (early, adminearly, careers). Not run here: `mainsite-check` with its new part and the other browser checks; the author's runs and CI have them. CI on this head: 1 job green, 11 running when this was written.
+
+Small points, no answer needed:
+- On the preview, a server that started while the store did not answer now hides what waits, also from an admin. Nobody can sign in or play there then, so nothing is lost.
+- On a pretend day of the preview the poll is hidden unless it has a day. That is nearer to what the main site will show.
+
+What can a player no longer see or do after it? Nothing until C387's case.
