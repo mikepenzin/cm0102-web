@@ -230,3 +230,13 @@ test('the page and the server together: two devices, a note on each, a removal, 
   const off = await pageOf(await legend('521', 'off'), { seasons });
   assert.deepEqual([off.diary.status().cloud, off.diary.list().length, (await s3.list('careers/521/')).length], ['unavailable', 1, 0]);
 });
+test('a diary not released: refused on the server with no word of what it is, whether its copy in the account is on or not', async () => {
+  const early = { allows: async (_, { admin, tester }) => admin || tester, hidden: async () => ['career-diary'] };
+  for (const on of [true, false]) {
+    const ask = async (isAdmin, tester = false) => { let out; const api = createCareers({ s3: { list: async () => [] }, on, idOf: (x) => x, levelOf: async () => 'legend', isAdmin: () => isAdmin, isTester: async () => tester, early });
+      await api.handle({ method: 'GET', headers: {}, resume() {} }, { writeHead(status) { out = { status }; }, end(b) { out.body = JSON.parse(b); } }, new URL('http://x/api/careers'), { sub: '1' }); return out; };
+    assert.deepEqual(await ask(false), { status: 403, body: { error: 'not possible' } });
+    assert.equal((await ask(true)).status, on ? 200 : 404, 'an admin');
+    assert.equal((await ask(false, true)).status, on ? 200 : 404, 'a tester');
+  }
+});

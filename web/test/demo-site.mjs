@@ -16,6 +16,8 @@ import { createBackgrounds } from '../backgrounds.mjs';
 import { createPolls } from '../polls.mjs';
 import { createShares } from '../shares.mjs';
 import { createEarly } from '../early.mjs';
+import { FEATURES as ALL } from '../features.js';
+import { CHRISTMAS } from '../christmas.js';
 import { writeZip } from '../zip.js';
 import { fakeDataSet, fakeGoogle, fakeS3 } from './fakes.mjs';
 
@@ -36,8 +38,12 @@ const EXAMPLE_JPEGS = [
 // hold: the keys not released yet, or true for every one the live site did not have (early.mjs); admins are the cloud's too then.
 // preview: { admin, audience() }: the site as the preview (CM_CHANNEL=preview), for whom audience() says; admin: an email.
 // polls: true: the site's polls (polls.js), their counts in the store; off unless a check asks for it, so no other check meets the card.
+// live: { days }: the main site on the day a new version comes to it: the store has early/features.json with these days, as the version
+// before keeps them, and no release at all; its features are features.js's, the Christmas week and the diary's sync are on.
+// older, in what it returns: { me } true: /api/me answers as the live version of 26 December 2026 (2cc642fa) does, with early's legend,
+// features and opened alone; { slow }: how long the page itself takes, ms.
 // yearInvite: the year story's invite before the game (loader.js); off unless a check asks for it (christmas-check).
-export async function startDemoSite({ yearInvite = false, polls = false, adminToken, supportToken = null, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [] } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
+export async function startDemoSite({ yearInvite = false, polls = false, adminToken, supportToken = null, withLibrary = true, features = [], move = null, draw: withDraw = false, statsMode, backgroundSet = false, online = null, appDir, movedScreens, preview = null, admins = [], keepStats = false, hold = [], live = null } = {}) {   // online: the lobby's address (CM_ONLINE_URL), or null   // withLibrary false: a server with no library
   // The site, as the checks make it: the game's own database as a small data set, the stand-in engine.
   const tmp = mkdtempSync(join(tmpdir(), 'cm0102-videos-'));
   const game = join(tmp, 'game'), build = join(tmp, 'build-web');
@@ -62,15 +68,22 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
   const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   // The features are out as after a release: Club Legends have them today, everyone in 14 days. hold: the keys that wait for
   // their release (true: every one that the live site did not have before, early.mjs).
-  const early = createEarly({ s3, features });
-  if (hold !== true) {
+  const early = createEarly({ s3, ...(live ? {} : { features }) });
+  // A server that a check gives some features alone: the others are open there, and it knows them. A page hides what its server does not
+  // know (early.js withNoDays).
+  if (early.features !== ALL && !live) {
+    const { page } = early;
+    early.page = async (who) => ({ ...await page(who), knows: ALL.map((f) => f.key) });
+  }
+  if (live) await s3.put('early/features.json', Buffer.from(JSON.stringify(live.days)), { type: 'application/json' });
+  else if (hold !== true) {
     const { addDays, todayUTC } = await import('../early.mjs'), list = features ?? (await import('../features.js')).FEATURES;
     const put = (key, value) => s3.put(key, Buffer.from(JSON.stringify(value)), { type: 'application/json' });
     await put('early/features.json', Object.fromEntries(list.filter((f) => !f.everyone && !f.legends && !hold.includes(f.key)).map((f) => [f.key, addDays(todayUTC(), 14)])));
     await put('early/release.json', { features: Object.fromEntries(list.map((f) => [f.key, { legends: hold.includes(f.key) ? null : todayUTC(),
       ...(f.everyone || f.legends ? {} : { everyone: hold.includes(f.key) ? null : addDays(todayUTC(), 14) }) }])) });
   }
-  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : hold === true || hold.length ? { isAdmin: (e) => admins.includes(e) } : {}),
+  const cloud = createCloud({ s3, early, ...(preview ? { isAdmin: (e) => e === preview.admin, pretendOn: true } : live || hold === true || hold.length ? { isAdmin: (e) => admins.includes(e) } : {}), ...(live ? { christmas: CHRISTMAS.level, diarySync: true } : {}),
     clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'v'.repeat(40), google: google.google, price: '$5 a month',
     coffee: { secret: 'video', url: `${coffee.replace(/\/+$/, '')}/membership`, levels: levelsFromEnv({}) }, log: () => {} });
   // The database library, with three databases as the admin page would add them (library.mjs: the index and the zips).
@@ -97,7 +110,7 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     }
     await s3.put('backgrounds/index.json', Buffer.from(JSON.stringify({ sets: [set] })), { type: 'application/json' });
   }
-  const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isTester: cloud.isTester, early });
+  const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: (user) => admins.includes(user?.email), isTester: cloud.isTester, early });
   // The version this server runs, for the fixes of the error reports' causes: made-up names.
   const stats = createStats({ store: statsStore(keepStats ? s3 : null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
   await stats.noteVersion();
@@ -121,6 +134,23 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     polls: polls ? createPolls({ store: statsStore(s3), early, channel: preview ? 'preview' : null, log: () => {} }) : null,
     stats, statsMode: statsMode ?? 'optout', adminToken, supportToken, early, onlineUrl: online, appDir, ...(movedScreens ? { movedScreens } : {}),
     site: { seller: process.env.CM_SELLER || '', price: '$5 a month', coffee, youtube: process.env.CM_YOUTUBE_URL } });
+  const older = { me: false, slow: 0 }, [handler] = server.listeners('request');
+  server.removeAllListeners('request');
+  server.on('request', (req, res) => {
+    const path = req.url.split('?')[0], { writeHead, end } = res;
+    if (path === '/' && older.slow) return void setTimeout(() => handler(req, res), older.slow);
+    if (path === '/api/me' && older.me) {
+      let head = [200, {}];
+      res.writeHead = (...a) => { head = a; return res; };
+      res.end = (body) => {
+        const me = JSON.parse(String(body)), { 'content-length': _, 'Content-Length': __, ...headers } = head[1] ?? {};
+        if (me.early) me.early = { legend: me.early.legend, features: me.early.features, opened: me.early.opened };
+        writeHead.call(res, head[0], headers);
+        return end.call(res, JSON.stringify(me));
+      };
+    }
+    return handler(req, res);
+  });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
   const NEW = `http://localhost:${server.address().port}`;
@@ -130,5 +160,5 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
+  return { BASE, NEW, older, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
 }

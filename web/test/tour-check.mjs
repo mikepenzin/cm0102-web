@@ -82,7 +82,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.route('**/api/me', async (route) => {
       const res = await route.fetch(); const me = await res.json();
-      await route.fulfill({ response: res, json: { ...me, early: { legend: false, features: { ...me.early?.features, 'online-open-games': '2099-01-01' } } } });
+      await route.fulfill({ response: res, json: { ...me, early: { hidden: [], legend: false, features: { ...me.early?.features, 'online-open-games': '2099-01-01' } } } });
     });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`locked: ${e.message}`));

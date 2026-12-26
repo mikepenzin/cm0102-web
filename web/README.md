@@ -1382,9 +1382,11 @@ main site a feature is in one of three states:
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
-  does not have, so nothing that waits comes out, nor in a tab that was open meanwhile (early.js `withNoDays`). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+  does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not
+  know is hidden, also a single feature that a build with releases does not have yet: `/api/me`'s `early.knows` names those it has; reviews C385, C387). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
-  not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
+  not released, all there once released), `test/mainsite-check.mjs` (the real server on the day a new version comes to the main site),
+  `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
 
 ### Testers
 
@@ -1467,7 +1469,7 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
 Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
 there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
 refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
-place in `PLACES` there, or it fails. Where each check runs:
+place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
@@ -2117,7 +2119,8 @@ band in six leagues, three seeds each).
     stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
     data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
     `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
-    Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
+    Shortlists took", or, as the engine writes a step only from 2 s on (a small game has no such line), after the engine has the game and no step
+    runs (`newGameMade`, `madeHere`). A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
     Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
     that only helps).
   - The mark also says when the page is in the background
@@ -2205,7 +2208,8 @@ band in six leagues, three seeds each).
     of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
     visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
     300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
-    loaded again counts as closed.
+    loaded again counts as closed. A few normal closes stand under "in the background": the browser hides the page before it closes it, and on a busy device the page's last
+    word ("closed") does not always reach the disk. None of them is a stop on screen.
     The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`madeHere`: a game in play and no save loaded, looked at every 5 s; `cm0102-save-sets`, by the save's name, in the browser
     alone). Only the site's own go by name (3.9.60 and the others of the engine, a library set that was not changed, by its id, which the server turns into its name); any other is
     "own". A start that failed (the game never ran) is not told. A No to the statistics (Settings, the account's answer, another tab: `forgetVisits` in loader.js) takes the note, the list and an end not sent yet. Admin: the number under Closed normally, and "Which visits stop more often": of 100 visits, how many stopped on screen, by each of these (a dash under 20 visits). Tests: `test/visitend.test.js`, `test/statspage.test.js`, lastclose-check.mjs, early-check.mjs.
@@ -2689,7 +2693,9 @@ account that saw the release of 24 December was a Club Legend that week and had 
 A guest who signs in: the account's own marker counts, so an account that has not seen a feature is told, also when the guest of this browser was.
 
 Help's first line, What's new, opens the panel at any time, with the latest release and what is new to the player; a New mark there and a
-dot on Help's button show while something is new. `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
+dot on Help's button show while something is new. The start waits until the panel closes, and the browser tells of that only
+with its next picture: the start box comes a moment after the press, and a panel opened again from Help before that keeps the start
+waiting only until the browser tells (26 December 2026: it waited for good). `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
 `test/whatsnewfor.test.js` who is told what and when, from the owner's change to the panel; `test/whatsnew.test.js` the content rules.
 
 The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
@@ -4152,6 +4158,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and
   everything else open, nothing of it shows; released, it is there with no reload. Then all of them at once on a laptop and an iPhone, and an
   admin's Not released badges. After a build (`node web/build-app.mjs --check`).
+- `NODE_PATH=$(npm root -g) node web/test/mainsite-check.mjs [folder]`: the day a new version comes to the main site. The real server over a store
+  as the version before left it, with real accounts (signed out, free, Squad Player, Club Legend, admin, tester), in the Christmas week and after it. No window,
+  text, hint, What's new, answer of the server or note in the browser names a feature that waits (every key not in `RELEASED_BEFORE`; how else a
+  feature can be named is in its `WORDS`); an admin and a tester have all; the days of the others stay; then releases, a wave and taking back, each at the next load. After a build.
 - `NODE_PATH=$(npm root -g) node web/test/tester-check.mjs [screenshot folder]`: the tester's role ("Testers"): given and taken back on the
   person's card, on a laptop and a phone; what the tester's page has, with and without a paid membership; Admin shut to them.
 - `NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [screenshot folder]`: the admin page's Early access tab against the server, on a laptop

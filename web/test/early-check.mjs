@@ -860,10 +860,10 @@ try {
     const offer = { price: '$5 a month', free: false, url: 'https://example.com/membership' };
     const user = (level) => ({ email: `${level}@example.com`, name: level, level, cloud: false, admin: false });
     const mes = {
-      legend: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, preview, user: user('legend') },
-      squad: { auth: true, offer, maxSaves: 3, early: { legend: false, features: {} }, preview, user: user('squad') },
-      out: { auth: true, user: null, offer, maxSaves: 3, early: { legend: false, features: {} }, preview },
-      none: { auth: true, offer, maxSaves: 3, early: { legend: true, features: {} }, user: user('legend') },
+      legend: { auth: true, offer, maxSaves: 3, early: { hidden: [], legend: true, features: {} }, preview, user: user('legend') },
+      squad: { auth: true, offer, maxSaves: 3, early: { hidden: [], legend: false, features: {} }, preview, user: user('squad') },
+      out: { auth: true, user: null, offer, maxSaves: 3, early: { hidden: [], legend: false, features: {} }, preview },
+      none: { auth: true, offer, maxSaves: 3, early: { hidden: [], legend: true, features: {} }, user: user('legend') },
     };
     const accountTab = async (me, files = null) => {
       const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
@@ -1013,7 +1013,7 @@ try {
     const replayPage = async ({ admin, preview }) => {
       const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
       const me = { auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/m' }, maxSaves: 30,
-        early: { legend: true, features: {}, opened: {} },
+        early: { hidden: [], legend: true, features: {}, opened: {} },
         user: { email: 'owner@example.com', name: 'owner', level: 'legend', cloud: false, admin, stats: false, shown: { news: LATEST, tour: true } } };
       const posted = [];
       await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));

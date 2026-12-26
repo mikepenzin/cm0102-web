@@ -183,8 +183,17 @@ const aliveNow = () => {
 const visitSets = saveSets({ storage: (() => { try { return localStorage; } catch { return null; } })() });
 let madeSet = null;                                    // the data set of the game in play, when this visit made it
 let madeSeen = false;
+// The new game is made: its last step's line in the log, or the engine's own word (followMade), for that line comes only when the step took 2 s or more.
+function newGameMade() {
+  if (!makingNew) return;
+  makingNew = false;
+  visit.newGameDone();
+  keepAppFilesSoon();
+}
 function followMade() {
   const made = madeHere(window.Module);
+  // The engine has the game about a second before its last step ends: not while a step runs.
+  if (made && makingNew && !(window.Module._rt_web_progress?.() >= 0)) newGameMade();
   if (made && !madeSeen) noteMadeSet(); else if (!made) madeSet = null;
   madeSeen = made;
 }
@@ -297,7 +306,7 @@ function log(text) {
   visit.batch(() => {
     const making = NEW_GAME_STEP.exec(stage[1]);
     if (making && !making[2]) { visit.newGame(); makingNew = true; }
-    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); makingNew = false; keepAppFilesSoon(); }
+    if (making?.[1] === 'Creating Shortlists' && making[2]) newGameMade();
     visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
     dlEnd();                                           // the game runs: the download breadcrumb has done its work
     // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
@@ -984,7 +993,7 @@ closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
 // this browser; with neither the diary stays shut: a player who is signed in must not find a second one.
 const DIARY_WHO = 'cm0102-diary-who';
-let diaryAt = '';
+let diaryAt = '', diaryTold = false;
 // Delete account: its diary goes from this browser in every state of the page, also with no diary made yet (diarystore.js).
 async function forgetDiary(id) {
   try { if (diaryWho() === id) localStorage.removeItem(DIARY_WHO); } catch { /* nothing kept */ }
@@ -1003,6 +1012,8 @@ function diaryFollows() {
   if (at === diaryAt) return;
   diaryAt = at;
   if (account.me) try { if (locked) localStorage.removeItem(DIARY_WHO); else localStorage.setItem(DIARY_WHO, id ?? 'guest'); } catch { /* not kept */ }
+  if (locked && !diaryTold) return;                     // never this player's in this visit: its store is not opened
+  diaryTold = true;
   diary.setAccount(id === 'guest' ? null : id, { cloud: Boolean(user?.cloud), since: user?.since ?? null });
   diary.soon();
 }

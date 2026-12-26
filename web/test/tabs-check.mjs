@@ -17,7 +17,7 @@ const shots = process.argv[2], LANGS = ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl'
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
 const site = await startDemoSite({ appDir, features: [] }), browser = await chromium.launch(), save = [...await squadSave()];
-const ME = { auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, early: { legend: true, features: {} },
+const ME = { auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, early: { hidden: [], legend: true, features: {} },
   user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
 // The page as a browser that does not know :has() has it: every rule with it in its selector is gone, the rest of its list too.
 const withoutHas = (p) => p.evaluate(() => {

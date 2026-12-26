@@ -92,6 +92,8 @@ export function createCareers({ s3, on = false, idOf, sinceOf = async () => null
     async handle(req, res, url, user) {
       const id = url.pathname === '/api/careers' ? null : url.pathname.slice('/api/careers/'.length);
       const no = (status, body) => { req.resume(); send(res, status, body); };
+      // Of a diary not released yet nobody is told, but an admin and a tester.
+      if (!isAdmin(user) && (await early?.hidden?.())?.includes(FEATURE) && !await isTester(user)) return no(403, { error: 'not possible' });
       if (!on) return no(404, { error: 'the diary is not kept in the account yet', off: true });
       if (id !== null && !validId(id)) return no(400, { error: 'not a career\'s id' });
       if (!(await allowed(user))) return no(403, { error: 'the Career diary is for Club Legends for now' });

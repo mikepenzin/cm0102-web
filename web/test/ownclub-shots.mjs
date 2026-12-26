@@ -45,7 +45,7 @@ const BASE = `http://127.0.0.1:${server.address().port}`;
 
 
 const day = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
-const me = { auth: true, user: { email: 'legend@example.com', cloud: false }, offer: { price: '$5 a month', free: false }, maxSaves: 30, early: { legend: true, features: { 'own-club': day } } };
+const me = { auth: true, user: { email: 'legend@example.com', cloud: false }, offer: { price: '$5 a month', free: false }, maxSaves: 30, early: { hidden: [], legend: true, features: { 'own-club': day } } };
 const browser = await chromium.launch();
 try {
   for (const [label, viewport, touch] of [['desktop', { width: 1280, height: 820 }, false], ['phone', { width: 400, height: 820 }, true]]) {

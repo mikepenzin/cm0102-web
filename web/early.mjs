@@ -320,6 +320,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     // released: for a Club Legend, the day each came to Club Legends in the last days (What's new; not on the preview, where
     // every early feature is new); unknown: the store
     // never answered, so a page keeps what it had (early.js); since: what this player has and when it opened (above; not with unknown).
+    // knows: every key this server has: a page newer than it hides what waits and is not among them (early.js withNoDays).
     // at: an admin's pretend day on the preview (cloud.mjs): the features as of that moment, with what is planned for the main site.
     async page({ level = 'free', admin = false, tester = false, at: moment = null } = {}) {
       const answer = await read(false), t = moment ?? now(), at = moment && answer && noRecord ? withPlans(answer, plans) : answer;
@@ -327,6 +328,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
       const hidden = list.filter(([, s]) => s.state === 'hidden').map(([f]) => f.key);
       const early = map(list.filter(([f, s]) => !oneDay(f) && s.state === 'legends'), dayOf), noday = Object.keys(early).filter((k) => !early[k]), far = addDays(day, EARLY_DAYS);
       return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: openedOf(list, from), ...(admin || tester ? { hidden: [], unreleased: hidden } : { hidden }),
+        knows: features.map((f) => f.key),
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
         ...(at ? { since: moment ? dated(since(list, at, t, legend)) : since(list, at, t, legend) } : { unknown: true }) };
     },

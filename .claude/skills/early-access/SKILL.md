@@ -80,7 +80,7 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
    - **Signed out:** the locked line with Sign in.
    - **No key in `early.features` (open):** the feature, no badge.
    - scout-check.mjs "colours early" is a worked example.
-   - **Not released:** `web/test/release-check.mjs` goes through every key by itself. Give the new key its line in `PLACES`
+   - **Not released:** `web/test/release-check.mjs` goes through every key by itself. Give the new key its line in `PLACES` (feature-places.mjs)
      there (the screen and what to look for); without one it fails.
    - **It is there:** the check opens the screen where the feature shows, with it on, and finds it (the column, the
      button, the line), so that a later change that removes it (a Bosman update, a refactor) fails. Every key of

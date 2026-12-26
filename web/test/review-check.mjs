@@ -268,7 +268,7 @@ try {
     await openPicture();
     await press();
     await ctx.unroute('**/api/me');
-    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, user: { id: 'other', email: 'other@example.com' }, early: { legend: false, features: { 'career-timeline': LATER } } }) }));
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ auth: true, user: { id: 'other', email: 'other@example.com' }, early: { hidden: [], legend: false, features: { 'career-timeline': LATER } } }) }));
     const asked = p.waitForResponse('**/api/me');
     await p.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
     await asked; await p.waitForTimeout(300);
@@ -317,7 +317,7 @@ try {
   for (const [label, viewport, touch] of [['back, computer', { width: 1280, height: 620 }, false], ['back, narrow phone', { width: 320, height: 640 }, true], ['back, phone on its side', { width: 740, height: 360 }, true]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
     const { p, errors } = await pageWith(ctx, { auth: true, user: { id: 'u1', email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 40,
-      early: { legend: true, features: { 'season-review': LATER, 'career-diary': LATER } } });
+      early: { hidden: [], legend: true, features: { 'season-review': LATER, 'career-diary': LATER } } });
     // Saves newer than the one with a career, so its row is down the list.
     await p.evaluate((b) => { for (let k = 0; k < 8; k++) window.Module.FS.writeFile(`/user/Copy ${k}.sav`, new Uint8Array(b)); }, Array.from(without));
     const button = `${JUVE_ROW} button[data-review]`;
@@ -416,7 +416,7 @@ try {
     const what = `${width} px, ${legend ? 'the timeline' : 'the plain list'}`;
     const ctx = await browser.newContext({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
     const { p, errors } = await pageWith(ctx, legend ? { auth: true, user: { id: 'u1', email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30,
-      early: { legend: true, features: { 'season-review': LATER, 'career-timeline': LATER } } } : null);
+      early: { hidden: [], legend: true, features: { 'season-review': LATER, 'career-timeline': LATER } } } : null);
     await p.click('#saves-open');
     await p.click(`${JUVE_ROW} button[data-review]`);
     await p.waitForSelector(legend ? '#review[open] cm-timeline li' : '#review[open] .rv-seasons li', { timeout: 15000 });
@@ -552,7 +552,7 @@ try {
   }
   // Early access: a player who has it not yet sees the locked line; a Club Legend the badge.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-  const { p } = await pageWith(ctx, { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { legend: false, features: { 'season-review': LATER } } });
+  const { p } = await pageWith(ctx, { auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: false, features: { 'season-review': LATER } } });
   await p.click('#saves-open');
   await p.click(`${JUVE_ROW} button[data-review]`);
   await p.waitForSelector('#review[open] .early-locked');
@@ -561,14 +561,14 @@ try {
   await ctx.close();
   // Signed out: the locked line offers Sign in.
   const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-  const { p: p3 } = await pageWith(ctx3, { auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'season-review': LATER } } });
+  const { p: p3 } = await pageWith(ctx3, { auth: true, user: null, offer: OFFER, early: { hidden: [], legend: false, features: { 'season-review': LATER } } });
   await p3.click('#saves-open');
   await p3.click(`${JUVE_ROW} button[data-review]`);
   await p3.waitForSelector('#review[open] .early-locked');
   check('signed out: the locked line with Sign in, no review', Boolean(await p3.$('#review [data-early-signin]')) && !(await p3.$('#review .rv-seasons')));
   await ctx3.close();
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-  const { p: p2 } = await pageWith(ctx2, { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { legend: true, features: { 'season-review': LATER } } });
+  const { p: p2 } = await pageWith(ctx2, { auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: true, features: { 'season-review': LATER } } });
   await p2.click('#saves-open');
   await p2.click(`${JUVE_ROW} button[data-review]`);
   await p2.waitForSelector('#review[open] rv-seasons li', { timeout: 15000 });
@@ -613,13 +613,13 @@ try {
     await c.close();
   }
   {
-    const { c, pp } = await pcPage({ auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { legend: true, features: { 'plain-pc-download': LATER } } });
+    const { c, pp } = await pcPage({ auth: true, user: { email: 'legend@example.com', cloud: false, level: 'legend' }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: true, features: { 'plain-pc-download': LATER } } });
     check('a Club Legend: Download for the PC game with the Early access badge', Boolean(await pp.$(`${JUVE_ROW} .menu:not([hidden]) button[data-pc] .early-badge`)));
     await shot(pp, 'pc-legend');
     await c.close();
   }
   {
-    const { c, pp } = await pcPage({ auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { legend: false, features: { 'plain-pc-download': LATER } } });
+    const { c, pp } = await pcPage({ auth: true, user: { email: 'free@example.com', cloud: false }, offer: OFFER, maxSaves: 30, early: { hidden: [], legend: false, features: { 'plain-pc-download': LATER } } });
     const downloads = [];
     pp.on('download', (d) => downloads.push(d));
     const locked = await pp.$(`${JUVE_ROW} .menu:not([hidden]) .pc-locked`);
@@ -632,7 +632,7 @@ try {
     await c.close();
   }
   {
-    const { c, pp } = await pcPage({ auth: true, user: null, offer: OFFER, early: { legend: false, features: { 'plain-pc-download': LATER } } });
+    const { c, pp } = await pcPage({ auth: true, user: null, offer: OFFER, early: { hidden: [], legend: false, features: { 'plain-pc-download': LATER } } });
     check('signed out: the locked line with Sign in', Boolean(await pp.$(`${JUVE_ROW} .menu:not([hidden]) .pc-locked [data-early-signin]`)) && !(await pp.$(`${JUVE_ROW} button[data-pc]`)));
     // Its Become a Club Legend: the membership page opens, and this page asks for the new level (every 5 s) from then on.
     await c.route(`${new URL(OFFER.url).origin}/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));

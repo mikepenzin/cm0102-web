@@ -96,7 +96,7 @@ const career = REVIEW ? [...await careerSave()] : CLUBS ? [...await fakeSaveGame
   : PLAYER ? [...await fakeSaveGame(undefined, { contracts: true, prefs: true, managers: [{ first: 'Klaus', second: 'Kastelmann' }] })]
   : SCOUT || PLAYERS || SAVE ? [...await fakeSaveGame(Array.from({ length: PLAYERS ? MANY : 2000 }, (_, i) => ({ first: `Player${i}`, second: 'Scoutson', ca: 1 + (i % 200), pa: 200 - (i % 150), gk: 1, born: [1970 + (i % 15), 1, 1], club: 0, fill: 1 + (i % 20) })),
     { managers: [{ first: 'Klaus', second: 'Kastelmann' }] })] : null;
-const MEMBER = { auth: true, early: { legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
+const MEMBER = { auth: true, early: { hidden: [], legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
 const packed = new Map(appIn(appDir).files.map((f) => [`/app/${f}`, brotliCompressSync(readFileSync(join(appDir, f)))]));     // quality 11, as the site's
 const browser = await chromium.launch();
 async function visit({ mobile = false } = {}) {

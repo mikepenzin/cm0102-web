@@ -43,11 +43,11 @@ const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const EARLY = { 'online-play': LATER, 'online-plain-pc': LATER, 'online-phone-host': LATER };
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const who = (level, early, legend = false) => ({ auth: true, user: { email: `${level}@example.com`, level, cloud: level !== 'free' }, offer, maxSaves: 30,
-  early: { legend, features: early, opened: {} } });
+  early: { hidden: [], legend, features: early, opened: {} } });
 const ME = {
   legend: who('legend', EARLY, true),
   squadPhoneEarly: who('squad', { 'online-phone-host': LATER }),
-  out: { auth: true, user: null, offer, early: { legend: false, features: EARLY, opened: {} } },
+  out: { auth: true, user: null, offer, early: { hidden: [], legend: false, features: EARLY, opened: {} } },
   squadOpen: who('squad', {}),
   free: who('free', {}),
 };

@@ -21,7 +21,7 @@ let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && detail !== '' ? `: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`); ok &&= Boolean(cond); };
 const LATER = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);
 const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } };
-const me = (u, legend, day) => ({ auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, user: u, early: { legend, features: day ? { 'squad-progress': day } : {} } });
+const me = (u, legend, day) => ({ auth: true, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, user: u, early: { hidden: [], legend, features: day ? { 'squad-progress': day } : {} } });
 const free = { ...user, level: 'free', cloud: false };
 const ME = { legend: me(user, true, LATER), free: me(free, false, LATER), out: me(null, false, LATER), open: me(free, false, null) };
 
