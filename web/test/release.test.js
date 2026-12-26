@@ -142,7 +142,7 @@ test('release.sh: gives the main site its settings of the commit, and a bad line
     writeFileSync(file, 'main CM_ASYNCIFY_READS=all\n');            // in the folder only
     const first = r.run(['--', '--wg=false']);
     assert.equal(first.status, 0, first.stderr);
-    assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --wg=false');
+    assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --env CM_GAME_PARTS=on --wg=false');
     writeFileSync(file, 'main nonsense\n');
     r.git(r.repo, 'commit', '-qam', 'bad'); r.git(r.repo, 'push', '-q', 'origin', 'main');
     const bad = r.runBuild();

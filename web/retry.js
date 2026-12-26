@@ -1,3 +1,5 @@
+import { keptFile } from './gameparts.js';
+
 // Which errors of a game file's download are a dropped connection, so the page asks for the file again
 // (loader.js, download): fetch's TypeError, an error marked again (a short body, a server error), and the browser's
 // cache refusing a body that broke on the way ("Cache.put() encountered a network error", a DOMException named
@@ -15,7 +17,7 @@ export function retryable(e) {
 // The server sends the file it has now, whatever version the address asks for: after a deploy, a tab opened before it
 // would get (and keep under its own version's address) another version's data. So a file whose version (X-CM-Version)
 // or size (the page's list) is not this page's is neither taken nor kept: the player loads the page again.
-// io: { cache(), reopen(), get(url), log(text) }; size: the file's size in the page's list. fresh: the Blob given before
+// io: { cache(), reopen(), get(url), log(text), keep(cache, url, blob): how it goes back (a large file in parts, gameparts.js) }; size: the file's size in the page's list. fresh: the Blob given before
 // failed at a read (vault.js readForGame: WebKit's NotFoundError after the browser closed its storage, an iPad, 7 December
 // 2026), so the file comes from the server, not the cache, and replaces the cache's copy.
 // limitMs (the Asyncify engine, vault.js WAIT_LIMIT): the longest wait for the browser's cache, which then counts as one
@@ -29,7 +31,7 @@ export async function gameFileBlob(io, url, path, size = null, { fresh = false, 
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`the cache took more than ${limitMs / 1000} s`)), limitMs); });
     return Promise.race([p, late]).finally(() => clearTimeout(timer));
   };
-  const fromCache = (cache) => capped((async () => { const r = await cache?.match(url); return r ? r.blob() : null; })());
+  const fromCache = (cache) => capped(keptFile(cache, url, size));
   if (!fresh) try {
     const b = await fromCache(io.cache());
     if (b) return b;
@@ -62,6 +64,7 @@ export async function gameFileBlob(io, url, path, size = null, { fresh = false, 
       { key: 'the browser\'s cache no longer has the game file {path}: load the page again', vars: { path } });
   }
   io.log(`page: the game file ${path} came from the server again`);
-  io.cache()?.put(url, new Response(b)).catch(() => {});
+  const cache = io.cache();
+  if (cache) (io.keep ? io.keep(cache, url, b) : cache.put(url, new Response(b))).catch(() => {});
   return b;
 }

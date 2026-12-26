@@ -41,6 +41,7 @@ import { mountSettings } from './settings.js';
 import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
+import { BIG, bigKept, dropFile, keepBytes, keepStream, keptFile, noDoubles, wantedUrls } from './gameparts.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
@@ -1560,15 +1561,40 @@ async function openCache(name = CACHE) {
 async function cachedBytes(cache, files) {
   if (!cache) return 0;
   let n = 0;
-  for (const f of files) if (await cache.match(fileUrl(f))) n += f.size;
+  for (const f of files) if (await bigKept(cache, fileUrl(f), f.size)) n += f.size;
   return n;
 }
 
-// Removes the cached files that the list no longer names (an older version of a file).
+// Removes the cached files that the list no longer names (an older version of a file), and parts beside a whole copy.
 async function pruneCache(cache, files) {
   if (!cache) return;
-  const wanted = new Set(files.map((f) => new URL(fileUrl(f), location.href).href));
+  const wanted = new Set(files.flatMap((f) => wantedUrls(fileUrl(f), f.size)).map((u) => new URL(u, location.href).href));
   for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
+  for (const f of files) if (f.size > BIG) await noDoubles(cache, fileUrl(f), f.size);
+}
+
+// Whether this visit keeps a large file in parts (gameparts.js): the server's choice (files.json gameParts, CM_GAME_PARTS), and not on a
+// device where a save once found no room (NO_ROOM_KEY, roomForSaves): saves come before game files.
+let gameParts = false;
+const inParts = (f) => gameParts && f.size > BIG;
+const NO_ROOM_KEY = 'cm-no-room-for-game-files', NO_ROOM_DAYS = 30;
+const hadNoRoom = () => { try { return Date.now() - Number(localStorage.getItem(NO_ROOM_KEY) || 0) < NO_ROOM_DAYS * 86400000; } catch { return false; } };
+// A save found no room (vault.js): the large game files leave the browser's storage, once a visit. true: something went, so another try
+// is worth it. The game reads a file that is gone from the server again (retry.js gameFileBlob).
+let bigFiles = [], roomMade = null;
+function roomForSaves() {
+  roomMade ??= (async () => {
+    const cache = await openCache();
+    if (!cache) return false;
+    gameParts = false;
+    let size = 0;
+    for (const f of bigFiles) if (await dropFile(cache, fileUrl(f), f.size)) size += f.size;
+    if (!size) return false;
+    try { localStorage.setItem(NO_ROOM_KEY, String(Date.now())); } catch { /* tried again at the next visit */ }
+    log(`page: a save found no room in the browser's storage: ${mb(size)} of game files left it, and are not kept here for ${NO_ROOM_DAYS} days`);
+    return true;
+  })().catch((e) => { log(`page: no room made for a save: ${e?.message ?? e}`); return false; });
+  return roomMade;
 }
 
 // Every listed file, from the cache or the server, read as a stream so the bar moves inside the large ones
@@ -1620,7 +1646,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   async function oneFile(f) {
     {
       const url = fileUrl(f);
-      const kept = cache ? await cache.match(url) : undefined;
+      // A large file that is not there whole may be there in parts.
+      const kept = cache ? await cache.match(url) ?? (f.size > BIG && await bigKept(cache, url, f.size) ? new Response((await keptFile(cache, url, f.size)).stream()) : undefined) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
       let buf, refused = false;
       if (kept && leave) { onBytes(f.size, true, f); buf = lazyFile(f); }
@@ -1634,6 +1661,12 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
+            if (inParts(f)) {
+              got = await keepStream(cache, url, r.body, f.size, (n) => { got += n; onBytes(n, false, f); });
+              if (got !== f.size) throw Object.assign(new Error(`${f.path}: ${got} of ${f.size} bytes`), { again: true, key: '{path}: {got} of {size} bytes', vars: { path: f.path, got, size: f.size } });
+              buf = lazyFile(f);
+              break;
+            }
             // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
             // an unhandled rejection, nor one left behind when the reading fails first.
             const storing = cache.put(url, r.clone()).then(() => null, (e) => Object.assign(e ?? new Error('Cache.put failed'), { fromCache: true }));
@@ -1676,9 +1709,10 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
-            const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
+            const storing = cache && !refused && !inParts(f) && !(f.size > BIG && hadNoRoom()) ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });
             if (storing) await storing;
+            if (cache && !refused && inParts(f)) await keepBytes(cache, url, buf).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`));
             break;
           } catch (e) {
             if (got) onBytes(-got, false, f);              // the bytes of the try that failed come again
@@ -1732,21 +1766,27 @@ function install(FS, files, gameFile) {
   }
   return { lazy, lazyBytes };
 }
+// A game file that came from the server again, back into the cache; in parts it takes the place of a whole copy.
+async function keepAgain(cache, url, b) {
+  if (b.size > BIG && gameParts) await keepStream(cache, url, b.stream(), b.size);
+  else if (b.size <= BIG || !hadNoRoom()) await cache.put(url, new Response(b));
+}
 let gameCache = null;                                 // the cache that the lazy game files are read from
 
 const lazyIo = {
   cache: () => gameCache,
   reopen: async () => { gameCache = (await openCache()) ?? gameCache; return gameCache; },
   get: (url) => fetch(url),
+  keep: (cache, url, b) => keepAgain(cache, url, b),
   log: (text) => log(text),
 };
 // The lazy files of the list into memory, from the cache: the way back when the engine's open could not be hooked.
 async function bringIn(files) {
   for (const [path, data] of files) {
     if (!isLazy(data)) continue;
-    const r = await gameCache?.match(data.url);
-    if (!r) throw Object.assign(new Error(`the browser's cache no longer has the game file ${path}`), { key: 'the browser\'s cache no longer has the game file {path}', vars: { path } });
-    files.set(path, new Uint8Array(await r.arrayBuffer()));
+    const b = await keptFile(gameCache, data.url, data.size);
+    if (!b) throw Object.assign(new Error(`the browser's cache no longer has the game file ${path}`), { key: 'the browser\'s cache no longer has the game file {path}', vars: { path } });
+    files.set(path, new Uint8Array(await b.arrayBuffer()));
   }
 }
 
@@ -2643,7 +2683,7 @@ function runEngine(files, info) {
   // to give back what an earlier visit put in it (prepareVault: restore).
   const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
-  vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks, onLost: savesLost }) : null;
+  vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks, onLost: savesLost, makeRoom: roomForSaves }) : null;
   // A stored save that the page reads (Season review, the year's story, Squad Hub, a download): its Blob is read just after it is given.
   for (const name of vault ? ['blob', 'bytes'] : []) {
     const own = vault[name];
@@ -3777,6 +3817,8 @@ async function start() {
   // one (lazyEngine), the vault wanted, and a cache. runEngine falls back to memory if its hook does not take.
   const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info);
   gameCache = cache;
+  bigFiles = info.files.filter((f) => f.size > BIG);
+  gameParts = Boolean(cache) && info.gameParts === true && !hadNoRoom();
   try {
     files = await download(info.files, cache, (n, _fromCache, f) => {
       got += n;

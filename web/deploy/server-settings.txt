@@ -5,3 +5,7 @@
 # cache, about 1 GB less memory with a large save (docs/research/2026-12-26-first-minute-memory.md, section 5). webkit: in memory.
 preview CM_ASYNCIFY_READS=all
 main CM_ASYNCIFY_READS=webkit
+# CM_GAME_PARTS: the large game files (language.ldb, staff.dat) in the browser's cache in parts of 4 MB, which Chrome keeps with little
+# free disk too (docs/research/2026-12-26-large-files-kept.md). off: whole, as before; parts that are there are still read.
+preview CM_GAME_PARTS=on
+main CM_GAME_PARTS=on

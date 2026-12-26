@@ -62,6 +62,8 @@ export const isAway = (node) => node?.vault === 'out' || node?.vault === 'lazy';
 const STABLE = 1500;
 // The Asyncify engine's longest wait for an open or a read of the browser's storage (createVault waitLimitMs).
 export const WAIT_LIMIT = 30000;
+// The waits before each new try of a write, after the large game files left for it (put).
+export const ROOM_WAITS = [3000, 12000];
 
 // The files that live in the vault: saves (*.sav) at the top of the user folder, every file in backups/ (older
 // copies) and the files of each data set folder in Databases/ (not its notes, which start with a dot). The save in
@@ -182,7 +184,7 @@ export function asyncifyImport(A, fn, failed) {
 // onLost(paths, held): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js). held: those
 // still in memory; the round stores them again, where there is room.
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves, makeRoom = null, roomWaits = ROOM_WAITS }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
@@ -246,7 +248,23 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     t.onabort = no;
     t.onerror = no;
   });
-  const put = (key, value) => request('readwrite', (s) => committed(s, s.put(value, key)));
+  const write = (key, value) => request('readwrite', (s) => committed(s, s.put(value, key)));
+  // A write that finds no room: makeRoom (loader.js roomForSaves) takes the large game files out of the browser's storage, once a
+  // visit, and the write tries again. Not at once: Chromium gives the room back some seconds later, and each write on a disk that
+  // is full to the last KB can cost the whole storage (test/smalldisk-check.cjs).
+  let roomAsked = false;
+  async function put(key, value) {
+    try { return await write(key, value); } catch (e) {
+      if (roomAsked || !makeRoom || !(whyNot(e) === 'full' || /Failed to write blobs/.test(e?.message))) throw e;
+      roomAsked = true;
+      if (!await makeRoom()) throw e;
+      for (const [i, ms] of roomWaits.entries()) {
+        await new Promise((r) => { setTimeout(r, ms); });
+        try { return await write(key, value); } catch (again) { if (i === roomWaits.length - 1) throw again; }
+      }
+      throw e;
+    }
+  }
   const del = (key) => request('readwrite', (s) => committed(s, s.delete(key)));
   const keys = () => request('readonly', (s) => done(s.getAllKeys()));
   // A record's Blob: its own, or its parts joined (a Blob of the storage's own, read from disk; never in memory whole).

@@ -25,8 +25,15 @@ const CACHE = 'cm0102-game-files';                    // loader.js: the game fil
 // they are read.
 const NEEDED = (f) => f.size > 0 && f.size < 65536 || /^(cm0102\.exe|hall_of_fame\.bin|Seasons\/.*|Data\/.*\.(dat|lng|cfg|mbr|fnt))$/i.test(f.path);
 
+// A game file out of the page's cache, whole or in parts (gameparts.js), as a Response; null: from the server.
+async function fromCache(f, cache) {
+  try {
+    const file = await (await import('/gameparts.js')).keptFile(cache, f.url, f.size);
+    return file && new Response(file instanceof Blob ? file : file.stream());
+  } catch { return null; }
+}
 async function bytesOf(f, cache) {
-  const kept = await cache?.match(f.url).catch(() => null);
+  const kept = await fromCache(f, cache);
   const r = kept ?? await fetch(f.url);
   if (!r.ok) throw new Error(`${f.path}: HTTP ${r.status}`);
   const bytes = new Uint8Array(await r.arrayBuffer());
@@ -37,7 +44,7 @@ async function bytesOf(f, cache) {
 // The start of the language database: all that a run reads of it.
 const HEAD = (f) => /^Data\/language\.ldb$/i.test(f.path);
 async function headOf(f, cache, n = 65536) {
-  const stop = new AbortController(), r = await cache?.match(f.url).catch(() => null) ?? await fetch(f.url, { signal: stop.signal });
+  const stop = new AbortController(), r = await fromCache(f, cache) ?? await fetch(f.url, { signal: stop.signal });
   if (!r.ok) throw new Error(`${f.path}: HTTP ${r.status}`);
   const reader = r.body.getReader(), out = new Uint8Array(Math.min(n, f.size));
   for (let at = 0; at < out.length;) {
