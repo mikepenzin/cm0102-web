@@ -10,8 +10,8 @@
 //                     are not reported
 //            silent   gone on screen, in a browser that sends no crash reports
 //            noword   gone on screen, in one that sends them, and none came near that time
-//            old      from a page that counts normal closes too: one without the last note (lastvisit.js createLastNote). Such a
-//                     page does not tell its version in a report either, and that is how it is known. The version is that of the page that reports: a close on such a page that a
+//            old      from a page that counts normal closes too: one without the last note (lastvisit.js createLastNote). It
+//                     is known by a report with neither the page's version nor its word of the last note (noted, stats.mjs; review C581). The version is that of the page that reports: a close on such a page that a
 //                     newer one finds (each player's first visit after an update) is silent or noword (review C375)
 //   start             the game did not start: the connection, a file, or a browser that cannot run it. No stop of a game (review C374)
 // Normal closes are in none: the page sends nothing of them.
@@ -29,7 +29,7 @@ export function stopOf(r) {
   if (r.cause?.kind !== 'stop') return BY_KIND[r.cause?.kind] ?? null;
   if (r.chrome) return 'chrome';
   if (/\(in the background\)$/.test(r.message ?? '')) return 'away';
-  if (!r.release) return 'old';
+  if (!r.release && !r.noted) return 'old';
   return silent(r.browser) ? 'silent' : 'noword';
 }
 

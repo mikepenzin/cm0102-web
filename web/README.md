@@ -2137,8 +2137,8 @@ band in six leagues, three seeds each).
     `claude/sudden-stops-causes`). Over the Errors tab's list, for the automatic reports that the list keeps (the newest 200, of every state): **Crashes**: the game's
     own error box (an error, memory, an error of the page once a game ran), and sudden stops with a browser's crash report near their time, told as "very likely the same
     one" (a match: one of several can be chance). **Not clear**: gone on screen, in a browser that sends crash reports and sent none; in one that never does (Safari, Firefox, every browser of an iPhone or iPad); and
-    those from a page without the last note (`createLastNote`; the main site up to 39fe15d7), which counts normal closes too. Such a page also
-    sends no version of itself with a report, which is how the server knows it. The version is that of the page that reports, so a close on such a page that the
+    those from a page without the last note (`createLastNote`), which counts normal closes too. Its report has neither the page's version nor
+    the line "page: the last note says: …" (`noted` in the list; the main site's corrected line sends that and no version, review C581), which is how the server knows it. The version is that of the page that reports, so a close on such a page that the
     player's first visit after an update finds is in "Gone while on screen" (review C375). Also not clear: a tab that ended in the background while a cloud save was
     coming. **Closed normally**: not counted, for the page sends nothing of it, and the privacy page does not speak of how a visit ended. Beside it stand the visits of those days.
     Each row says its stops and players, and when a few players with five or more had most of them, that ("2 players had 54 stops"); no name. A row pressed shows its

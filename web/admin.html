@@ -1294,7 +1294,7 @@ const STOPS = {
   unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent. In the first days after an update of the site also normal closes of the version before'],
     silent: ['Gone while on screen, the browser never says why', 'Safari, Firefox, and every browser on an iPhone or iPad'],
     away: ['Ended in the background while a cloud save was coming', 'Why is not known'],
-    old: ['From a version that counts normal closes too', 'One from before the last note, as the main site up to 39fe15d7: do not read these as crashes'] }],
+    old: ['From a version that counts normal closes too', 'One from before the last note: do not read these as crashes'] }],
   start: ['', { start: ['The game did not start', 'the connection, a file, or a browser that can\'t run it'] }],
 };
 const stopName = (k) => Object.values(STOPS).map(([, rows]) => rows[k]?.[0]).find(Boolean) ?? k;
