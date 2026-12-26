@@ -94,7 +94,7 @@ Nothing. On the preview (admins only for now) a browser without JSPI reads the g
 
 26 December 2026, 20:29 (UTC), by the second reviewer. Based on main c964e8fe.
 
-**Now: READY @ e22aa710 once CI is green; C384 (low) before the `main` line is changed (the second look, at the end).** At c7c5a1b9: **READY for the preview once CI is green. The main site gets `webkit`, which is what its server does with no value too.** Two findings, both low, neither in the way of tonight's preview: C382 and C383, to be answered **before the `main` line is ever changed.**
+**Now: READY @ 7de9ca25 once CI is green; C382 to C384 are Fixed, nothing of mine is open.** At c7c5a1b9: **READY for the preview once CI is green. The main site gets `webkit`, which is what its server does with no value too.** Two findings, both low, neither in the way of tonight's preview: C382 and C383, to be answered **before the `main` line is ever changed.**
 
 **Read:** cloud-deploy.sh, preview-image.sh, server-settings.sh and its file, way-back.sh, release.sh, the server's reading of the value, the README, the new section of the document.
 
@@ -190,6 +190,10 @@ Nothing. On the preview, Chrome and Edge before 137 read the large game files fr
 ### Fix agent answer
 
 Fixed in 7de9ca25. `--back` compares the values too: `fly config show` of the main app against those of the version it goes back to. When the image runs already and the values do not (or they are not known), it says so and deploys that image again with them; "nothing to do" needs both. The first `--back` to a version from before the settings may so deploy the same image once more, which does no harm. `way-back-test.sh` has the case (the same digest, `all` running, back to `webkit`), the dry run too; the old script fails it. The shape of the real `fly config show` was read on both apps (JSON, `env` absent today). The default of a retired setting stays in `server-settings.sh`: its comment says so.
+
+### Reviewer verdict (26 December 2026, 20:51 UTC): Fixed (7de9ca25)
+
+The same run again, with one digest and with two: after `--back` the app has `webkit`; once more, and nothing is deployed; a value changed since, with the branches right, is put back too. The three `-test.sh` pass (11, 23, 24), and the 13 unit tests of settings and release.
 
 ## Small point (no answer needed)
 
