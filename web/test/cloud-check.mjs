@@ -1163,7 +1163,23 @@ try {
     await p.uncheck('#help-stats-on');
     await waitFor('the note', () => p.evaluate(() => localStorage.getItem('cm0102-stats-no') !== null));
     await p.waitForTimeout(500);
+    // Another account signs in in another tab and this one misses it: the No is not written to that account, and waits (review C381).
+    const mine = await sctx.cookies();
+    await p.route('**/api/me', (r) => r.abort());
+    google.user = { sub: '7300001', email: 'newer@example.com', email_verified: true, name: 'Newer' };
+    const q = await sctx.newPage();
+    await q.goto(`${BASE}/auth/google/start?mode=page`);
+    await q.waitForURL(`${BASE}/`);
+    const statsOfOther = () => q.evaluate(async () => { const u = (await (await fetch('/api/me')).json()).user; return `${u?.email} ${u?.stats}`; });
+    check('another account is signed in in another tab', await statsOfOther() === 'newer@example.com on', await statsOfOther());
     await p.unroute('**/api/account/stats');
+    const refused = p.waitForResponse((r) => r.url().endsWith('/api/account/stats'));
+    await p.evaluate(() => dispatchEvent(new Event('online')));
+    const status = (await refused).status();
+    check('the No of the account before is refused for it, and its note stays', status === 403 && await statsOfOther() === 'newer@example.com on' && /^\["[0-9a-f]{16}"\]$/.test(await p.evaluate(NOTE) ?? ''), `${status} ${await statsOfOther()} ${await p.evaluate(NOTE)}`);
+    await q.close();
+    await sctx.clearCookies(); await sctx.addCookies(mine);
+    await p.unroute('**/api/me');
     await p.keyboard.press('Escape');
     await p.click('#account-open');
     const taken = p.waitForResponse((r) => r.url().endsWith('/api/account/stats'));

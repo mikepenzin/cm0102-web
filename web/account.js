@@ -1202,9 +1202,11 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     setCloud(c) { cloud = c; c?.onChange(() => { if (dialog.open) render(); }); render(); },
     onAccountChange(f) { listeners.add(f); },
     // The account's answer about the statistics (cloud.mjs setStats): true when the server took it.
-    async setStats(on) {
+    // id: the account that is meant (me.user.id); the server refuses it when the cookie is another's by now, and the page then asks who is signed in.
+    async setStats(on, id = '') {
       const r = await fetch('/api/account/stats', { method: 'POST', credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ on }), signal: AbortSignal.timeout(15000) }).catch(() => null);
+        headers: { 'content-type': 'application/json', 'x-cm': '1', ...(id ? { 'x-cm-account': id } : {}) }, body: JSON.stringify({ on }), signal: AbortSignal.timeout(15000) }).catch(() => null);
+      if (r?.status === 403) await refresh();
       if (!r?.ok) return false;
       await refresh();
       return true;
