@@ -124,6 +124,15 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   to 30 days. The diary in your browser stays."
 - *Why:* new personal data (names, notes), also of other people in the same save.
 
+**Polls (only if you answer)** (a new part, 26 December, the branch `claude/site-poll`; not on main yet)
+- "Sometimes the page asks players a few questions about what they would like next. When you press Send, your answers go to our server, which only
+  adds them up: how many players gave each answer, in all and by the page's language, by membership level (or signed out) and by computer or phone,
+  how many gave the same two answers together, and how many answered on each day. No name, account, email, IP address or random id is kept with
+  them. The counts do not say who answered, so an answer cannot be changed or deleted later. Against floods, the server counts how many answers
+  come from one IP address by a scrambled form of it, in its memory only, for at most an hour. Your browser keeps a note that a poll was shown,
+  closed or answered, so that the page does not ask again."
+- *Why:* the poll about online worlds sends the player's answers, and its limit against floods needs a count.
+
 **When Cloud Saves end, and deleting the account**
 - "… your cloud saves, data sets, tactics **and career diary** in the store are kept for two weeks, then deleted …" *Why:* the diary's copy goes too.
 - "Deleted cloud saves, **and versions of a save that a later one from another of your devices replaced,** may stay in our backups for up to 30 days,
