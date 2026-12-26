@@ -404,38 +404,50 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
 | AI, Windows, 32 GB | 31 to 36 s after the engine's start (the last heartbeat, and the next one due). The last line is a Play at the game's Restore Saved Game; the player's last input at about second 22, the engine's last noted work at second 24 | The vault's check at the start; the year ledger's timer of second 20 had just run (no line of it: it writes one only when it records a season); then **the game's open of the save**. This one fits by what was read |
 | Q, Windows, 16 GB | At most 4 s after the engine's start, which is its last note | The check had read every stored file once, under 30 s before: 2 saves of 99 and 237 MB, 6 older copies, 4 data sets. Not signed in, so no sync; the ledger's timer had not run; no save had been written. A further read is not to be seen |
 | C, Android, 8 GB | At most 5 s after the engine's start; the player's last touch 1 s before it | As Q: 1 save of 166 MB and 2 data sets, each read once by the check. Not signed in (section 2). A further read is not to be seen |
-| AF, Windows, 16 GB | At most 3 s after the note that the user folder was read; the engine's start never came. By the page's order the vault's walk and check come next: the tab ended in them or right after | **The vault's own reads, and no other reader is possible:** the member's sync had not begun, and the engine was not running. The browser's storage held 7,096 MB there (Q 2,094, C 848). The JavaScript heap was 1,561 MB in that same second |
+| AF, Windows, 16 GB | At most 3 s after the note that the user folder was read; the engine's start never came. By the page's order the vault's walk and check come next: the tab ended in them or right after. The line that the page writes when the check is done is not in the log; Q's and C's logs have it | **The vault's own reads, and no other reader is possible:** a member's sync, if AF has one, had not begun, and the engine was not running. The browser's storage held 7,096 MB there (Q 2,094, C 848), about 6,550 MB of it the vault's. The JavaScript heap was 1,561 MB, read within a second of that note |
 
 - **AI fits by what was read**, as before.
-- **AF fits by its place, and its memory number is not explained** (corrected after the review, C574: an earlier
-  version said "inside the check" and took the number for a page before's). The tab ended where the vault walks its
-  records and then checks each stored save, or right after that (at most 3 s after the note before it; the next
-  note never came), and that order ended a tab here with no other reader (above). Its heap of 1,561 MB before the
-  engine ran is more than any page of the lab ever had (490 MB, with the engine running). A page that is loaded
-  again does show the memory of the page before until a collection comes (301 MB at once and 8 s later,
-  `heap_after_reload.mjs`, section 12), but one page before does not make 1,561 MB by the lab's numbers either. The
-  page has ways of its own to hold much memory just before that note **[R]**, and each leaves a trace in the log:
-  saves that an older version of the page kept in the user folder's own store are moved to the vault at a start,
-  each whole in memory (`migrateFrom`, `web/vault.js:446-466`, called at `web/loader.js:1675`; the log then says
-  how many files moved); the user folder's read (ruled out by the note itself: 18 files, 19.7 MB); and an engine
-  whose reads could not be hooked, so that the large game files come into memory (`web/loader.js:2140-2145`; the
-  note says "not hooked"). Asked of the session that may read the logs. If saves were moved in that visit, the
-  number is the visit's own, and AF speaks for memory at the start and not for the join; until the answer it
-  speaks for neither. It is a fit by place, not a proof.
+- **AF fits by its place, and its memory number is not the visit's own** (corrected twice. After the review, C574: an
+  earlier version said "inside the check" and took the number for a page before's without asking what else could make
+  it. And with the log's answer, read by yesterday's session for this question on 26 December **[M, by that session]**.)
+  The place: the tab ended where the vault walks its records and then checks each stored save, or right after that, at
+  most 3 s after the note before it. The line that the page writes when the check is done (`web/loader.js:1720` on the
+  live site) is not in the log, and what follows the check before the engine's start reads no stored save: the settings
+  file, the account's answer, the tidying of older copies. That order ended a tab here with no other reader (above), and
+  AF's vault is the largest of the three: about 6,550 MB, some 1,640 parts if all of it is saves in parts. The number:
+  1,561 MB, exact and of that second (a Windows computer), read at the latest about a second into the vault's check, so
+  nothing that the vault did in this visit made it. The page's own ways to hold much memory by then are ruled out by the
+  log, which is whole from its first line: no file was moved to the vault (`migrateFrom`, `web/vault.js:446-466`, leaves
+  a line, `web/loader.js:1675-1676`), the engine's reads were hooked (`:2140-2145`), and the user folder's read was 18
+  files of 19.7 MB. No other computer's report of the week says more than 480 MB, but for one Chromebook with the other
+  engine. So about 1.4 GB were in the tab's process that this start did not make: left by a page of the site that had
+  run there before and was not yet collected, or held by another tab of the site in the same process **[S]**. No line of
+  the log says which. If it was a page before, the collection that takes it also lets go of every handle that page held,
+  its own walk's among them, and by the account above that is the moment in which a join is at risk **[S]**. It is a fit
+  by place, not a proof.
 - **Q and C fit only if something read a save in those 4 and 5 seconds**, and the logs do not show it. By the page's
-  code three things could. A Play that waited over a restart of the game, which the page sends right after the
-  engine's start: the log cannot tell such a start from any other; Q used Play in 1 of its 3 reports, 7 of C's 17
-  logs show the Play button, and in another visit of C's that stopped in its first half minute a Play had a save of
-  149 MB loading 13 s after the engine's start. Saved games opened in that moment, whose Season review reads each
-  save it does not know. And the game's own reading of a data set at its start, if it does that (not checked: it
-  needs the real engine).
-- **One thing more speaks for the first of these in C's case [S].** The memory number of C's report in that visit is
-  527 MB (yesterday's table of the seven): a rounded number, which Chrome keeps for 20 minutes within a process
-  (section 2). The visit was under 30 s old, and no page of the game reaches such a number in its first seconds (the
-  highest of any run of the lab is 490 MB, section 2). So a page of the site had run in the same process shortly
-  before. That is what a Play with a game in play leaves behind: the page is loaded again, and the game opens the
-  save right after its start. Q's number, 180 MB and exact, is what a fresh page can have at the engine's start and
-  says nothing either way.
+  code three things could. A Play that waited over a restart of the game, which the page sends right after the engine's
+  start: the log cannot tell such a start from any other; Q used Play in 1 of its 3 reports, 7 of C's 17 logs show the
+  Play button, and in another visit of C's that stopped in its first half minute a Play had a save of 149 MB loading 13
+  s after the engine's start. Saved games opened in that moment, whose Season review reads each save it does not know:
+  its button is hidden until the page mounts Saved games, which comes after the note of the engine's start
+  (`web/index.html:1218`, `web/saves.js:954`, `web/loader.js:2254`, `:2354`), so it would need a click inside those
+  seconds; by the logs Q had not clicked or pressed a key in the whole visit until then, and C had touched once, a
+  second before the engine's start **[M, by that session]**. And the game's own reading of a data set at its start, if
+  it does that (not checked: it needs the real engine).
+- **One thing more speaks for the first of these in C's case [S].** The memory number of C's report in that visit is 527
+  MB (yesterday's table of the seven): a rounded number, which Chrome keeps for 20 minutes within a process (section 2).
+  The visit was under 30 s old, and no page of the game reaches such a number in its first seconds (the highest of any
+  run of the lab is 490 MB, section 2). Yesterday's session measured the keeping with a small page and read it in
+  Chromium (`third_party/blink/renderer/core/timing/memory_info.cc:71-94`) **[M, by that session]**: the process was not
+  new. A page had read the number in it 20 minutes or more before, or it held about half a GB of another page; that this
+  was a page of the site, and how the page came, the log does not say. C's other reports speak for a Play: nine of C's
+  ten visits under 20 minutes show such a number, all seven of C's logs with a Play are among them, and in one the Play
+  had waited over a restart for certain. That is what a Play with a game in play leaves behind: the page is loaded
+  again, and the game opens the save right after its start. The same reports speak against the join as what stops C
+  most: those seven visits stopped too, within 0 to 14 minutes, and none has a crash report, which this kill sends (if a
+  phone's Chrome sends it: not tried). Q's number, 180 MB and exact, is what a fresh page can have at the engine's start
+  and says nothing either way.
 - None is proved: a tab that crashes by itself is reported without a reason too. What would narrow it is the page's
   word in Chrome's own crash report (order 4): it says what the page was doing when the tab ended (it named the
   step in every kill of the lab), though not what ended it.
@@ -443,9 +455,9 @@ job, and with the heartbeat every 5 s), and "minute 0" is under 30 s. What each 
   (unless their browser sends none at all, which was open before).
 - The kills of the real page in the lab had the Career diary as the later reader. Those in the live site's own order had
   made-up bytes. No kill of the real page with the live site's readers has been seen.
-- The stores of the three: Q 140 files and 1,571 MB, C 87 files and 301 MB, AF 7,096 MB in the browser's storage. In
-  parts of 4 MB that is roughly 450, 120 and 1,700 stored parts **[S]**; the small page's two sizes are 1,500 parts
-  and 190 records.
+- The stores of the three: Q 140 files and 1,571 MB, C 87 files and 301 MB, AF about 6,550 MB (7,096 MB in the browser's
+  storage, less what Q's and C's hold outside the vault). In parts of 4 MB that is roughly 450, 120 and 1,640 stored
+  parts **[S]**; the small page's two sizes are 1,500 parts and 190 records.
 
 **c) Could it be the cause?** By its memory: no. The ledger's first look falls at second 20, so it adds a peak of about
 50 MB to the first minute of a visit for each save that is new to it, one after the other and never two at once (the
@@ -935,17 +947,18 @@ enough for the preview.
 its crash report when the tab dies. The page would set one word at the moments it already notes for a visit (the engine
 starting, a save being opened, saves being sent), and a new one while a stored save is read, with no id; where a step's
 text holds a save's name today (`web/loader.js:2202` on the live site), the word leaves it out. One more fixed word says
-how the page came: opened, or loaded again in the same tab (the browser tells the page so, section 12; a memory number
-at the start of such a page may be the page before's). The server keeps of a crash report today its reason, the page,
-the browser, the site's release, the time and whether the tab was on screen (`web/stats.mjs:628-655`); it would keep
-this word too, when it is one of the page's own fixed words and nothing else. For whoever builds it (the review's fourth
-look): two reads of a save can overlap, so the first to end must not clear the word of the second. That answers for
-every certain crash what the page was doing, also for players who said no to the statistics, since the report is
-Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page: "Needs the owner", 8. Yesterday's
-solution 5 proposed the visit's id in the same place; that ties a report to a visit and is for the players who allowed
-the statistics. The word alone asks less and already answers the open question of this document. It can ride with step
-1: the same kind of small change of its own for the live site, and the live site is where the crashes are that it should
-explain.
+how the page came: opened, or loaded again in the same tab (the browser tells the page so, section 12, and the page
+already reads it and counts its loads in the tab, but writes both only when the engine's memory was refused: main's
+`web/loader.js:133`, `:2596`; a memory number at the start of such a page may be the page before's). The server keeps of
+a crash report today its reason, the page, the browser, the site's release, the time and whether the tab was on screen
+(`web/stats.mjs:628-655`); it would keep this word too, when it is one of the page's own fixed words and nothing else.
+For whoever builds it (the review's fourth look): two reads of a save can overlap, so the first to end must not clear
+the word of the second. That answers for every certain crash what the page was doing, also for players who said no to
+the statistics, since the report is Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page:
+"Needs the owner", 8. Yesterday's solution 5 proposed the visit's id in the same place; that ties a report to a visit
+and is for the players who allowed the statistics. The word alone asks less and already answers the open question of
+this document. It can ride with step 1: the same kind of small change of its own for the live site, and the live site is
+where the crashes are that it should explain.
 
 **What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
 the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB

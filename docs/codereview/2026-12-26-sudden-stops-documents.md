@@ -328,13 +328,17 @@ and what stands in its place (the join is asked about before the parts' ids are 
 
 ### Fix agent answer
 
-Fixed in the wording. The logs' answer is still open.
+Fixed, in the wording and with the log's answer, which came on 26 December at 08:24 UTC from the session that may read the reports.
 
 1. The place. "Inside" is now "in the vault's check or right after it" at every place the finding names (the ten lines, section 1, section 3 and its c, the top table's row 1, section 10 row 2, section 13 point 1, "Needs the owner" 9), and in `2026-12-25-sudden-stops-causes.md`.
 2. The memory. Checked in the live site's code at 2ded988b: the order at a start is `prepareVault` (`web/loader.js:1667-1685`: `migrateFrom`, `web/vault.js:446-466`, each save whole in memory, and the log line of `:1675-1676`), then the user folder's read and its note (`:2179-2183`),
    then `finishVault` with the walk and the check. So the page does have ways of its own to hold much memory just before that note. The user folder's read is ruled out by the note itself, as yesterday's session gave it: 18 files, 19.7 MB.
    Section 3's bullet on AF now names the move of saves, and an engine whose reads could not be hooked (`web/loader.js:2140-2145`), says that the number is not explained, and says that AF speaks for neither the join nor memory until the log is read.
-   The questions (the "moved" line, "hooked" or not, whether 1,561 MB is that visit's first memory number) are with the session that may read the logs, session_011yNyNo9Lfm6kKnHnWdd7ZT. No answer yet; it goes into that bullet with the next head.
+   The questions (the "moved" line, "hooked" or not, when the 1,561 MB was read) went to the session that may read the logs, session_011yNyNo9Lfm6kKnHnWdd7ZT. Its answer, as it gave it: AF's log is whole from its first line; it has no "files moved" line;
+   the start note says "the engine's reads hooked", nothing "coming into memory" and no "the vault's restore"; the user folder's read was 18 files of 19.7 MB. The memory note and the start note were written within a second of each other,
+   so the number was read at the latest about a second into the vault's check. And the line that the page writes when the check is done (`web/loader.js:1720`) is not in AF's log, while Q's and C's logs have it.
+   So neither of the page's two ways made the number, and nothing the vault did in that visit. About 1.4 GB of it are not this start's: left by a page before in the same process, or held by another tab of the site in it; the log does not say which.
+   The bullet now says so, and keeps "a fit by place, not a proof". The same answer has C's 527 MB: a rounded number that Chrome keeps for 20 minutes in a process, so C's process was not new; C's bullet says what speaks for a Play there and what speaks against the join.
 3. "A page before does not explain it either" is in the bullet, with the lab's highest, 490 MB.
 
 One thing about that number, for whoever reads the answer: AF's is from a Windows computer, where Chrome locks every site, so it is exact and of that second, not a rounded number that may be 20 minutes old. It can still hold a page before's memory until a collection comes (301 MB at once and 8 s later, `heap_after_reload.mjs`).
