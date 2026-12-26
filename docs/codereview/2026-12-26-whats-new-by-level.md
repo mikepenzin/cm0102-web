@@ -1,8 +1,8 @@
-# What's new by level: claude/whats-new-by-level @ dc8e5994
+# What's new by level: claude/whats-new-by-level @ dc8e5994, then 9313e513
 
 26 December 2026 (UTC). Base: origin/main 2ff2b223. One commit: `whatsnew.js`, `early.mjs`, `cloud.mjs`, `loader.js`, `account.js`, tests, README.
 
-**Verdict: one small finding (C587, P3). Ready once it is answered.** Nothing in it can harm a save, an account or a payment.
+**Verdict at 9313e513: ready** once CI's workflow Web is green on it, with one point for the owner (at the end). (At dc8e5994: C587, P3.) Nothing in it can harm a save, an account or a payment.
 
 Read: the whole diff; `move.js`; the account record's writers in the live code (2ded988b) and here.
 CI Web on this head: completed, success.
@@ -29,6 +29,16 @@ new address, told: [ 'one', 'two' ]
 **How sure:** sure; seen in the run.
 
 **Fix:** `cm0102-news-seen-features` in `SETTINGS`, with a line in the move's test.
+
+### Fix agent answer
+
+Fixed. `cm0102-news-seen-features` is in `SETTINGS` (`web/move.js`). Two tests failed first and pass now: the key in `move.test.js`, "the settings
+that go", and in `whatsnewfor.test.js` a guest told of a feature at the old address who moves: nothing again at the new one, and the next feature
+is told there. `move-check.mjs`: all ok. An account's own key does not move, as with `cm0102-news-seen`: its marker is on the server.
+
+### Reviewer verdict (26 December 2026, 9313e513): **Fixed.**
+
+`move.test.js` and `whatsnewfor.test.js`: 29 of 29; with the old `move.js` put back, the two new cases fail. Nothing else of the site's code changed since dc8e5994.
 
 ## What was tried and held
 

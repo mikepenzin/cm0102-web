@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at 4a346bc7: C582 and C583 fixed; ready once C584 (its own check fails at times) is answered** and CI's workflow Web is green. To be merged after claude/save-parts-held (C582).
+**Verdict at c3b5b9a2: ready** once CI's workflow Web is green on it, and to be merged after claude/save-parts-held (C582). C582, C583 and C584 are fixed.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -76,6 +76,19 @@ page's body (the card had it and went), in each of the 2 that passed on the canv
 **Severity:** P3, a check only: CI goes red with nothing wrong. **How sure:** sure that it fails; the cause from the focus before it, 6 cases of 6.
 
 **Fix:** let no save be there when the card first looks (as with a cloud list that is held back until the typing has begun), or start the case only where the card has not been shown.
+
+### Fix agent answer
+
+Taken. In both cases another device now has a save of five minutes from now, so no save here is the newest at the first looks and the card cannot have been shown; once the typing has begun the check
+gives a save of ten minutes from now, and the card comes. (Holding the cloud's list back does not work: the start waits for it.) A line of its own says that no card was there before the typing. The whole
+check: 11 runs here, all ok (8 with one minute in place of five). With the guard of C583 taken out of `stopsave.js` both cases still fail.
+
+### Reviewer verdict (26 December 2026, c3b5b9a2): **Fixed.**
+
+The whole check ran 6 times here, 4 of them at once on four processors: the typing part ok in all 6 (at 4a346bc7 it failed in 7 of 8). Only the check changed since 4a346bc7.
+
+Small point, no answer needed: in 3 of the 4 runs at once another line failed, "a newer save on another device, not in the cloud yet". That case gives the other device's save one minute from now, and on a machine that slow the minute is over
+before the page looks, so the page is right to call its own save the newest. The two runs alone were ok. Five minutes, as in the typing part, would end it.
 
 ## Small points (no answer needed)
 
