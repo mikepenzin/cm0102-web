@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Ältere Kopien sind frühere Versionen deiner Spielstände, von Save backups des Spiels oder von vor einer Änderung im Kader. Du kannst sie entfernen, um Platz zu schaffen.",
   "The files of the game's Auto Save stay only in this browser.": "Die Dateien vom Auto Save des Spiels bleiben nur in diesem Browser.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Dieser Spielstand wurde aus der Cloud entfernt. Er kommt wieder dorthin, wenn du ihn im Spiel speicherst.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "Eine spätere Version dieses Spielstands ist daneben gespeichert. Dieser hier wird beim nächsten Start entfernt, außer du speicherst ihn noch einmal im Spiel.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Diese Version des Spielstands ist noch nicht in der Cloud. Sie geht von selbst dorthin, solange die Seite offen ist und die Cloud Platz hat.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "Ein großer Spielstand geht höchstens alle 10 Minuten in die Cloud, und wenn du die Seite verlässt. Die Cloud hat noch die Version davor.",
   "What “{mark}” means": "Was „{mark}“ bedeutet",

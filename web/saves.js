@@ -656,7 +656,7 @@ const unreadableSaves = () => (lostRef?.unreadable?.() ?? []).filter((x) => /^\/
 
 // Beside Remove, and after it, when the server keeps a version of the save from another device (account.js replaced).
 const STILL_KEPT = { key: 'What is kept from another device can still be brought back for the rest of its 30 days: ⋯ beside the save.' };
-const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' },
+const CLOUD = { cloud: { key: 'In the cloud' }, up: { key: 'Saving…' }, later: { key: 'Goes up soon' }, here: { key: 'Only here' }, goes: { key: 'Only here' },
   waiting: { key: 'Not yet' }, big: { key: 'Too large for the cloud' } };
 
 // What the browser may do to the saves on its own, for Help. kept: the answer of navigator.storage.persist (loader.js): 'kept'
@@ -703,6 +703,7 @@ export function markInfo(mark, { auto = false } = {}) {
   switch (mark) {
     case 'here': return auto ? { key: 'The files of the game\'s Auto Save stay only in this browser.' }
       : { key: 'This save was removed from the cloud. It goes there again after you save it in the game.' };
+    case 'goes': return { key: 'A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.' };
     case 'waiting': return { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
     case 'later': return { key: 'A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.' };
     default: return null;

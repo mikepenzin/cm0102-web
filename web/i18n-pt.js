@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Cópias antigas são versões anteriores dos seus saves, do Save backups do jogo ou de antes de uma mudança no Plantel. Você pode removê-las para liberar espaço.",
   "The files of the game's Auto Save stay only in this browser.": "Os arquivos do Auto Save do jogo ficam só neste navegador.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Este save foi removido da nuvem. Ele volta para lá depois que você o gravar no jogo.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "Uma versão mais recente deste save está guardada ao lado. Este é removido no próximo início, a menos que você o grave de novo no jogo.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Esta versão do save ainda não está na nuvem. Ela vai sozinha enquanto a página estiver aberta e houver espaço na nuvem.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "Um save grande vai para a nuvem no máximo a cada 10 minutos, e quando você sai da página. A nuvem ainda tem a versão anterior.",
   "What “{mark}” means": "O que significa “{mark}”",

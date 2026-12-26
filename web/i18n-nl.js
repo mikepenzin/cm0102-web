@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Oudere kopieën zijn eerdere versies van je saves, van Save backups in het spel of van vóór een wijziging in Selectie. Je kunt ze verwijderen om ruimte te maken.",
   "The files of the game's Auto Save stay only in this browser.": "De bestanden van de Auto Save van het spel blijven alleen in deze browser.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Deze save is uit de cloud verwijderd. Hij gaat er weer heen nadat je hem in het spel opslaat.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "Een latere versie van deze save staat ernaast. Deze wordt bij de volgende start verwijderd, tenzij je hem opnieuw in het spel opslaat.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Deze versie van de save staat nog niet in de cloud. Hij gaat er vanzelf heen zolang de pagina open is en de cloud ruimte heeft.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "Een grote save gaat hooguit elke 10 minuten naar de cloud, en als je de pagina verlaat. De cloud heeft nog de vorige versie.",
   "What “{mark}” means": "Wat “{mark}” betekent",

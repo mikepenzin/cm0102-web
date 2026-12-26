@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Eldre kopier er tidligere versjoner av lagringene dine, fra spillets Save backups eller fra før en endring i Tropp. Du kan fjerne dem for å frigjøre plass.",
   "The files of the game's Auto Save stay only in this browser.": "Filene fra spillets Auto Save blir bare i denne nettleseren.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Denne lagringen ble fjernet fra skyen. Den går dit igjen etter at du lagrer den i spillet.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "En senere versjon av denne lagringen ligger ved siden av. Denne blir fjernet ved neste start, med mindre du lagrer den igjen i spillet.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Denne versjonen av lagringen er ikke i skyen ennå. Den går dit av seg selv mens siden er åpen og skyen har plass.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "En stor lagring går til skyen høyst hvert 10. minutt, og når du forlater siden. Skyen har fortsatt versjonen før.",
   "What “{mark}” means": "Hva «{mark}» betyr",

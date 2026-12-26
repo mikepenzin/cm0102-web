@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Ældre kopier er tidligere versioner af dine gemte spil, fra spillets Save backups eller fra før en ændring i Trup. Du kan fjerne dem for at få plads.",
   "The files of the game's Auto Save stay only in this browser.": "Filerne fra spillets Auto Save bliver kun i denne browser.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Dette gemte spil blev fjernet fra skyen. Det kommer derop igen, når du har gemt det i spillet.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "En senere version af dette gemte spil ligger ved siden af. Dette bliver fjernet ved næste start, medmindre du gemmer det igen i spillet.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Denne version af det gemte spil er ikke i skyen endnu. Den kommer selv derop, mens siden er åben, og skyen har plads.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "Et stort gemt spil sendes højst til skyen hvert 10. minut, og når du forlader siden. Skyen har stadig versionen før.",
   "What “{mark}” means": "Hvad “{mark}” betyder",

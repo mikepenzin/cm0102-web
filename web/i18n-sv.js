@@ -2564,6 +2564,7 @@ export default {
   "Older copies are earlier versions of your saves, from the game's Save backups or from before a change in Squad Hub. You can remove them to free room.": "Äldre kopior är tidigare versioner av dina sparfiler, från spelets Save backups eller från före en ändring i Trupp. Du kan ta bort dem för att frigöra plats.",
   "The files of the game's Auto Save stay only in this browser.": "Filerna från spelets Auto Save finns bara i den här webbläsaren.",
   "This save was removed from the cloud. It goes there again after you save it in the game.": "Den här sparfilen togs bort från molnet. Den skickas dit igen när du har sparat den i spelet.",
+  "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.": "En senare version av den här sparfilen finns bredvid. Den här tas bort vid nästa start, om du inte sparar den igen i spelet.",
   "This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.": "Den här versionen av sparfilen är inte i molnet än. Den skickas dit av sig själv medan sidan är öppen och molnet har plats.",
   "A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.": "En stor sparfil skickas till molnet högst var 10:e minut, och när du lämnar sidan. Molnet har fortfarande versionen före.",
   "What “{mark}” means": "Vad ”{mark}” betyder",

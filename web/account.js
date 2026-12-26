@@ -583,14 +583,19 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // The copy of name's other version that is here as it came, and not in the cloud yet; null when there is none.
   const waitingCopy = (name) => {
     const { beside, besideAs } = state.saves[name] ?? {}, its = state.saves[beside];
-    return beside && !its?.etag && !its?.removed && listSaves(FS).saves.some((f) => f.name === beside) && isStill(beside, besideAs) ? beside : null;
+    return beside && !its?.etag && !its?.removed && isHere(beside) && isStill(beside, besideAs) ? beside : null;
   };
   // state.outdated: a waiting copy that a later version of the other device came in beside, while a game ran here (keepBoth). It is not sent, and
   // goes at the next start (dropOutdated). One played on here since is a save like any other.
-  const isOutdated = (name) => Boolean(state.outdated?.[name]) && isStill(name, state.outdated[name]);
-  async function dropOutdated(replace) {
+  // later: the name of that later version. Without it, here or in the cloud, this copy is the only one: it stays, and is sent (review C570).
+  const isHere = (name) => listSaves(FS).saves.some((f) => f.name === name);
+  const isOutdated = (name, inCloud = (n) => Boolean(state.saves[n]?.etag)) => {
+    const o = state.outdated?.[name];
+    return Boolean(o) && isStill(name, o) && (isHere(o.later) || inCloud(o.later));
+  };
+  async function dropOutdated(replace, inCloud) {
     for (const n of Object.keys(state.outdated ?? {})) {
-      if (isOutdated(n)) {
+      if (isOutdated(n, inCloud)) {
         if (!replace) continue;
         await dropSave(FS, `${SAVE_DIR}/${n}`);
         onWrote();
@@ -615,7 +620,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // before both uploads are done does not bring it down again as "(other device) (2)" (each cut made one more:
     // docs/research/2026-12-06-cloud-save-copies.md). Its own size and time stay, so the save here still goes up. other
     // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
-    if (waiting && !instead) (state.outdated ??= {})[waiting] = state.saves[name].besideAs;
+    if (waiting && !instead) (state.outdated ??= {})[waiting] = { ...state.saves[name].besideAs, later: other };
     const e = state.saves[name];
     state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other, besideAs: { size: theirs.size, mtime: theirs.mtime } };
     delete state.saves[name].older; delete state.saves[name].sending;
@@ -631,7 +636,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // with a full cloud the other device's game was gone once this browser's storage was (26 December 2026). other can be deleted here, or
   // removed from the cloud, by the player.
   async function overCopy(name, other, base, signal) {
-    const its = state.saves[other], here = listSaves(FS).saves.some((f) => f.name === other);
+    const its = state.saves[other], here = isHere(other);
     const o = !here || its?.removed ? {} : its?.etag ? { up: true } : full ? { full } : await up(other, 'none', signal, false, true);
     const mine = await up(name, base, signal, !o.up, o.full);
     if (mine.up && o.up) toast(t('{name} was also saved on another device. That version is kept as {other}.', { name, other }), { ms: 9000 });
@@ -709,7 +714,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     count = saves.length;
     max = maxSaves;
     // A file of the game's Auto Save stays here: it would go up at every auto save. One the cloud has already is a save.
-    await dropOutdated(replace);
+    await dropOutdated(replace, (n) => saves.some((c) => c.name === n));
     const local = new Map(listSaves(FS).saves.filter((f) => !isOutdated(f.name) && (!staysHere(f) || saves.some((c) => c.name === f.name))).map((f) => {
       const v = { size: f.size, mtime: +f.mtime }, sha = printOf(f.name, v);
       return [f.name, sha ? { ...v, sha } : v];
@@ -840,7 +845,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     status(name, file) {
       if (busy.has(name)) return 'up';
       if (held.has(name)) return 'later';
-      if (isOutdated(name)) return 'here';
+      if (isOutdated(name)) return 'goes';
       const e = state.saves[name];
       if (!e) return file && staysHere({ ...file, name }) ? 'here' : 'waiting';
       if (e.tooBig && e.size === file.size && e.mtime === +file.mtime) return 'big';
