@@ -121,7 +121,7 @@ Decisions:
 - The play-off of 2002 (July and August 2001) is before every game.
 - The Gold Cups of 2019 and of 2005 to 2013 had no qualifying of their own.
 - The seeds are the order of reputation (the game has no CONCACAF ranking).
-- The entrants come from the Nations League that the game holds, else the real nations. Leagues A and C end before B, so the play-in reads them alone.
+- The entrants come from the Nations League that the game holds, else the real nations. Leagues A and C end before B, so the play-in reads them alone. League C does so by days of its own (F189, 26 December 2026): 4, 7, 10 September and 9, 12, 15 October 2024 (en.wikipedia.org, 2024-25 CONCACAF Nations League C, read on that day); in 2026 the window of 23 September to 6 October (2026-27 CONCACAF Nations League, Schedule), the six days in it are inference.
 - After the table the last row repeats. When the year before a Gold Cup has no Nations League (item 209), the one before it gives the places. Days of March 2027: inference (the page gives the month).
 - The object of the qualifying keeps its teams and the direct teams in the unplayed club list of its base cup (`keep`), because the Nations League of 2023 is drawn the day before the Gold Cup's draw and its tables are then gone.
 - Changing rules off: no qualifying, as in the Nations League path of slice 28b.

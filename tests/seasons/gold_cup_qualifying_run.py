@@ -16,6 +16,7 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
       in the field (the log names them; an older program does not, then one side of each tie has to be there)
     - from 2021 that Gold Cup has 16 teams (less the ones of the real groups that the data cannot field), and no team has two
       places from the qualifying (C557)
+    - a nation that loses in the first round of a Gold Cup qualifying does not play in the second (F189)
 With changing rules off a new career has no such qualifying: the run says "none played".
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
@@ -77,9 +78,19 @@ def judge(log, plan):
         if file == FILES["GQ"]:
             last[int(year)] = (int(phase), on, ties)
     phases = {(f, y): max(p for g, z, p in plan if (g, z) == (f, y)) for f, y, _ in plan}
+    rounds = {(int(year), int(phase)): [t.strip().split(" v ") for t in ties.split(", ")]
+              for file, year, phase, _, _, _, ties in PHASE.findall(log) if file == FILES["GQ"]}
+    for (year, phase), ties in rounds.items():  # one side of each tie of the round before plays on, never both (F189)
+        now = {side for tie in ties for side in tie}
+        for tie in rounds.get((year, phase - 1), []):
+            if len(tie) == 2 and set(tie) <= now:
+                bad.append(f"{FILES['GQ']} {year}: {' and '.join(tie)} met in round {phase} and both play in round {phase + 1}")
+    bad += [f"Gold Cup {y}: the first round has the real nations, not the ones of the game's Nations League" for y in re.findall(
+        r"national qualifying: gold cup (\d+): the real nations beside", log)]
     for finals, names in places.items():        # a save between the last ties and the draw: the log has no ties
-        if not names and ((FILES["GQ"], finals) in phases or (FILES["GQ"], finals - 1) in phases):
-            bad.append(f"Gold Cup {finals}: no place from the qualifying")
+        want = 7 if finals >= 2025 else 3 if finals in (2021, 2023) else 1
+        if len(names) < want and ((FILES["GQ"], finals) in phases or (FILES["GQ"], finals - 1) in phases):
+            bad.append(f"Gold Cup {finals}: {len(names)} places from the qualifying of {want}")
     for year, (phase, on, ties) in last.items():
         finals = year if year % 2 else year + 1
         if phase != phases.get((FILES["GQ"], year)) or finals not in fields:
