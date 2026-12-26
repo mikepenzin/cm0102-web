@@ -314,7 +314,10 @@ export async function storeSaveProblem(FS, name, blob, { mtime = Date.now(), own
   if (vaultRef?.active) {
     // The vault keeps the Blob's bytes, not a reference to a file they came from (disk.js: an uploaded save, in
     // Chromium, was a reference to the player's file, and broke when that file was deleted). owned: made for it already.
-    if (owned || await storageCopiesFiles()) {
+    if (vaultRef.inParts) {
+      onWay('in parts of 4 MB as it is read');
+      return vaultRef.adoptStream(path, pieceStream(blob), mtime, (head, size) => saveProblem(head.subarray(0, Math.min(head.length, HEADER)), size), onBytes);
+    } else if (owned || await storageCopiesFiles()) {
       onWay(owned ? 'as it is (made for the storage)' : 'as it is (the browser\'s storage copies files)');
       await vaultRef.adopt(path, blob, mtime);
     } else if (typeof vaultRef.adoptStream === 'function') {
@@ -412,6 +415,9 @@ export async function readBytes(FS, path) { return vaultRef ? vaultRef.bytes(pat
 // The file's bytes for reading only (a zip): no copy of a file in memory.
 export async function readView(FS, path) { return vaultRef ? vaultRef.view(path) : fileView(FS, path); }
 // The file as a Blob, for a download or an upload: a placeholder's comes from the browser's storage, not memory.
+// A kept file to read only (size, slice, arrayBuffer, stream; SaveFile.open): never for new Blob, a link or a zip, which take
+// readBlob. In Chromium no Blob is made from the stored ones (partsfile.js).
+export async function readSave(FS, path) { return vaultRef?.file ? vaultRef.file(path) : readBlob(FS, path); }
 export async function readBlob(FS, path) { return vaultRef ? vaultRef.blob(path) : new Blob([fileView(FS, path)]); }
 // The same at once for a file in memory (a Blob made now, so it matches a stat taken just before), a promise only for a
 // placeholder, whose contents do not change while it waits.
@@ -455,10 +461,11 @@ export async function dropSave(FS, path) {
   if (vaultRef?.active) await vaultRef.persist().catch(() => {});
 }
 
+// The file of this moment, to read only (as readSave).
 export function readBlobNow(FS, path) {
   let node = null;
   try { node = FS.lookupPath(path).node; } catch { /* not this FS */ }
-  return vaultRef && isAway(node) ? vaultRef.blob(path) : new Blob([fileView(FS, path)]);
+  return vaultRef && isAway(node) ? (vaultRef.file ?? vaultRef.blob)(path) : new Blob([fileView(FS, path)]);
 }
 
 // Every file to keep, as the save folder holds them: the saves, backups/ (older copies), tactics/ (the game's tactics,

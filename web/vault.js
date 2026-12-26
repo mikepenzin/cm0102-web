@@ -33,6 +33,7 @@
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
 import { whyNot } from './notkept.js';
+import { PartsFile, isChromium } from './partsfile.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -83,35 +84,10 @@ export function vaultNames(list, mb) {
 const isSave = (path) => /^\/user\/[^/]+\.sav$/i.test(path);
 const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
 
-const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+// Chromium: a kept file is read part by part, and no Blob is made from a stored one but for a download or a zip (partsfile.js).
+const CHROMIUM = isChromium(globalThis.navigator?.userAgent);
 
-// Chromium ends the whole tab ("Bad blob references in BlobRegistry::Register") when the page joins or cuts a stored Blob
-// that it had read before, if the last handle of that read is collected at the same moment: seen 7 to 8 s after a
-// load, in 9 of 102 (26 December 2026, docs/research/2026-12-26-first-minute-memory.md). While the page keeps a handle to each part
-// it does not happen, in this page, a worker or another tab. So each read of a kept file holds its parts' handles (not their
-// bytes) until those parts go. They wait in a message channel nobody reads: closing it frees them at once, where a list
-// would keep a deleted save on the disk until the browser next collects. Safari and Firefox: nothing is held.
-// Chrome, Edge, Opera, Samsung Internet, a test's HeadlessChrome; not Chrome on an iPhone (CriOS), which is WebKit.
-export const isChromium = (agent) => /Chrome\/\d/.test(agent ?? '');
-export function createHolder({ on = isChromium(globalThis.navigator?.userAgent), Channel = globalThis.MessageChannel } = {}) {
-  const held = new Map();                       // the parts' id, or the record's key for a file stored whole -> its channel
-  const close = (c) => { c?.port1.close(); c?.port2.close(); };
-  const letGo = (id) => { close(held.get(id)); held.delete(id); };
-  return {
-    hold(id, blobs) {
-      if (!on || !Channel || !blobs.length) return;
-      let c;
-      try { c = new Channel(); c.port1.postMessage(blobs); } catch { return; }
-      const before = held.get(id);
-      held.set(id, c);                          // the new ones first, so that no part is without a handle in between
-      close(before);
-    },
-    letGo,
-    letGoAll() { for (const id of [...held.keys()]) letGo(id); },
-    get size() { return held.size; },
-  };
-}
-const holder = createHolder();
+const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 
 // onBlocked(true): another page's connection holds the opening up, which goes on once it closes; onBlocked(false): it
 // went on. Without onBlocked a blocked opening fails.
@@ -223,7 +199,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const unreadable = new Map();
   const cannotRead = (e) => e?.name === 'NotReadableError' || e?.name === 'NotFoundError' || e?.key === 'the browser\'s storage has {have} of the {parts} parts of this file';
   // Reads the first byte of a record: null when it reads, else the error.
-  const probe = async (rec, key) => { try { await (await blobOf(rec, key)).slice(0, 1).arrayBuffer(); return null; } catch (e) { return e; } };
+  const probe = async (rec) => { try { await (await fileOf(rec)).slice(0, 1).arrayBuffer(); return null; } catch (e) { return e; } };
   const markUnreadable = (key, size, mtime, e) => {
     unreadable.set(key, { key, size, mtime, why: e?.message ?? String(e) });
     log(`page: the vault: the browser can no longer read ${key} (${e?.name ?? 'Error'}: ${e?.message ?? e}); it stays in the browser's storage until the player removes it or uploads a copy`);
@@ -267,33 +243,33 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     t.onabort = no;
     t.onerror = no;
   });
-  const put = (key, value) => request('readwrite', (s) => committed(s, s.put(value, key))).then((r) => { holder.letGo(key); return r; });
-  // Let go before, so that the room comes back at once, and after, for a read that was on its way (the delete waits for it).
-  const lettingGo = async (id, remove) => { holder.letGo(id); try { return await remove(); } finally { holder.letGo(id); } };
-  const del = (key) => lettingGo(key, () => request('readwrite', (s) => committed(s, s.delete(key))));
+  const put = (key, value) => request('readwrite', (s) => committed(s, s.put(value, key)));
+  const del = (key) => request('readwrite', (s) => committed(s, s.delete(key)));
   const keys = () => request('readonly', (s) => done(s.getAllKeys()));
   // A record's Blob: its own, or its parts joined (a Blob of the storage's own, read from disk; never in memory whole).
-  // key: the record's, for a file stored whole (holder).
-  async function blobOf(rec, key) {
-    if (rec.blob) { holder.hold(key, [rec.blob]); return rec.blob; }
-    if (!rec.partsId) return new Blob([]);
+  async function blobOf(rec) {
+    return rec.blob ?? new Blob(await partsOf(rec));
+  }
+  async function partsOf(rec) {
+    if (rec.blob) return [rec.blob];
+    if (!rec.partsId) return [];
     const parts = rec.parts ? await request('readonly', (s) => done(s.getAll(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1))))) : [];
     if (parts.length !== rec.parts) {
       throw Object.assign(new Error(`the browser's storage has ${parts.length} of the ${rec.parts} parts of this file`),
         { key: 'the browser\'s storage has {have} of the {parts} parts of this file', vars: { have: parts.length, parts: rec.parts } });
     }
-    const blobs = parts.map((x) => x.blob);
-    holder.hold(rec.partsId, blobs);
-    return new Blob(blobs);
+    return parts.map((x) => x.blob);
   }
+  // The same to read only: what the game, the start and every reader of the page take.
+  const fileOf = async (rec) => (CHROMIUM ? new PartsFile(await partsOf(rec)) : blobOf(rec));
   // A placeholder's Blob: a game file's from its source (the cache), a vault file's from its record.
   async function sourceOf(node) {
     if (node.vaultSource) return node.vaultSource(waitLimit ? { limitMs: waitLimit } : undefined);
     const rec = await limited(get(node.vaultKey), node.vaultKey);
     if (!rec) throw Object.assign(new Error(`the browser's storage has no ${node.vaultKey}`), { key: 'the browser\'s storage has no {name}', vars: { name: node.vaultKey } });
-    return blobOf(rec, node.vaultKey);
+    return fileOf(rec);
   }
-  const dropParts = (id) => lettingGo(id, () => request('readwrite', (s) => committed(s, s.delete(IDBKeyRange.bound(`${PART}${id}:`, `${PART}${id}:\uffff`)))));
+  const dropParts = (id) => request('readwrite', (s) => committed(s, s.delete(IDBKeyRange.bound(`${PART}${id}:`, `${PART}${id}:\uffff`))));
   const newPartsId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const writing = new Set();                    // the ids of parts being written, whose main record is not there yet
 
@@ -428,7 +404,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           if (again) throw e;
           again = true;
           log(`page: ${nameOf(node)}: a read failed (${e?.name ?? 'Error'}: ${e?.message ?? e}): read again from a fresh copy`);
-          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await limited(get(node.vaultKey).then((rec) => blobOf(rec, node.vaultKey)), nameOf(node));
+          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await limited(get(node.vaultKey).then(fileOf), nameOf(node));
           if (fresh?.size !== size) throw e;
           blob = fresh;
           if (node.vaultBlobId === id) node.vaultBlob = fresh;
@@ -501,11 +477,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   async function records() {
     return request('readonly', (s) => new Promise((ok, bad) => {
       const out = [];
-      const c = s.openCursor();
+      const c = s.openCursor(IDBKeyRange.upperBound(PART, true));   // not the parts: a walk over them asks for a handle of each
       c.onsuccess = () => {
         const cur = c.result;
         if (!cur) { ok(out); return; }
-        if (!(typeof cur.key === 'string' && cur.key.startsWith(PART))) out.push({ key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
+        out.push({ key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
         cur.continue();
       };
       c.onerror = () => bad(c.error);
@@ -540,7 +516,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     for (const r of all) {
       if (lookup(r.key)) { isThere(r.key, r); continue; }   // a file there already (an older page put it in IDBFS): it wins
       const rec = await get(r.key);
-      const e = rec ? await probe(rec, r.key) : null;
+      const e = rec ? await probe(rec) : null;
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       isThere(r.key, r);
       placeholder(r.key, r.size, r.mtime);
@@ -651,7 +627,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (lookup(r.key)) continue;
       const rec = await get(r.key);
       let data;
-      try { data = new Uint8Array(await (await blobOf(rec, r.key)).arrayBuffer()); } catch (e) {
+      try { data = new Uint8Array(await (await fileOf(rec)).arrayBuffer()); } catch (e) {
         if (!cannotRead(e)) throw e;
         markUnreadable(r.key, r.size, r.mtime, e);
         continue;
@@ -806,7 +782,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       }
       return committed(s, {});
     });
-    for (const m of moves) { holder.letGo(m.from); holder.letGo(m.to); m.node.vaultKey = m.to; if (m.rec) isThere(m.to, m.rec); }
+    for (const m of moves) { m.node.vaultKey = m.to; if (m.rec) isThere(m.to, m.rec); }
   }
 
   // The page deletes a save of the player's (Saved games): it goes also when the engine stopped in the middle of a save.
@@ -907,7 +883,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   async function bytes(path) {
     const node = lookup(path);
     if (isAway(node) && node.vaultSource) return new Uint8Array(await (await node.vaultSource()).arrayBuffer());
-    if (isAway(node)) return new Uint8Array(await (await blobOf(await record(node, path), node.vaultKey)).arrayBuffer());
+    if (isAway(node)) return new Uint8Array(await (await fileOf(await record(node, path))).arrayBuffer());
     return FS.readFile(path);
   }
   async function view(path) {
@@ -916,10 +892,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const n = node ?? FS.lookupPath(path).node;
     return n.contents instanceof Uint8Array ? n.contents.subarray(0, n.usedBytes ?? n.contents.length) : FS.readFile(path);
   }
-  async function blob(path) {
+  // toRead: only read (file, below), so no Blob is made from a stored one; else a Blob of the browser's, for a download or a zip.
+  async function blob(path, toRead = false) {
     const node = lookup(path);
     if (isAway(node) && node.vaultSource) return node.vaultSource();
-    if (isAway(node)) return blobOf(await record(node, path), node.vaultKey);
+    if (isAway(node)) return (toRead ? fileOf : blobOf)(await record(node, path));
     const n = node ?? FS.lookupPath(path).node;
     return new Blob([n.contents instanceof Uint8Array ? n.contents.subarray(0, n.usedBytes ?? n.contents.length) : FS.readFile(path)]);
   }
@@ -929,7 +906,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // A record the browser cannot read stays (nothing is deleted by itself; review C47: the vault once kept every save
   // while one such record was there, each twice in the browser's storage).
   const clear = () => serial(async () => {
-    if (!unreadable.size) { holder.letGoAll(); return request('readwrite', (s) => done(s.clear())); }
+    if (!unreadable.size) return request('readwrite', (s) => done(s.clear()));
     for (const r of await records()) if (!unreadable.has(r.key)) await del(r.key);
     await dropUnnamedParts(new Set((await records()).map((r) => r.partsId).filter(Boolean)));
   });
@@ -965,7 +942,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const retry = (key) => serial(async () => {
     const rec = await get(key);
     if (!rec) { unreadable.delete(key); return false; }
-    if (await probe(rec, key)) return false;
+    if (await probe(rec)) return false;
     unreadable.delete(key);
     log(`page: the vault: ${key} reads again`);
     if (active && !lookup(key)) { isThere(key, rec); placeholder(key, rec.size, rec.mtime); }
@@ -975,7 +952,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // reads is not removed (false); else true.
   const forget = (key) => serial(async () => {
     const rec = await get(key);
-    if (rec && !(await probe(rec, key))) { unreadable.delete(key); return false; }
+    if (rec && !(await probe(rec))) { unreadable.delete(key); return false; }
     await del(key);
     if (rec?.partsId && !(await records()).some((r) => r.partsId === rec.partsId)) await dropParts(rec.partsId);
     unreadable.delete(key);
@@ -984,18 +961,17 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   });
 
   // The vault off again (a step of the start failed): IDBFS takes all files, the page reads them from memory.
-  const stop = () => { active = false; filtering = false; holder.letGoAll(); };
+  const stop = () => { active = false; filtering = false; };
 
   return {
     get active() { return active; },
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, file: (path) => blob(path, true), inParts: CHROMIUM, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
-    letGo: holder.letGoAll,
     held: () => [...managed].filter((n) => n.vault === 'in').length,
   };
 }
@@ -1017,11 +993,10 @@ export async function savesInStorage(idb = globalThis.indexedDB) {
     r.onblocked = () => ok(null);
   });
   for (const [db, store, blobOf] of [
-    [VAULT_DB, STORE, async (rec, get, key) => {
+    [VAULT_DB, STORE, async (rec, get) => {
       const blobs = rec?.blob ? [rec.blob] : rec?.partsId
         ? (await get(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1)), true)).map((x) => x.blob) : [];
-      holder.hold(rec?.partsId ?? key, blobs);
-      return rec?.blob ?? new Blob(blobs);
+      return CHROMIUM ? new PartsFile(blobs) : rec?.blob ?? new Blob(blobs);
     }],
     ['/user', IDBFS_STORE, (rec) => new Blob([rec?.contents ?? new Uint8Array(0)])],
   ]) {
@@ -1040,7 +1015,7 @@ export async function savesInStorage(idb = globalThis.indexedDB) {
           if (!c) throw new Error(`the browser's storage ${db} did not open`);
           try {
             const get = (k, all = false) => done(c.transaction([store], 'readonly').objectStore(store)[all ? 'getAll' : 'get'](k));
-            return await blobOf(await get(key), get, key);
+            return await blobOf(await get(key), get);
           } finally { c.close(); }
         } });
       }

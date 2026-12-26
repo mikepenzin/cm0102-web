@@ -12,6 +12,7 @@
 // What was last the same is kept in the user folder itself (.cloud-sync.json): per save, the cloud's ETag and the size
 // and time of the local file at that moment, with its fingerprint (sha, the SHA-256 of its bytes) when known; and the
 // fingerprints worked out for the local files (prints: name -> { size, mtime, sha }), so each version is read once.
+import { PartsFile } from './partsfile.js';
 import { openModal } from './modal.js';
 import { SAVE_DIR, heldInCloud, listSaves, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom } from './saves.js';
 import { downDirect, upDirect } from './direct.js';
@@ -373,7 +374,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const before = stat(name);
     let bytes = readBlobNow(FS, `${SAVE_DIR}/${name}`);
     if (bytes instanceof Promise) bytes = await bytes;
-    const sha = await fingerprint(new Blob([bytes]));
+    const sha = await fingerprint(bytes instanceof PartsFile ? bytes : new Blob([bytes]));
     bytes = null;
     const now = stat(name);
     if (!sha || now.size !== before.size || now.mtime !== before.mtime) return null;
@@ -435,7 +436,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     state.saves[name] = { ...(state.saves[name] ?? {}), sending: { size: rawSize, mtime: before.mtime, ...its } };
     keep();
     // Its fingerprint in a worker while it is packed (the game does not wait for either); it goes with it as metadata.
-    const blob = new Blob([bytes]);
+    const blob = bytes instanceof PartsFile ? bytes : new Blob([bytes]);
     bytes = null;
     const printing = known ?? fingerprint(blob);
     const packed = await gzip(blob), body = packed.blob;        // a Blob: the same body for each try

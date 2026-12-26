@@ -7,7 +7,7 @@
 // has the messages and the small helpers.
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, download as downloadSave, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, download as downloadSave, readSave, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -1115,7 +1115,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
 // go to the year ledger (yearbook.js fill).
 let gameFS = null;
 const yearSaves = async () => (gameFS
-  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readBlob(gameFS, `${SAVE_DIR}/${f.name}`) }))
+  ? listSaves(gameFS).saves.map((f) => ({ name: f.name, blob: () => readSave(gameFS, `${SAVE_DIR}/${f.name}`) }))
   : savesInStorage());
 const yearCard = mountYearCard({ saves: yearSaves, log, toast, onCareers: (careers) => yearLedger?.fill(careers) });
 // The card's opening is also a look of the year ledger (yearbook.js), which records what it has not seen yet.
@@ -2298,11 +2298,11 @@ function runEngine(files, info) {
       gameFS = FS;                                     // the year story reads the game's user folder from now on
       // The year ledger (yearbook.js): the finished seasons with the day first seen, for next year's story. Its first
       // look a while after the start (never in the game's way), with the account's cloud ledger when it has Cloud Saves.
-      yearLedger = createYearLedger({ FS, readBlob, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
+      yearLedger = createYearLedger({ FS, readBlob: readSave, dir: SAVE_DIR, log, saving: () => crumbs.saving(), account: account.me?.user?.id ?? null, storage: (() => { try { return localStorage; } catch { return null; } })() });
       setTimeout(() => (ledgerAt.cloud ? yearLedger.setAccount(ledgerAt.id, { cloud: true }) : yearLedger.setAccount(ledgerAt.id).then(() => yearLedger.refresh())), 20000);
       yearCardRow();
       // Season review (review.js): from a save's row in Saved games and from Squad Hub's head; early access 'season-review'.
-      const review = mountReview({ FS, readBlob, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
+      const review = mountReview({ FS, readBlob: readSave, dir: SAVE_DIR, log, toast, access: () => featureAccess('season-review'),
         onCareer: (career) => yearLedger?.fillFrom(career),     // the year ledger's facts of its seasons (yearbook.js)
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => review.redraw());
@@ -2751,7 +2751,6 @@ async function stopHere(store) {
   // Play here anyway after its own wait.
   if (store) await storeEverything().catch((e) => log(`page: the store before the hand-over: ${e?.message ?? e}`));
   handedOver = true;
-  vault?.letGo();                                      // a save that the other tab replaces gives its room back (vault.js createHolder)
   turnRelease?.();
   turnRelease = null;
   for (const id of ['saves-open', 'editor-open', 'kbd-open', 'right-click']) if ($(id)) $(id).hidden = true;   // they would change nothing stored

@@ -18,7 +18,7 @@ lines and the last line ("… check: all ok").
 |---|---|---|
 | `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
-| parts-held-check.mjs | ~3 min | vault.js: how a kept save is read (createHolder, blobOf), Chromium's end of the tab |
+| keptread-check.mjs | ~4 min | vault.js, partsfile.js: how a kept save is read, Chromium's end of the tab, the room a removed save gives back |
 | setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
 | smalldisk-check.cjs | ~40 s | the cloud's save where a real, small disk is full (root or sudo; mounts its own): account.js downInstead, saves.js outOfRoom, vault.js canBeRoom. A stand-in that says QuotaExceededError hides what Chromium really says |
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |

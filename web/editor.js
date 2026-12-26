@@ -7,7 +7,7 @@
 import { openModal } from './modal.js';
 import { ATTRIBUTES, FORMATIONS, MANAGER_HIDDEN, PERSONALITY, POSITIONS, STAFF_JOBS, SaveGame, clubFinances, clubInfo, clubNationName, managerAttributes, managerName as ownManagerName, nonPlayers, writeClub, writeManagerAttributes, writeManagerName } from './savedit.js';
 import { ATTRIBUTES as DATA_ATTRIBUTES, DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
-import { copyFile, listSaves, readBlob, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
+import { copyFile, listSaves, readSave, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
 import { noteSeason } from './datasets.js';
 import { amountText, language, onLanguage, parseAmount, t, tn } from './i18n.js';
 import { freeCut, presetFilters, scout, scoutIndex, scoutUpdate } from './scout.js';
@@ -362,7 +362,7 @@ export function mountEditor({ openDatabases = null, opensAlone = () => false, ba
     await later();
     try {
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
-      const m = await SaveGame.open(await readBlob(FS, path));
+      const m = await SaveGame.open(await readSave(FS, path));
       if (mine !== opening || !dialog.open) return;
       model = Object.assign(m, { of: { kind: 'save', name: file } });
       log(`page: ${file} opened in the editor: ${model.players().length} players`);

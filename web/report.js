@@ -4,7 +4,7 @@
 // server signs, as the cloud saves do; when the store does not let the page in (its CORS rules: the first try on the
 // live site failed so, 13 November 2026), it goes through the server (saveBody). The admin page lists the report.
 import { openModal } from './modal.js';
-import { SAVE_HEADER, listSaves, readBlob } from './saves.js';
+import { SAVE_HEADER, listSaves, readSave } from './saves.js';
 import { toDisk } from './disk.js';
 import { onLanguage, t } from './i18n.js';
 
@@ -145,7 +145,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         if (f) save = { name: f.name, size: f.size, blob: async () => f, uploaded: true };
       } else if (value && fs) {
         const f = listSaves(fs).saves.find((x) => x.path === value);
-        if (f) save = { name: f.name, size: f.size, blob: () => readBlob(fs, f.path) };
+        if (f) save = { name: f.name, size: f.size, blob: () => readSave(fs, f.path) };
       }
     }
     try {
