@@ -1,5 +1,34 @@
 # F194, claude/world-cup-48-round-of-32: the round of 32 and the round of 16 on their real days
 
+## Head `060ff9d3`
+
+**READY.** C591 and C592 are Fixed. No new finding. Native CI is green, and it merges with main `9df26e4e` without a conflict.
+
+What can a player no longer see or do? Nothing found. The Schedule tab of the World Cup has more days than in the live version: the ten days of the first two knockout rounds in place of four.
+
+Read: the change of `season_match_dates.c` and `season_wc48.c`. All of it stands behind `season_wc48`, so the tabs of other competitions and of a World Cup of 32 take the same way as before.
+
+Careers, season databases, `RECOMP_GUARD=1`, no box and no fault in any. "Tab": a script of my own compared every list of the tab from April of the year on with the matches played from that day on, by day, stage and round.
+
+| Career | Finals | Tab |
+|---|---|---|
+| live version `2cc642fa`, rules on, saved on day 200 (before the draw) | 104 matches, the real days | ok |
+| the same, day 295 (groups drawn), day 341 (in the groups; rules off too), day 355 (last days of the groups) | played to the end, the knockout on 4, 6, 7 and 8 July, every match with a ground | ok |
+| the same, day 359 (round of 32 made) | played to the end, the 8 matches made by the old program have no ground, as before | lacks 8 July until 6 July, the gap that the author names |
+| the same, day 364 and day 372 (quarter-finals, last days) | played to the end | ok |
+| the same, day 420 (after the finals), played on 1,500 days | the World Cup of 2030: 104 matches, the real days | ok |
+| this program, saved on days 270 and 362 | the real days | ok |
+| new careers: 2025 to the World Cup of 2030 (two finals), 2025 rules off, 2022 and 2026 rules on | the real days | ok |
+
+**Nothing else of a career changes.** Saves of the live version were played on by the branch's base `6e3de5d5` and by this head, and the new saves are the same byte for byte: from day 200 for 120 days (rules on), from day 420 for 150
+days (rules on, and rules off). Two careers from the start (2022, 300 days, rules on; 2010, 720 days, rules off) have the same saves as main's.
+
+On screen: the tab of a new career in April 2026 (28 June to 7 July, every day there), and of the live version's save of 24 June 2026 in both programs. The live one shows no match on 30 June and 1 July, and this head shows both.
+
+The gap of 8 July is accepted: a career saved in the few days between the end of the groups and 6 July 2026, one line of the tab, right again from 6 July on, and no match is touched.
+
+Not played: a career that manages a nation of the World Cup.
+
 ## Head `eb7abb4e`
 
 **NOT READY: C591 (medium) and C592 (low), both about the Schedule tab.** The matches themselves are right. One commit on F192's head `6e3de5d5`. Native CI is green.
@@ -40,6 +69,8 @@ a day on. It concerns only a career saved between the end of the groups and 6 Ju
 
 The name "Round of 16" for the round of 32 stays, as in main.
 
+**Fixed.** The gap of 8 July is accepted (head `060ff9d3`).
+
 ### C592 (low, from F192): a career with its groups drawn shows the new days of the groups and plays the old ones
 
 A save of the old program from 13 May 2026 (groups drawn), opened in this head: the Schedule tab has the group stage from 11 to 27 June. The matches of that career are played from 10 to 30 June, as the
@@ -50,6 +81,8 @@ the groups only, and it does not come back in the next World Cup. Fix it, or say
 
 Fixed with C591, in `54cde381`: the groups' days come from the matches too. A career of main's program before F192, saved on day 290 with its groups drawn and played on at `060ff9d3`: the tab has the days that are played,
 10 to 30 June for the groups, then 4, 6, 7 and 8 July (LATE), from the first turn after the load to the end. The run still says FAIL for the group days themselves, as it should for such a career; it has no line about the tab.
+
+**Fixed.** Seen with a save of the live version too.
 
 ### Note for a row of its own: the final is played before the match for third place
 
