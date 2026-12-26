@@ -62,7 +62,7 @@ Severity: medium. No player sees it unless the day goes badly, and then it costs
 
 How sure: certain (run with stand-ins).
 
-Fix: name the version in every command of that part: `--back --dry-run 2cc642fa` and `--back 2cc642fa` (or in the order that the script takes them), `way-back.sh read 2cc642fa`; with one line: the commit that was live before the big version, and to look it up
+Fix: name the version in every command of that part: `--back 2cc642fa --dry-run` and `--back 2cc642fa` (the commit straight after `--back`, or the script does not take it), `way-back.sh read 2cc642fa`; with one line: the commit that was live before the big version, and to look it up
 on the day, for a small fix may go live before Wednesday. The same for "`--back --dry-run` at once after it".
 
 ## Small points (no answer needed)
