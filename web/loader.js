@@ -53,6 +53,7 @@ import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createMidSave, engineSaves, useMidSave } from './midsave.js';
+import { createCrashWord, wordOfPhase, wordOfStart, wordOfStep } from './crashword.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -131,6 +132,8 @@ let logCount = 0, tailCount = -1, workAt = 0, inputAt = 0, gameDay = null;
 const tabStorage = (() => { try { return sessionStorage; } catch { return null; } })();
 // The loads of the page in this tab (the tab's own storage): for the log of an out-of-memory box.
 const tabLoads = (() => { try { const n = (Number(tabStorage?.getItem('cm0102-loads')) || 0) + 1; tabStorage?.setItem('cm0102-loads', String(n)); return n; } catch { return 0; } })();
+// What the page is doing, for Chrome's own crash report (crashword.js): fixed words, no id and no name.
+const crashWord = createCrashWord({ again: tabLoads > 1 });
 // This load is the page's own reload after the engine's memory was refused (memreload.js): the note is taken off here.
 const memoryReload = takeReloadNote(tabStorage);
 // Whether this browser has ever refused the page the engine's memory: such a computer counts as a weak one (firstsize.js).
@@ -189,7 +192,7 @@ document.addEventListener('freeze', () => { log(lifecycleLine('freeze', performa
 // how much memory the tab held. A few numbers read, no work per frame. The phase is saving for the whole save (the
 // engine's flag, createCrumbTracker), and the save being written comes from the engine's opens of a .sav (the hook in
 // the start, below). The mark is written on a change of phase and every 5 s, not at each of a save's opens.
-const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text), tab: () => tabBytes });
+const crumbs = createCrumbTracker({ visit, module: () => window.Module ?? null, log: (text) => log(text), tab: () => tabBytes, onPhase: (p) => crashWord.phase(wordOfPhase(p)) });
 // The save the game is writing, which a write of the user folder leaves as it is stored (midsave.js; no vault).
 const midSave = createMidSave({ saving: engineSaves });
 useMidSave(midSave);
@@ -199,7 +202,7 @@ let tabBytes;
 if (tabMemoryHow().startsWith('the whole tab')) setInterval(() => { if (visit.active) tabMemory().then((b) => { tabBytes = b; }); }, 60000);
 for (const name of ['begin', 'step']) {
   const own = visit[name];
-  visit[name] = (...a) => { own(...a); crumbs.phaseMayChange(); };
+  visit[name] = (...a) => { crashWord.say(wordOfStep(name === 'begin' ? a[0]?.step : a[0])); own(...a); crumbs.phaseMayChange(); };
 }
 setInterval(() => visit.batch(() => { crumbs.tick(); aliveNow(); }), 5000);
 // The download breadcrumb (breadcrumb.js downloadLines): from the click on Start to the game's first step, the visit mark
@@ -208,6 +211,7 @@ setInterval(() => visit.batch(() => { crumbs.tick(); aliveNow(); }), 5000);
 let dlState = null, dlWritten = 0;
 const dlOpen = new Map();                             // the files in flight: path -> { path, got, size }
 function dlNote(patch = {}, now = false) {
+  if (patch.phase) crashWord.say(wordOfStart(patch.phase));
   if (!dlState) return;
   Object.assign(dlState, patch);
   const at = Date.now();
@@ -593,6 +597,7 @@ let report = null, saveInPlay = () => null;          // Send to the developer (r
 // The box says where the saves are, once, beside its buttons (savesLine). stay: the report's text says it too.
 function fail(title, detail, { quiet = false, stay = false } = {}) {
   visit.end();                                       // the page stopped and says why: not a sudden stop
+  crashWord.phase(null); crashWord.say('box');
   stopped = true;                                    // no game to wait for: the cards show with the error box (cards.js)
   try { cards.refresh(); } catch { /* before the cards are made: they read stopped then */ }
   const titleEn = english(title), detailEn = `${english(detail)}${stay && !keeper.list().length ? ' Your saves stay in this browser.' : ''}`;
@@ -1080,7 +1085,7 @@ let heldSaid = false;
 function cloudAfterSave(quiet = false, force = false) {
   if (!cloud || cloud.stopped) return;
   drawBehind();
-  cloud.run({ replace: false, force }).then((jobs) => {
+  crashWord.during('cloud', cloud.run({ replace: false, force })).then((jobs) => {
     cloudBehind = jobs === null || jobs.failed.length > 0 || jobs.held?.length > 0;
     if (jobs === null) {
       if (quiet || cloud.paused) return;                            // paused: it has a message of its own (drawPaused)
@@ -2575,6 +2580,11 @@ function runEngine(files, info) {
   const lazy = vaultWanted() && lazyEngine(info);
   const asyncify = info.chosen.suspend === 'asyncify';
   vault = typeof indexedDB !== 'undefined' ? createVault({ FS: () => window.Module?.FS, log, onBlocked: olderPageBlocks, onLost: savesLost }) : null;
+  // A stored save that the page reads (Season review, the year's story, Squad Hub, a download): its Blob is read just after it is given.
+  for (const name of vault ? ['blob', 'bytes'] : []) {
+    const own = vault[name];
+    vault[name] = (path) => (/\.sav(?:\.gz)?$/i.test(path) ? crashWord.during('read', own(path), 3000) : own(path));
+  }
   let hooked = false;                                  // the engine's open and read go through the vault
   // The engine that does not compile or instantiate here, streamed nor from its bytes: the page says so, as the trial
   // compile does (which an iPhone or iPad skips, webkitCuts), instead of "Starting the engine" for good (review C77).
