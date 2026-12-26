@@ -2668,4 +2668,10 @@ export default {
   "Your picture is ready: press Share picture again.": "Din bild är klar: tryck på Dela bild igen.",
   "The PDF could not be made. Check your connection and try again.": "PDF:en kunde inte skapas. Kontrollera din anslutning och försök igen.",
   "The picture could not be made. Check your connection and try again.": "Bilden kunde inte skapas. Kontrollera din anslutning och försök igen.",
+  "today {time}": "i dag {time}",
+  "yesterday {time}": "i går {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är Auto Save-filen {name} ({when}).",
+  "Open it": "Öppna den",
+  "After the game stopped: your newest save, with a button that opens it.": "När spelet har stannat: din nyaste sparfil, med en knapp som öppnar den.",
 };

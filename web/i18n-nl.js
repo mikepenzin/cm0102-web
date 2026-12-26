@@ -2668,4 +2668,10 @@ export default {
   "Your picture is ready: press Share picture again.": "Je afbeelding is klaar: druk nog een keer op Afbeelding delen.",
   "The PDF could not be made. Check your connection and try again.": "De PDF kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.",
   "The picture could not be made. Check your connection and try again.": "De afbeelding kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.",
+  "today {time}": "vandaag {time}",
+  "yesterday {time}": "gisteren {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is de Auto Save {name} ({when}).",
+  "Open it": "Openen",
+  "After the game stopped: your newest save, with a button that opens it.": "Nadat het spel is gestopt: je nieuwste save, met een knop die hem opent.",
 };

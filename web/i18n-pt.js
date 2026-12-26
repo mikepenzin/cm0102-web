@@ -2668,4 +2668,10 @@ export default {
   "Your picture is ready: press Share picture again.": "Sua imagem está pronta: toque em Compartilhar imagem de novo.",
   "The PDF could not be made. Check your connection and try again.": "Não foi possível criar o PDF. Verifique sua conexão e tente de novo.",
   "The picture could not be made. Check your connection and try again.": "Não foi possível criar a imagem. Verifique sua conexão e tente de novo.",
+  "today {time}": "hoje {time}",
+  "yesterday {time}": "ontem {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "O jogo parou da última vez. O seu save mais novo é {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "O jogo parou da última vez. O seu save mais novo é o Auto Save {name} ({when}).",
+  "Open it": "Abrir",
+  "After the game stopped: your newest save, with a button that opens it.": "Depois que o jogo parou: o seu save mais novo, com um botão que o abre.",
 };

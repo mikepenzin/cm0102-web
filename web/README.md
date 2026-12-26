@@ -1524,6 +1524,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `online-phone-host` | Online, Host a game on a phone (iPhone, iPad, Android): Host a game marked Experimental, with the badge while early; a phone without the key sees its locked line in place of Host a game; while it hosts, "Keep this page open; switching apps pauses the game for your friends", and with no screen wake lock "Set Auto-Lock to Never while you host" | CI; by hand | `test/phonehost-check.mjs` ("an iPhone, a Club Legend: Host a game, Experimental, with the badge", "an iPhone below Club Legend: the phone's locked line", "Host a game, marked Experimental", "the screen is kept on (a wake lock), so no Auto-Lock line", "the wake lock is asked for again when the page is back", "play goes on: the friend's click while away reaches the host"; the note and the Auto-Lock line while the phone hosts, and the host away and back of an iPhone and an Android phone) |
 | `online-open-games` | Online, Open games: the games hosts listed (nickname or clubs, database, season and date, players of the host's limit, whether PC players can join, a password), each a button that joins as a code does, with the badge while early; the locked line (with Sign in when signed out) and no request to the lobby for everyone else; Host a game's "List my game in Open games" (on by default but for a career with other human managers, with its line; the limit; an optional nickname) | CI | `test/online-check.mjs` ("Open games, a Club Legend: the finder with the Early access badge, and the listed game", "the locked line, no list, no request to the lobby, no List my game", "Open games, signed out: the locked line has Sign in", "Open games, open to everyone: a free player sees the finder, no badge", "Open games: a tap on a game joins it as a code does (?join=<code>)", "Open games, a host: listed by default, 2 players, no nickname, and a plain line says so", "Open games, a host: a nickname and a limit of 4 go to the lobby; unticked, the game is unlisted and the line says so", "Open games, a career with other human managers: not listed by default, and the line says why", "Open games, unticked while the lobby does not take it: removing, then still listed with Try again, never not listed"); `test/opengames.test.js`, `test/opengamespage.test.js` |
 | `online-my-games` | Online, My games: the careers this browser hosted (clubs, season, last played, code and link with Copy and Share, Host again's steps with the career's name and whether the code stays, C170's line, Remove that keeps the code) and the games it joined (whether the host is online, from the lobby's relay-state; Join again; Remove), with the badge while early; the locked line (with Sign in when signed out) and no request to the lobby for everyone else | CI | `test/online-check.mjs` ("My games: the Online window has its tab between Open games and Host a game, then Join a game (one window, no new button)", "My games, a Club Legend: the Early access badge, two careers hosted and two games joined, newest first", "My games: Host again gives the steps with the career's name, and that the link stays the same", "My games: Remove takes the row away, and the career keeps its code", "My games, open to everyone: the rows, no badge", "My games, signed out: the locked line has Sign in", "Host again with a game in play: asked first, Restart Game, then the walk once the start screen is back (as Play)", "Host again: the walk finds no save (9): plain words, and the steps to do it by hand", "Host again with no save file name known: the guided steps, no walk"); `test/mygames.test.js` |
+| `stop-save` | After the game stopped on the screen: a card over the game's start screen, the newest save and Open it | CI | `test/stopsave-check.mjs` ("Club Legend: after a stop on screen the newest save and when, with the badge", "below Club Legend: the locked line, not the save") |
 | `year-story` | Help, Your 2026 in CM (20 December to 6 January): the year story, slide by slide, and its card (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the story: every slide in order on an iPhone 13", "the story's last slide: the card with Share…, Facebook, X, WhatsApp and Download") |
 | `year-invite` | Before the game, 20 December to 6 January: the year story's invite, once, for a player with a save; then the pill "▶ Your 2026 in CM" with its ✕, above the start box and in a laptop's bar (everyone's: `everyone: true`) | CI | `test/christmas-check.mjs` ("the invite before the game: on its day, a player with a save", "the pill after the invite, on the start screen, above the start box", "the pill in the bar, in the game") |
 | `preview` | Settings, Account: Open the preview (a Club Legend), the locked line (the others), while a preview runs | CI | `test/early-check.mjs` ("the preview, a Club Legend: Open the preview with its address, the release and the Early access badge", "the preview, a Squad Player: the locked line with Become a Club Legend, no link to the preview") |
@@ -2056,9 +2057,21 @@ band in six leagues, three seeds each).
   on …", an iPhone, 17 November 2026) is found at the next visit (`lastvisit.js`): the page keeps a mark in
   localStorage with its step ("downloading the game files", "Loading game data", "in the game") and takes it off when
   it closes or stops on its own. A mark that the next visit finds (and no other tab plays) goes to the log and the
-  statistics (a report "sudden stop"); the player is told nothing of it (Mike, 5 December 2026), except the one line of
-  a cloud save that came when the tab closed: it stays in the cloud on that device ("… Account has it, with Get it
+  statistics (a report "sudden stop"); the player is told nothing of its cause (Mike, 5 December 2026): only the newest save
+  after a stop in the game (below; Mike, 26 December 2026), and the one line of a cloud save that came when the tab closed: it stays in the cloud on that device ("… Account has it, with Get it
   here").
+  - **The newest save after a stop** (`stopsave.js`; features.js `stop-save`, Club Legends first): "The game stopped last
+    time. Your newest save is {name}, from {when}.", with Open it (Play of Saved games, `play.js`) and Close. A card of
+    `cards.js` over the game's start screen, not a line of the start box: a returning player has no start box, and only here
+    are the browser's saves and the cloud's read.
+    *When:* the mark says that the game ran (`gameRuns`) and was on screen, and the last note says the same (`here`). No note, one that says
+    anything else, a stop before the game ran: nothing. It is told at one start only.
+    *Which:* the newest by its own time that reads (its header, `saveProblem`), a file of the Auto Save named as one. Nothing when there is no save, when the cloud's list
+    or another device's note has a newer one (`newest` in `account.js`), or when an account with Cloud Saves did not reach it.
+    It looks again each second, so a save that comes or goes changes the line, and a game in play takes it away.
+    *Which message wins:* the iPhone's line and the cloud save's line of the start box, the card of saves that are not kept, "Resume your
+    online game", an invite or the way back to an online game, and the icon's shortcuts all come before it; the background text is of another kind of stop.
+    The card takes the focus once, so Tab goes to its buttons (`keyboard.js` keeps its keys from the game).
   - One more line, on an iPhone only (any browser): a second sudden stop in a row while a new game is made shows "An
     iPhone may not have the memory to make a new game. An iPad or a computer can." in the start box, no modal. One
     stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
@@ -2647,7 +2660,7 @@ focus on the dialog (`tabindex="-1"`, `dialog:focus` has no outline); Escape and
 ## Cards and toasts
 
 The cards over the game come one at a time (`cards.js`): the statistics' question, the account's statistics notice,
-the monthly draw's card and the move card. Each module shows its card as before; `cards.js` lets one of them show, in
+the monthly draw's card, the move card and the newest save after a stop. Each module shows its card as before; `cards.js` lets one of them show, in
 the order they asked, and holds the others (class `card-wait`) until it closes. None shows before the game runs (a start
 that stops shows them with its error box, as before), while
 What's new is open or while the tour runs; a card marked `data-now` shows even then (a new Home Screen icon's "Your saves from the old icon", at
@@ -4081,6 +4094,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   reload, the tab closed, killed on screen, in the background, frozen, back from it, back with the note's database closed
   by the browser, and the whole browser killed on screen,
   0.3 s and 15 s after it went to the background, and after the tab closed). About 30 s; in CI.
+- `NODE_PATH=$(npm root -g) node web/test/stopsave-check.mjs [folder for pictures]`: the newest save after a stop: a tab that
+  really dies, what the next start says and when it says nothing, early access, the keyboard, ten languages on a phone. About a minute; in CI.
 - `NODE_PATH=$(npm root -g) node web/test/memory-check.mjs <build-web folder> <game folder> [--days n] [--changing-rules]
   [--all-leagues] [--asyncify] [--out <folder>]`: the engine's memory with the real engine ("The engine's memory"):
   the page's check in a Worker, 896 MB when the engine is made and in a new game, its own data below the game stack,

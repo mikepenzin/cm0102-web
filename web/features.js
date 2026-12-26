@@ -209,6 +209,8 @@ export const FEATURES = [
   { key: 'injuries-bans', name: 'Injuries and bans',
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
+  { key: 'stop-save', name: 'The newest save after a stop',
+    about: 'After the game stopped on the screen, the next start names the newest save, with a button that opens it.' },   // a card over the game's start screen (stopsave.js; the owner, 26 December 2026)
   // Everyone's from the first day (everyone: true): one day for everybody, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story',
     about: "The year in the player's own saves, slide by slide, with a card to share, 20 December to 6 January.", everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)

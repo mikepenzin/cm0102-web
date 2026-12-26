@@ -304,6 +304,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
   let replacedOnes = [];                          // the versions that a later save went over, kept 30 days: { name, at, saved }
+  let newestThere = null;                         // the time of the newest save of the last list (newest)
   let newerSaves = [];                            // the list's saves of a newer release, made on the preview (planSync)
   // A file of the game's Auto Save that never was in the cloud: it stays in this browser (web/README.md, "Auto Save").
   const staysHere = (f) => !state.saves[f.name] && madeByAuto(FS, f);
@@ -700,6 +701,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     notes = Array.isArray(unsent) ? unsent : [];
     takeNotesBack().catch((err) => log(`page: cloud saves: a note not taken back: ${err.message}`));      // not awaited
     newerSaves = saves.filter((s) => s.newer).map((s) => ({ name: s.name, game: s.game, ...(s.withdrawn ? { withdrawn: true } : {}) }));
+    newestThere = Math.max(0, ...[...saves, ...notes.filter((n) => n.device !== device.id)].map((s) => Number(s.saved) || 0));
     limits = { packed: maxPacked, raw: maxRaw };
     // Another store than the last sync's (its bucket changed): what went up before is not there, and it goes up again
     // rather than count as removed from the cloud ("Only here").
@@ -902,6 +904,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       keep();
       await takeNotesBack();
     },
+    // The time (ms) of the newest save in the cloud, or of another device that is not there yet; 0: none, null: not known (no
+    // list yet, or stopped). stopsave.js.
+    newest() { return stopped ? null : newestThere; },
     // The cloud's saves of a newer release (made on the preview), { name, game }: they stay in the cloud (planSync).
     newer() { return stopped ? [] : newerSaves; },
     // Whether the cloud keeps a save of this name (from this device or another): its older copies here stay.

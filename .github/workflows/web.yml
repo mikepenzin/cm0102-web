@@ -101,7 +101,7 @@ jobs:
             checks: typed-check.mjs
           - name: review, end, memory, move, tour, news, settings, backgrounds
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
+            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs stopsave-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

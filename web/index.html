@@ -287,6 +287,7 @@
   .consent-card p { margin: 0 0 10px; color: var(--muted); } .consent-card p b { color: var(--text, inherit); }
   .consent-card .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .consent-card .row a { margin-left: 4px; }
   .consent-card .small { margin: 8px 0 0; font-size: 12px; }
+  #stop-save p { overflow-wrap: anywhere; } #stop-save:focus { outline: none; } #stop-save .early-locked { margin: 0 0 10px; }
   /* The first-visit tour (tour.js): a card beside one of the page's buttons, which wears a ring meanwhile. Fixed to the
      window, so it can sit beside the bar wherever the bar is (a row above the game, a column beside it, full screen). */
   #tour { position: fixed; z-index: 8; width: min(300px, calc(100vw - 16px)); padding: 12px 14px; background: var(--panel);
@@ -1381,6 +1382,10 @@
     <div id="draw-card" class="consent-card draw-card" role="dialog" aria-live="polite" hidden></div>
     <div id="move-card" class="consent-card move-card" role="dialog" aria-live="polite" hidden></div>
     <div id="notkept-card" class="consent-card move-card notkept-card" role="alertdialog" aria-live="assertive" aria-labelledby="notkept-card" hidden></div>
+    <div id="stop-save" data-gate="stop-save" class="consent-card" role="dialog" aria-live="polite" aria-labelledby="stop-save-text" tabindex="-1" hidden>
+      <p><span id="stop-save-text" data-text></span><span data-badge></span></p><div data-locked></div>
+      <div class="row"><button class="primary" data-open data-t>Open it</button><button data-close data-t>Close</button></div>
+    </div>
     <div id="stats-notice" class="consent-card" role="dialog" aria-labelledby="stats-notice-title" hidden>
       <p><b id="stats-notice-title" data-t>Usage statistics and your account</b> <span id="stats-notice-text"></span></p>
       <div class="row"><button id="stats-notice-ok" data-t>OK</button>

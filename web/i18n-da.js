@@ -2668,4 +2668,10 @@ export default {
   "Your picture is ready: press Share picture again.": "Dit billede er klar: tryk på Del billede igen.",
   "The PDF could not be made. Check your connection and try again.": "PDF-filen kunne ikke laves. Tjek din forbindelse, og prøv igen.",
   "The picture could not be made. Check your connection and try again.": "Billedet kunne ikke laves. Tjek din forbindelse, og prøv igen.",
+  "today {time}": "i dag {time}",
+  "yesterday {time}": "i går {time}",
+  "The game stopped last time. Your newest save is {name}, from {when}.": "Spillet stoppede sidste gang. Dit nyeste gemte spil er {name} ({when}).",
+  "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spillet stoppede sidste gang. Dit nyeste gemte spil er Auto Save-filen {name} ({when}).",
+  "Open it": "Åbn det",
+  "After the game stopped: your newest save, with a button that opens it.": "Når spillet er stoppet: dit nyeste gemte spil, med en knap, der åbner det.",
 };

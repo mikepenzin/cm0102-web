@@ -102,7 +102,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
     // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (one
     // with a cloud save coming is still given, with closed: true, so that the save stays in the cloud), and one that had gone to the
-    // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
+    // background is away (byNote: the mark itself did not know), and one that the note too says was on screen has here: true. A mark that was alive after the note knows better: the
     // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
       const found = read();
@@ -117,7 +117,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
       if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
-      return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
+      return how === 'away' ? { ...stop, away: true, byNote: true } : last?.id === found.id && last.how === 'here' ? { ...stop, here: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },
@@ -152,6 +152,8 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The download breadcrumb (breadcrumb.js cleanDownload): where the start was, written at once and kept with the mark
     // through its steps and heartbeats, until the game runs (null: taken off).
     download(d) { if (!mark || mark.hidden) return; dl = d ? cleanDownload(d) : null; write(); },
+    // The game itself runs from now on: a stop of this visit is a stop of the game (game: true, stopsave.js).
+    gameRuns() { if (!mark || mark.hidden) return; base.game = true; mark = { ...mark, game: true }; write(); },
     // A new game is being made (its first creation step): a stop from now on is a stop during a new game.
     newGame() { if (!mark || mark.hidden) return; base.newGame = true; mark = { ...mark, newGame: true }; write(); },
     // Its last creation step is done: still alive MADE_AFTER later (alive), the new game counts as made.

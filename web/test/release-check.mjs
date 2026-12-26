@@ -56,7 +56,7 @@ const PLACES = {
   'online-open-games': ['host', '#online-tab-games'], 'online-my-games': ['host', '#online-tab-mine'], 'online-plain-pc': ['host', '#online-plain'],
   'online-pc-address': ['host', '#online-pc-line'], 'online-reload-pause': ['host', '#online-reload-line'], 'online-play': ['host', '#online-host-steps'],
   'pinch-zoom': ['phone-options', '#pinch-option'], 'browser-tip': ['phone', '#browser-tip'], 'online-phone-host': ['phone-online', '#settings-online-body .online-experimental'],
-  'year-invite': ['start', '#overlay .year-invite'],
+  'year-invite': ['start', '#overlay .year-invite'], 'stop-save': ['stopped', '#stop-save'],
 };
 // The row of the option; of the pause on injury the first two levels are everyone's, so its two new ones.
 for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${key === 'pause-injury-levels' ? ' option:nth-child(3)' : ''}`, id];
@@ -243,6 +243,30 @@ async function invite() {
   }
 }
 
+// The newest save after a stop: a page that starts after the tab died in the game.
+async function stopped() {
+  const { ctx, p } = await open(me());
+  try {
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.game);
+    await p.waitForTimeout(400);
+    const cdp = await ctx.newCDPSession(p), gone = new Promise((r) => p.once('crash', r));
+    cdp.send('Page.crash').catch(() => {});
+    await gone;
+    await p.close();
+    const q = await ctx.newPage(), sel = PLACES['stop-save'][1];
+    let who = me({ hidden: ['stop-save'] });
+    await ctx.unroute('**/api/me');
+    await ctx.route('**/api/me', (r) => r.fulfill({ json: who }));
+    await q.goto(site.BASE);
+    await toGame(q);
+    await q.waitForTimeout(2500);
+    check('stop-save: not released, nothing of it shows (stopped)', !await seen(q, sel) && !(await traces(q, '')).length);
+    who = me();
+    await q.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    check('stop-save: released, it shows (stopped)', await wait(() => seen(q, sel), 8000), sel);
+  } catch (e) { check('stop-save: ran to its end', false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
+}
+
 // An admin has them all, each marked.
 async function admin() {
   const { ctx, p, as, errors } = await open(me({ unreleased: KEYS }, { admin: true }));
@@ -290,7 +314,7 @@ try {
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
   // Season review itself is not there then, so neither is the way to its timeline.
-  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
+  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), stopped(), admin(), wayBack()]);
 } finally {
   await browser.close();
   await site.close();
