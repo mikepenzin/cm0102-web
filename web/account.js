@@ -414,7 +414,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       toast(t('{name} is too large for Cloud Saves ({why}): it stays in this browser. Download it in Saved games to keep a copy.', { name, why: shown }), { kind: 'bad', ms: 12000 });
       log(`page: cloud saves: ${name} is too large for the cloud (${why}): it stays here`);
     }
-    state.saves[name] = { etag: e?.etag ?? null, size: before.size, mtime: before.mtime, tooBig: true, ...(e?.beside ? { beside: e.beside } : {}) };
+    state.saves[name] = { etag: e?.etag ?? null, size: before.size, mtime: before.mtime, tooBig: true, ...(e?.beside ? { beside: e.beside, besideAs: e.besideAs } : {}) };
     return { tooBig: true };
   }
 
@@ -553,9 +553,19 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       }
     }
   }
-  async function keepBoth(name, cloudNow, cloudNames, signal) {
-    const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNames].map((n) => n.toLowerCase()));
-    const other = otherDeviceName(name, taken);
+  const waits = (name, other) => Object.assign(new Error(`${name} up: the other device's version (${other}) is not in the cloud yet, so nothing goes over it`), { again: true });
+  // The copy of name's other version that is here as it came, and not in the cloud yet; null when there is none.
+  const waitingCopy = (name) => {
+    const { beside, besideAs } = state.saves[name] ?? {}, its = state.saves[beside];
+    return beside && !its?.etag && !its?.removed && listSaves(FS).saves.some((f) => f.name === beside) && isStill(beside, besideAs) ? beside : null;
+  };
+  async function keepBoth(name, cloudNow, cloudNames, signal, replace) {
+    // The copy of an earlier version waits here for its place in the cloud, and the other device played on: a later one takes its place at a
+    // start (never while a game runs, which may have it open), not one more copy each time (review C563). One played on here stays.
+    const waiting = waitingCopy(name);
+    if (waiting && !replace) throw waits(name, waiting);
+    const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNames, ...unreadable().keys()].map((n) => n.toLowerCase()));
+    const other = waiting ?? otherDeviceName(name, taken);
     const theirs = await down(name, other, signal);
     if (!theirs) return;
     // The cloud's version is kept here now (as other): for this save it is no longer a change to bring in, so a sync cut
@@ -563,7 +573,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // docs/research/2026-12-06-cloud-save-copies.md). Its own size and time stay, so the save here still goes up. other
     // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
     const e = state.saves[name];
-    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other };
+    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other, besideAs: { size: theirs.size, mtime: theirs.mtime } };
     delete state.saves[name].older; delete state.saves[name].sending;
     if (!e) state.saves[name].size = -1;                        // never synced here: the save here counts as changed
     if (!state.saves[name].sha) delete state.saves[name].sha;
@@ -576,9 +586,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // gone with this browser's storage (26 December 2026). A copy that the player deleted, or removed from the cloud, is not waited for.
   async function overCopy(name, other, base, signal) {
     const its = state.saves[other], here = listSaves(FS).saves.some((f) => f.name === other);
-    if (here && !its?.etag && !its?.removed && !(!full && (await up(other, 'none', signal)).up)) {
-      throw Object.assign(new Error(`${name} up: the other device's version (${other}) is not in the cloud yet, so nothing goes over it`), { again: true });
-    }
+    if (unreadable().has(other)) throw waits(name, other);      // not deleted: it may be read again (review C564)
+    if (here && !its?.etag && !its?.removed && !(!full && (await up(other, 'none', signal)).up)) throw waits(name, other);
     const mine = await up(name, base, signal);
     if (mine.up) toast(t('{name} was also saved on another device. That version is kept as {other}.', { name, other }), { ms: 9000 });
     return mine;
@@ -665,9 +674,12 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (JSON.stringify(state.deleted ?? {}) !== marked) keep();
     let i = 0;
     const failed = [], notStored = [], kept = [], keptHere = keptInCloud();
+    // A waiting copy goes up with its save (overCopy), not by itself: a later version may take its place first (keepBoth).
+    const withTheirs = new Set(plan.jobs.map((j) => j.beside ?? (j.do === 'both' ? waitingCopy(j.name) : null)));
     for (const job of plan.jobs) {
       i++;
       if (full && job.do === 'up' && job.base === 'none') continue;
+      if (job.do === 'up' && job.base === 'none' && withTheirs.has(job.name)) continue;
       if (job.do !== 'up' && keptHere[job.name]) { kept.push(job.name); continue; }   // left in the cloud on this device
       busy.add(job.name);
       changed();
@@ -685,9 +697,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
           const u = job.beside ? await overCopy(job.name, job.beside, job.base, signal) : await up(job.name, job.base, signal);
-          if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal);
+          if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal, replace);
         } else {
-          await keepBoth(job.name, job.cloud, cloud.keys(), signal);
+          await keepBoth(job.name, job.cloud, cloud.keys(), signal, replace);
         }
       } catch (err) {
         // One save that did not go (the server or the store failed it, after the tries; or the browser's storage did not
