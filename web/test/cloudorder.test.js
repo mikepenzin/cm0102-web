@@ -160,6 +160,7 @@ test('the player deletes the copy before the laptop\'s career is up: it does not
 });
 
 // The server refuses to write over the phone's version (its copy on the store fails), and the phone plays on: review C563, for this order.
+const SECOND = 'Career (other device) (2).sav';
 const refuse = (c) => Object.assign(c.s3fake.faults, { failPuts: 1000, failMatch: /^backup\// });
 const phonePlays = async (c, i) => {
   const bytes = fakeSaveBytes(40 + i, 9000);
@@ -168,7 +169,7 @@ const phonePlays = async (c, i) => {
   return bytes;
 };
 for (const restarts of [false, true]) {
-  test(`no place left, the server cannot keep the phone's version, and the phone plays on three times (the laptop ${restarts ? 'starts each time' : 'stays open'}): one copy`, async () => {
+  test(`no place left, the server cannot keep the phone's version, and the phone plays on three times (the laptop ${restarts ? 'starts each time): one copy' : 'stays open): one more copy at the most, one after the next start'}`, async () => {
     const c = await conflict(2, 1), open = c.laptop();
     refuse(c);
     await open.run({ replace: false });
@@ -176,17 +177,18 @@ for (const restarts of [false, true]) {
     for (let i = 1; i <= 3; i++) {
       last = await phonePlays(c, i);
       await (restarts ? c.laptop() : open).run({ replace: restarts });
-      assert.deepEqual(c.copies(), [OTHER], `play ${i}`);
+      assert.deepEqual(c.copies(), restarts ? [OTHER] : [OTHER, SECOND], `play ${i}`);
       assert.deepEqual(c.inCloud(last), ['Career.sav'], `play ${i}: the phone's career stays`);
     }
     c.s3fake.faults.failPuts = 0;
     c.laptopFS.unlink('/user/Small.sav');
     await c.laptop().remove('Filler 0.sav');
+    const left = restarts ? OTHER : SECOND;
     for (let start = 1; start <= 2; start++) {
       await c.laptop().run({ replace: true });
-      assert.deepEqual(c.copies(), [OTHER]);
-      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(last), 'the copy is the phone\'s last');
-      assert.deepEqual(c.inCloud(last), [OTHER]);
+      assert.deepEqual(c.copies(), [left]);
+      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${left}`)).equals(last), 'the copy is the phone\'s last');
+      assert.deepEqual(c.inCloud(last), [left]);
       assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
     }
   });
@@ -202,6 +204,45 @@ test('the same, but the copy was played on here: it stays, and the phone\'s come
   assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(mine));
   assert.equal(c.copies().length, 2);
   assert.deepEqual(c.inCloud(last), ['Career.sav']);
+});
+
+// Places free, a sync that was cut before the copy was up, a game that runs here, and the phone plays on meanwhile.
+const cutThenPlayed = async () => {
+  const c = await conflict(30, 0), page = c.laptop();
+  c.s3fake.faults.failPuts = 1000;
+  await page.run({ replace: false });
+  c.s3fake.faults.failPuts = 0;
+  assert.deepEqual(c.copies(), [OTHER]);
+  return { c, page, last: await phonePlays(c, 1) };
+};
+test('places free, a cut sync, and the phone plays on while a game runs here: the career goes up in the same visit; the outdated copy goes at the next start', async () => {
+  const { c, page, last } = await cutThenPlayed();
+  const jobs = await page.run({ replace: false });
+  assert.deepEqual([...jobs.failed], []);
+  assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+  assert.deepEqual(c.inCloud(last), [SECOND]);
+  assert.deepEqual(c.copies(), [OTHER, SECOND], 'no file goes while a game runs: it may have the copy open');
+  await page.run({ replace: false });
+  assert.deepEqual(c.inCloud(phones), [], 'the outdated copy takes no place in the cloud');
+  assert.deepEqual(page.behind(), [], 'and is not told as waiting');
+  for (let start = 1; start <= 2; start++) {
+    await c.laptop().run({ replace: true });
+    assert.deepEqual(c.copies(), [SECOND], `start ${start}`);
+    assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${SECOND}`)).equals(last));
+    assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+    assert.deepEqual(c.inCloud(last), [SECOND]);
+  }
+});
+
+test('the same, and the outdated copy was played on here: it is a save like any other, stays and goes up', async () => {
+  const { c, page, last } = await cutThenPlayed(), mine = fakeSaveBytes(60, 9000);
+  await page.run({ replace: false });
+  c.save(c.laptopFS, OTHER, mine, T + 300000);
+  await page.run({ replace: false });
+  assert.deepEqual(c.inCloud(mine), [OTHER]);
+  await c.laptop().run({ replace: true });
+  assert.deepEqual(c.copies(), [OTHER, SECOND]);
+  assert.deepEqual(c.inCloud(last), [SECOND]);
 });
 
 test('a new copy does not take the name of a save that cannot be read here', async () => {
