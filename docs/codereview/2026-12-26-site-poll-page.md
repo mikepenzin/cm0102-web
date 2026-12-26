@@ -76,3 +76,14 @@ The live code (2ded988b) knows neither the key nor `/api/poll`. A key with one d
 Nothing is taken away. With C588 a new player's tour comes late.
 
 **Needs the owner:** the part "Polls" in `web/privacy.html`, which the branch itself calls proposed, and the words of the poll in the owner's name ("We're thinking about online worlds…"), before the poll is released to players.
+
+## claude/site-poll @ 1b980b1b (main 0ecc3b83 merged in): the page's side
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready** once CI's workflows Web (51984715113) and Vault (51984717481), running when this was written, are green. No finding.
+
+**The merge.** Read against both parents. In every conflict both sides are kept; compared as sets, no name of PAGE_FILES, no check of the workflow and none of the skill's list is lost, and the nine tables have 2,701 lines each with no key twice.
+**No poll at a start after a stop on the screen.** `stoppedOnScreen` is set in `start()` before the game runs, and `poll.gameRuns` then starts no timer and writes no note, so the card comes at the next start after a visit that ended well. It is right that this is wider than `stoppedLast`: a player who gets the iPhone's line, the cloud save's line or nothing had a stop just the same. Help, Our poll stays as the way to it at such a start.
+Run on 1b980b1b: `poll-check.mjs` (with its two new scenes) and `stopsave-check.mjs`, all ok; the unit tests of polls, cards, stopsave, i18n and partsfile, 46 of 46.
+
+What can a player no longer see or do after it? Nothing they have today: the poll is not out yet. A player whose every visit ends with a stop gets no card, and finds the poll in Help.
+The owner's as before: the privacy page's part "Polls" and the poll's words.
