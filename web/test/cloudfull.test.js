@@ -12,6 +12,7 @@ import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { createCloudSync } from '../account.js';
+import { useVault } from '../saves.js';
 import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
@@ -157,6 +158,51 @@ test('no place left, the copy was played on here, then the phone plays on: the p
   await c.laptop().run({ replace: true });
   assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(mine));
   assert.equal(c.copies().length, 2);
+  assert.deepEqual(c.inCloud(last), ['Career.sav']);
+});
+
+// The waiting copy goes only when the later version is stored whole. half: the career's download ends in the middle.
+const half = () => {
+  const pageFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    const r = await pageFetch(url, o), key = encodeURIComponent(Buffer.from('Career.sav').toString('base64url'));
+    if ((o?.method ?? 'GET') !== 'GET' || !(String(url).includes(key) || /\/api\/saves\/Career\.sav$/.test(url)) || /json/.test(r.headers.get('content-type') ?? '')) return r;
+    const b = new Uint8Array(await r.arrayBuffer());
+    half.n = (half.n ?? 0) + 1;
+    return new Response(new ReadableStream({ start(c) { c.enqueue(b.subarray(0, b.length >> 1)); setTimeout(() => c.error(new TypeError('network error')), 5); } }), { status: r.status, headers: r.headers });
+  };
+  return () => { globalThis.fetch = pageFetch; };
+};
+for (const how of ['the line is cut in the middle of it', 'the browser\'s storage has no room for it']) {
+  test(`no place left, a later version for the waiting copy, and ${how}: the copy stays whole, and the next start has the later one`, async () => {
+    const c = await conflict(2, 1);
+    await c.laptop().run({ replace: false });
+    const last = await phonePlays(c, 1);
+    const cut = /line/.test(how), whole = cut ? half() : null;
+    half.n = 0;
+    if (!cut) useVault({ active: true, stores: () => true, dropped: () => {}, persist: async () => ({}), older: async () => null, canBeRoom: async () => false,
+      adoptStream: async (path, stream) => { half.n++; await new Response(stream).arrayBuffer(); throw new DOMException('no room', 'QuotaExceededError'); } });
+    try { await c.laptop().run({ replace: true }); } finally { whole?.(); useVault(null); }
+    assert.ok(half.n > 0, 'the download was tried');
+    assert.deepEqual(c.copies(), [OTHER]);
+    assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(phones), 'the copy of before, whole');
+    assert.deepEqual(c.inCloud(last), ['Career.sav'], 'nothing went over the later one');
+    await c.laptop().run({ replace: true });
+    assert.deepEqual(c.copies(), [OTHER]);
+    assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(last));
+    assert.deepEqual(c.inCloud(last), ['Career.sav']);
+  });
+}
+
+test('no place left, the later version is stored, and the tab closes before that is noted: the next start makes no second copy', async () => {
+  const c = await conflict(2, 1), NOTE = '/user/.cloud-sync.json';
+  await c.laptop().run({ replace: false });
+  const last = await phonePlays(c, 1), noted = Buffer.from(c.laptopFS.readFile(NOTE));
+  await c.laptop().run({ replace: true });
+  c.laptopFS.writeFile(NOTE, noted);
+  await c.laptop().run({ replace: true });
+  assert.deepEqual(c.copies(), [OTHER]);
+  assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(last));
   assert.deepEqual(c.inCloud(last), ['Career.sav']);
 });
 

@@ -321,6 +321,9 @@ its own name by the later version. One played on here stays, and the later versi
   too; that one was green before.
 - Your script: one copy after five plays. Your random sequences, ended where "the save here is the newer": 800, no version lost; 39fe15d7 loses one in 14 of 100.
 
+- The copy of before goes only once the later version is stored whole. Tests: the line cut in the middle, no room in the browser's storage, the tab
+  closed before the state notes it. They were green when written; the first two fail when the copy is removed before the download.
+
 ## C564 (live form): a copy that the browser can no longer read counts as deleted by the player
 
 - Where: `web/account.js` of 38ee08c8, `overCopy`: `here` asks `listSaves`, and a save whose record cannot be read is not in that list (`unreadable`).
@@ -341,6 +344,9 @@ could go over an unreadable record of the same name. One line, for a later branc
 For the safety of the saves, yes. For understanding, just: once a visit the server's line says that the cloud holds so many saves at most and to remove one, which is the right thing to do. It does not say that the career here waits for it, and the line after each save, "It goes up in a minute", is not true then. I ask for no new text on the live form.
 
 **Needs the owner:** on the live form a player with a full cloud and such a conflict has the career played here in this browser only, until a save is removed from the cloud. Before, it went up, and the other device's version was gone from the cloud. The second is worse, but the player will notice the first.
+
+**Decided by the owner (26 December 2026, as the orchestrator passed it on), for the main site:** with a full cloud and a career played on two devices, the
+career played here waits on the device until a place is free; the other device's version stays in the cloud. The live form keeps that.
 
 ## What can a player no longer see or do after it?
 
