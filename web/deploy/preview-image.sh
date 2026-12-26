@@ -2,7 +2,7 @@
 # The preview's image (web/deploy/README.md, "Preview"): built here, run by the preview, and promoted by the digest its
 # machines run, never by a tag.
 #
-#   web/deploy/preview-image.sh deploy <fly> <preview app> <tag>            in the stage folder: build, push, deploy
+#   web/deploy/preview-image.sh deploy <fly> <preview app> <tag> [--env …]   in the stage folder: build, push, deploy
 #   web/deploy/preview-image.sh running <fly> <preview app>                 prints "<digest> <tag>" of what runs
 #   web/deploy/preview-image.sh copy <preview app> <main app> <digest> <tag>
 #                                       that digest under the main app; prints registry.fly.io/<main app>@<digest>
@@ -20,11 +20,11 @@ R=registry.fly.io
 mode="${1:?deploy, running or copy}"
 case "$mode" in
   deploy)
-    fly="${2:?fly}"; app="${3:?preview app}"; tag="${4:?tag}"
+    fly="${2:?fly}"; app="${3:?preview app}"; tag="${4:?tag}"; shift 4
     image="$R/$app:$tag"
     docker build -q -t "$image" . >/dev/null
     docker push -q "$image" >/dev/null
-    "$fly" deploy --wg=false -a "$app" --image "$image"
+    "$fly" deploy --wg=false -a "$app" --image "$image" "$@"
     ;;
   running)
     fly="${2:?fly}"; app="${3:?preview app}"

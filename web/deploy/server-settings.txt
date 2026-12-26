@@ -1,0 +1,7 @@
+# The server's settings that are not secret, by site: cloud-deploy.sh gives the preview its lines and the main site its own at each
+# deploy and promote (web/deploy/README.md, "Settings kept in the repository"). Never a secret here. A change on "main" is the owner's decision.
+#
+# CM_ASYNCIFY_READS: where a browser without JSPI (Chrome and Edge before 137) keeps the large game files. all: in the browser's
+# cache, about 1 GB less memory with a large save (docs/research/2026-12-26-first-minute-memory.md, section 5). webkit: in memory.
+preview CM_ASYNCIFY_READS=all
+main CM_ASYNCIFY_READS=webkit

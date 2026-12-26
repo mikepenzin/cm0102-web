@@ -618,6 +618,7 @@ try {
     const free = await editorOn(c2, ME.free);
     await free.click('#editor-tabs [data-pane="clubs"]');
     await free.waitForSelector('#clubs-invite', { timeout: 10000 }).catch(() => {});
+    await free.waitForTimeout(400);                                   // what must not be there would have come by now
     check('Clubs, a free player: no figures, the Membership invitation', await free.locator('#clubs-invite').count() === 1 && await free.locator('#editor [data-cf]').count() === 0
       && await free.locator('#clubs-search').count() === 0);
     await c2.close();
@@ -733,6 +734,7 @@ try {
     await free.click('#editor-tabs [data-pane="managers"]');
     await free.waitForSelector('#editor-managers', { state: 'visible' });
     await free.waitForSelector('#managers-invite', { timeout: 10000 }).catch(() => {});
+    await free.waitForTimeout(400);                                   // what must not be there would have come by now
     check('Managers, a free player: no values, no name field, the Membership invitation', await free.locator('#editor [data-cf]').count() === 0
       && await free.locator('[data-cf="first"]').count() === 0
       && await free.locator('#managers-invite').count() === 1);
@@ -742,6 +744,7 @@ try {
     const early = await editorOn(c3, { ...ME.member, early: { legend: false, features: { 'manager-attributes': day } } });
     await early.click('#editor-tabs [data-pane="managers"]');
     await early.waitForSelector('#editor-managers .early-locked', { timeout: 10000 }).catch(() => {});
+    await early.waitForTimeout(600);                                   // what must not be there would have come by now
     check('Managers, early for a member who is no Club Legend: the locked line, no values', await early.locator('#editor-managers .early-locked').count() === 1
       && await early.locator('#editor [data-cf]').count() === 0 && await early.locator('[data-cf="first"]').count() === 0);
     await c3.close();
@@ -809,6 +812,7 @@ try {
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const member = await editorOn(c3, { ...ME.member, early: { legend: false, features: { 'league-club': day } } });
     await member.waitForSelector('#editor-league-locked .early-locked', { timeout: 10000 }).catch(() => {});
+    await member.waitForTimeout(800);                                   // what must not be there would have come by now
     check('early, a member who is no Club Legend: the locked line in their place, no lists', await member.isVisible('#editor-league-locked .early-locked')
       && !(await member.isVisible('#editor-league')) && !(await member.isVisible('#editor-club')));
     check('and every player still listed as before', (await names(member)).length === 10);
@@ -817,6 +821,7 @@ try {
     const c4 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const out = await editorOn(c4, { auth: true, user: null, offer: { price: '$5 a month', free: false }, maxSaves: 0, early: { legend: false, features: { 'league-club': day } } });
     await out.waitForSelector('#editor-league-locked [data-early-signin]', { timeout: 10000 }).catch(() => {});
+    await out.waitForTimeout(800);                                   // what must not be there would have come by now
     check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
     await c4.close();
   }
