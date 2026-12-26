@@ -1,20 +1,25 @@
-// What's new (web/README.md, "What's new"): once for each release of the site (news.js), a returning player sees one
-// panel with its news before the start box and before the game starts: the game update, the features opened to this
-// player since the last release seen (features.js, the server's days), what was fixed, and what comes soon. "Got it"
-// closes it, and it shows again only for a newer release. A brand-new player sees none: everything already out counts
-// as seen. Help's "What's new" opens it at any time; a "New" mark and a dot on Help show until the latest one is seen.
-// What was seen is kept per account on the server when signed in (cloud.mjs setShown), so a new device does not show
-// it again, and per browser (localStorage cm0102-news-seen) otherwise. For every player, not early access (the owner's
-// decision, 7 December 2026).
+// What's new (web/README.md, "What's new"): one panel for a returning player, before the start box and before the game starts, when
+// there is something new to THIS player: a release of the site not seen (news.js: its game update, fixes and note), or features that
+// opened to them since they last saw it (the owner releases them on Admin, Early access: to Club Legends first, on a later day to
+// everyone). All of it at once, new things only, and once: "Got it" closes it. Nothing new: no panel. A brand-new player sees none:
+// everything already out counts as seen. Help's "What's new" opens it at any time, there also with what comes soon; a "New" mark and
+// a dot on Help show while something is new.
+// What was seen, per account on the server when signed in (cloud.mjs setShown) and per browser (localStorage) otherwise:
+//   the release: the id of the latest one (NEWS_KEY);
+//   the features: the moment of the newest one that had opened to every player, and of the newest released to Club Legends, which counts
+//   only while the player is one (early.mjs since); in the browser also their keys, which the moments cannot always tell apart
+//   (FEATURES_KEY: { everyone, legends, keys }).
+// For every player, not early access (the owner's decision, 7 December 2026).
 import { openModal } from './modal.js';
 import { onLanguage, t } from './i18n.js';
 import { badgeHtml, earlyDate, isHidden } from './early.js';
-import { FEATURES, NO_DAY } from './features.js';
+import { FEATURES, NO_DAY, RELEASED_BEFORE } from './features.js';
 import { NEWS } from './news.js';
 import { createSha256 } from './sha256.js';
-import { cardOn, pageDay } from './christmas.js';
+import { cardOn, christmasLevel, pageDay } from './christmas.js';
 
 export const NEWS_KEY = 'cm0102-news-seen';
+export const FEATURES_KEY = 'cm0102-news-seen-features';          // begins as NEWS_KEY: the replay of the start clears both (loader.js)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const today = () => pageDay();
 // The releases out on day (news.js: from its date, until its until).
@@ -28,7 +33,7 @@ export function unseen(news, seen) {
   return news.filter((r) => r.id > seen);
 }
 
-// The panel's content for a player (me: /api/me) who saw `seen`, or, with seen at the latest (Help), the latest
+// The panel of Help: its content for a player (me: /api/me) who saw `seen`, or, with seen at the latest (Help), the latest
 // release's. since: features that opened after it are new. Sections left empty are left out by the drawing.
 // What's new lists a feature that opens to every player and has its words and place (title, line, where). A Club
 // Legends' "for good" (legends: true, features.js) never opens to everyone, and is not on the list.
@@ -56,12 +61,59 @@ export function panelContent(me, { news = NEWS, features = FEATURES, seen = null
     game: shown.map((r) => r.game).filter(Boolean),
     fresh,
     fixed: shown.flatMap((r) => r.fixed ?? []),
-    notes: shown.filter((r) => r.note).map((r) => ({ title: r.title ?? 'A word from us', show: r.show ?? null,
-      text: me?.user?.paying && r.notePaying ? r.notePaying : r.note })),
+    notes: notesOf(me, shown),
     get note() { return this.notes.map((n) => n.text); },
     soon,
     join: !legend && soon.length && me?.offer?.url ? me.offer.url : null,
   };
+}
+
+// The panel that opens by itself: the releases not seen (newest first), and of the features the new ones (keys, newTo). Null: nothing new.
+export function startContent(me, { releases = [], features = FEATURES, keys = [] } = {}) {
+  const since = me?.early?.since ?? {}, early = me?.early?.features ?? {};
+  const fresh = features.filter((f) => keys.includes(f.key) && f.title && f.line && f.where).map((f) => ({ ...f, early: Boolean(early[f.key]) }));
+  const days = fresh.map((f) => openedTo(since[f.key], me.early.legend)?.slice(0, 10)).filter(Boolean).sort();
+  const c = { id: releases[0]?.id ?? null, date: releases[0]?.date ?? days.at(-1) ?? null, game: releases.map((r) => r.game).filter(Boolean), fresh,
+    fixed: releases.flatMap((r) => r.fixed ?? []), notes: notesOf(me, releases), soon: [], join: null };
+  return c.game.length || c.fresh.length || c.fixed.length || c.notes.length ? c : null;
+}
+const notesOf = (me, releases) => releases.filter((r) => r.note).map((r) => ({ title: r.title ?? 'A word from us', show: r.show ?? null,
+  text: me?.user?.paying && r.notePaying ? r.notePaying : r.note }));
+
+// ---- Which features a player has seen. since: /api/me's early.since, { <key>: { legends, everyone } }, what this player has now and the
+// moment each opened to Club Legends and to every player. mine: what this browser keeps of them, { everyone, legends, keys }.
+const openedTo = (s, legend) => (legend ? s?.legends ?? s?.everyone : s?.everyone) ?? null;
+const reaches = (a, b) => !b || Boolean(a && a >= b);
+// The keys that are new. account: the moments the server keeps for the account, or null. Where this browser is not behind the account, its
+// keys say exactly what was seen. Where it is (another device saw more), or keeps nothing yet, what opened up to those moments was seen too:
+// as a Club Legend's from the day of the Club Legends, as everyone's from the day for everyone.
+export function newTo(since, mine, account = null) {
+  const exact = reaches(mine.everyone, account?.everyone) && reaches(mine.legends, account?.legends);
+  const seen = (s) => (s.legends && account?.legends && s.legends <= account.legends) || (s.everyone && account?.everyone && s.everyone <= account.everyone);
+  return Object.keys(since).filter((k) => !mine.keys.includes(k) && (exact || !seen(since[k])));
+}
+// mine once everything the player has now was seen.
+export function seenAll(since, legend, mine = NOTHING) {
+  const last = (who, had) => Object.values(since).reduce((a, s) => later(a, s[who]), had);
+  return { everyone: last('everyone', mine.everyone), legends: legend ? last('legends', mine.legends) : mine.legends, keys: [...new Set([...mine.keys, ...Object.keys(since)])] };
+}
+const NOTHING = { everyone: null, legends: null, keys: [] };
+// A player from before the features had a marker of their own: what they saw, by the release they saw last (id). The page of then knew
+// RELEASED_BEFORE alone, and told of them in the panel of a release. They saw that panel on some day before the next release came, so those
+// that opened from that day on are new; of the others none is told again. In the week when every account was a Club Legend they
+// had all of these. No release seen: as in the panel of a release, what opened after the release before the latest is new.
+export function seenBefore(since, id, { legend = false, signedIn = false, news = NEWS, day = today() } = {}) {
+  if (!id) {
+    const before = outOn(news, day)[1]?.date ?? '';
+    return { ...NOTHING, keys: Object.keys(since).filter((k) => { const at = openedTo(since[k], legend); return at && at.slice(0, 10) <= before; }) };
+  }
+  const next = news.filter((r) => r.id > id && r.date <= day).at(-1)?.date ?? null;
+  const week = signedIn && christmasLevel(Date.parse(`${id.slice(0, 10)}T12:00:00Z`));
+  return { everyone: null, legends: week ? id.slice(0, 10) : null, keys: RELEASED_BEFORE.filter((k) => {
+    if (!since[k]) return week;
+    const at = openedTo(since[k], legend || week);
+    return !next || !at || at < next;
+  }) };
 }
 
 // A signed-in account's tag in this browser's keys: a hash of its email, not the email itself.
@@ -92,7 +144,8 @@ const icon = (where) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[wher
 // canShow(): whether it can now (the game runs), else it waits for gameRuns(). onChange(): the panel opened or closed
 // (the cards wait for it). storage: localStorage or null.
 // replay(): 'returning' or 'new' while an admin replays the start on the preview (loader.js, Help): the account's server
-// marker reads as the release before the latest ('returning') or none ('new'), and nothing goes up to the server.
+// marker reads as the release before the latest ('returning') or none ('new'), with no feature of its own, and nothing goes up to the
+// server. On an admin's pretend day (me.pretend) nothing is kept at all: its days are still to come.
 export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true, onChange = () => {}, storage = null, log = () => {},
   news: allNews = NEWS, features = FEATURES, doc = document, replay = () => null, onPageKey = null } = {}) {
   const dialog = doc.getElementById('whatsnew'), body = doc.getElementById('whatsnew-body');
@@ -116,16 +169,44 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   const server = () => (replay() === 'returning' ? news[1]?.id ?? null : replay() === 'new' ? null : user()?.shown?.news ?? null);
   const seen = () => (user() ? later(local(), server()) : local());
 
-  // Seen up to id, by whoever is signed in (or the guest): here, and on that account (only forward, as the server keeps it).
-  function markSeen(id = latest) {
-    if (!id) return;
-    if (!local() || local() < id) put(key(), id);
-    if (user() && !replay() && (!server() || server() < id)) account.setShown({ news: id }).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
+  const who = () => key().slice(NEWS_KEY.length);
+  const pretending = () => Boolean(account.me?.pretend);
+  function mine() {
+    try {
+      const m = JSON.parse(get(FEATURES_KEY + who()) ?? 'null');
+      return m && Array.isArray(m.keys) ? { everyone: m.everyone ?? null, legends: m.legends ?? null, keys: m.keys } : null;
+    } catch { return null; }
+  }
+  const moments = () => { const s = replay() ? null : user()?.shown; return s?.everyone || s?.legends ? s : null; };
+  // The features as this player stands now: { since, legend, had (what they saw), keys (the new ones) }, or null: the server has not said.
+  function standing() {
+    const { since, legend = false } = account.me?.early ?? {};
+    if (!since) return null;
+    const had = mine() ?? (moments() ? NOTHING : seenBefore(since, seen(), { legend, signedIn: Boolean(user()), news: allNews }));
+    const words = new Set(features.filter((f) => f.title && f.line && f.where).map((f) => f.key));
+    return { since, legend, had, keys: newTo(since, had, moments()).filter((k) => words.has(k)) };
+  }
+
+  // What is kept here for this account and is further than the account's own goes up to it (only forward, as the server keeps it).
+  function send() {
+    if (!user() || replay() || pretending()) return;
+    const m = mine(), s = user().shown, up = {};
+    if (local() && !reaches(s?.news, local())) up.news = local();
+    for (const k of ['everyone', 'legends']) if (m?.[k] && !reaches(s?.[k], m[k])) up[k] = m[k];
+    if (Object.keys(up).length) account.setShown(up).then((ok) => { if (!ok) log('page: what\'s new: the account did not keep it'); });
+  }
+  // Seen up to release id, and the features of at (standing()), by whoever is signed in (or the guest): here, and on that account.
+  function markSeen(id = latest, at = standing()) {
+    if (!pretending()) {
+      if (id && !reaches(local(), id)) put(key(), id);
+      if (at) put(FEATURES_KEY + who(), JSON.stringify(seenAll(at.since, at.legend, at.had)));
+      send();
+    }
     mark();
   }
-  // The New mark in Help and the dot on Help's button, until the latest is seen.
+  // The New mark in Help and the dot on Help's button, while a release or a feature is new.
   function mark() {
-    const fresh = Boolean(latest) && (!seen() || seen() < latest);
+    const fresh = (Boolean(latest) && !reaches(seen(), latest)) || Boolean(standing()?.keys.length);
     helpOpen?.classList.toggle('on', fresh);
     if (helpNew) helpNew.hidden = !fresh;
   }
@@ -141,7 +222,7 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
       const button = label ? `<div class="row"><button type="button" class="wn-show primary" data-where="${esc(n.show)}">${esc(label)}</button></div>` : '';
       return section('note', t(n.title), `<p class="wn-box">${esc(t(n.text))}</p>${button}`);
     }).join('');
-    body.innerHTML = `<p class="small wn-date">${esc(t('Updated {date}', { date: earlyDate(c.date) }))}</p>
+    body.innerHTML = `${c.date ? `<p class="small wn-date">${esc(t('Updated {date}', { date: earlyDate(c.date) }))}</p>` : ''}
       ${notes}
       ${section('game', t('Game update'), c.game.map((g) => `<p class="wn-box">${esc(t(g))}</p>`).join(''))}
       ${section('fresh', t('New for you'), c.fresh.length ? `<ul class="wn-list">${c.fresh.map((f) => `<li>
@@ -157,16 +238,17 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   }
   onLanguage(() => { if (dialog?.open) draw(); });
 
-  // Opens the panel with content c; resolves when it closes.
-  function open(c) {
-    content = c;
+  // Opens the panel with content c; resolves when it closes. at: the features it tells of, whose: the player it is for; both as it opened,
+  // for the account or its level can change under it.
+  function open(c, at) {
+    content = { ...c, at, whose: who() };
     draw();
     openModal(dialog);
     onChange();
     return new Promise((r) => { closed = r; });
   }
   dialog?.addEventListener('close', () => {
-    markSeen(content?.id);
+    if (content?.whose === who()) markSeen(content.id, content.at);
     onChange();
     const go = pending;
     pending = null;
@@ -180,29 +262,37 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
   // browser (kept while the server could not be reached) goes up. Nothing of the guest's or of another account's.
   account.onAccountChange?.(() => {
     update();                                      // an admin's pretend day came with the account (/api/me pretend)
-    if (user()) {
-      const s = server(), l = local();
-      if (s && (!l || l < s)) put(key(), s);
-      if (l && (!s || s < l)) markSeen(l);
+    if (user() && !pretending()) {
+      const s = server();
+      if (s && !reaches(local(), s)) put(key(), s);
+      send();
     }
     mark();
   });
   mark();
 
   return {
-    // The start of a visit, before the start box: the panel for a returning player who has not seen the latest release.
+    // The start of a visit, before the start box: the panel for a returning player to whom something is new.
     // returning: this browser played here before (game files kept, the tour seen).
     async atStart({ returning = false } = {}) {
       update();
-      if (!latest || !dialog) return false;
+      if (!dialog) return false;
       // A browser that has not played here (no game files, no tour seen): no panel. Everything out counts as seen,
       // kept at once for the guest (a reload a moment later is not a return); the account signed in on it takes it only
       // when that account has seen no release anywhere (a new account): one that saw an older release on another device
       // keeps it, so that device still shows the news.
       if (!returning) {
-        if (!get(NEWS_KEY)) { log('page: what\'s new: a new player, everything out counts as seen'); put(NEWS_KEY, latest); }
+        if (latest && !get(NEWS_KEY)) { log('page: what\'s new: a new player, everything out counts as seen'); put(NEWS_KEY, latest); }
         mark();
-        account.ready?.then(() => { if (user() && !server() && !local()) markSeen(latest); }).catch(() => {});
+        account.ready?.then(() => {
+          const early = account.me?.early;
+          // The guest's own: what is open to every player. (Whoever has an older marker keeps it.)
+          if (early?.since && !pretending() && get(NEWS_KEY) === latest && !get(FEATURES_KEY)) {
+            put(FEATURES_KEY, JSON.stringify(seenAll(Object.fromEntries(Object.entries(early.since).filter(([k]) => !early.features?.[k])), false)));
+          }
+          if (user() && !server() && !local() && !moments() && !mine()) markSeen(latest);
+          mark();
+        }).catch(() => {});
         return false;
       }
       // Who is playing comes from the server (/api/me). One slower than 3 s: no panel this visit, and no marker read or
@@ -211,19 +301,20 @@ export function mountWhatsNew({ account, showMe = () => {}, canShow = () => true
         new Promise((r) => setTimeout(() => r(false), 3000))]);
       if (!answered) { log('page: what\'s new: the account did not answer within 3 s; decided at a later visit'); return false; }
       update();                                    // the account (and an admin's pretend day) has answered now
-      const s = seen();
-      if (s && s >= latest) { markSeen(s); return false; }
-      const c = panelContent(account.me, { news, features, seen: s });
-      if (!c || (!c.game.length && !c.fresh.length && !c.fixed.length && !c.note.length)) { markSeen(latest); return false; }
-      log(`page: what's new: ${latest} (seen ${s ?? 'none'})`);
-      await open(c);
+      const s = seen(), at = standing(), id = later(s, latest);
+      const c = startContent(account.me, { releases: latest && !reaches(s, latest) ? unseen(news, s) : [], features, keys: at?.keys });
+      if (!c) { markSeen(id, at); return false; }
+      log(`page: what's new: ${c.id ?? 'no release'} (seen ${s ?? 'none'}), features: ${c.fresh.map((f) => f.key).join(' ') || 'none'}`);
+      await open({ ...c, id }, at);
       return true;
     },
-    // Help's "What's new": the latest release's panel.
+    // Help's "What's new": the latest release's panel, and with it what is new to this player.
     openFromHelp() {
       update();
       const c = panelContent(account.me, { news, features, seen: latest });
-      if (c) open(c);
+      if (!c) return;
+      const at = standing(), more = startContent(account.me, { features, keys: at?.keys })?.fresh ?? [];
+      open({ ...c, fresh: [...more.filter((f) => !c.fresh.some((x) => x.key === f.key)), ...c.fresh] }, at);
     },
     // The game runs: a Show me chosen before it goes now.
     gameRuns() { if (pending && !dialog.open) { const go = pending; pending = null; showMe(go); } },

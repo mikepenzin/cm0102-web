@@ -79,7 +79,6 @@ const told = async (t) => {
   if (!log) return 'the next visit did not start';
   return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
 };
-const hide = async (b, t) => { await (await b.tab()).front(); if (!await until(t, 'document.hidden', 5000)) throw new Error('the page is not hidden'); };
 // How the last visit ended, as this one sends it to be counted (visitend.js; web/README.md, "How visits end"): [how, the body], or null when nothing is sent.
 const sentEnd = async (t) => {
   const all = JSON.parse(await until(t, 'window.__ends?.length ? JSON.stringify(window.__ends) : null', 6000) ?? '[]');
@@ -88,6 +87,13 @@ const sentEnd = async (t) => {
 };
 const KEPT_NONE = "['cm0102-visit-facts', 'cm0102-save-sets'].every((k) => localStorage.getItem(k) === null)";
 const HOW = { stop: 'screen', away: 'background', nothing: 'closed' };
+// The page goes to the background or comes back. The looks are made and counted in the page, 50 of them, every 100 ms: a check whose own
+// process stands still on a busy machine could give up after 5 s with one look or none (as in stopsave-check.mjs, comes).
+const turned = async (t, hidden) => {
+  if (!await t.ev(`new Promise((done) => { let n = 50; const look = () => { if (document.hidden === ${hidden}) done(true); else if (n-- <= 0) done(false); else setTimeout(look, 100); }; look(); })`)) throw new Error(`the page is ${hidden ? 'not' : 'still'} hidden`);
+};
+const hide = async (b, t) => { await (await b.tab()).front(); await turned(t, true); };
+const show = async (t) => { await t.front(); await turned(t, false); };
 const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
 
 // The mark and the note as a visit with a cloud save coming leaves them; a tab on another page of the site.
@@ -134,16 +140,17 @@ const CASES = [
     await b.send('Target.closeTarget', { targetId: u.targetId }); await sleep(500);
   }, 'nothing'],
   ['an error box, then the tab closed', async (b, t) => { await t.ev('void window.Module.onAbort?.("made up")').catch(() => {}); if (!await until(t, "/stopped/i.test(document.getElementById('overlay')?.textContent ?? '')", 8000)) throw new Error('no error box'); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['the browser closed as usual, the game on screen', async (b) => { await sleep(KEPT); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, 'nothing'],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
-  ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await t.front(); await until(t, '!document.hidden', 5000); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],
+  ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await show(t); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],
   // Browsers close a page's database by themselves in the background (WebKit; Chrome on Android for memory): a note that
   // was not kept after that must not hide a stop on screen (review C324).
   ['the tab killed on screen, the note\'s database closed while it was in the background', async (b, t) => {
     await hide(b, t); await sleep(300);
     if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
-    await t.front(); await until(t, '!document.hidden', 5000); await sleep(7000); await b.killTabs(); await sleep(500);
+    await show(t); await sleep(7000); await b.killTabs(); await sleep(500);
   }, 'stop'],
   ['the whole browser killed on screen', async (b) => { await sleep(KEPT); b.kill(); return true; }, 'stop'],
   ['the whole browser killed 0.3 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(300); b.kill(); return true; }, 'away'],

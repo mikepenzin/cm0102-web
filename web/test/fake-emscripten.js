@@ -136,7 +136,7 @@
     dv.setInt32(8, 1, true);
     dv.setUint32(12, 0x416ec, true);
     save.set(new TextEncoder().encode('Harbour City'), 0x416ec);
-    if (!files.has('/user/Harbour City 2001-07-14.sav')) files.set('/user/Harbour City 2001-07-14.sav', { data: save, size: save.length, own: false, mtime: new Date() });
+    if (!window.__noOwnSave && !files.has('/user/Harbour City 2001-07-14.sav')) files.set('/user/Harbour City 2001-07-14.sav', { data: save, size: save.length, own: false, mtime: new Date() });
     files.set('/user/temp_save_file.sav', { data: new Uint8Array(10), size: 10, own: false, mtime: new Date() });
     window.__fakeSave = Array.from(save.subarray(0x416ec - 4));
     const c = M.canvas, g = c.getContext('2d');
