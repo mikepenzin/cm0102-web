@@ -26,6 +26,7 @@ const features = FEATURES.filter((f) => f.key === POLL.key), WAIT = 6000;       
 const LAPTOP = { viewport: { width: 1280, height: 800 } }, PHONE = devices['iPhone 13'], SIDEWAYS = devices['iPhone 13 landscape'];
 const site = await startDemoSite({ appDir, polls: true, adminToken: TOKEN, features });
 const before = await startDemoSite({ appDir, polls: true, adminToken: TOKEN, features, hold: [POLL.key], admins: ['boss@example.com'] });
+const asking = await startDemoSite({ appDir, polls: true, features, statsMode: 'optin' });      // with the statistics' question
 const browser = await chromium.launch();
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/\s+/g, ' ').trim();
 const until = (p, fn, arg, timeout = 8000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
@@ -162,6 +163,38 @@ const scenes = [
     const { p } = await page(LAPTOP, { returning: false });
     await p.waitForTimeout(WAIT + 2000);
     check('a new player: no card, the tour has the page', !await shown(p) && await noteOf(p) === null);
+  }),
+  // It has the game files, but left before the tour: the tour waits for the statistics' question, and the card for the tour (C588).
+  () => scene('a tour still to come', async (page) => {
+    const { p, open } = await page(LAPTOP, { s: asking, returning: false });
+    await p.waitForTimeout(500);
+    const q = await open();
+    const up = await until(q, () => document.getElementById('consent').getClientRects().length > 0);
+    await q.waitForTimeout(WAIT);
+    check('the statistics\' question open, no tour seen: no poll in the row behind it', up && await q.evaluate(() => document.getElementById('poll-card').hidden));
+    await q.locator('#consent button').first().click();
+    check('the question answered: the tour comes, not the card', await until(q, () => document.getElementById('tour')) && !await shown(q));
+    await q.click('#tour-skip');
+    check('after the tour, at the first menu: the card', await cardComes(q));
+    await q.evaluate(() => { window.__inGame = true; });
+    await q.waitForTimeout(2500);
+    check('a career starts: the card goes, and no tour opens over it', !await shown(q) && await q.evaluate(() => !document.getElementById('tour')));
+  }),
+  () => scene('a send without an answer', async (page) => {
+    const { p, ctx } = await page(LAPTOP, { local: { [NOTE]: 'seen' } });
+    let sent = 0, answer;
+    const held = new Promise((r) => { answer = r; });
+    await ctx.route('**/api/poll', async (r) => { sent++; await held; await r.fulfill({ status: 204 }); });
+    await fromHelp(p);
+    await pick(p, 'join', 'maybe');
+    await p.click('#poll-send');
+    await p.click('#poll-close');
+    await fromHelp(p);
+    await p.click('#poll-send');
+    await p.waitForTimeout(500);
+    check('closed and opened while it is on its way: Send again sends nothing more', sent === 1, String(sent));
+    answer();
+    check('and the thank-you comes with the first one\'s answer', await until(p, () => document.getElementById('poll-done')) && sent === 1);
   }),
   () => scene('a friend\'s link', async (page) => {
     const { p } = await page(LAPTOP, { path: '/?join=ABCDEF', start: false });
@@ -310,6 +343,6 @@ await Promise.all(Array.from({ length: 5 }, async () => { for (let s; (s = scene
   await o.ctx.close();
 }
 await browser.close();
-await Promise.all([site.close(), before.close()]);
+await Promise.all([site.close(), before.close(), asking.close()]);
 console.log(ok ? 'poll check: all ok' : 'poll check: something FAILED');
 process.exit(ok ? 0 : 1);

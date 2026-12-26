@@ -2666,7 +2666,7 @@ page, `app/src/poll` the window, `admin-polls.js` the result). The first one ask
 - **Open and close:** the owner gives the key its day on the admin page's Early access tab; **Take back** there closes the poll (its
   counts stay). `until` in `polls.js` closes it by itself on a day. Closed, the card and Help's line are gone and an answer gets 410.
 - **The card's moment** is the calmest the page has: the game's first menu, 3 seconds after it is there, with no career loaded, no window open, and
-  no other card, What's new or tour (`cards.js`). A career that starts takes the card away. Only for a player who was here before, never on a visit
+  no other card or What's new (`cards.js`); a first tour goes before it. A career that starts takes the card away. Only for a player who was here before, never on a visit
   through a friend's link, and once: 10 seconds in view, closed or opened, it does not come by itself again (`cm0102-poll:<id>` in this
   browser: `seen`, or `sent`). A browser that keeps no such note gets no card. **Help, Our poll** leads to it as long as it is open.
 - **The window:** each question may be left out, one answer at least. After an answer marked `last` ("No, I prefer to play alone") the later
@@ -2677,7 +2677,8 @@ page, `app/src/poll` the window, `admin-polls.js` the result). The first one ask
   purpose: those are kept per browser or account and would say who opened it.
 - **Tests apart:** answers on the preview, and an admin's on the main site before the release, go to `polls/<id>.test.json`; the admin page shows them apart.
 - **Answering twice** is possible: another browser or device, a private window, cleared site data, signed in or not. A mark per account would be
-  the list of who answered, so there is none. Against floods: 10 answers an hour from an address (scrambled, in memory, an hour) and 2000 an
+  the list of who answered, so there is none. One send at a time, given up after 20 seconds. Move my saves
+  takes the note to the new address (`move.js`; `sent` wins over `seen`). Against floods: 10 answers an hour from an address (scrambled, in memory, an hour) and 2000 an
   hour in all, per machine; then 429. So a big shared network can meet the limit.
 - **The admin page's Polls tab:** state, total, each question's numbers and shares, by language, level and device, "Would you join?" by pace, answers per day.
   The admin MCP's `polls` reads the same.

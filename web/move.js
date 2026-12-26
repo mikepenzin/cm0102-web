@@ -63,7 +63,10 @@ export function movePhase(move, origin, now = Date.now()) {
 
 // The page's choices that go with the saves (not its state: the tab's turn, the vault's marks, the cloud's notes).
 const SETTINGS = ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded'];
-export const movableSetting = (k) => SETTINGS.includes(k) || k.startsWith('cm0102-shortlist-manager:');
+export const movableSetting = (k) => SETTINGS.includes(k) || k.startsWith('cm0102-shortlist-manager:') || k.startsWith('cm0102-poll:');
+// Whether a choice of the old address is written here. have: what this address has (null: nothing), which stays; only a poll
+// answered at the old one (poll.js: 'sent') wins over one that was just seen here.
+export const takesSetting = (k, v, have) => movableSetting(k) && (have === null || (k.startsWith('cm0102-poll:') && v === 'sent'));
 
 const setOf = (key) => /^\/user\/Databases\/([^/]+)(\/|$)/.exec(key)?.[1] ?? null;
 const SET_ROOT = '/user/Databases/';
@@ -277,7 +280,7 @@ export async function receiveMove({ from, idb = indexedDB, storage = localStorag
             for (const db of ['idbfs', 'vault']) for (const f of await listOf(stores, db)) existing.set(`${db} ${f.key}`, f);
             plan = planMove(m.items, existing);
             total = [...plan.values()].filter(Boolean).length;
-            for (const [k, v] of Object.entries(m.settings ?? {})) if (movableSetting(k) && storage.getItem(k) === null) storage.setItem(k, String(v));
+            for (const [k, v] of Object.entries(m.settings ?? {})) if (takesSetting(k, v, storage.getItem(k))) storage.setItem(k, String(v));
             say({ t: 'plan', skip: [...plan].filter(([, to]) => !to).map(([id]) => id) });
           } else if (m?.t === 'item' && plan) {
             const to = plan.get(`${m.db} ${m.key}`);

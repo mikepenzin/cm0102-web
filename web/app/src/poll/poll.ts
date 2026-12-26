@@ -35,6 +35,7 @@ export class PollScreen {
   private readonly part = inject(PAGE).poll;
   private readonly el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  private gone = false;
   private readonly drawn = signal(0);                  // the account changed
   protected readonly poll = computed(() => { this.drawn(); language(); return this.part.now(); });
   protected readonly answers = signal<Answers>({});
@@ -55,7 +56,8 @@ export class PollScreen {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(this.part.onChange(() => this.drawn.update((n) => n + 1)));
+    const leave = this.part.onChange(() => this.drawn.update((n) => n + 1));
+    inject(DestroyRef).onDestroy(() => { this.gone = true; leave(); });
     const p = this.part.now();
     if (p?.sent) this.done.set('sent');
     else if (p) this.answers.set({ ...this.part.draft(p.id) });
@@ -84,6 +86,7 @@ export class PollScreen {
     this.wrong.set(null);
     this.busy.set(true);
     const how = await this.part.send(p.id, answers);
+    if (this.gone) return;                             // the window closed meanwhile; poll.js has kept the answer
     this.busy.set(false);
     if (how !== 'sent' && how !== 'closed') { this.wrong.set(how); return; }
     this.done.set(how);

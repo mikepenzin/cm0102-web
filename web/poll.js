@@ -10,17 +10,17 @@ import { language, onLanguage, t } from './i18n.js';
 import { POLLS, askedOf, isOn } from './polls.js';
 
 const KEY = 'cm0102-poll:';                          // + the poll's id: 'seen' (no card by itself any more) or 'sent'
-const WAIT_MS = 3000, TICK_MS = 1000, SEEN_S = 10;   // WAIT_MS: after the start, so that a first tour goes first
+const WAIT_MS = 3000, TICK_MS = 1000, SEEN_S = 10, SEND_MS = 20000;   // WAIT_MS: after the start, so that a first tour goes first
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // The poll open to this player (me: /api/me's answer), or null.
 export const openPoll = (me, polls = POLLS, day) => polls.find((p) => isOn(p, day) && earlyState(me, p.key) !== 'locked') ?? null;
 
 // account: account.js's. access(key): loader.js featureAccess. open(): opens the window. calm(): the game runs, with no career in
-// play and no window open; playing(): whether a career is in play, or the game no longer runs.
+// play, no window open and no tour still to come; playing(): whether a career is in play, or the game no longer runs.
 export function mountPoll({ account, access, open, calm, playing, storage = null, doc = document, post = fetch, polls = POLLS }) {
   const card = doc.getElementById('poll-card'), row = doc.getElementById('help-poll-row'), dialog = doc.getElementById('poll');
-  const changed = new Set(), drafts = {};            // drafts: poll id -> answers chosen and not sent, for this visit
+  const changed = new Set(), sending = {}, drafts = {};            // drafts: poll id -> answers chosen and not sent, for this visit
   let on = false, timer = null, seen = 0;            // on: the server has polls (files.json)
   const poll = () => (on ? openPoll(account.me, polls) : null);
   const mine = new Map();                            // the notes of this visit, for a browser that keeps none
@@ -86,10 +86,12 @@ export function mountPoll({ account, access, open, calm, playing, storage = null
       async send(id, answers) {
         const p = polls.find((x) => x.id === id);
         if (note(p) === 'sent') return 'sent';         // from another tab
-        const r = await post('/api/poll', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
-          body: JSON.stringify({ poll: id, lang: language(), answers }) }).catch(() => null);
-        if (r?.ok) { keep(p, 'sent'); delete drafts[id]; return 'sent'; }
-        return r?.status === 410 || r?.status === 404 ? 'closed' : r?.status === 429 ? 'many' : 'failed';
+        return sending[id] ??= (async () => {          // one at a time: the window may close and open again meanwhile
+          const r = await post('/api/poll', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+            body: JSON.stringify({ poll: id, lang: language(), answers }), signal: AbortSignal.timeout?.(SEND_MS) }).catch(() => null);
+          if (r?.ok) { keep(p, 'sent'); delete drafts[id]; return 'sent'; }
+          return r?.status === 410 || r?.status === 404 ? 'closed' : r?.status === 429 ? 'many' : 'failed';
+        })().finally(() => { delete sending[id]; });
       },
     },
   };
