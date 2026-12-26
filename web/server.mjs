@@ -292,7 +292,7 @@ async function drawRoute(req, res, url, { draw, cloud }) {
 }
 
 // A player's answers to a poll (polls.mjs): counted, with nothing of who sent them. The account, when there is one, gives its level only,
-// its own: not a prize's month or the Christmas week's (cloud.mjs planOf ownLevel).
+// its own: not a prize's month, the Christmas week's or a tester's (cloud.mjs planOf ownLevel).
 async function pollRoute(req, res, { polls, cloud, admins }) {
   if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'POST only' }); return; }
   const from = req.headers.origin;
@@ -300,7 +300,7 @@ async function pollRoute(req, res, { polls, cloud, admins }) {
   if (Number(req.headers['content-length']) > 2048) { req.resume(); json(res, 413, { error: 'too large' }); return; }
   const body = await readJson(req, 2048), user = await liveUser(cloud, req);
   const plan = user ? await cloud.planOf(user).catch(() => null) : null;
-  await polls.answer(body, { level: !user ? 'out' : plan && !plan.readFailed ? plan.ownLevel : 'unread', admin: Boolean(user) && admins.has(String(user.email).toLowerCase()),
+  await polls.answer(body, { level: !user ? 'out' : plan && !plan.readFailed ? plan.ownLevel : 'unread', admin: Boolean(user) && admins.has(String(user.email).toLowerCase()), tester: Boolean(plan?.tester),
     ua: req.headers['user-agent'], address: req.headers['fly-client-ip'] ?? req.socket?.remoteAddress ?? '' });
   json(res, 204, null);
 }
@@ -379,7 +379,8 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
     }
     if (path === '/api/report/mine' && req.method === 'GET') {
       // The reports this account, or this browser, sent (stats.mjs sentBy): Club Legends first (features.js my-reports).
-      const may = !early || await early.allows('my-reports', { level: user ? (await cloud.planOf(user).catch(() => null))?.level : 'free', admin: Boolean(user) && admins.has(String(user.email).toLowerCase()) });
+      const plan = user ? await cloud.planOf(user).catch(() => null) : null;
+      const may = !early || await early.allows('my-reports', { level: user ? plan?.level : 'free', tester: Boolean(plan?.tester), admin: Boolean(user) && admins.has(String(user.email).toLowerCase()) });
       if (!may) {
         const days = await early.early(), day = days['my-reports'];          // null: no day for everyone yet
         json(res, 403, 'my-reports' in days ? { error: 'Your reports are for Club Legends for now', ...(day ? { day } : {}) } : { error: 'not found' });
@@ -622,6 +623,22 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
     if (!sub || ![null, 'squad', 'legend'].includes(level)) { json(res, 400, { error: 'id (g:…) and level (squad, legend or null)' }); return; }
     if (!cloud?.give) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
     const plan = await cloud.give(sub, level, user?.email ?? 'the admin token');
+    json(res, plan ? 200 : 404, plan ? { id: body.id, plan } : { error: 'no such account: it signs in once first' });
+    return;
+  }
+  if (path === '/api/admin/tester' && req.method === 'POST') {
+    // Makes an account a tester, or takes that back (cloud.mjs setTester): { id, on }. Only from the admin page.
+    const from = req.headers.origin;
+    if (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host)) { req.resume(); json(res, 403, { error: 'not from this site' }); return; }
+    const body = await readJson(req, 4 << 10);
+    const sub = /^g:([0-9A-Za-z_-]{1,64})$/.exec(String(body?.id ?? ''))?.[1];
+    if (!sub || typeof body.on !== 'boolean') { json(res, 400, { error: 'id (g:…) and on (true or false)' }); return; }
+    if (!cloud?.setTester) { json(res, 404, { error: 'accounts are not set up on this server' }); return; }
+    let plan;
+    try { plan = await cloud.setTester(sub, body.on, user ? 'the admin page' : 'the admin token'); } catch (err) {     // no email in the record
+      console.log(`admin: the tester's role of ${sub}: ${err.message}`);
+      json(res, 503, { error: 'the store did not answer: look at the person again, then try again' }); return;
+    }
     json(res, plan ? 200 : 404, plan ? { id: body.id, plan } : { error: 'no such account: it signs in once first' });
     return;
   }
@@ -1358,11 +1375,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     isAdmin: (req) => (adminToken && /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] === adminToken)
       || adminEmails.has(String(cloud?.userOf(req)?.email ?? '').toLowerCase()) }) : null;
   // The Season review's share links (shares.mjs): in the same bucket; the links name CM_PUBLIC_URL, else the request's host.
-  const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: isAdminUser,
+  const shares = store && cloud ? createShares({ s3: store, userOf: (req) => cloud.liveUserOf(req), hasAccount: (sub) => cloud.hasAccount(sub), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: isAdminUser, isTester: cloud.isTester,
     early, site: () => shareSite(channel, process.env), log: (t) => console.log(t) }) : null;
   // Online play's host pass (onlinepass.mjs): with accounts and CM_ONLINE_SECRET, the secret the relay app holds too.
   const onlinePass = cloud && process.env.CM_ONLINE_SECRET ? createOnlinePass({ secret: process.env.CM_ONLINE_SECRET,
-    userOf: (req) => cloud.liveUserOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: isAdminUser, early }) : null;
+    userOf: (req) => cloud.liveUserOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: isAdminUser, isTester: cloud.isTester, early }) : null;
   console.log(onlinePass ? 'online play host pass: on (/api/online/host-pass)' : 'online play host pass: off (it needs accounts and CM_ONLINE_SECRET)');
   console.log(shares ? 'share links: on (Season review, Share; /s/<id>)' : 'share links: off (they need the bucket and accounts)');
   console.log(backgrounds ? 'background pictures: on (admin page, Backgrounds; players: Settings, Backgrounds)' : 'background pictures: off (they need the bucket)');

@@ -35,15 +35,15 @@ async function readBody(req, limit) {
 }
 
 // idOf(sub): the account's id on the page; sinceOf(sub): its record's created; hasAccount(sub): whether it is there now,
-// read fresh; levelOf(user): its level; isAdmin(user); early: early.mjs's, or null.
-export function createCareers({ s3, on = false, idOf, sinceOf = async () => null, hasAccount = async () => true, levelOf = async () => 'free', isAdmin = () => false,
+// read fresh; levelOf(user): its level; isAdmin(user); isTester(user), a promise; early: early.mjs's, or null.
+export function createCareers({ s3, on = false, idOf, sinceOf = async () => null, hasAccount = async () => true, levelOf = async () => 'free', isAdmin = () => false, isTester = async () => false,
   early = null, now = () => Date.now(), log = () => {} }) {
   const keyOf = (sub, id) => `${careersPrefix(sub)}${id}.json`;
-  // An admin's only until it is released, then a Club Legend's while it is early, also before the site knows the feature at
+  // An admin's and a tester's only until it is released, then a Club Legend's while it is early, also before the site knows the feature at
   // all (features.js).
   async function allowed(user) {
     const level = await levelOf(user).catch(() => 'free');
-    return early ? early.allows(FEATURE, { level, admin: isAdmin(user) }) : level === 'legend';
+    return early ? early.allows(FEATURE, { level, admin: isAdmin(user), tester: await isTester(user) }) : level === 'legend';
   }
 
   async function put(req, res, user, id) {

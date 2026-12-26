@@ -2703,4 +2703,5 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "El juego se detuvo la última vez. Tu partida guardada más reciente es {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "El juego se detuvo la última vez. Tu partida guardada más reciente es el Auto Save {name} ({when}).",
   "Open it": "Abrirla",
+  "You are a tester: you have everything a Club Legend has, and new features before their release. Thank you for testing.": "Eres tester: tienes todo lo que tiene un Club Legend y las funciones nuevas antes de su lanzamiento. Gracias por probar el sitio.",
 };

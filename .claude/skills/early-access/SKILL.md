@@ -58,7 +58,7 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
      `data-gate="<key>"` on its tab, heading, group, line of Help or button (`data-gate="a b"`: there while one of them is), in an
      Angular template as well. Where the page chooses in code (a default tab, a sentence that names it), ask `isHidden(account.me, key)`.
    - Redraw on `account.onAccountChange` (a player who joins or signs out sees the change at once).
-3. **A route of its own on the server:** check there too: `await early.allows(key, { level, admin })` (early.mjs), else 403. A feature that lives only in the page is gated in the page only (early access is
+3. **A route of its own on the server:** check there too: `await early.allows(key, { level, admin, tester })` (early.mjs; tester: cloud.mjs `isTester`), else 403. A feature that lives only in the page is gated in the page only (early access is
    a perk, not a secret).
 4. **A game option (settings.txt, the game's options box):** a new option is a feature too.
    - Its own key in `web/features.js` (under "Each new game option is a feature"; name `Option: …`).

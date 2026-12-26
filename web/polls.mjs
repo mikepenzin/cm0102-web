@@ -68,13 +68,13 @@ export function createPolls({ store = null, early = null, channel = null, polls 
   }
 
   // body: { poll, lang, answers }. level: levels.mjs's of a signed-in player (LEVEL_KEYS); ua: the browser's name, for the device only.
-  async function answer(body, { level = 'out', admin = false, ua = '', address = '' } = {}) {
+  async function answer(body, { level = 'out', admin = false, tester = false, ua = '', address = '' } = {}) {
     if (!isMap(body)) throw fail(400, 'not an answer');
     if (!allowed(address)) throw fail(429, 'too many answers from here: try again in an hour');
     const poll = polls.find((p) => p.id === body.poll);
     if (!poll) throw fail(404, 'no such poll');
     const released = early ? await early.allows(poll.key) : true;
-    if (!isOn(poll, todayUTC(now())) || !(released || (admin && await early.allows(poll.key, { admin })))) throw fail(410, 'this poll is closed');
+    if (!isOn(poll, todayUTC(now())) || !(released || await early.allows(poll.key, { admin, tester }))) throw fail(410, 'this poll is closed');
     const answers = read(poll, body.answers);
     if (!LANGS.includes(body.lang)) throw fail(400, 'lang: a language of the page');
     const who = { lang: body.lang, level: LEVEL_KEYS.includes(level) ? level : 'unread', device: deviceOf(ua).cls === 'desktop' ? 'computer' : 'phone' };

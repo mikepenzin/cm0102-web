@@ -36,7 +36,8 @@ const day = 86400000,
   SCAN_CONCURRENCY = 8,
   range = { days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30) };
 const levels = ['free', 'supporter', 'squad', 'legend'];
-const level = (p) => (p.kind === 'account' ? (p.plan?.level ?? (p.cloud ? 'squad' : 'free')) : null);
+// A tester by their own level, not as a Club Legend (cloud.mjs ownLevel).
+const level = (p) => (p.kind === 'account' ? ((p.plan?.tester ? p.plan.ownLevel : p.plan?.level) ?? (p.cloud ? 'squad' : 'free')) : null);
 const counts = (arr) => Object.fromEntries([...Map.groupBy(arr, (x) => x)].map(([k, v]) => [k, v.length]));
 function overview(data, entries, days) {
   const { totals: t, people, reports, languages, browsers, at } = data;
@@ -380,7 +381,7 @@ export function reads(register, api, cloud, now) {
             ? false
             : plan?.readFailed
               ? null
-              : !!plan && !plan.admin && plan.paidLevel !== 'legend',
+              : !!plan && !plan.admin && plan.paidLevel !== 'legend' && !(d.testersOut && plan.tester),
         });
       }
       return {

@@ -418,6 +418,10 @@ _Avoid_: tier, plan (for the level), rank
 The highest level: Membership and early access.
 _Avoid_: VIP, top tier
 
+**Tester**:
+A player to whom an admin gave the role of trying what is new: everything of a Club Legend, and the features not released yet. Not a level, and not an admin.
+_Avoid_: beta user, moderator
+
 **Early access**:
 A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview

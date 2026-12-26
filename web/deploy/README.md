@@ -171,6 +171,12 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
 - When the site check or the push fails, it says that the two branches are not moved: run it again before any other deploy. It then deploys nothing twice, only
   checks the site and moves them. Run once more it has nothing to do: it never goes forward to the bad version.
 - After a deploy whose site check failed, the next one is noted with the way back of before both.
+- **Testers** (web/README.md, "Testers"): a version from before them does not read the role, so a tester is at their own level there. If that level has no Cloud Saves
+  and they have cloud files, that version's hourly job (from 29 December 2026) notes it about a minute after its start, and emails them the goodbye about an hour later. The files are deleted
+  two weeks after that email, never sooner, and stay another 30 days in the backups. Once a version that knows testers runs again, its first hourly look clears the note, and nothing was lost.
+  To avoid the email: before `--back`, or within its first hour, press Give Club Legend on each tester (Admin, People); every version reads that gift. Note who they are before
+  `--back`: the older admin page has no filter Testers.
+  The same holds while only the preview knows testers: give the role after the main site has this version, or give the gift too.
 - What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
 - Test: `bash web/test/way-back-test.sh`.
 

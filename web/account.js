@@ -1036,7 +1036,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     // The account's level (levels.mjs) and what it gives.
     // At Christmas (christmas.js) a level raised by it is named so, with its last day.
     // A paying player (u.paying: Membership by payment) gets the thank-you, never the gift's words about free saves.
-    const levelText = { legend: u.christmas?.until && u.paying
+    const levelText = u.tester ? t('You are a tester: you have everything a Club Legend has, and new features before their release. Thank you for testing.') : { legend: u.christmas?.until && u.paying
       ? t('Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.', { date: christmasDay(u.christmas.until) })
       : u.christmas?.until
       ? t('Christmas Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout. Our Christmas gift to you.', { date: christmasDay(u.christmas.until) })
@@ -1051,7 +1051,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
         ? (u.cancelAt ? esc(t('Canceled: your membership ends on {date}.', { date: day(u.cancelAt) }))
           : u.until ? esc(t('Renews by itself; paid until {date}.', { date: day(u.until) })) : '')
         : u.cloudFrom === 'prize' && u.prize ? esc(t('Won in the monthly draw: Club Legend until {date}.', { date: day(u.prize.until) }))
-        : u.cloudFrom === 'christmas' ? ''
+        : u.cloudFrom === 'christmas' || u.cloudFrom === 'tester' ? ''
         : offer?.free ? '' : esc(t('Given to this account.'));
       // Saves left in the cloud on this device (keepInCloud): bringing one here closed the tab last time.
       const keptNames = Object.keys(keptInCloud());
@@ -1301,7 +1301,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
 
   // What the listeners follow: the account, Membership, and the level (a Squad Player who becomes a Club Legend keeps
   // Membership, and an early thing unlocks), and what is released to this player.
-  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.early?.legend)}|${m?.user?.stats}|${hiddenKeys(m)}|${m?.early?.unreleased ?? ''}`;
+  const key = (m) => `${m?.user?.email ?? ''}|${Boolean(m?.user?.cloud)}|${m?.user?.level ?? ''}|${Boolean(m?.user?.tester)}|${Boolean(m?.early?.legend)}|${m?.user?.stats}|${hiddenKeys(m)}|${m?.early?.unreleased ?? ''}`;
   async function refresh() {
     const before = key(me);
     me = (await fetchMe()) ?? me;

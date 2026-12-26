@@ -3,7 +3,7 @@
 // early and locked); this turns that into one of three states and draws the two shared pieces: the badge a Club Legend
 // sees, and the line everyone else sees with the day it opens to them.
 // A feature not released yet (early.hidden) is locked with no line: whoever asks earlyState keeps it off, and what is
-// around it (its tab, its heading, its line in Help) has data-gate="<key>", which applyGates takes off the page. An admin has it
+// around it (its tab, its heading, its line in Help) has data-gate="<key>", which applyGates takes off the page. An admin, or a tester, has it
 // (early.unreleased), with the badge "Not released".
 import { language, t } from './i18n.js';
 import { FEATURES, NO_DAY, RELEASED_BEFORE } from './features.js';
@@ -45,7 +45,7 @@ export function isHidden(me, key) {
   if (!me) return WAITS.includes(key) && !hadBefore(key);
   return Boolean(me.early?.hidden?.includes(key)) && !(me.early.unknown && hadBefore(key));
 }
-// Not released, and shown to an admin.
+// Not released, and shown to an admin or a tester.
 export const isUnreleased = (me, key) => Boolean(me?.early?.unreleased?.includes(key));
 export const hiddenKeys = (me) => FEATURES.map((f) => f.key).filter((k) => isHidden(me, k));
 
@@ -58,7 +58,7 @@ export function applyGates(me, doc = document) {
   if (style.textContent !== rule) style.textContent = rule;
 }
 
-// 'open' (not early), 'early' (still early, and this player is a Club Legend; or not released, and an admin) or 'locked'
+// 'open' (not early), 'early' (still early, and this player is a Club Legend; or not released, and an admin or a tester) or 'locked'
 // (still early, and not a Club Legend; or not released).
 export function earlyState(me, key) {
   if (isHidden(me, key)) return 'locked';

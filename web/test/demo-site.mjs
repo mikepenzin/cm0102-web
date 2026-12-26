@@ -97,7 +97,7 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     }
     await s3.put('backgrounds/index.json', Buffer.from(JSON.stringify({ sets: [set] })), { type: 'application/json' });
   }
-  const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, early });
+  const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isTester: cloud.isTester, early });
   // The version this server runs, for the fixes of the error reports' causes: made-up names.
   const stats = createStats({ store: statsStore(keepStats ? s3 : null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
   await stats.noteVersion();

@@ -89,7 +89,7 @@ jobs:
             checks: christmas-check.mjs install-check.mjs
           - name: every feature released and not, the admin page's days, language
             timeout: 20
-            checks: release-check.mjs adminearly-check.mjs i18n-check.mjs
+            checks: release-check.mjs adminearly-check.mjs tester-check.mjs i18n-check.mjs
           - name: careers, planner with injuries and bans, progress, saves the browser may delete
             timeout: 20
             checks: careers-check.mjs timeline-check.mjs loading-check.mjs careers-account-check.mjs planner-check.mjs unavailable-check.mjs progress-check.mjs notkept-check.mjs

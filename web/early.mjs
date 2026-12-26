@@ -309,24 +309,24 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     },
     // The keys not released: no player has anything of them.
     async hidden(fresh = false) { return all(await read(fresh)).filter(([, s]) => s.state === 'hidden').map(([f]) => f.key); },
-    // Whether an account may use a feature through a route of the server. level: levels.mjs's; admin: an admin has every feature.
-    async allows(key, { level = 'free', admin = false } = {}) {
+    // Whether an account may use a feature through a route of the server. level: levels.mjs's; admin, tester: an admin and a tester have every feature.
+    async allows(key, { level = 'free', admin = false, tester = false } = {}) {
       const f = features.find((x) => x.key === key);
       if (!f) return level === 'legend';
       const { state } = all(await read(false)).find(([x]) => x === f)[1];
-      return admin || state === 'open' || (state === 'legends' && level === 'legend');
+      return admin || tester || state === 'open' || (state === 'legends' && level === 'legend');
     },
-    // /api/me's early: what this player's page draws. hidden: not released (unreleased, for an admin, who has them);
+    // /api/me's early: what this player's page draws. hidden: not released (unreleased, for an admin or a tester, who has them);
     // released: for a Club Legend, the day each came to Club Legends in the last days (What's new; not on the preview, where
     // every early feature is new); unknown: the store
     // never answered, so a page keeps what it had (early.js); since: what this player has and when it opened (above; not with unknown).
     // at: an admin's pretend day on the preview (cloud.mjs): the features as of that moment, with what is planned for the main site.
-    async page({ level = 'free', admin = false, at: moment = null } = {}) {
+    async page({ level = 'free', admin = false, tester = false, at: moment = null } = {}) {
       const answer = await read(false), t = moment ?? now(), at = moment && answer && noRecord ? withPlans(answer, plans) : answer;
       const list = all(at, t), legend = level === 'legend', day = todayUTC(t), from = addDays(day, -OPENED_DAYS);
       const hidden = list.filter(([, s]) => s.state === 'hidden').map(([f]) => f.key);
       const early = map(list.filter(([f, s]) => !oneDay(f) && s.state === 'legends'), dayOf), noday = Object.keys(early).filter((k) => !early[k]), far = addDays(day, EARLY_DAYS);
-      return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: openedOf(list, from), ...(admin ? { hidden: [], unreleased: hidden } : { hidden }),
+      return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: openedOf(list, from), ...(admin || tester ? { hidden: [], unreleased: hidden } : { hidden }),
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
         ...(at ? { since: moment ? dated(since(list, at, t, legend)) : since(list, at, t, legend) } : { unknown: true }) };
     },

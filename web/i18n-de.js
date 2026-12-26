@@ -2703,4 +2703,5 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "Das Spiel ist beim letzten Mal stehen geblieben. Dein neuester Spielstand ist {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Das Spiel ist beim letzten Mal stehen geblieben. Dein neuester Spielstand ist der Auto Save {name} ({when}).",
   "Open it": "Öffnen",
+  "You are a tester: you have everything a Club Legend has, and new features before their release. Thank you for testing.": "Du bist Tester: Du hast alles, was ein Club Legend hat, und neue Funktionen vor ihrer Veröffentlichung. Danke fürs Testen.",
 };

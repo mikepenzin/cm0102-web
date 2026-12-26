@@ -684,7 +684,7 @@ a browser that takes it. Only the tab that shows is drawn; another tab whose dat
 People, Error reports and Members a row is kept under its key (the person's id, the report's key, the membership's):
 a row that says what it said keeps its elements, with what the admin typed, chose or selected in it. A tab opened by a
 click starts at its top; Back and Forward return to a tab where it was left; an address of no tab opens Overview.
-On the server the accounts, gifts, links, prizes and memberships come from the store's lists (`cloud.mjs` `snapshot`:
+On the server the accounts, gifts, links, prizes, roles and memberships come from the store's lists (`cloud.mjs` `snapshot`:
 one request for each 1000 objects names each record's version, and only a new or changed record is read), and every
 account's level is worked out from them by `planOf` itself (`plansOf`: the list's records are its reads for that
 answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
@@ -1385,6 +1385,25 @@ main site a feature is in one of three states:
   does not have, so nothing that waits comes out, nor in a tab that was open meanwhile (early.js `withNoDays`). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
   not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
+
+### Testers
+
+A **tester** is a player whom an admin trusts to try what is new (the owner, December 2026). They see every feature that is not released, with the
+badge Not released, and have everything of a Club Legend, free and with no end date. They have nothing of an admin's.
+
+- **Given and taken back** in Admin, People, on the person's card: Make tester, Take the tester role back (`POST /api/admin/tester { id, on }`,
+  an admin or the admin token). The list and the card say "Tester · since …", with the own level beside it; the filter Testers lists them.
+- **The record** is `roles/<id>.json`, `{ sub, rights: [{ right: 'tester', since, by }] }`, with no email, in the store both sites share.
+  `cloud.mjs` `setTester` writes it over the version it read (`If-Match`), and keeps any other right in it. Taken back, the list is empty. Delete Account removes the file.
+- **The level**: `planOf` gives `legend` and `tester`; `ownLevel` and `cloudOwn` stay the account's own, so the admin page's levels, Members, Insights and the polls count a
+  tester by that. Who also pays keeps the membership as it is; the card says so.
+- **Not released features**: a server route passes `tester` beside `admin` to `early.allows`. `isAdmin` never means a tester: a new use of either is decided on its own.
+  For admins only: Admin and its routes, the Admin MCP, the pretend days, backgrounds not published, and a preview that is for admins only.
+- **A store that does not answer**: nobody is a tester from it, and the plan says `readFailed`, on which nothing is noted, told or deleted. The next good read has the role again.
+- **Taken back**: the own level at the next load, what is not released gone, and the cloud saves under "When Cloud Saves end" (the email, two weeks).
+- **A version that does not know testers** (`--back`, or a main site older than the preview): see `web/deploy/README.md`, "Going back".
+- **The draw**: `draw.mjs` `TESTERS_OUT` leaves testers out of it (not drawn, not invited, no news). It is off until the draw's rules say so.
+- Tests: `test/tester.test.js`, `test/tester-check.mjs`.
 
 ## The preview of an update
 
@@ -4133,6 +4152,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and
   everything else open, nothing of it shows; released, it is there with no reload. Then all of them at once on a laptop and an iPhone, and an
   admin's Not released badges. After a build (`node web/build-app.mjs --check`).
+- `NODE_PATH=$(npm root -g) node web/test/tester-check.mjs [screenshot folder]`: the tester's role ("Testers"): given and taken back on the
+  person's card, on a laptop and a phone; what the tester's page has, with and without a paid membership; Admin shut to them.
 - `NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [screenshot folder]`: the admin page's Early access tab against the server, on a laptop
   and a phone upright and on its side: release, days, a wave, half a feature, take back, two admins at once, the preview's page.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on

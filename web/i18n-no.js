@@ -2703,4 +2703,5 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "Spillet stoppet forrige gang. Den nyeste lagringen din er {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spillet stoppet forrige gang. Den nyeste lagringen din er Auto Save-filen {name} ({when}).",
   "Open it": "Åpne den",
+  "You are a tester: you have everything a Club Legend has, and new features before their release. Thank you for testing.": "Du er tester: Du har alt en Club Legend har, og nye funksjoner før de lanseres. Takk for at du tester.",
 };

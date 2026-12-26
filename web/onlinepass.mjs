@@ -73,16 +73,16 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-// userOf(req): the signed-in account { sub } or null (or a promise of it: cloud.mjs liveUserOf); levelOf(user): its level; isAdmin(user); early: early.mjs's store (or null).
-export function createOnlinePass({ secret, userOf, levelOf, isAdmin = () => false, early = null, now = () => Date.now() }) {
+// userOf(req): the signed-in account { sub } or null (or a promise of it: cloud.mjs liveUserOf); levelOf(user): its level; isAdmin(user); isTester(user), a promise; early: early.mjs's store (or null).
+export function createOnlinePass({ secret, userOf, levelOf, isAdmin = () => false, isTester = async () => false, early = null, now = () => Date.now() }) {
   // A feature's day; no day (not in features.js yet, or the store did not answer) counts as early.
   async function stillEarly(key) {
     let day = null;
     try { day = (await early?.dates())?.[key] ?? null; } catch { day = null; }
     return !day || isEarly(day, now());
   }
-  // Not released (early.mjs): an admin's only.
-  async function closed(key, user) { return !isAdmin(user) && Boolean((await early?.hidden?.())?.includes(key)); }
+  // Not released (early.mjs): an admin's and a tester's only.
+  async function closed(key, user) { return Boolean((await early?.hidden?.())?.includes(key)) && !isAdmin(user) && !await isTester(user); }
   async function minLevel() { return (await stillEarly(FEATURE)) ? 'legend' : 'squad'; }
   return {
     on: Boolean(secret),
