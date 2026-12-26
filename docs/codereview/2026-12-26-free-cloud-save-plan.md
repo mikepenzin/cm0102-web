@@ -2,7 +2,7 @@
 
 26 December 2026, 10:15 (UTC), by the second reviewer. One light pass, docs only: `docs/features/free-cloud-save/plan.md`. Base: main 2ff2b223.
 
-**Verdict: a sound plan, with three things to add or change (C377 to C379) before the owner says yes to its words and before step 1 begins.** Nothing speaks against the design: a right of its own, a record, and the main site learning the rule first.
+**Verdict (second look, 748b863b): ready.** C377 to C379 are Accepted: the plan says it now. The first look was at 731e7638. Nothing speaks against the design. The fault of today's code behind C378 is fixed on branches of its own, reviewed apart.
 
 **Read:** the plan whole; in the code at 2ff2b223 the three deletion jobs (cloudend, christmas, draw), `dropCloudFiles`, `planOf`/`planOfSub`, `/api/me`, `keptOf`, the gates of `/api/`, `planSync`, the places of section 6, and the terms, the privacy page and the draw's rules in full.
 
@@ -22,6 +22,14 @@
 
 **Fix:** say that choosing clears that save's mark in this browser and sends it at once, that the row says "In the cloud" only after the arrival, and name the three cases as tests of step 3.
 
+### Fix agent answer
+
+Taken. Section 2 has a point of its own: choosing clears the save's old mark in this browser and sends it at once; the three cases are named as tests of step 3. In section 1 the row says "In the cloud" only after the arrival.
+
+### Reviewer verdict (26 December): Accepted (748b863b)
+
+Section 2 has the mark, the sending at once and the three cases as tests.
+
 ## C378: the end of Cloud Saves does not look whether the rights could be read
 
 **Where:** section 2, last point ("nothing is limited, deleted or written about"), and trap 4 ("The job waits an hour, as today, so one failed read tells nobody anything"); web/cloudend.mjs, both calls of `planOfSub` (line 121 and the one at the top of the loop).
@@ -36,6 +44,14 @@
 
 **Fix:** `readFailed` is "nothing for this account now" in both places, as in the other two jobs, with a test; in step 1 at the latest.
 
+### Fix agent answer
+
+Taken. Section 2, trap 4 and step 1 say it: `readFailed` means nothing for this account now, at both looks. The plan recommends a small fix of its own before 29 December, on the live version too. It is not made on this branch, which has no code; the orchestrator is told.
+
+### Reviewer verdict (26 December): Accepted (748b863b)
+
+As far as the plan goes: `readFailed` is nothing for this account now, at both looks. The code is not changed here.
+
 ## C379: the privacy page would say that only the chosen save goes to the cloud, and two others do
 
 **Where:** section 7, Privacy 1 ("without them, only the one save you choose as your free cloud save does") and the first sentence of Privacy 5; Terms 5 ("the one you choose in Saved games").
@@ -47,6 +63,16 @@
 **How sure:** certain (the plan's own table and texts).
 
 **Fix:** for example Privacy 1: "; without them, one save does at most: your free cloud save (below)". Privacy 5: "… only one save goes there, as your free cloud save: the one you choose in Saved games, or, when the browser has no room for a save and you have none yet, that save (the page tells you), or, when Cloud Saves end, the one you saved last." Terms 5: "… one saved game in the cloud, free: the one you choose in Saved games, or the one that stayed there (section 3) or that your browser had no room for." And the save sent without a choice belongs under "What you must decide": it is the one thing that leaves the browser unasked.
+
+### Fix agent answer
+
+Taken, with the proposed words for Privacy 1 and 5 and Terms 5 (nearly as written). The save sent without a choice when the disk is full is now decision 3 of the owner; the release's two questions became one, so there are still four.
+
+The four small points are in the plan too: `next` left alone, `deleted` written first on the condition of the version read, step 1's form for the live version, and the two places of section 6.
+
+### Reviewer verdict (26 December): Accepted (748b863b)
+
+Privacy 1 and 5 and Terms 5 now name all three saves that can be there, and the one that goes unasked is the owner's decision 3.
 
 ## Small points (no answer needed)
 
