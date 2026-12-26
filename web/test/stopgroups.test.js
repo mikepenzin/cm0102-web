@@ -17,6 +17,8 @@ test('which group: a match or the box of a game that ran is a crash, a start tha
   assert.equal(stopOf(stop({ sent: true, cause: { kind: 'crash' } })), null, 'the page sent its own report of it');
   assert.equal(stopOf(stop({ message: 'sudden stop: the last visit stopped while in the game (in the background)' })), 'away');
   assert.equal(stopOf(stop({ release: undefined })), 'old', 'a version that counts normal closes too');
+  assert.equal(stopOf(stop({ release: undefined, noted: true })), 'noword', 'no version, but the page has the last note: the corrected main site (C581)');
+  assert.equal(stopOf(stop({ release: undefined, noted: true, browser: 'Safari 18 · iPhone' })), 'silent');
   assert.equal(stopOf(stop()), 'noword');
   for (const b of ['Safari 18 · iPhone', 'Chrome 159 · iPhone', 'other · iPad', 'Safari 18 · Mac', 'Firefox 146 · Windows', 'other · Linux']) assert.equal(stopOf(stop({ browser: b })), 'silent', b);
   for (const b of ['Edge 159 · Windows', 'Opera 120 · Mac', 'Chrome 159 · ChromeOS']) assert.equal(stopOf(stop({ browser: b })), 'noword', b);
@@ -44,8 +46,9 @@ test('from the reports themselves: a Chrome crash near the stop, the version, th
   await s.crash([{ type: 'crash', url: 'https://cm0102.app/', user_agent: UA, age: 1000, body: { reason: 'oom', visibility_state: 'visible' } }], null, 'x');
   await report(1, { release: '0123456789ab' }); t += 3600e3;
   await report(2, { release: '0123456789ab' }); await report(3);
+  await s.report({ anon: id(4), message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', 'page: the last note says: here'] }, null, UA);
   const { stops, reports } = await s.summary();
-  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 1], ['old', 1]]);
+  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 2], ['old', 1]]);
   assert.equal(stops.visits, 3);
-  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'old'], 'each report says its group, for the list');
+  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'noword', 'old'], 'each report says its group, for the list');
 });
