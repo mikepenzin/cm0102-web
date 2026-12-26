@@ -778,7 +778,16 @@ is small (shared CPU, 512 MB), and `fly.toml` stops it when idle.
 Since 8 December 2026 the Asyncify engine (iPhones and iPads before iOS 27, Safari) reads the large game files from
 the browser's cache instead of holding all 467 MB in memory (`web/README.md`, "The game files out of memory"; report
 7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari, Firefox, and a device of 2 GB or less), `all`, or `memory` (every file in
-memory, as before). The way back, one step and no rebuild: `fly secrets set -a cm0102-web CM_ASYNCIFY_READS=memory`
-(`-a cm0102-web-preview` for the preview). The app restarts with it, and each page takes it at its next start
-(files.json). `fly secrets unset -a cm0102-web CM_ASYNCIFY_READS` brings the default back. `fly logs` names the
+memory, as before). Each site's value is in `web/deploy/server-settings.txt` (next section). The way back at once, with no deploy:
+`fly secrets set -a cm0102-web CM_ASYNCIFY_READS=webkit` (or `memory`; `-a cm0102-web-preview` for the preview). The app restarts with it, and
+each page takes it at its next start (files.json). A secret wins over the file, also at later deploys, until `fly secrets unset -a cm0102-web
+CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
+
+## Settings kept in the repository (server-settings.txt)
+
+`web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.
+`cloud-deploy.sh` gives the preview its lines and the main site its own at each deploy and at `--promote` (`fly deploy --env`), and prints them,
+at a dry run too. So a promote does not take the preview's value along: change the `main` line, once the owner says so, before it. `--back`
+gives none: the site keeps the values it runs with. A line taken out of the file stays on the main site (its deploys start from the app's own
+settings): put another value in its place. A secret of the same name set by hand wins on Fly; the deploy says when there is one.
