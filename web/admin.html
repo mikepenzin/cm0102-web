@@ -132,6 +132,16 @@
 
   /* Error reports: their causes, then each report. */
   .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; align-items: start; }
+  .stops section { border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 10px; padding: 12px; background: var(--bg); display: grid; gap: 8px; }
+  .stops section[data-stops="crash"] { border-top-color: var(--bad); }
+  .stops section[data-stops="unclear"] { border-top-color: var(--warn); }
+  .stops h3 { margin: 0; font-size: 14px; }
+  .stops .big { font-size: 24px; font-weight: 600; line-height: 1.2; }
+  .stops .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .stops button { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; width: 100%; text-align: left; white-space: normal; min-height: 0; padding: 8px 10px; }
+  .stops button b { grid-row: span 2; min-width: 26px; }
+  .stops button[aria-pressed="true"] { border-color: var(--warn); }
   .group { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px; min-height: 0; background: var(--bg); white-space: normal; }
   .group[aria-pressed="true"] { border-color: var(--warn); }
   .group .times { flex: none; min-width: 42px; padding: 2px 8px; border-radius: 10px; background: var(--bad-dim); color: var(--bad); font-weight: 600; text-align: center;
@@ -319,6 +329,7 @@
   </div>
 
   <div class="view" id="view-errors">
+    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div></div>
     <div class="panel" id="crash-panel" hidden><h2>Chrome's crash reports <span class="spacer"></span><span class="small muted">the last 30 days, sent by the browser itself</span></h2><div class="small" id="crash-counts"></div></div>
     <div class="panel" id="groups-panel"><h2>Causes <span class="spacer"></span><span class="small muted" id="groups-note"></span></h2><div class="groups" id="groups"></div><div class="more-row" id="groups-more"></div>
       <details id="messages-panel"><summary>Messages that come most <span class="small muted" id="messages-note"></span></summary><div class="groups" id="messages"></div></details></div>
@@ -659,7 +670,7 @@ function renderOverview() {
     b.onclick = () => {
       const a = items[Number(b.dataset.act)];
       if (a.act === 'library') { go('library'); return; }
-      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', cause: a.act === 'cause' ? a.cause : null, msg: null, ckind: '', engine: '', who: null, shown: 25 };
+      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', cause: a.act === 'cause' ? a.cause : null, msg: null, ckind: '', engine: '', who: null, stop: null, shown: 25 };
       redraw('errors');
       go('errors');
     };
@@ -958,7 +969,7 @@ function renderPeople() {
 DRAW.people = renderPeople;
 
 // ---- Error reports ----
-let errState = { kind: 'all', state: 'open', cause: null, msg: null, ckind: '', engine: '', who: null, text: '', shown: 25, answering: null, draft: null, mail: null, note: '', allCauses: false, setting: null };
+let errState = { kind: 'all', state: 'open', cause: null, msg: null, ckind: '', engine: '', who: null, stop: null, text: '', shown: 25, answering: null, draft: null, mail: null, note: '', allCauses: false, setting: null };
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
 function renderWaiting() {
@@ -1001,7 +1012,7 @@ const emailOf = (id) => peopleById.get(id)?.email;
 const whoOf = (id) => { const p = peopleById.get(id); return p?.email ?? (p?.account ? emailOf(p.account) : null) ?? `anonymous ${id.slice(2, 10)}`; };
 function showErrorsOf(id) {
   const ids = new Set([id, ...data.people.filter((p) => p.account === id).map((p) => p.id)]);
-  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: { id, ids, label: whoOf(id) }, shown: 25 };
+  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: { id, ids, label: whoOf(id) }, stop: null, shown: 25 };
   redraw('errors');
   go('errors');
 }
@@ -1276,6 +1287,36 @@ function renderCrashes() {
   $('crash-panel').hidden = !list.length;
   setHtml($('crash-counts'), list.map((g) => `<span data-crash-count="${esc(g.type)}:${esc(g.reason ?? '')}">${esc(g.type === 'crash' ? `Crash, ${crashLabel(g)}` : crashLabel(g))} <b>×${num(g.n)}</b></span>`).join(' · '));
 }
+// The sudden stops and crashes in three groups (stopgroups.mjs). A row pressed shows its reports in the list below.
+const STOPS = {
+  crash: ['Crashes', { error: ['The game stopped with an error', 'Certain: the game\'s own error box'], memory: ['The memory was full', 'Certain: the game\'s own error box'], page: ['An error of the page ended the game', 'Certain: the error box'],
+    chrome: ['The browser reported a crash at that time', 'Very likely the same one: matched by browser and time'] }],
+  unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent'],
+    silent: ['Gone while on screen, the browser never says why', 'Safari, Firefox, and every browser on an iPhone or iPad'],
+    old: ['From a version that counts normal closes too', 'The main site up to 39fe15d7: do not read these as crashes'] }],
+  closed: ['Closed normally', { away: ['Closed in the background', 'While a cloud save was coming; the others send no report'] }],
+};
+const stopName = (k) => Object.values(STOPS).map(([, rows]) => rows[k]?.[0]).find(Boolean) ?? k;
+const players = (n) => `${num(n)} ${n === 1 ? 'player' : 'players'}`, stopsOf = (n) => `${num(n)} ${n === 1 ? 'stop' : 'stops'}`;
+function renderStops() {
+  const s = data.stops;
+  $('stops-panel').hidden = !s?.since;
+  if (!s?.since) return;
+  $('stops-note').textContent = `since ${dayLabel(s.since.slice(0, 10), true)}, in the newest ${num(s.of)} automatic reports, whatever their state`;
+  setHtml($('stops'), Object.entries(STOPS).map(([g, [title, texts]]) => {
+    const all = s.groups[g], rows = s.rows.filter((r) => r.group === g);
+    return `<section data-stops="${g}"><h3>${title}</h3>${g === 'closed' ? '<div class="big"><small>Not counted</small></div>' : `<div class="big">${num(all.n)} <small>${all.n === 1 ? 'stop' : 'stops'}${all.n ? ` · ${players(all.people)}` : ''}</small></div>`}${rows.map((r) => {
+      const why = r.reasons ? Object.entries(r.reasons).map(([k, n]) => `${k === 'none' ? 'none given' : esc(CHROME_SAID[k] ?? k)} ×${num(n)}`).join(', ') : '', of = `${players(r.people)}${r.many ? `; ${players(r.many.people)} had ${stopsOf(r.many.n)}` : ''}`;
+      return `<button data-stop="${r.key}" aria-pressed="${errState.stop === r.key}" title="Show these reports in the list below"><b>${num(r.n)}</b><span>${esc(texts[r.key]?.[0] ?? r.key)}</span><span class="small muted">${of}${why ? `. Reason: ${why}` : ''}. ${esc(texts[r.key]?.[1] ?? '')}.</span></button>`; }).join('')}${
+      g === 'closed' ? `<div class="small muted">The page sends nothing when a visit closes normally, so there is no number of them.${s.visits ? ` To compare: ${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'} in these days, of players who allowed statistics.` : ''}</div>` : ''}</section>`;
+  }).join(''));
+}
+$('stops').onclick = (e) => {
+  const k = e.target.closest('[data-stop]')?.dataset.stop;
+  if (!k) return;
+  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: null, stop: errState.stop === k ? null : k, shown: 25 };
+  renderErrors();
+};
 // A cause that came back after its fix, or was reported again from a version that cannot be told (causestate.mjs reportState).
 const backTag = (x) => (x.back ? '<span class="tag warn" title="It came from a version with the fix">Came back</span> '
   : x.again ? '<span class="tag" title="After the fix, from a version that cannot be told: maybe an old tab">Reported again</span> ' : '');
@@ -1328,6 +1369,7 @@ function renderErrors() {
   if (!data) return;
   renderWaiting();
   renderCrashes();
+  renderStops();
   const all = data.reports;
   const stateOf = (r) => r.state ?? 'open';
   // The causes with a report in the chosen state (Open at first): a fixed one leaves the list. "Reported again" (after a fix,
@@ -1350,7 +1392,7 @@ function renderErrors() {
   // Under Open, a chosen cause shows its reports "Reported again" too: the cause is there because of them.
   const inChip = (r, k) => k === 'all' || (r.state ?? 'open') === k || (k === 'open' && Boolean(r.again) && r.cause?.id === errState.cause);
   const byText = all.filter((r) => !f || `${r.message} ${r.note ?? ''} ${whoOf(r.id)} ${r.browser ?? ''}`.toLowerCase().includes(f))
-    .filter((r) => !errState.cause || r.cause?.id === errState.cause).filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id))
+    .filter((r) => !errState.cause || r.cause?.id === errState.cause).filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id)).filter((r) => !errState.stop || r.stop === errState.stop)
     .filter((r) => !errState.ckind || r.cause?.kind === errState.ckind).filter((r) => !errState.engine || r.engine === errState.engine);
   const options = (list, now, any) => `<option value="">${any}</option>${list.map(([v, label, n]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(label)}${n ? ` (${n})` : ''}</option>`).join('')}`;
   setHtml($('err-ckind'), options(Object.entries(CAUSE_KINDS).map(([k, label]) => [k, label, all.filter((r) => r.cause?.kind === k).length]).filter(([k, , n]) => n || k === errState.ckind), errState.ckind, 'Any'));
@@ -1367,8 +1409,9 @@ function renderErrors() {
   if (oldest) list.sort((a, b) => (a.at < b.at ? -1 : 1));
   setHtml($('err-active'), [errState.cause && `<span class="filter-on"><span>Cause: ${esc((data.causes ?? []).find((c) => c.id === errState.cause)?.label ?? 'no longer listed')}</span><button data-clear="cause" aria-label="Clear">×</button></span>`,
     errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
-    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
-  $('err-active').hidden = !errState.cause && !errState.msg && !errState.who;
+    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`,
+    errState.stop && `<span class="filter-on"><span>${esc(stopName(errState.stop))}${((n) => (n > all.filter((r) => r.stop === errState.stop).length ? ` (the newest of ${num(n)})` : ''))(data.stops?.rows.find((r) => r.key === errState.stop)?.n ?? 0)}</span><button data-clear="stop" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
+  $('err-active').hidden = !errState.cause && !errState.msg && !errState.who && !errState.stop;
   // A person's count has reports that this list no longer has: it says where they are.
   const w = errState.who, counted = w ? data.people.filter((p) => w.ids.has(p.id)).reduce((n, p) => n + (p.reports ?? 0), 0) : 0;
   const listed = w ? all.filter((r) => w.ids.has(r.id)).length : 0;
