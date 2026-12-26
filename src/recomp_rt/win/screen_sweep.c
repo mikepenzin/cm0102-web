@@ -487,13 +487,14 @@ static int edition_of(uint32_t rec, int edition)
     return of;
 }
 
-/* RECOMP_SCREEN_SWEEP=finals (F192, tests/seasons/world_cup_days_run.py): a match of the World Cup with a result, on its day. */
+/* RECOMP_SCREEN_SWEEP=finals (F192, tests/seasons/world_cup_days_run.py): a match of the World Cup with a result, on its day
+ * and at its ground (id, -1 none). */
 static void finals_match(uint32_t f, uint32_t rec, int year, long at)
 {
     uint32_t obj = rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec)), t[2] = {rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20)};
     if (!readable(obj) || strcmp(season_change_file(obj), "world_cup") || !readable(t[0]) || !readable(t[1]) || g_mem[f + 0x43] == 0xff) return;
-    fprintf(stderr, "recomp: screen sweep: finals %d stage %d day %ld: %.50s v %.50s\n", (int16_t)rd16(g_mem, f + 0x2c), (int8_t)g_mem[f + 0x42],
-            at - day_number(year, 0), win_str(t[0] + 4), win_str(t[1] + 4));
+    fprintf(stderr, "recomp: screen sweep: finals %d stage %d day %ld ground %d: %.50s v %.50s\n", (int16_t)rd16(g_mem, f + 0x2c), (int8_t)g_mem[f + 0x42],
+            at - day_number(year, 0), (int32_t)rd32(g_mem, f + 4), win_str(t[0] + 4), win_str(t[1] + 4));
 }
 
 static int matches_between(long from, long to, Match *out, int max)

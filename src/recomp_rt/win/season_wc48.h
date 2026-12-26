@@ -24,4 +24,9 @@ uint32_t season_wc48_template(void (*original)(void));
  * edition of 48 teams. */
 void season_wc48_after_stages(uint32_t self);
 
+/* Around Cup::create_tie_fixtures 0x51cb90: the day, the kick-off slot and the venue flag of a tie of the first two
+ * rounds of the knockout (F194). */
+uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie);
+void season_wc48_tie_end(uint32_t rec);
+
 #endif

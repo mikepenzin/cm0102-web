@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The groups of a World Cup of 48 teams play on the right days (F192).
+"""The groups (F192) and the first two rounds of the knockout (F194) of a World Cup of 48 teams play on the right days.
 
 Usage:
     python3 tests/seasons/world_cup_days_run.py <cm0102_recomp> <game folder> [--years 2025] [--rules on,off] [--more 0]
@@ -14,9 +14,13 @@ was played. Rules, for every World Cup of 12 groups:
     - each group plays six matches in three rounds of two, and a round is over before the next one begins, three days or more between
     - both last matches of a group are on one day
     - 2026: every round on the real days (REAL); later: the same days, moved together so that each keeps its weekday
+    - the round of 32 on the days of the 16 real matches (ROUND_32), moved with the groups: each tie on the day of its place in the
+      bracket, and no nation with fewer days of rest before it, or between it and the round of 16, than in 2026
+    - every knockout match has a ground, and two matches of one day never the same (not judged in the log of a program without grounds)
     - no group match on or after the first day of the knockout, and all 104 matches are played by the end of July
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
-A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there.
+A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there. The same
+for one from the end of the groups on, which has its round of 32.
 A start in 2023 with changing rules off fails too, for another reason: a Copa America is played in the summer of 2026, and the nations
 that are in both have matches moved.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
@@ -50,23 +54,88 @@ REAL = {
     "K": ((17, 17), (23, 23), (27, 27)),
     "L": ((17, 17), (23, 23), (27, 27)),
 }
-MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+): (.*) v (.*)$", re.M)
+MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?: (.*) v (.*)$", re.M)
 KNOCKOUT = 11
+# The round of 32 of 2026 (F194): the number of the match, its day in June (31 is 1 July), the groups of its two sides (a
+# third can come from five groups), and the round of 16: its day, the matches its two sides come from.
+ROUND_32 = {
+    73: (28, "A", "B"), 74: (29, "E", "ABCDF"), 75: (29, "F", "C"), 76: (29, "C", "F"),
+    77: (30, "I", "CDFGH"), 78: (30, "E", "I"), 79: (30, "A", "CEFHI"), 80: (31, "L", "EHIJK"),
+    81: (31, "D", "BEFIJ"), 82: (31, "G", "AEHIJ"), 83: (32, "K", "L"), 84: (32, "H", "J"),
+    85: (32, "B", "EFGIJ"), 86: (33, "J", "H"), 87: (33, "K", "DEIJL"), 88: (33, "D", "G"),
+}
+ROUND_16 = {
+    89: (34, 74, 77), 90: (34, 73, 75), 91: (35, 76, 78), 92: (35, 79, 80),
+    93: (36, 83, 84), 94: (36, 81, 82), 95: (37, 86, 88), 96: (37, 85, 87),
+}
 
 
 def date(year, day):
     return datetime.date(year, 1, 1) + datetime.timedelta(day)
 
 
+def judge_round_32(year, stages, late, shift):
+    """The round of 32 on its real days, moved with the groups, and the days of rest on both sides of it."""
+    start = datetime.date(year, 5, 31) + datetime.timedelta(shift)
+    group = {n: chr(ord("A") + s + 1) for s, ms in stages.items() for m in ms for n in m[1:]}
+    last = {n: max(m[0] for m in ms if n in m[1:]) for ms in stages.values() for n in {x for m in ms for x in m[1:]}}
+    played, rounds = collections.Counter(), collections.defaultdict(list)
+    for on, home, away in sorted(late):
+        played.update((home, away))
+        rounds[max(played[home], played[away])].append((on, home, away))
+    ties, next_ties = rounds[1], [m for m in rounds[2]]
+    count = collections.Counter(m[0] for m in ties)
+    text = ", ".join(f"{n} on {d.day}.{d.month}" for d, n in sorted(count.items()))
+    want = {start + datetime.timedelta(d): sum(x[0] == d for x in ROUND_32.values()) for d in range(28, 34)}
+    if count != want:
+        return [f"World Cup {year}, round of 32: {text}, in place of {', '.join(f'{n} on {d.day}.{d.month}' for d, n in want.items())}"]
+
+    def fits(tie, number):
+        day, one, two = ROUND_32[number]
+        a, b = group[tie[1]], group[tie[2]]
+        return tie[0] == start + datetime.timedelta(day) and ((a in one and b in two) or (b in one and a in two))
+
+    def place(numbers, left):                       # each match of the real round is one tie, and the winners meet as there
+        if not numbers:
+            of = {n: k for k, t in left[1].items() for n in t[1:]}
+            pairs = {frozenset(v[1:]): k for k, v in ROUND_16.items()}
+            met = [(t, pairs.get(frozenset((of[t[1]], of[t[2]])))) for t in next_ties]
+            return (left[1], met) if all(k for t, k in met) else None
+        for t in left[0]:
+            if fits(t, numbers[0]):
+                got = place(numbers[1:], ([x for x in left[0] if x != t], {**left[1], numbers[0]: t}))
+                if got:
+                    return got
+        return None
+    got = place(sorted(ROUND_32), (ties, {}))
+    if not got:
+        return [f"World Cup {year}, round of 32: the ties are not on the days of their real matches: "
+                + ", ".join(f"{group[h]}-{group[a]} {d.day}.{d.month}" for d, h, a in ties)]
+    bad, real_last = [], {g: days[2][0] for g, days in REAL.items()}
+    for number, (on, home, away) in got[0].items():
+        for n in (home, away):
+            if (on - last[n]).days < ROUND_32[number][0] - real_last[group[n]]:
+                bad.append(f"World Cup {year}: {n} has {(on - last[n]).days} days before the round of 32")
+    of = {n: k for k, t in got[0].items() for n in t[1:]}
+    for (on, home, away), number in got[1]:
+        for n in (home, away):
+            rest, real = (on - got[0][of[n]][0]).days, ROUND_16[number][0] - ROUND_32[of[n]][0]
+            if rest < real:
+                bad.append(f"World Cup {year}: {n} has {rest} days before the round of 16, in real life {real}")
+    return bad
+
+
 def judge(log):
     """The faults, and the finals looked at."""
     groups, late, seen, bad = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(list), [], []
-    for year, stage, day, home, away in MATCH.findall(log):
+    grounds = collections.defaultdict(lambda: collections.defaultdict(list))   # none in the log of an older program
+    for year, stage, day, ground, home, away in MATCH.findall(log):
         year, stage, on = int(year), int(stage), date(int(year), int(day))
         if stage < KNOCKOUT:
             groups[year][stage].append((on, home, away))
         else:
-            late[year].append(on)
+            late[year].append((on, home, away))
+            grounds[year][on].append(ground)
     for year, stages in sorted(groups.items()):
         if len(stages) != 12:
             continue
@@ -95,11 +164,16 @@ def judge(log):
         if year != 2026 and len(moved) > 1:
             bad.append(f"World Cup {year}: the groups are not moved together: {sorted(moved)} days from those of 2026")
         last = max(m[0] for s in stages.values() for m in s)
-        ko = sorted(late[year])
+        ko = sorted(m[0] for m in late[year])
         if len(ko) != 32 or ko[-1] > datetime.date(year, 7, 31):
             bad.append(f"World Cup {year}: {len(ko)} matches of the knockout, the last on {ko[-1] if ko else '-'}")
         if ko and ko[0] <= last:
             bad.append(f"World Cup {year}: a knockout match on {ko[0]}, the groups end on {last}")
+        if len(moved) == 1 and len(ko) == 32:
+            bad += judge_round_32(year, stages, late[year], moved.pop())
+        for on, at in sorted(grounds[year].items()):
+            if "-1" in at or (at[0] and len(set(at)) < len(at)):
+                bad.append(f"World Cup {year}: {len(at)} knockout matches on {on}, at the grounds {', '.join(at)} (-1: none)")
         seen.append(f"{year}: groups to {last}" + (f", knockout {ko[0]} to {ko[-1]}" if ko else ""))
     return bad, seen
 
