@@ -17,6 +17,7 @@ export const SCREENS: Screens = {
   'hub-scout': () => import('./hub/hub-scout').then((m) => m.HubScout),
   'hub-staff': () => import('./hub/hub-staff').then((m) => m.HubStaff),
   install: () => import('./install/install').then((m) => m.Install),
+  poll: () => import('./poll/poll').then((m) => m.PollScreen),
   review: () => import('./review/review').then((m) => m.Review),
   'hub-progress': () => import('./hub/hub-progress').then((m) => m.HubProgress),
   leagues: () => import('./leagues/leagues').then((m) => m.Leagues),
