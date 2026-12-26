@@ -22,6 +22,8 @@ import { withoutNames } from './redact.js';
 import { sharedFile } from './sharedfile.mjs';
 import { stopGroups, stopOf } from './stopgroups.mjs';
 import { FEATURE_KEYS, cleanSource } from './usage.js';
+import { endCounts } from './visitend.js';
+import { crashWordText, crashWordsIn } from './crashword.js';
 
 const KEY = 'stats/stats.json';
 const FLUSH = 120000;
@@ -77,6 +79,8 @@ const SENT_REPORTS_A_DAY = 200;    // reports sent a day, on this machine (each 
 const SENT_SAVES_A_DAY = 40;        // saves sent a day, on this machine: a bound on what the store takes
 const SENT_BYTES_A_DAY = 4 * 2 ** 30;           // and their packed bytes (4 GB)
 const NOTICE_MS = 90000;            // the notice of a sent report waits this long for its save (notify.mjs)
+const ENDS_AN_ADDRESS_A_DAY = 40;  // ended visits counted from one address a day (in memory only, never stored)
+const END_KEYS_A_DAY = 300;         // names of a day's ends; a new one past it is not counted
 const MAX_BEAT_SECONDS = 180;       // a beat counts at most this much play: the page sends one each minute
 const BACK_DAYS = 28;                // the days back after the first visit that a person's record keeps (act: weeks 1 to 4)
 const MAX_USES = 50;                // opens of one feature a beat counts at most
@@ -169,11 +173,11 @@ export function mergeStats(base, mine, theirs) {
     if (!m) { delete out.days[k]; continue; }
     const d = { ...(t ?? {}), active: Math.max(t?.active ?? 0, m.active ?? 0) };
     for (const f of DAY_COUNTS) d[f] = (t?.[f] ?? 0) + (m[f] ?? 0) - (b?.[f] ?? 0);
-    if (m.uses || t?.uses) {                    // the opens of each feature, as the counts: this machine's part added
-      d.uses = {};
-      for (const f of new Set([...Object.keys(t?.uses ?? {}), ...Object.keys(m.uses ?? {})])) {
-        const n = (t?.uses?.[f] ?? 0) + (m.uses?.[f] ?? 0) - (b?.uses?.[f] ?? 0);
-        if (n > 0) d.uses[f] = n;
+    for (const of of ['uses', 'ends']) if (m[of] || t?.[of]) {      // the opens of each feature and the ends of visits, as the counts: this machine's part added
+      d[of] = {};
+      for (const f of new Set([...Object.keys(t?.[of] ?? {}), ...Object.keys(m[of] ?? {})])) {
+        const n = (t?.[of]?.[f] ?? 0) + (m[of]?.[f] ?? 0) - (b?.[of]?.[f] ?? 0);
+        if (n > 0) d[of][f] = n;
       }
     }
     if (m.by || t?.by) {                        // the counts of each engine version, the same way
@@ -473,7 +477,9 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     // browser's crash report of that visit (errorsList).
     const ago = body.where === 'sudden stop' ? r.log.map((l) => /last visit was last alive (\d+) min ago/.exec(l)?.[1]).find(Boolean) : null;
     const aliveAt = ago != null ? t - Number(ago) * 60e3 : null;
-    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), cause, ...releaseIn(body, r.where), ...tagged };
+    // Its page has the last note (loader.js): it counts no normal close. The list keeps no log, so this is kept beside it (C581).
+    const noted = body.where === 'sudden stop' && r.log.some((l) => /^page: the last note says: /.test(l));
+    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...(noted ? { noted } : {}), cause, ...releaseIn(body, r.where), ...tagged };
     data.reports = lastReports([entry, ...data.reports]);
     counted();
     await reopen([entry]);
@@ -606,6 +612,24 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     dirty = true;
   }
 
+  // How a visit ended, told by the next one (visitend.js): counts of the day, with no id. ua: for the system alone. address: the sender's
+  // (yearlink.mjs addressKey), for the limit in memory only. False: not counted.
+  let endsDay = '', endsBy = new Map();
+  async function ended(body, ua = '', address = '', { libraryName = () => null } = {}) {
+    await ready;
+    const t = now(), names = endCounts(body, { system: browserOf(ua).split(' · ')[1], libraryName });
+    if (!names.length) return false;
+    rollDay(t);
+    if (endsDay !== day(t)) { endsDay = day(t); endsBy = new Map(); }
+    const had = endsBy.get(address) ?? 0;
+    if (had >= ENDS_AN_ADDRESS_A_DAY || (!had && endsBy.size >= 50000)) return false;
+    endsBy.set(address, had + 1);
+    const ends = (dayOf(day(t)).ends ??= {});
+    for (const k of names) if (k in ends || Object.keys(ends).length < END_KEYS_A_DAY) ends[k] = (ends[k] ?? 0) + 1;
+    dirty = true;
+    return true;
+  }
+
   // A browser moved its saves to the new address (move.js): counts of the day, nothing of the player.
   async function moved({ saves = 0 } = {}) {
     await ready;
@@ -653,7 +677,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       const visibility = body.visibility_state === 'visible' || body.visibility_state === 'hidden' ? body.visibility_state : null;
       crashes.push({ at: new Date(at).toISOString(), type: 'crash', reason: CRASH_REASONS.includes(body.reason) ? body.reason : null, path: text(u.pathname, 100),
         browser: browserOf(r.user_agent), ...(release ? { release: text(release, 40) } : {}), ...(engine === 'asyncify' || engine === 'jspi' ? { engine } : {}),
-        ...(visibility ? { visibility } : {}), ...tagged,
+        ...(visibility ? { visibility } : {}), ...crashWordsIn(body), ...tagged,       // the page's own fixed words (crashword.js)
         key: `${at}-${randomBytes(4).toString('hex')}` });
     }
     if (!crashes.length && !notes.length) return { error: 'no report of type crash, intervention or deprecation (with an id), of the last hour', status: 400 };
@@ -691,21 +715,24 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return out;
   }
 
-  // The browser's reports of the last 30 days by type and reason, most first: [{ type, reason, n, last }] (last: a
+  // The browser's reports of the last 30 days by type and reason, most first: [{ type, reason, n, last, words? }] (words: what the page
+  // was doing, [{ text, n }], crashword.js) (last: a
   // crash's time; a deprecation's or intervention's day).
   function crashCounts() {
     const since = new Date(now() - 30 * 86400e3).toISOString(), by = new Map();
-    const add = (type, reason, n, at) => {
+    const add = (type, reason, n, at, word = '') => {
       const k = `${type}\n${reason ?? ''}`;
       const g = by.get(k) ?? { type, reason: reason ?? null, n: 0, last: at };
       g.n += n; if (at > g.last) g.last = at;
+      if (word) { const w = (g.words ??= []).find((x) => x.text === word); if (w) w.n += n; else g.words.push({ text: word, n }); }
       by.set(k, g);
     };
-    for (const c of data.crashes ?? []) if (c.at >= since) add(c.type, c.reason, 1, c.at);
+    for (const c of data.crashes ?? []) if (c.at >= since) add(c.type, c.reason, 1, c.at, crashWordText(c));
     for (const [d, counts] of Object.entries(data.browserNotes ?? {})) {
       if (d < since.slice(0, 10)) continue;
       for (const [k, n] of Object.entries(counts)) { const [type, id] = k.split('\n'); add(type, id, n, d); }
     }
+    for (const g of by.values()) g.words?.sort((a, b) => b.n - a.n);
     return [...by.values()].sort((a, b) => b.n - a.n || (a.type < b.type ? -1 : 1));
   }
 
@@ -1051,7 +1078,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const known = await decisions(fresh), { records } = known;
     const chrome = crashOfStops(data.reports ?? []);
     const rows = (data.reports ?? []).map((r) => ({ ...rowOf(r, known),
-      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}) } : {}) }))
+      ...(chrome.has(r.key) ? { chrome: chrome.get(r.key).reason ?? 'none', ...(chrome.get(r.key).visibility ? { chromeVisibility: chrome.get(r.key).visibility } : {}),
+        ...(crashWordText(chrome.get(r.key)) ? { chromeWord: crashWordText(chrome.get(r.key)) } : {}) } : {}) }))
       .map((r) => { const stop = stopOf(r); return stop ? { ...r, stop } : r; });                      // its group in Admin (stopgroups.mjs)
     // Seen to be back, and not written down yet (another server took the report, or the write failed): now, or it would be
     // Fixed again once the report has left the list.
@@ -1428,7 +1456,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, ended, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

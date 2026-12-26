@@ -158,6 +158,8 @@ web/deploy/cloud-deploy.sh --back --dry-run     # to what, whether its image is 
 web/deploy/cloud-deploy.sh --back               # does it: that image, the site check, deploy/main and deploy/engine back
 ```
 
+- **The server's settings go back too** (`server-settings.txt`, below): it prints the values of that version. A secret of the same name set by hand stays and wins; it says so.
+  When the image runs already but with other values, it is deployed again with them.
 - Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
 - **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
   and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.
@@ -298,7 +300,8 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app. `CM_REPORT_WEBHOOK` as on
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app, and the preview reads the
+   memberships it kept (keep `CM_LEVELS` the same on both). `CM_REPORT_WEBHOOK` as on
    the main app gives the notices of the preview's reports, and of a fixed error that came back, there too.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
@@ -777,7 +780,21 @@ is small (shared CPU, 512 MB), and `fly.toml` stops it when idle.
 Since 8 December 2026 the Asyncify engine (iPhones and iPads before iOS 27, Safari) reads the large game files from
 the browser's cache instead of holding all 467 MB in memory (`web/README.md`, "The game files out of memory"; report
 7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari, Firefox, and a device of 2 GB or less), `all`, or `memory` (every file in
-memory, as before). The way back, one step and no rebuild: `fly secrets set -a cm0102-web CM_ASYNCIFY_READS=memory`
-(`-a cm0102-web-preview` for the preview). The app restarts with it, and each page takes it at its next start
-(files.json). `fly secrets unset -a cm0102-web CM_ASYNCIFY_READS` brings the default back. `fly logs` names the
+memory, as before). Each site's value is in `web/deploy/server-settings.txt` (next section). The way back at once, with no deploy:
+`fly secrets set -a cm0102-web CM_ASYNCIFY_READS=webkit` (or `memory`; `-a cm0102-web-preview` for the preview). The app restarts with it, and
+each page takes it at its next start (files.json). A secret wins over the file, also at later deploys, until `fly secrets unset -a cm0102-web
+CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
+
+## Settings kept in the repository (server-settings.txt)
+
+`web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.
+Each deploy gives a site its own lines (`fly deploy --env`) and prints them, at a dry run too: `cloud-deploy.sh` for the preview, the main site,
+`--promote` and `--back`, and `release.sh` on the Mac.
+
+- **They come from the commit that is deployed**, never from the checkout (`server-settings.sh`). A promote deploys the preview's commit: to give everyone
+  a new value, change the `main` line on main once the owner says so, deploy the preview again, then promote; or deploy main.
+- **`--back` puts back the values of the version it goes back to.** A commit from before the file gets the server's defaults, and the script says so.
+- **A line taken out** gives the site the server's default. A new setting needs its default in `server-settings.sh` first; one that it does not know stops the deploy.
+- **By hand, at once:** `fly secrets set -a <app> NAME=value`. A secret wins on Fly over the value of the repository, also after `--back`; each deploy says when
+  there is one. `fly secrets unset -a <app> NAME` ends it.

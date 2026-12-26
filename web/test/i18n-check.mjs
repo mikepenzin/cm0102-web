@@ -20,7 +20,7 @@ let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
 if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
-const site = await startDemoSite({ appDir });
+const site = await startDemoSite({ appDir, polls: true });
 // A database in early access (early.js): the sweep reads its locked line, its day and its links on the Databases tab.
 {
   const ix = JSON.parse((await site.s3.getBuffer('library/index.json')).toString());
@@ -172,6 +172,16 @@ try {
     const whatsNew = await english();
     await p.locator('#whatsnew-ok').click();
     await p.locator('#help-open').click();
+    // The open poll, from Help (poll.js): its questions with one answered, then the thank-you.
+    await p.locator('#help-poll').click();
+    await p.locator('#poll input').first().check();
+    await p.waitForSelector('#poll [data-clear]');
+    const pollAsks = await english();
+    await p.locator('#poll-send').click();
+    await p.waitForSelector('#poll-done');
+    const poll = [...pollAsks, ...await english()];
+    await p.locator('#poll-close').click();
+    await p.locator('#help-open').click();
     // The Editor's Scout as a free player: its filters, 3 matches and the invitation.
     await p.locator('#help-close').click();
     const scoutSave = await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus', 'Eustachio', 'Florentin'].map((first, i) =>
@@ -292,7 +302,7 @@ try {
     await p.locator('#editor-tab-ownplayer').click();
     await look('#editor-form #editor-apply');
     const log = await p.evaluate(() => document.getElementById('log').textContent);
-    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, review, scout, hurt, clubs, staff, player, own };
+    const left = { startBox, tour, saves, tabs, account, settings, help, whatsNew, poll, review, scout, hurt, clubs, staff, player, own };
     const n = Object.values(left).reduce((a, x) => a + x.length, 0);
     check('the page in a language: no English left in the start box, the bar, the tour, Saved games, Account, Settings, Help, the toasts, a refused upload, Season review, the Scout, Injuries and bans, Clubs, Staff and a player\'s form', n === 0,
       Object.entries(left).filter(([, x]) => x.length).map(([k, x]) => `${k}: ${x.slice(0, 12).join(' | ')}`).join(' || '));

@@ -7,6 +7,7 @@ import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
 import type { LeaguesPart } from './leagues/types';
+import type { PollPart } from './poll/types';
 import type { ReviewPart } from './review/types';
 import type { StoryPart } from './timeline/types';
 import type { ProgressPart } from './hub/progress/types';
@@ -37,6 +38,7 @@ export interface Page {
   readonly membership: MembershipPart;            // whether this player has what Membership holds in Squad Hub, and the invitation
   readonly planner: PlannerPart;                  // Squad Hub's Planner: who has it, and what it may show
   readonly install: InstallPart;                  // Install the game: the steps, and the saves to bring (web/install.js)
+  readonly poll: PollPart;                        // the open poll: its questions, and Send (web/poll.js)
   readonly review: ReviewPart;                    // Season review: a save's career, and Share (web/review.js)
   readonly story: StoryPart;                      // the timeline of a career: its PDF and picture (web/story.js)
   readonly progress: ProgressPart;                // the Progress tab of Squad Hub: the comparison of two saves (web/squadbook.js)

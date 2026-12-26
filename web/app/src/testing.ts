@@ -6,6 +6,7 @@ import type { HubPart, MembershipPart } from './hub/types';
 import type { PlannerPart } from './hub/planner-types';
 import type { InstallPart } from './install/types';
 import type { LeaguesPart } from './leagues/types';
+import type { PollPart } from './poll/types';
 import type { ReviewPart } from './review/types';
 import { MATERIAL } from './in-screen';
 import type { StoryPart } from './timeline/types';
@@ -39,6 +40,7 @@ export function fakePage(): FakePage {
     get membership(): MembershipPart { throw new Error('a test of a part of Membership gives its own'); },
     get planner(): PlannerPart { throw new Error('a test of the Squad planner gives its own'); },
     get install(): InstallPart { throw new Error('a test of the Install screen gives its own'); },
+    get poll(): PollPart { throw new Error('a test of the poll gives its own'); },
     get review(): ReviewPart { throw new Error('a test of Season review gives its own'); },
     get story(): StoryPart { throw new Error('a test of the timeline gives its own'); },
     get progress(): ProgressPart { throw new Error('a test of the Progress tab gives its own'); },

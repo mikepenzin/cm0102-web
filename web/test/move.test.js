@@ -1,7 +1,7 @@
 // The move to the new address (move.js): the dates of each step, which names a moved file takes, which settings go.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, movePhase, moveDates, moveFromEnv, planMove, movableSetting, moveSummary } from '../move.js';
+import { addMonths, movePhase, moveDates, moveFromEnv, planMove, movableSetting, moveSummary, takesSetting } from '../move.js';
 
 const move = { to: 'https://cm0102.app', from: ['https://cm0102-web.fly.dev'], start: '2026-12-01' };
 
@@ -61,7 +61,7 @@ test('the names: nothing is overwritten; a file there already the same is left; 
 });
 
 test('the settings that go: the page\'s choices, not its state', () => {
-  for (const k of ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded', 'cm0102-shortlist-manager:Mine.sav'])
+  for (const k of ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-news-seen-features', 'cm0102-attribute-colours', 'cm0102-bar-folded', 'cm0102-shortlist-manager:Mine.sav'])
     assert.ok(movableSetting(k), k);
   for (const k of ['cm0102-visit', 'cm0102-vault', 'cm0102-start-reload', 'cm0102-cloud-kept', 'cm0102-moved', 'other']) assert.ok(!movableSetting(k), k);
 });
@@ -175,4 +175,15 @@ test('the server with the longer period: no 301 at any date; the card only after
     server.close();
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('the note of a poll goes along, and an answer sent at either address counts as sent (C589)', () => {
+  const k = 'cm0102-poll:2026-12-online-worlds';
+  assert.ok(movableSetting(k));
+  assert.ok(takesSetting(k, 'seen', null));
+  assert.ok(takesSetting(k, 'sent', 'seen'), 'sent at the old address wins');
+  assert.ok(!takesSetting(k, 'seen', 'sent'), 'sent at the new address stays');
+  assert.ok(takesSetting('cm0102-lang', 'de', null));
+  assert.ok(!takesSetting('cm0102-lang', 'de', 'en'), 'a choice made at the new address stays');
+  assert.ok(!takesSetting('cm0102-visit', '1', null));
 });

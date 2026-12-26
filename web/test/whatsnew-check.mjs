@@ -6,6 +6,9 @@
 //     the start box, and the cards one at a time once the game runs; Help's What's new opens the panel again;
 //   - a release seen: no panel;
 //   - signed in: what was seen comes from the account (no panel on a new device), and Got it goes up to it;
+//   - a wave of features between two releases: a Club Legend's panel on their day, every other player's on theirs, new things only, each
+//     once, on a laptop and a phone;
+//   - the preview, its real server: the owner sees each level's panel by Help's pretend day and replay;
 //   - a phone: never two cards at once.
 // All the while, a watcher in the page notes any moment with two cards, a card before the game runs, or a card over the
 // panel or the tour.
@@ -17,6 +20,7 @@ import { startDemoSite } from './demo-site.mjs';
 import { NEWS } from '../news.js';
 import { outOn } from '../whatsnew.js';
 import { FEATURES } from '../features.js';
+import { addDays } from '../early.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -128,6 +132,7 @@ try {
   // A returning player (the tour seen), a release not seen: the panel first, then the start box, then the cards.
   {
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-news-seen': '2026-01-01' } });
+    // (The stand-in site's three features came to Club Legends today: a guest has them in 14 days.)
     await p.goto(site.BASE);
     await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
     const before = await p.evaluate(() => ({ go: Boolean(document.getElementById('go')?.offsetParent), game: Boolean(window.__fake),
@@ -142,7 +147,7 @@ try {
         return { head: note?.querySelector('h3').textContent, btn: btn?.dataset.where, label: btn?.textContent, fixed: document.querySelectorAll('.wn-fixed li').length }; });
       check('returning: the online play note, its Open Online button, and its fixed lines', on.head === 'Online play' && on.btn === 'online' && on.label === 'Open Online' && on.fixed >= 9, JSON.stringify(on));
     }
-    check('returning: the coming features with their days, and Become a Club Legend', /Coming soon/.test(before.text) && /Become a Club Legend/.test(before.text));
+    check('returning: new things only: nothing of what comes, no offer to join', !/Coming soon|Become a Club Legend/.test(before.text));
     check('returning: the dot on Help until it is seen', before.dot);
     await shot(p, 'returning-panel-desktop');
     await p.locator('#whatsnew-ok').click();
@@ -164,6 +169,8 @@ try {
     await p.waitForTimeout(300);
     check('Help: What\'s new opens the panel again, Help closed, no card over it', await panelOpen(p) && !(await p.evaluate(() => document.getElementById('help').open))
       && (await visibleCards(p)).length === 0, JSON.stringify(await visibleCards(p)));
+    const inHelp = await p.textContent('#whatsnew-body');
+    check('Help: What\'s new has the coming features with their days, and Become a Club Legend', /Coming soon/.test(inHelp) && /Become a Club Legend/.test(inHelp));
     await p.locator('#whatsnew-ok').click();
     await p.waitForTimeout(300);
     check('Help: closed, the waiting card comes back', (await visibleCards(p)).length === 1);
@@ -289,7 +296,8 @@ try {
   {
     const legend = SIGNED_IN('2026-01-01');
     legend.user.level = 'legend';
-    legend.early = { legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {} };
+    legend.early = { legend: true, features: { shortlist: '2099-01-09', 'game-options': '2099-01-10' }, opened: {},
+      since: { shortlist: { legends: '2026-12-10' }, 'game-options': { legends: '2026-12-10' } } };
     const { ctx, p } = await page({ viewport: { width: 1280, height: 800 } }, { local: { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off' }, me: legend, shown: [] });
     await p.goto(site.BASE);
     await p.waitForFunction(() => document.getElementById('whatsnew')?.open, null, { timeout: 30000 });
@@ -305,6 +313,74 @@ try {
     const opened = await p.waitForFunction(() => document.getElementById('account')?.open && !document.getElementById('settings-options').hidden, null, { timeout: 10000 }).then(() => true, () => false);
     check('Club Legend: Show me of Game options opens Settings, Options once the game runs', opened);
     await ctx.close();
+  }
+
+  // A wave of features between two releases, all of them seen: each level on its own day, by itself and once.
+  for (const [device, opts] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['phone', devices['iPhone 13']]]) {
+    const DAY1 = '2027-01-10', DAY2 = '2027-01-24', WAVE = ['squad-planner', 'career-diary'];
+    const visit = async (name, level, day, account) => {
+      const legend = level === 'legend', open = day >= DAY2, had = legend || open;
+      const me = SIGNED_IN(LATEST);
+      Object.assign(me.user, { level, shown: account.shown });
+      me.early = { legend, features: open ? {} : Object.fromEntries(WAVE.map((k) => [k, DAY2])), opened: open ? Object.fromEntries(WAVE.map((k) => [k, DAY2])) : {}, hidden: [],
+        since: { shortlist: { legends: '2026-12-01', everyone: '2026-12-15' }, ...(had ? Object.fromEntries(WAVE.map((k) => [k, { legends: DAY1, ...(open ? { everyone: DAY2 } : {}) }])) : {}) } };
+      const shown = [], { ctx, p } = await page(opts, { clock: `${day}T09:00:00Z`, local: { 'cm0102-tour-seen': '1', 'cm0102-stats': 'off' }, me, shown });
+      await p.goto(site.BASE);
+      await p.waitForFunction(() => document.getElementById('whatsnew')?.open || document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      const got = await p.evaluate(() => { const d = document.getElementById('whatsnew'), b = document.getElementById('whatsnew-ok').getBoundingClientRect();
+        return d.open ? { names: [...d.querySelectorAll('.wn-list b')].map((x) => x.textContent), badges: d.querySelectorAll('.early-badge').length, heads: [...d.querySelectorAll('h3')].map((x) => x.textContent), text: document.getElementById('whatsnew-body').textContent,
+          before: !document.getElementById('go')?.offsetParent && !window.__fake, fits: b.bottom <= innerHeight && d.getBoundingClientRect().right <= innerWidth, dot: document.getElementById('help-open').classList.contains('on') } : null; });
+      if (got) { await shot(p, `wave-${name}-${device}`); await p.locator('#whatsnew-ok').click(); await p.waitForTimeout(400); }
+      Object.assign(account.shown, ...shown);
+      got && (got.dotAfter = await p.evaluate(() => document.getElementById('help-open').classList.contains('on')));
+      await ctx.close();
+      return got;
+    };
+    const legend = { shown: { news: LATEST, tour: true, everyone: '2026-12-15', legends: '2026-12-01' } }, free = { shown: { news: LATEST, tour: true, everyone: '2026-12-15', legends: null } };
+    const right = (g, badges) => g && g.names.join() === 'Squad planner,Careers' && g.badges === badges && g.heads.join() === 'New for you' && g.before && g.fits && g.dot && !g.dotAfter && !/Coming soon|Become a Club Legend/.test(g.text);
+    const one = await visit('legend', 'legend', DAY1, legend);
+    check(`wave, ${device}: the Club Legends' day, a Club Legend: the panel with the two features, the badge on each, nothing else`, right(one, 2) && /Jan 10, 2027/.test(one.text), JSON.stringify(one));
+    check(`wave, ${device}: the Club Legends' day, every other player: no panel`, await visit('x', 'free', DAY1, free) === null);
+    check(`wave, ${device}: the Club Legend again, on a new device: no panel`, await visit('x', 'legend', DAY1, legend) === null, JSON.stringify(legend));
+    const two = await visit('everyone', 'free', DAY2, free);
+    check(`wave, ${device}: the day for everyone, every other player: the panel with the two features, no badge`, right(two, 0) && /Jan 24, 2027/.test(two.text), JSON.stringify(two));
+    check(`wave, ${device}: the day for everyone, the Club Legend: no panel`, await visit('x', 'legend', DAY2, legend) === null, JSON.stringify(legend));
+    check(`wave, ${device}: the day for everyone, the other player again: no panel`, await visit('x', 'free', DAY2, free) === null, JSON.stringify(free));
+  }
+
+  // The owner on the preview, with its real server: the features came to Club Legends today, to everyone in 14 days. Help, the replay as a
+  // returning player: a Club Legend's panel. The day for everyone among the pretend days, then the replay: every other player's.
+  {
+    const BOSS = 'boss@example.com', KEYS = ['squad-planner', 'career-diary'];
+    const beta = await startDemoSite({ statsMode: 'optin', features: FEATURES.filter((f) => KEYS.includes(f.key)), preview: { admin: BOSS, audience: () => 'admins' } });
+    const everyone = addDays(new Date().toISOString().slice(0, 10), 14);
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-stats', 'off'); });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`preview: ${e.message}`));
+    beta.google.user = { sub: '7400001', email: BOSS, email_verified: true, name: 'Boss' };
+    const ready = () => p.waitForFunction(() => document.getElementById('whatsnew')?.open || document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    const panel = () => p.evaluate(() => { const d = document.getElementById('whatsnew'); return d.open ? { names: [...d.querySelectorAll('.wn-list b')].map((x) => x.textContent).join(), badges: d.querySelectorAll('.early-badge').length } : null; });
+    const got = async () => { await ready(); const g = await panel(); if (g) await p.locator('#whatsnew-ok').click(); return g; };
+    const press = async (sel) => { await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 }); await p.locator('#help-open').click(); await Promise.all([p.waitForEvent('load'), p.locator(sel).click()]); };
+    try {
+      await p.goto(`${beta.BASE}/auth/google/start?mode=page`);
+      await got();
+      await press('#replay-returning');
+      const legend = await got();
+      check('the preview: the replay shows a Club Legend\'s panel: the features with the badge', legend?.names === 'Squad planner,Careers' && legend.badges === 2, JSON.stringify(legend));
+      const before = await (await p.request.get(`${beta.BASE}/api/me`)).json();
+      check('the preview: the day for everyone is one to pretend', before.pretendDays?.join() === everyone, JSON.stringify(before.pretendDays));
+      await press(`[data-pretend="${everyone}"]`);
+      await got();
+      await press('#replay-returning');
+      const free = await got();
+      check('the preview: that day and the replay show every other player\'s panel: the features, no badge', free?.names === 'Squad planner,Careers' && free.badges === 0, JSON.stringify(free));
+      const after = await (await p.request.get(`${beta.BASE}/api/me`)).json();
+      check('the preview: the account keeps nothing of the replay and the pretend day', JSON.stringify(after.user.shown) === JSON.stringify(before.user.shown), JSON.stringify([before.user.shown, after.user.shown]));
+      await press('[data-pretend=""]');
+      check('the preview: Today again: no panel', await got() === null);
+    } finally { await ctx.close(); await beta.close(); }
   }
 
   // A phone: the panel fits, and never two cards at once.

@@ -10,6 +10,7 @@
 // The stand-in site and engine; /api/me is played by a route. Needs the checks' build and Playwright:
 //   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/release-check.mjs [folder for pictures]
 import { createRequire } from 'node:module';
+import { crashTab } from './crash-tab.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,11 +53,11 @@ const PLACES = {
   'career-diary': ['saves', '#tab-careers'], 'career-timeline': ['review', '#review .stop'], 'user-files': ['saves', '#tab-training'], 'plain-pc-download': ['menu', '#saves-list [data-pc]'],
   'game-colours': ['options', '#help-colours'], 'game-options': ['options', '#settings-game [data-option="display"]'], 'rules-this-game': ['options', '#rules-this-game'],
   backgrounds: ['options', '#settings-tab-backgrounds'], preview: ['account', '#account-preview .preview-offer'],
-  'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'],
+  'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'], 'poll-online-worlds': ['help', '#help-poll-row'],
   'online-open-games': ['host', '#online-tab-games'], 'online-my-games': ['host', '#online-tab-mine'], 'online-plain-pc': ['host', '#online-plain'],
   'online-pc-address': ['host', '#online-pc-line'], 'online-reload-pause': ['host', '#online-reload-line'], 'online-play': ['host', '#online-host-steps'],
   'pinch-zoom': ['phone-options', '#pinch-option'], 'browser-tip': ['phone', '#browser-tip'], 'online-phone-host': ['phone-online', '#settings-online-body .online-experimental'],
-  'year-invite': ['start', '#overlay .year-invite'],
+  'year-invite': ['start', '#overlay .year-invite'], 'stop-save': ['stopped', '#stop-save'],
 };
 // The row of the option; of the pause on injury the first two levels are everyone's, so its two new ones.
 for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${key === 'pause-injury-levels' ? ' option:nth-child(3)' : ''}`, id];
@@ -67,7 +68,7 @@ check('every place is a key of features.js', Object.keys(PLACES).every((k) => KE
 const SECRET = 'release-check-secret', origins = [];
 const relay = createRelay({ secret: SECRET, origins, trustProxy: false, pc: { address: '203.0.113.7', arm: 'https://pc.example.com', armSeconds: 600 }, log: () => {} });
 await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
-const site = await startDemoSite({ appDir, yearInvite: true, online: `http://127.0.0.1:${relay.server.address().port}` });
+const site = await startDemoSite({ appDir, yearInvite: true, polls: true, online: `http://127.0.0.1:${relay.server.address().port}` });
 origins.push(site.BASE);
 const FILES = {
   'Scouting 2001-07-29.sav': await fakeSaveGame(['Aurelio', 'Benedikt', 'Cassiano', 'Dorotheus'].map((first, i) =>
@@ -89,7 +90,7 @@ async function open(who, dev = { viewport: { width: 1280, height: 900 } }, { sta
   await ctx.route('**/api/careers**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"off":true}' }));
   await ctx.route('**/api/online/host-pass', (r) => r.fulfill({ json: { pass: signPass(SECRET, 'host'), expireSeconds: 3600 } }));
   await ctx.addInitScript((t) => { const now = Date.now, off = t - now(); Date.now = () => now() + off; }, Date.parse(DAY));
-  await ctx.addInitScript(([s, INVITE_KEY]) => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', ...(s ? {} : { [INVITE_KEY]: '1' }) })) localStorage.setItem(k, v); }, [saved, INVITE_KEY]);
+  await ctx.addInitScript(([s, INVITE_KEY]) => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', 'cm0102-poll:2026-12-online-worlds': 'seen', ...(s ? {} : { [INVITE_KEY]: '1' }) })) localStorage.setItem(k, v); }, [saved, INVITE_KEY]);
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.accept());
@@ -243,6 +244,27 @@ async function invite() {
   }
 }
 
+// The newest save after a stop: a page that starts after the tab died in the game.
+async function stopped() {
+  const { ctx, p } = await open(me());
+  try {
+    await p.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.game);
+    await p.waitForTimeout(400);
+    await crashTab(ctx, p);
+    const q = await ctx.newPage(), sel = PLACES['stop-save'][1];
+    let who = me({ hidden: ['stop-save'] });
+    await ctx.unroute('**/api/me');
+    await ctx.route('**/api/me', (r) => r.fulfill({ json: who }));
+    await q.goto(site.BASE);
+    await toGame(q);
+    await q.waitForTimeout(2500);
+    check('stop-save: not released, nothing of it shows (stopped)', !await seen(q, sel) && !(await traces(q, '')).length);
+    who = me();
+    await q.evaluate(() => new BroadcastChannel('cm-account').postMessage({ ok: true }));
+    check('stop-save: released, it shows (stopped)', await wait(() => seen(q, sel), 8000), sel);
+  } catch (e) { check('stop-save: ran to its end', false, e.message.split('\n').slice(0, 4).join(' | ')); } finally { await ctx.close(); }
+}
+
 // An admin has them all, each marked.
 async function admin() {
   const { ctx, p, as, errors } = await open(me({ unreleased: KEYS }, { admin: true }));
@@ -290,7 +312,7 @@ try {
     each('a phone', ['phone', 'phone-options', 'phone-online'], PHONE),
   ]);
   // Season review itself is not there then, so neither is the way to its timeline.
-  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), admin(), wayBack()]);
+  await Promise.all([nothing('a laptop', [...ONE_PAGE.filter((x) => x !== 'review'), 'host']), nothing('a phone', ['phone', 'phone-options', 'phone-online', 'saves', 'patches', 'help'], PHONE), invite(), stopped(), admin(), wayBack()]);
 } finally {
   await browser.close();
   await site.close();

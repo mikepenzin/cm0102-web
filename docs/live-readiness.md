@@ -100,6 +100,18 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
 - "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
 
+**Usage statistics: how visits end** (approved by the owner for the preview, 26 December 2026; asked again for the main site before the big version)
+- "When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it was closed in the background, or it
+  stopped while on the screen), whether the game ran as a tab or as the installed app, of the saved game in play its size, its number of leagues, its season and
+  its data set, and how much memory the game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made. The
+  server only counts it for the day, with your browser's system." *Why:* to see which games and devices stop more often, against the visits that closed
+  normally.
+
+**Chrome's crash reports** (approved by the owner, 26 December 2026)
+- "We keep only the kind of crash (for example out of memory), the page, the browser's name and version and the system, for example "Chrome 142 · Android", the time,
+  whether the tab was on screen, **and what the game's page was doing at that moment (for example starting, or opening a saved game, and whether it had just been
+  loaded again)**." *Why:* the page leaves one of its own fixed words in that report. It goes to the main site as a small change of its own.
+
 **Answers by email**
 - "When you send a report from your account, or the game sends one after an error, the developer may send the answer to your email too. That email
   repeats what you wrote in the report, or the error's message. Each of these emails has a link that stops them; we then keep a note of that with
@@ -123,6 +135,15 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
 - "When Cloud Saves end, the copy in your account is deleted with your cloud saves, after the same two weeks, and may stay in our backups for up
   to 30 days. The diary in your browser stays."
 - *Why:* new personal data (names, notes), also of other people in the same save.
+
+**Polls (only if you answer)** (a new part, 26 December, the branch `claude/site-poll`; not on main yet)
+- "Sometimes the page asks players a few questions about what they would like next. When you press Send, your answers go to our server, which only
+  adds them up: how many players gave each answer, in all and by the page's language, by membership level (or signed out) and by computer or phone,
+  how many gave the same two answers together, and how many answered on each day. No name, account, email, IP address or random id is kept with
+  them. The counts do not say who answered, so an answer cannot be changed or deleted later. Against floods, the server counts how many answers
+  come from one IP address by a scrambled form of it, in its memory only, for at most an hour. Your browser keeps a note that a poll was shown,
+  closed or answered, so that the page does not ask again."
+- *Why:* the poll about online worlds sends the player's answers, and its limit against floods needs a count.
 
 **When Cloud Saves end, and deleting the account**
 - "… your cloud saves, data sets, tactics **and career diary** in the store are kept for two weeks, then deleted …" *Why:* the diary's copy goes too.

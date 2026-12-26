@@ -209,6 +209,8 @@ export const FEATURES = [
   { key: 'injuries-bans', name: 'Injuries and bans',
     title: 'Injuries and bans', where: 'squad-hub',
     line: "Who can't play for your club and for your next opponent, and how long it still takes." },   // Squad Hub, a saved game: the Planner's view Injuries and bans (unavailable.js, web/app/src/hub/hub-unavailable.ts)
+  { key: 'stop-save', name: 'The newest save after a stop',
+    about: 'After the game stopped on the screen, the next start names the newest save, with a button that opens it.' },   // a card over the game's start screen (stopsave.js; the owner, 26 December 2026)
   // Everyone's from the first day (everyone: true): one day for everybody, never locked; the line records it and its check.
   { key: 'year-story', name: 'Your 2026 in CM: the year story',
     about: "The year in the player's own saves, slide by slide, with a card to share, 20 December to 6 January.", everyone: true },   // Help and the note of 24 December: the year story and its card (yearcard.js; the owner, 10 December 2026: a Christmas gift, signed in or not)
@@ -216,6 +218,8 @@ export const FEATURES = [
     about: "Offers the year story once before the game starts, to a player with a save.", everyone: true },   // before the game, once, for a player with a save, then the pill (loader.js yearInvite, yearPill; the owner, 12 December 2026)
   { key: 'browser-tip', name: 'Online play: the browser tip',
     about: "A line on a phone about the Home Screen app, with the code of an invite link.", everyone: true },   // A phone in a browser: a dismissible line about the Home Screen app, with the code of a ?join= link and its Copy code (onlineui.js drawTip; the owner, 16 December 2026: for everyone at once, joining is free)
+  { key: 'poll-online-worlds', name: 'Poll: online worlds',
+    about: "Three questions about an online server for many managers: a card once at the game's first menu, and a line in Help. Take it back here to close it; the result is in the tab Polls.", everyone: true },   // the card #poll-card, Help's row and the window #poll (polls.js, poll.js; the owner, 26 December 2026)
   // The Club Legends' for good (legends: true): no day, never opens to everyone (the owner, 7 December 2026).
   { key: 'online-play', name: 'Online play: host a game',
     title: 'Online play', where: 'online',

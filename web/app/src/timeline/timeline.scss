@@ -19,6 +19,8 @@ p, ol, ul { margin: 0; padding: 0; list-style: none; }
 }
 
 .club { margin-top: 22px; }
+/* While the players are read: one line in the space over the first club, so that nothing moves when it goes. */
+.reading { display: flex; height: 22px; padding: 0; margin-bottom: -22px; white-space: nowrap; }
 .club > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .club h3 { margin: 0; color: var(--text); text-transform: none; font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; min-width: 0; overflow-wrap: break-word; }
 .club header span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }

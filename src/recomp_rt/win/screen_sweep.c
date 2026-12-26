@@ -38,7 +38,7 @@
  * competition that has no list for the scout duty (tests/seasons/schedule_tabs_run.py, F162, C468).
  *
  * RECOMP_SCREEN_SWEEP=qualifiers compares the tabs of the qualifying competitions of national sides with the matches, over
- * years (sweep_qualifiers below).
+ * years (sweep_qualifiers below). RECOMP_SCREEN_SWEEP=finals gives a line for each match of a World Cup that was played.
  *
  * RECOMP_SCREEN_SWEEP_DUMP=<folder> also writes the picture of each history screen to <folder>/history-<record id>.bmp
  * (issue 145: the pictures show the rows that the screen draws), or of each group table to table-<record id>-<stage>.bmp. */
@@ -487,6 +487,15 @@ static int edition_of(uint32_t rec, int edition)
     return of;
 }
 
+/* RECOMP_SCREEN_SWEEP=finals (F192, tests/seasons/world_cup_days_run.py): a match of the World Cup with a result, on its day. */
+static void finals_match(uint32_t f, uint32_t rec, int year, long at)
+{
+    uint32_t obj = rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec)), t[2] = {rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20)};
+    if (!readable(obj) || strcmp(season_change_file(obj), "world_cup") || !readable(t[0]) || !readable(t[1]) || g_mem[f + 0x43] == 0xff) return;
+    fprintf(stderr, "recomp: screen sweep: finals %d stage %d day %ld: %.50s v %.50s\n", (int16_t)rd16(g_mem, f + 0x2c), (int8_t)g_mem[f + 0x42],
+            at - day_number(year, 0), win_str(t[0] + 4), win_str(t[1] + 4));
+}
+
 static int matches_between(long from, long to, Match *out, int max)
 {
     int types = (int8_t)g_mem[FIXTURE_TYPES], n = 0, blocks = 0;
@@ -502,6 +511,10 @@ static int matches_between(long from, long to, Match *out, int max)
                 for (int k = 0; readable(node) && k < 5000; node = rd32(g_mem, node + 6), k++) {
                     uint32_t f = rd32(g_mem, node), rec = readable(f) ? rd32(g_mem, f + 0x14) : 0;
                     if (!readable(rec) || readable(rd32(g_mem, rec + 0x5d))) continue;
+                    if (!out) {
+                        finals_match(f, rec, year, at);
+                        continue;
+                    }
                     if (!season_fifa_qualifier(rec, rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20))) continue;
                     Match m = {rec, (int8_t)g_mem[f + 0x42], (int16_t)rd16(g_mem, f + 0x2c), (int16_t)rd16(g_mem, f + 0x30), at, g_mem[f + 0x43] != 0xff};
                     int j = 0;
@@ -604,13 +617,18 @@ static void sweep_qualifiers(void)
     static Match m[8000];
     if (mode < 0) {
         const char *v = getenv("RECOMP_SCREEN_SWEEP");
-        mode = v && !strcmp(v, "qualifiers");
+        mode = v && !strcmp(v, "finals") ? 2 : v && !strcmp(v, "qualifiers");
     }
     int y = 0, mo = 0, d = 0;
     if (!mode || !win_game_date(&y, &mo, &d)) return;
     long now = day_number((int16_t)rd16(g_mem, GAME_DAY + 2), (int16_t)rd16(g_mem, GAME_DAY));
     if (now == last) return;
     if (!last) begin = last = now;
+    if (mode == 2) {
+        matches_between(last, now - 1, NULL, 0);
+        last = now;
+        return;
+    }
     int n = matches_between(last, now - 1, m, 8000);
     for (int i = 0; i < n; i++) {
         if (!m[i].result) fprintf(stderr, "recomp: screen sweep: qualifiers: no result on %02d.%02d.%04d, stage %d of %.51s\n", d, mo, y, m[i].stage, win_str(m[i].rec + 4));

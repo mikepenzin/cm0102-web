@@ -520,6 +520,11 @@ test('panel thumbnails, WebP and default early date', async (t) => {
   const c = (await import('@napi-rs/canvas')).createCanvas(16, 10);
   assert.equal((await inspect('picture', await c.encode('webp', 80))).w, 16);
 });
+test('polls: the counts of the panel, as they are', async (t) => {
+  const polls = [{ id: 'p', state: 'open', main: { total: 3 }, test: { total: 1 } }];
+  const f = await tools(t, async (p) => { assert.equal(p, 'polls'); return { polls, preview: null }; });
+  assert.deepEqual((await f.call('polls')).polls, polls);
+});
 test('opening and bulk safety, draw rules, transfer ownership and automatic saves', async (t) => {
   const f = await tools(
     t,
@@ -654,8 +659,8 @@ test('panel parity: registry and coverage rows agree with admin tabs, handlers a
     assert.ok(tests.includes("test('" + check), check);
   }
   assert.deepEqual(new Set(rows.map((r) => r[5])), all);
-  assert.equal(all.size, 25);
-  assert.equal(read.size, 14);
+  assert.equal(all.size, 26);
+  assert.equal(read.size, 15);
 });
 test('panel calculations: counters, daily changes, paging, grouping, channel filters and exports', async (t) => {
   const totals = {
@@ -1927,6 +1932,7 @@ test('C225 every string a report or beat sender sets stays under untrusted in al
     ['backgrounds', {}],
     ['early', {}],
     ['draw', {}],
+    ['polls', {}],
     ['online', {}],
     ['panel_image', { id: 'a'.repeat(16) }],
   ];
@@ -1940,7 +1946,7 @@ test('C225 every string a report or beat sender sets stays under untrusted in al
       assert.deepEqual(leaks(data), [], name + ' ' + JSON.stringify(args));
     }
   }
-  assert.equal(seen.size, 14);
+  assert.equal(seen.size, 15);
   // The marker did reach the answers (under untrusted), so the check above is not empty.
   assert.match(JSON.stringify(await f.call('report', { key: sent.key })), new RegExp(M + ' where'));
 });
