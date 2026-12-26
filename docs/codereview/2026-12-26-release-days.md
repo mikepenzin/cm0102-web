@@ -1,10 +1,14 @@
-# Review: claude/release-days @ 966ca5f6
+# Review: claude/release-days @ 966ca5f6, then 077c9b8f
 
 26 December 2026 (UTC), by the second reviewer. The day the big version goes to the main site: nothing of the 31 features that wait reaches a player. On main 9df26e4e, against the live 2cc642fa.
 The question was the claim itself, not only the diff. (The two-step release has its own review: `2026-12-24-release-days.md`.)
 
 **Verdict: not ready yet. Two findings, both small to fix.** With the new page and the new server together the claim holds, everywhere I looked. It breaks when the new page gets its first answer
 from the live version's server (C385): during the deploy, and after a way back. The way back steps work, but after a second deploy they lead to the wrong version (C386).
+
+**The newer head 077c9b8f (the same evening): the same verdict.** It adds a test and changes the document, no code of the site, so C385 and C386 stand as written. The new test (time alone releases nothing, over half a year) passes here with the
+rest of `early.test.js` (40), and agrees with my own run below. The privacy page is unchanged since 51643436, as the document says. **C386 weighs more now:** the document lets the orchestrator go back by itself with `cloud-deploy.sh --back`, without a commit. After a small
+fix on that day this would leave the site on the big version, with nobody there to notice. The commit belongs in that line, in the one for the owner, in the table "At once" and in "If you go back" too.
 
 **Read:** the diff; `early.mjs`, `early.js`, `features.js`, `careers.mjs`, `diarystore.js`, `shares.mjs`, `sw.js`, `gameoptions.js`, the locks in `settings.js` and `options.c`; the routes of
 `server.mjs`; `cloud-deploy.sh --back`, `way-back.sh`; `docs/live-readiness.md`. The live version's `early.mjs`, `cloud.mjs`, `settings.js`.
@@ -55,7 +59,8 @@ real page, signed out and as a Club Legend: the version before's server answers 
 One case more, the same fault at the next version: a server that knows releases but not yet a feature added after it. Its `hidden` does not name the new key, so the page took it as open. Now what waits and stands nowhere in the
 server's answer is hidden too (tests: both servers of this version, main and preview, at every level leave nothing out, so nothing else changes). The preview's server sends `hidden`, so its players keep all.
 
-The stand-ins of the other checks that answered without `hidden` now have `hidden: []`, as the server does.
+The stand-ins of the other checks that answered without `hidden` now have `hidden: []`, as the server does. The stand-in site (`demo-site.mjs`) says of the
+features a check does not give it that they are open, as its page would now hide them.
 
 ## C386: after a second deploy, the document's `--back` goes back to the big version, not to today's
 

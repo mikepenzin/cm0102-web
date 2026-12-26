@@ -16,6 +16,7 @@ import { createBackgrounds } from '../backgrounds.mjs';
 import { createPolls } from '../polls.mjs';
 import { createShares } from '../shares.mjs';
 import { createEarly } from '../early.mjs';
+import { FEATURES as ALL } from '../features.js';
 import { CHRISTMAS } from '../christmas.js';
 import { writeZip } from '../zip.js';
 import { fakeDataSet, fakeGoogle, fakeS3 } from './fakes.mjs';
@@ -68,6 +69,12 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
   // The features are out as after a release: Club Legends have them today, everyone in 14 days. hold: the keys that wait for
   // their release (true: every one that the live site did not have before, early.mjs).
   const early = createEarly({ s3, ...(live ? {} : { features }) });
+  // A server that a check gives some features alone: the others are open there, long since, and it says so. A page hides what waits and
+  // its server does not know (early.js withNoDays).
+  if (early.features !== ALL && !live) {
+    const { page } = early, others = ALL.filter((f) => !early.features.some((x) => x.key === f.key)).map((f) => [f.key, '2026-01-01']);
+    early.page = async (who) => { const said = await page(who); return { ...said, opened: { ...Object.fromEntries(others), ...said.opened } }; };
+  }
   if (live) await s3.put('early/features.json', Buffer.from(JSON.stringify(live.days)), { type: 'application/json' });
   else if (hold !== true) {
     const { addDays, todayUTC } = await import('../early.mjs'), list = features ?? (await import('../features.js')).FEATURES;
