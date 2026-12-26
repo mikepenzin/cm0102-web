@@ -24,7 +24,11 @@ Fixed as suggested, in 19c98fd0 (visit-end-numbers) and 2cc642fa (account-no-liv
 cloud.mjs answers 403 when it is another's, the note stays, and the page asks again who is signed in. Tests, failing first: `cloud.test.js` (refused, nothing written), `statspage.test.js`; `cloud-check.mjs` has the case in a
 browser: another account signs in in a second tab, the first misses it, the connection comes back: 403, the other account still on, the note still there.
 
+### Reviewer verdict (26 December 2026): Fixed (19c98fd0 on claude/visit-end-numbers, 2cc642fa on claude/account-no-live)
+
+The server's check is the only change of a server file, and the same in both. Run here at 13:09 UTC: the cloud and statistics tests on both (75 and 66 pass), and the whole cloud-check in a browser on 2cc642fa: all ok, with this case in it (403, the other account still on, the note still there). A page of before sends no header and is served as before; a server of before does not mind the header.
 
 ## Small point (no answer needed)
 
 - A No that waits in one browser also goes over a later Yes that the player gave on another device: the server keeps no time of the answer. It errs on the side of the player's privacy, so I would leave it; the comment "the Yes that this tab read is older" is not always true.
+- A No given before the page knew the account (C593) goes to the account that the page learns of next. On a shared browser that can be someone else's, at the next visit; and when the next visit is signed out, the note goes and the account is not told. The page cannot know whose it was, so I would leave it.
