@@ -69,7 +69,7 @@
 #define GROUPS 12
 #define KO 11
 #define ROUNDS 6
-/* The kick-off slot in the record of the round of 32: the first two rounds of the knockout on the real days, or late (F194) */
+/* The kick-off slot in the record of the round of 32: the knockout on the real days, or its first rounds late (F194) */
 #define ON_TIME 1
 #define LATE 2
 
@@ -219,15 +219,15 @@ static void round_fields(uint32_t rec, int round, int value, int teams, int firs
 }
 
 /* The knockout of 48 teams: 6 rounds (month from 0, 5 = June, 6 = July). The original's round of 16 to final
- * (0x92c8a1..0x92cc63) keep their dates, weekday codes, x and y arguments, values and flags, and from the quarter-finals on
- * their slots, 8 days later:
- * round of 16 26 June to 30 June becomes 4 to 7 July, quarter-finals 9 to 12 July, semi-finals 13 to 16 July,
+ * (0x92c8a1..0x92cc63) keep their dates, x and y arguments and values, 8 days later:
+ * round of 16 26 June to 30 June becomes 4 to 7 July, quarter-finals 9 to 11 July, semi-finals 13 to 15 July,
  * third place 17 to 18 July and final 18 to 19 July (the third place first, review 2). The first date of a round must come before its last: a first
  * form with both on the match day for the third place and the final never played them, so the cup never ended
  * and the World Cup and its sections never moved on (a 2025 start: four teams with status 0 on 21 July 2026).
  * The round of 32 (16 matches) begins on 28 June (F192: groups J to L end on 27 June) and plays to 3 July. A round
- * holds 8 slots (0x521f10 takes index 0 to 7, 0x521f28) and one match day, so each tie gets its own (F194,
- * season_wc48_tie_begin), as in the round of 16, and both are without the slot bit 0x100 (0x51ec3d). The real 2026 dates: round of 32 28 June to 3 July, round of 16 4 to 7 July,
+ * holds 8 slots (0x521f10 takes index 0 to 7, 0x521f28) and one match day, so each tie of the rounds before the third
+ * place gets its own day (F194, F196, season_wc48_tie_begin), and these rounds are without the slot bit 0x100
+ * (0x51ec3d). The real 2026 dates: round of 32 28 June to 3 July, round of 16 4 to 7 July,
  * quarter-finals 9 to 11 July, semi-finals 14 and 15 July, third place 18 July, final 19 July. The table's first
  * day moves all dates (the date shift of the caller). The value +7 of the round of 32 is that of the round of 16
  * (0x14; meaning unknown). */
@@ -252,26 +252,20 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     /* Quarter-finals (0x92c9b2, 0x92c9cd: 1 to 4 July) */
     first_date(rec, 2, 9, 6, 2, y);
     last_date(rec, 2, 12, 6, 5, 1, y, 1);
-    slot(rec, 2, 0, 4, 2, 3, 4);
-    slot(rec, 2, 1, 4, 1, 3, 0x400);
-    slot(rec, 2, 2, 5, 2, 3, 0x40);
-    slot(rec, 2, 3, 5, 1, 3, 0x100);
-    slot(rec, 2, 4, -1, -1, -1, 0);
-    round_fields(rec, 2, 0x78, 8, 0, y, 0x383);
+    slot(rec, 2, 0, -1, -1, -1, 0);
+    round_fields(rec, 2, 0x78, 8, 0, y, 0x283);
     /* Semi-finals (0x92caa8, 0x92cac0: 5 to 8 July, x 2) */
     first_date(rec, 3, 13, 6, 6, y);
     last_date(rec, 3, 16, 6, 2, 2, y, 1);
-    slot(rec, 3, 0, 1, 2, 3, 0x40);
-    slot(rec, 3, 1, 2, 2, 3, 4);
-    slot(rec, 3, 2, -1, -1, -1, 0);
-    round_fields(rec, 3, 0x82, 4, 0, y, 0x383);
-    /* Third place (0x92cb83, 0x92cb9b: 9 to 12 July, y 4): 17 to 18 July, before the final (review 2) */
+    slot(rec, 3, 0, -1, -1, -1, 0);
+    round_fields(rec, 3, 0x82, 4, 0, y, 0x283);
+    /* Third place (0x92cb83, 0x92cb9b: 9 to 12 July, y 4): 16 to 18 July (a Saturday), before the final (review 2) */
     first_date(rec, 4, 17, 6, 3, y);
-    last_date(rec, 4, 18, 6, 4, 1, y, 4);
+    last_date(rec, 4, 18, 6, 5, 1, y, 4);
     round_fields(rec, 4, 0x96, 2, 0, y, 0x83);
-    /* Final (0x92cc27, 0x92cc42: 9 to 11 July, y 0x80): 18 to 19 July */
-    first_date(rec, 5, 18, 6, 4, y);
-    last_date(rec, 5, 19, 6, 5, 1, y, 0x80);
+    /* Final (0x92cc27, 0x92cc42: 9 to 11 July, y 0x80): 18 to 19 July (a Sunday) */
+    first_date(rec, 5, 18, 6, 5, y);
+    last_date(rec, 5, 19, 6, 6, 1, y, 0x80);
     round_fields(rec, 5, 0x8c, 2, 0, y, 0x3);
     return rt_unwinding ? 0 : rec;
 }
@@ -616,8 +610,8 @@ static const struct { signed char kind, group; } bracket32[32] = {
     {W, 1}, {T, 1}, {W, 10}, {T, 6},            /* 85: 1B v 3, 87: 1K v 3 */
 };
 
-/* F194. The matches of the round of 32 and of the round of 16 in the order of bracket32: the days from the last day of the
- * round (3 and 7 July 2026, local dates, https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage, read 26 December
+/* F194, F196. The matches of the rounds from 32 to the semi-finals in the order of bracket32: the days from the last day of the
+ * round (3, 7, 11 and 15 July 2026, local dates, https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage, read 26 December
  * 2026), the kick-off slot (1 for the day's first match, else 2, the evening: 0x51d1b8..0x51d1ca), and the venue flag: a
  * ground of the hosts (0x85c63b..0x85c6e8, 0x85c9a0..0x85cae7), another one for each match of a day. */
 typedef struct { signed char day, time; uint16_t venue; } TieDay;
@@ -638,36 +632,44 @@ static const TieDay ties16[8] = {
     {-2, 1, 4}, {-2, 2, 0x200},                 /* 91 and 92 on 5 July */
     {0, 1, 0x2000}, {0, 2, 0x1000},             /* 95 and 96 on 7 July */
 };
+/* The flags of the quarter-finals are those of 0x92c9d2 on, those of the semi-finals 0x92cac8 on. */
+static const TieDay ties8[4] = {
+    {-2, 2, 4}, {-1, 2, 0x400},                 /* 97 on 9 July, 98 on 10 July */
+    {0, 1, 0x100}, {0, 2, 0x40},                /* 99 and 100 on 11 July */
+};
+static const TieDay ties4[2] = {{-1, 2, 0x40}, {0, 2, 4}};      /* 101 on 14 July, 102 on 15 July */
+static const TieDay *const round_days[4] = {ties32, ties16, ties8, ties4};
 
 /* Cup::create_tie_fixtures 0x51cb90 (wrapped in season_kind_cup_breaks.c) takes the match day (+3, 0x51ce7c), the kick-off
  * slot (+6, 0x51ce85) and the venue flags (+0x13, 0x51ceb9) from the record of the round, the same for all its ties. These
- * two rounds have the ones of the tie there for the time of the call. Returns the record, or 0: also for a round of an older
+ * rounds have the ones of the tie there for the time of the call. Returns the record, or 0: also for a round of an older
  * save, which has the slot bit. A venue flag of 1 is a match with no ground (0x85c5d5). */
 static uint32_t tie_day, tie_time, tie_venue;
 
 /* The rounds for groups that end after 27 June (a save of an older program with the groups drawn: 30 June). There is no room
  * for six days before the round of 16: the first eight ties play on 4 July and the others on 6 July, the round of 16 on 7 and
- * 8 July, as these careers had it. The kick-off slot of the first round's record says so (the ties have their own). The
+ * 8 July, as these careers had it, and the first quarter-final on 10 July, with the days of rest it had. The kick-off slot of the first round's record says so (the ties have their own). The
  * round of 16 is drawn on the last day before it: a tie that is still open on the day of the draw gets its fixture from
  * Cup::process_fixture (0x51ba41, 0x51bb73), with the day and the venue flag of the round. */
 static TieDay late_tie(int round, int tie)
 {
     static const uint16_t grounds[8] = {0x40, 0x80, 0x200, 4, 0x4000, 0x800, 0x1000, 0x2000};   /* the round of 16's */
-    TieDay t = round ? ties16[tie] : (TieDay){0, (signed char)(1 + (tie & 1)), grounds[tie % 8]};
-    t.day = (signed char)(round ? tie / 4 : 1 + 2 * (tie / 8));
+    TieDay t = round ? round_days[round][tie] : (TieDay){0, (signed char)(1 + (tie & 1)), grounds[tie % 8]};
+    if (round < 2) t.day = (signed char)(round ? tie / 4 : 1 + 2 * (tie / 8));
+    if (round == 2 && !tie) t.day = -1, t.time = 1;
     return t;
 }
 
 uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie)
 {
-    if (round < 0 || round > 1 || tie < 0 || tie >= 16 >> round || !readable(cup)) return 0;
+    if (round < 0 || round > 3 || tie < 0 || tie >= 16 >> round || !readable(cup)) return 0;
     if ((int8_t)rd8(g_mem, cup + 0x44u) != KO || (int16_t)rd16(g_mem, cup + 0x3cu) != ROUNDS || year_of(cup) < 2026) return 0;
     uint32_t comp = rd32(g_mem, cup + 4u), rec = rd32(g_mem, cup + 0xa3u);
     if (!readable(comp) || rd32(g_mem, comp) != rd32(g_mem, WC_KEY) || !readable(rec)) return 0;
     rec += (uint32_t)round * ROUND_SIZE;
     if ((int16_t)rd16(g_mem, rec + 0x1au) != 16 >> round || rd16(g_mem, rec + 0xdu) & 0x100u) return 0;
     int late = rd8(g_mem, rec - (uint32_t)round * ROUND_SIZE + 6u) == LATE;
-    TieDay t = late ? late_tie(round, tie) : round ? ties16[tie] : ties32[tie];
+    TieDay t = late ? late_tie(round, tie) : round_days[round][tie];
     tie_day = rd16(g_mem, rec + 3u), tie_time = rd8(g_mem, rec + 6u), tie_venue = rd32(g_mem, rec + 0x13u);
     wr16(g_mem, rec + 3u, (uint32_t)((int16_t)tie_day + t.day));
     wr8(g_mem, rec + 6u, (uint32_t)t.time);
@@ -849,4 +851,61 @@ RT_WRAP(0092d770, wc_knockout)
     knockout48(self);
     if (rt_unwinding) return;
     rt_ret_stdcall(cpu.eax, 0);
+}
+
+/* ---- The awards ---- */
+
+#define COMP_OBJECTS 0xadadfcu          /* the competition objects by key id (0x7690ca) */
+#define AWARD_DAY 13                    /* July: 0x92fe21 */
+
+void o_0092fdf0(void);
+
+/* The day of the final when the awards wait for it, else 0. The original's final is on 9 to 11 July (0x92cc27, 0x92cc42). A
+ * knockout that an older program made (its quarter-finals have the slot bit) keeps 13 July: a save of such a career after that
+ * day has the awards, and would get them twice. */
+static int awards_final(int year)
+{
+    uint32_t objects = rd32(g_mem, COMP_OBJECTS);
+    uint32_t cup = readable(objects) ? rd32(g_mem, objects + 4u * rd32(g_mem, WC_KEY)) : 0;
+    if (!season_wc48(cup) || year_of(cup) != year) return 0;
+    uint32_t stages = rd32(g_mem, cup + 0xcu), ko = readable(stages) ? rd32(g_mem, stages + 4u * KO) : 0;
+    uint32_t rec = readable(ko) ? rd32(g_mem, ko + 0xa3u) : 0;
+    if (!readable(rec) || rd16(g_mem, rec + 2u * ROUND_SIZE + 0xdu) & 0x100u) return 0;
+    return (int16_t)rd16(g_mem, rec + 5u * ROUND_SIZE + 3u);
+}
+
+/* F196. WorldCupAwards::daily_update 0x92fdf0, thiscall (date), every evening after the matches (0x5cd9e2): on 13 July of a
+ * World Cup year the best three players (0x7690c0) and the team (0x769af0) of the tournament, from the statistics of the
+ * competition, which go to the archive with its next edition on 25 July (0x92d3e2). The final of 48 teams comes later, so the
+ * awards are given on the day after it: the original's own code runs then, with a date of 13 July. It takes only the year
+ * from that date (0x76926b). */
+RT_WRAP(0092fdf0, wc_awards)
+{
+    uint32_t self = cpu.ecx, date = rt_arg(0);
+    int today = (int16_t)rd16(g_mem, date), year = (int16_t)rd16(g_mem, date + 2u);
+    int award_day = 0, final = awards_final(year);
+    if (final) award_day = (int16_t)day_word(AWARD_DAY, 6, year);
+    if (rt_unwinding) return;
+    uint32_t copy = 0;
+    if (final >= award_day && final && today == final + 1) {
+        copy = game_malloc(8);
+        if (rt_unwinding) return;
+        if (copy) {
+            memcpy(g_mem + copy, g_mem + date, 8);
+            wr16(g_mem, copy, (uint32_t)award_day);
+            wr32(g_mem, cpu.esp + 4u, copy);
+        }
+    } else if (final >= award_day && final) {
+        rt_ret_stdcall(cpu.eax, 1);
+        return;
+    }
+    uint32_t awards = rd32(g_mem, self + 4u);
+    uint32_t player = rd32(g_mem, awards) + 0x27u, team = rd32(g_mem, awards + 4u) + 0x258u;    /* their last record (0x9302fa, 0x8affb7) */
+    uint32_t before[2] = {rd32(g_mem, player), rd32(g_mem, team)};
+    o_0092fdf0();
+    if (rt_unwinding) return;
+    if (copy) game_free(copy);
+    if (rt_unwinding || !logging()) return;
+    int given = (rd32(g_mem, player) != before[0]) + (rd32(g_mem, team) != before[1]);
+    if (given) fprintf(stderr, "recomp: season intl: world_cup %d awards on day %d, %d of 2 given\n", year, today, given);
 }
