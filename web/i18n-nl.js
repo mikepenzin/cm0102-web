@@ -2673,5 +2673,4 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Het spel is de vorige keer gestopt. Je nieuwste save is de Auto Save {name} ({when}).",
   "Open it": "Openen",
-  "After the game stopped: your newest save, with a button that opens it.": "Nadat het spel is gestopt: je nieuwste save, met een knop die hem opent.",
 };

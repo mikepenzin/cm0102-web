@@ -2,6 +2,8 @@
 // newest and from when, with a button that opens it as Play in Saved games does. A card over the game's start screen, one of
 // cards.js, not a line of the start box: only then are the browser's saves and the cloud's read, and a returning player has no
 // start box. features.js 'stop-save', Club Legends first. No cause is named: the page does not know it.
+// Unlike the other features it has no locked line: who does not have it yet sees nothing, for that line would be an offer to
+// join right after the game crashed.
 import { SAVE_HEADER, saveProblem } from './saves.js';
 import { language, onLanguage, t } from './i18n.js';
 
@@ -37,21 +39,18 @@ export function savedWhen(date, now = new Date(), locale = language() === 'en' ?
 // play(name): Play, true when it is on its way. Returns { draw }, for a change of account.
 export function mountStopSave({ card, saves, read, there, auto, access, over, waits, play, onClose = () => {}, log = () => {} }) {
   let offer = null, of = null, closed = false, focused = false, timer = 0, drawn = '';
-  const [text, open, close, badge, locked] = ['[data-text]', '[data-open]', '[data-close]', '[data-badge]', '[data-locked]'].map((s) => card.querySelector(s));
+  const [text, open, close, badge] = ['[data-text]', '[data-open]', '[data-close]', '[data-badge]'].map((s) => card.querySelector(s));
   function draw() {
-    const a = access(), on = !closed && Boolean(offer) && !a.hidden && !waits();
+    const a = access(), on = !closed && Boolean(offer) && a.state !== 'locked' && !waits();
     if (on) {
-      const isLocked = a.state === 'locked', vars = isLocked ? {} : { name: offer.name, when: savedWhen(offer.mtime) };
-      const says = isLocked ? t('After the game stopped: your newest save, with a button that opens it.')
-        : auto(offer) ? t('The game stopped last time. Your newest save is the Auto Save {name}, from {when}.', vars)
-          : t('The game stopped last time. Your newest save is {name}, from {when}.', vars);
-      const now = JSON.stringify([says, isLocked, a.badge, a.locked]);
+      const vars = { name: offer.name, when: savedWhen(offer.mtime) };
+      const says = auto(offer) ? t('The game stopped last time. Your newest save is the Auto Save {name}, from {when}.', vars)
+        : t('The game stopped last time. Your newest save is {name}, from {when}.', vars);
+      const now = JSON.stringify([says, a.badge]);
       if (now !== drawn) {                              // only a change: a screen reader reads the card again at each write
         drawn = now;
         text.textContent = says;
-        open.hidden = isLocked;
         badge.innerHTML = a.badge;
-        locked.innerHTML = a.locked;
       }
     }
     if (card.hidden === on) card.hidden = !on;

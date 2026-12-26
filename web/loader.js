@@ -1190,10 +1190,6 @@ $('account-preview').addEventListener('click', (e) => {
   if (e.target.closest('[data-early-signin]')) account.open();
   else if (e.target.closest('.early-join')) account.waitForLegend();
 });
-$('stop-save').addEventListener('click', (e) => {
-  if (e.target.closest('[data-early-signin]')) account.open();
-  else if (e.target.closest('.early-join')) account.waitForLegend();
-});
 account.ready.then(drawPreviewOffer);
 account.onAccountChange(drawPreviewOffer);
 onLanguage(drawPreviewOffer);

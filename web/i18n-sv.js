@@ -2673,5 +2673,4 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är Auto Save-filen {name} ({when}).",
   "Open it": "Öppna den",
-  "After the game stopped: your newest save, with a button that opens it.": "När spelet har stannat: din nyaste sparfil, med en knapp som öppnar den.",
 };

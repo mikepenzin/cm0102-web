@@ -2673,5 +2673,4 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "El juego se detuvo la última vez. Tu partida guardada más reciente es {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "El juego se detuvo la última vez. Tu partida guardada más reciente es el Auto Save {name} ({when}).",
   "Open it": "Abrirla",
-  "After the game stopped: your newest save, with a button that opens it.": "Si el juego se detuvo: tu partida guardada más reciente, con un botón que la abre.",
 };

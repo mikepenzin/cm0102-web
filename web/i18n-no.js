@@ -2673,5 +2673,4 @@ export default {
   "The game stopped last time. Your newest save is {name}, from {when}.": "Spillet stoppet forrige gang. Den nyeste lagringen din er {name} ({when}).",
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spillet stoppet forrige gang. Den nyeste lagringen din er Auto Save-filen {name} ({when}).",
   "Open it": "Åpne den",
-  "After the game stopped: your newest save, with a button that opens it.": "Når spillet har stoppet: den nyeste lagringen din, med en knapp som åpner den.",
 };

@@ -155,17 +155,18 @@ part('the cloud', async () => {
 part('who has it', async () => {
   for (const [what, who, re] of [
     ['open to everyone: no badge', me(), /^The game stopped last time\. Your newest save is My Career\.sav, from [^\n]*(?<!Early access)\n+Open it/],
-    ['below Club Legend: the locked line, not the save', me({ features: { 'stop-save': inDays(9) } }), /^After the game stopped: your newest save, with a button that opens it\.\s+Club Legends have it now(?![^]*My Career)(?![^]*Open it)/],
-    ['signed out: the locked line with Sign in', me({ features: { 'stop-save': inDays(9) } }, null), /Club Legends have it now[^]*Sign in/],
   ]) {
     const ctx = await context(who), p = await after(ctx);
     check(what, await says(p, re), await text(p));
-    if (/signed out/.test(what)) { await p.locator(`${CARD} [data-early-signin]`).click(); check('Sign in opens the account', await p.locator('#account[open]').count() === 1); }
     await ctx.close();
   }
-  const ctx = await context(me({ hidden: ['stop-save'] })), p = await after(ctx);
-  check('not released: nothing', await silent(p));
-  await ctx.close();
+  // No locked line for this feature: no offer after a crash (stopsave.js).
+  const early = { features: { 'stop-save': inDays(9) } };
+  for (const [what, who] of [['below Club Legend, before the day', me(early)], ['signed out, before the day', me(early, null)], ['not released', me({ hidden: ['stop-save'] })]]) {
+    const ctx = await context(who), p = await after(ctx);
+    check(`${what}: nothing after a stop, no locked line`, await silent(p) && await p.locator('.early-locked:visible').count() === 0);
+    await ctx.close();
+  }
 });
 
 for (const codes of [['en', 'de', 'es', 'pt', 'it'], ['fr', 'nl', 'da', 'no', 'sv']]) part('languages', async () => {
