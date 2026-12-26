@@ -278,7 +278,8 @@ other device then brought one more whole copy, "(2)", "(3)". Where it does not r
 - **Fix:** as on `claude/full-cloud-conflict-live`. The waiting copy, as it came (`besideAs`), is replaced at a start by the later version, once that is
   stored whole (`down` with `was`: a copy that changed meanwhile stays). While a game runs the save waits for the next start.
 - **An unreadable copy** (C564): nothing is lost here, for the server keeps the version or refuses. But a new copy could take the name of an unreadable save
-  and go over its record; `keepBoth` now leaves those names.
+  and go over its record (**C565**). `keepBoth` and `setAside` now leave those names; the list of taken names is one function (`takenNames`), used by the
+  third place too, which had it right. Tests, red first: `cloudorder.test.js` and `preview.test.js`.
 - **Behaviour that changes:** after a sync that was cut, with the other device playing on meanwhile, the career here waits for the next start instead of going up
   in the same visit with one more copy.
 - **Tests:** `cloudorder.test.js`, three red first; the one for a copy played on here was green before. Random sequences (the script of 26 December): 240, no version lost.

@@ -577,6 +577,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       }
     }
   }
+  // The names that a new save here must not take, in small letters: also of the saves that cannot be read now, whose records stay (review C565).
+  const takenNames = (cloudNames) => new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNames, ...unreadable().keys()].map((n) => n.toLowerCase()));
   const waits = (name) => Object.assign(new Error(`${name} up: the other device's version is not kept in the cloud yet, so nothing goes over it`), { again: true });
   // The copy of name's other version that is here as it came, and not in the cloud yet; null when there is none.
   const waitingCopy = (name) => {
@@ -589,7 +591,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // not one more copy each time (review C563). One played on here stays.
     const waiting = waitingCopy(name);
     if (state.saves[name]?.beside && (state.saves[name].etag === cloudNow?.etag || (waiting && !replace))) throw waits(name);
-    const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNames, ...unreadable().keys()].map((n) => n.toLowerCase()));
+    const taken = takenNames(cloudNames);
     const other = waiting ?? otherDeviceName(name, taken);
     const theirs = await down(name, other, signal, waiting ? state.saves[name].besideAs : null);
     if (!theirs) return;
@@ -623,7 +625,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   // The cloud holds a save of this name from the preview (a newer release): the save here is renamed "<name> (main
   // site).sav" and goes up under that name, so neither game is lost; the cloud's stays as it is.
   async function setAside(name, cloudNow, signal) {
-    const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloudNow.keys()].map((n) => n.toLowerCase()));
+    const taken = takenNames(cloudNow.keys());
     const aside = mainSiteName(name, taken);
     FS.rename(`${SAVE_DIR}/${name}`, `${SAVE_DIR}/${aside}`);
     pageRemoved(`${SAVE_DIR}/${name}`);
@@ -751,7 +753,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
         } else if (job.do === 'copy') {
-          const taken = new Set([...listSaves(FS).saves.map((f) => f.name), ...Object.keys(state.saves), ...cloud.keys(), ...unreadable().keys()].map((n) => n.toLowerCase()));
+          const taken = takenNames(cloud.keys());
           const other = otherDeviceName(job.name, taken);
           if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
