@@ -148,3 +148,29 @@ Run on 29782e9b: `poll-check.mjs`, `stopsave-check.mjs` and `lastclose-check.mjs
 The poll, the card after a stop and the count of ends all look at the last visit now: each still does its part.
 
 What can a player no longer see or do after it? Nothing.
+
+## claude/visit-end-real-engine @ 10814c1a, on 29782e9b: leagues, season and data set with the real engine
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready** once CI's workflows Web (51999237067) and Vault (51999239505), queued when this was written, are green. No finding. It merges into main c964e8fe without a conflict (tried, not run there).
+
+**The memory.** `gameFacts` read a view that the engine's Module does not have (`CM0102_WEB_RUNTIME` in `web.cmake` exports none), so on the preview nothing came. Now it reads the global `wasmMemory`, and asks for its buffer each time, so a memory that has grown is read right. The script of both engines on the live site sets that global. After `letPageGo` it is null, and the answer is {} as with no game.
+**Made here.** `rt_web_note_save_loaded` runs before the load (`season.c:697`), and the word that a game is in play (0xdd711c) is set at the end of a load or of a new game (`tier_a.c:96`). So a load can never look like a game made here for a moment, and no save gets a wrong set by it. A guest of an online game runs only the client's loop and makes or loads nothing, by `2026-10-27-network-code-reading.md`, section 6: nothing is told of the host's game.
+
+Run on 10814c1a: `lastclose-check.mjs` and `stopsave-check.mjs`, all ok; the unit tests of visitend, breadcrumb and stats, 58 of 58; and five visits of my own with the stand-in, what the next visit sent:
+
+| The visit | Sent |
+|---|---|
+| a game made with 3.9.68, then 3.9.65 chosen for the next one | the set 3.9.68 |
+| a game made here, then a save loaded | no set |
+| a game made here, a No, then a Yes | the end, no set |
+| a game made before the question is answered, then Allow | the end, no set |
+| a No from the start | nothing, and nothing kept |
+
+Not run: the real engine (no game files here); the new `visitend-real-check.mjs` was read only. Its author ran it on JSPI, on Asyncify and with every league.
+
+Small points (no answer needed):
+
+- The fourth row: a new player who makes a first game while the question still stands has that game without a set for good, also at later visits. The numbers by data set miss some new players' games; no player notices.
+- After a load that failed, `rt_web_save_loaded` stays above 0, so a game made after it in the same visit has no set. Rare, and it errs to the side of not telling.
+
+What can a player no longer see or do after it? Nothing.
