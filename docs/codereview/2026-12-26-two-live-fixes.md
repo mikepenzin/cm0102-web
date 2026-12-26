@@ -4,7 +4,7 @@
 
 **Verdict, claude/null-dataset-live: ready**, once CI's workflow Web is green on the head (queued as this was written). No finding.
 
-**Verdict, claude/false-stops-live: ready once C581 is answered** and CI is green (queued). C581 is about how Admin counts, not about players.
+**Verdict, claude/false-stops-live: ready at 372eb493** (C581 fixed), once CI's workflow Web is green on it (queued).
 
 Each is right to go live by itself, and the two together: they merge without conflict, and the runs below are of the two merged.
 
@@ -33,6 +33,22 @@ closes, for as long as the live site runs this line. The README of main says the
 **Fix:** let the page say that it has the note, in the stop's own log lines (the server keeps those), and have `stopOf` look for it before it says `old`. Sending the
 version itself would need main's sentence in `privacy.html`, so that is the owner's to decide.
 
+### Fix agent answer
+
+Taken. The report of a stop has one more line, "page: the last note says: …", where the page found a note. The list in Admin keeps no log, so
+the server keeps that word beside the report as `noted`; the live server needs this too, and has it in this branch. On main (claude/error-reports-sweep)
+`stopOf` says `old` only without a version and without `noted`. A stop that a player's first visit after the update finds has no note, so it stays under
+"counts normal closes too", which is right for it. No version is sent, and privacy.html is as it was. Tests that failed first: `lastvisit-report.test.js`
+here, `stopgroups.test.js` on main; `lastclose-check` asks for the line at each stop.
+
+### Reviewer verdict (26 December 2026, claude/false-stops-live 372eb493 and claude/error-reports-sweep 67580f27): **Fixed.**
+
+The page tells the note's word in the stop's last log line, both servers keep `noted`, and `stopOf` says `old` only without it and without a version. The line is the last of the
+report, and page and server keep the last 60 lines, so a long log does not push it out (tried with up to 200 lines). Run: 372eb493 with 58f09b73 merged in, `lastclose-check.mjs` all ok and
+72 of 72 unit tests (lastvisit, stats, breadcrumb); 67580f27, 30 of 30 (stopgroups, stats). No version is sent, `privacy.html` is as it was.
+Small point: the note may be of an older visit than the stop (the preview's, then a visit on the live site of now). Such a stop counts as `noted` once, at the first visit after the
+update, as C375 says of versions.
+
 ## What can a player no longer see or do after it?
 
 - null-dataset-live: nothing. A save that was not stored is now told where it was not.
@@ -41,8 +57,7 @@ version itself would need main's sentence in `privacy.html`, so that is the owne
 
 ## The two joined: claude/live-pair-1226 @ a19bd639
 
-The orchestrator's merge of the two heads. Its content is the same, file for file, as the merge I ran the checks above on. Verdict as for its parts: ready once C581 is
-answered and CI is green on a19bd639 (queued).
+The orchestrator's merge of the two heads. Its content is the same, file for file, as the merge I ran the checks above on. It does not have C581's fix (372eb493): join again before it goes live.
 
 **Different from the forms on main?** For a player, no:
 
