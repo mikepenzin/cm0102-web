@@ -88,6 +88,8 @@ Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
   page that wants a key registers through `onPageKey` (the tour, Squad Hub's tabs).
 - **Playwright and the page's account.** `/api/me` can be played by `ctx.route` (scout-check); a change of account
   reaches the page through `new BroadcastChannel('cm-account').postMessage({ ok: true })`.
+- **A check that kills a tab** does it with `crashTab` (test/crash-tab.mjs): a late answer for the dead tab can otherwise end
+  the check inside Playwright ("Assertion error", "Invalid InterceptionId").
 - **The stand-in site** (test/demo-site.mjs) has accounts, a Buy Me a Coffee offer and a library; `startDemoSite({
   withLibrary: false })` for a server without one.
 - **Screenshots** for a person: deviceScaleFactor 2; `screens.mjs <folder> <code>` shoots every screen in a language

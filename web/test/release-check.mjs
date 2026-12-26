@@ -10,6 +10,7 @@
 // The stand-in site and engine; /api/me is played by a route. Needs the checks' build and Playwright:
 //   node web/build-app.mjs --check, then NODE_PATH=$(npm root -g) node web/test/release-check.mjs [folder for pictures]
 import { createRequire } from 'node:module';
+import { crashTab } from './crash-tab.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -249,10 +250,7 @@ async function stopped() {
   try {
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.game);
     await p.waitForTimeout(400);
-    const cdp = await ctx.newCDPSession(p), gone = new Promise((r) => p.once('crash', r));
-    cdp.send('Page.crash').catch(() => {});
-    await gone;
-    await p.close();
+    await crashTab(ctx, p);
     const q = await ctx.newPage(), sel = PLACES['stop-save'][1];
     let who = me({ hidden: ['stop-save'] });
     await ctx.unroute('**/api/me');
