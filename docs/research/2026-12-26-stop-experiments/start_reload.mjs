@@ -25,7 +25,12 @@
 // save that the game opens), DROP=1 (it lets go of the game's kept Blob before the collection), HOLD=1 (it keeps every
 // handle to a part that it ever got, for the page's whole life), NOJOIN=1 (it never joins and never slices a stored
 // Blob: it reads a part or a whole file through its own handle; NOJOIN=probe: only the probe does so, the game's open
-// joins).
+// joins). OPEN=files: the game opens the files stored whole instead of a save (a data set's files: each one's record,
+// then slices of its Blob, with no join). OPEN=slices: the same files fetched in one request, as a save's parts are,
+// and a slice made of each at once (as many references in one instant as a join has).
+// Whose earlier read is it? WALK=keys: the walk asks for the keys only, so the start's own walk fetches no Blob.
+// WALK=files: the walk fetches the files' records and not the parts'. BLANK=1: every second load reads nothing and
+// collects twice, so the page before leaves no handle behind.
 // It prints how many loads were done, what Chromium said when it ended the tab, and Chrome's crash report with the step
 // the page had noted (crash_report_note.mjs). It needs openssl, as that script does.
 import https from 'node:https';
@@ -41,7 +46,8 @@ const MODE = ['start', 'startopen', 'stay', 'stayopen'].includes(process.argv[3]
 const num = (name, d) => Number(process.env[name] ?? d);
 const C = { MODE, SAVES: num('SAVES', 6), PARTS: num('PARTS', 25), SZ: num('SZ', 4000), SMALL: num('SMALL', 40), PAUSE: num('PAUSE', 0),
   GC: process.env.GC === '1', GCAT: process.env.GC === '1' ? (process.env.GCAT ?? 'probe') : '', ALLOC: num('ALLOC', 0), GAP: num('GAP', 0), FIRST: process.env.FIRST === '1',
-  KEEPJOIN: process.env.KEEPJOIN === '1', DROP: process.env.DROP === '1', HOLD: process.env.HOLD === '1', NOJOIN: process.env.NOJOIN === '1' ? 'all' : process.env.NOJOIN === 'probe' ? 'probe' : '' };
+  KEEPJOIN: process.env.KEEPJOIN === '1', DROP: process.env.DROP === '1', HOLD: process.env.HOLD === '1', NOJOIN: process.env.NOJOIN === '1' ? 'all' : process.env.NOJOIN === 'probe' ? 'probe' : '', OPEN: ['files', 'slices'].includes(process.env.OPEN) ? process.env.OPEN : '',
+  WALK: ['keys', 'files'].includes(process.env.WALK) ? process.env.WALK : '', BLANK: process.env.BLANK === '1' };
 const dir = mkdtempSync(join(tmpdir(), 'start_reload_'));
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
   '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
@@ -61,12 +67,13 @@ const put = (key, value) => request('readwrite', (s) => new Promise((ok, bad) =>
 const get = (key) => request('readonly', (s) => done(s.get(key)));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const saveKey = (f) => '/user/' + (C.FIRST ? 'a-' : '') + 'save' + f + '.sav';
+const fileKey = (f) => '/user/file' + String(f).padStart(3, '0') + '.dat';
 if (!(await request('readonly', (s) => done(s.count())))) {
   for (let f = 0; f < C.SAVES; f++) {
     for (let i = 0; i < C.PARTS; i++) await put(partKey('id' + f, i), { blob: new Blob([new Uint8Array(C.SZ).fill(f * 16 + i)]) });
     await put(saveKey(f), { size: C.PARTS * C.SZ, mtime: Date.now(), partsId: 'id' + f, parts: C.PARTS });
   }
-  for (let f = 0; f < C.SMALL; f++) await put('/user/file' + String(f).padStart(3, '0') + '.dat', { size: 100, mtime: Date.now(), blob: new Blob([new Uint8Array(100)]) });
+  for (let f = 0; f < C.SMALL; f++) await put(fileKey(f), { size: 100, mtime: Date.now(), blob: new Blob([new Uint8Array(100)]) });
   await say('stored: ' + C.SAVES + ' saves of ' + C.PARTS + ' parts of ' + C.SZ + ' bytes, ' + C.SMALL + ' files stored whole; crashReport ' + (api ? 'there' : 'not there'));
   sessionStorage.n = '0';
   location.reload();
@@ -75,11 +82,11 @@ if (!(await request('readonly', (s) => done(s.count())))) {
 // As web/vault.js: records, blobOf, probe.
 const records = () => request('readonly', (s) => new Promise((ok, bad) => {
   const out = [];
-  const c = s.openCursor();
+  const c = C.WALK === 'keys' ? s.openKeyCursor() : C.WALK === 'files' ? s.openCursor(IDBKeyRange.upperBound(PART, true)) : s.openCursor();
   c.onsuccess = () => {
     const cur = c.result;
     if (!cur) { ok(out); return; }
-    if (!(typeof cur.key === 'string' && cur.key.startsWith(PART))) out.push({ key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
+    if (!(typeof cur.key === 'string' && cur.key.startsWith(PART))) out.push(C.WALK === 'keys' ? { key: cur.key } : { key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
     cur.continue();
   };
   c.onerror = () => bad(c.error);
@@ -112,8 +119,20 @@ async function start() {
   if (C.ALLOC) { note('after the probe: arrays are made'); const keep = []; for (let i = 0; i < C.ALLOC; i++) keep.push(new Uint8Array(1 << 20).fill(1)); window.arrays = keep; }
   if (C.MODE.endsWith('open')) {
     if (C.GAP) await sleep(C.GAP);
-    note('the game opens a save');
-    if (C.NOJOIN === 'all') {
+    note(C.OPEN ? 'the game opens files stored whole' : 'the game opens a save');
+    if (C.OPEN === 'slices') {
+      const recs = await request('readonly', (s) => done(s.getAll(IDBKeyRange.bound(fileKey(0), fileKey(C.SMALL - 1)))));
+      window.kept = recs;
+      await Promise.all(recs.map((r) => r.blob.slice(0, 1).arrayBuffer()));
+    } else if (C.OPEN === 'files') {
+      window.kept = [];
+      for (let f = 0; f < C.SMALL; f++) {
+        const blob = (await get(fileKey(f))).blob;
+        await blob.slice(0, 1).arrayBuffer();
+        window.kept.push(blob);
+        await blob.slice(0, blob.size).arrayBuffer();
+      }
+    } else if (C.NOJOIN === 'all') {
       const parts = await partsOf(await get(saveKey(0)));
       window.kept = parts;
       await parts[0].blob.arrayBuffer();
@@ -128,6 +147,14 @@ async function start() {
   note('the start is done');
 }
 let n = Number(sessionStorage.n ?? 0);
+if (C.BLANK && sessionStorage.blank !== '1') {
+  sessionStorage.blank = '1';
+  note('a load that reads nothing');
+  gc(); await sleep(30); gc(); await sleep(30);
+  location.reload();
+  await new Promise(() => {});
+}
+sessionStorage.blank = '0';
 for (;;) {
   await start();
   sessionStorage.n = String(++n);

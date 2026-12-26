@@ -214,7 +214,11 @@ phase was "saving" in 8, and none of the 8 came back fast.
     that of the page before in the same process **[S]**. Visits of 20 minutes or more say 133 to 326 MB in 18 of 19.
   - Where one log holds two or more of these numbers, they are all the same in 72 of 86 Android logs, and in 1 of 11
     on computers.
-  - Player C is signed in with cloud saves and gets the rounded number all the same.
+  - The four exact numbers are those of the two reporters whose reports carry an account's id; the 18 reporters with
+    a browser's id have the 123 rounded ones. So signing in goes with the exact number, as Chromium's rule says; two
+    reporters only. (Withdrawn on 26 December by this document's session: "Player C is signed in with cloud saves and
+    gets the rounded number all the same." C is not signed in: all 17 of C's reports carry a browser's id. The
+    sentence rested on a log line that every visit writes at its load.)
 - So a phone's number says nothing of the game in a short visit. In a long one it says: at some moment of the last
   20 minutes the heap was at most this, and more than the step below (about 6% less). The number counts typed arrays,
   so a save held in memory is in it; its limit is the heap's alone (`memory_info.cc:48-56`). **[R]** What a phone's
@@ -245,9 +249,13 @@ screen where the report says. None is of player A or B.
 with memory to spare, and reports it without a reason: the page joins the parts of a stored save
 (`docs/research/2026-12-26-first-minute-memory.md`, section 1, on `claude/first-minute-memory`; who reads a save so on
 the live site, and Chromium's source for the report: section 3 of the stop experiments' document). The fault needs a
-save that is read a second time. One of the four fits by what was read (AI: a save was being opened); the other three
-share only the kind and the moment (review C571; the first version of this note said "it fits these four"). It is
-proved for none, and a tab that crashes by itself is reported the same way.
+stored save that is read again in the instant after a collection. One of the four fits by what was read (AI: a save
+was being opened). This document's session read the logs of the other three again on 26 December for that question:
+AF ended inside the vault's check of the stored saves, before the engine ran, and Q and C within 4 and 5 s of the
+engine's start, with that check just done and no further read to be seen (the table, and what follows from it: section
+3 of the stop experiments' document, "What fits, and what does not"). So one more fits by its place, and two share
+only the kind and the moment (review C571; the first version of this note said "it fits these four"). It is proved
+for none, and a tab that crashes by itself is reported the same way.
 
 ## 4. What can end a page without its close handler (question 1)
 
@@ -350,8 +358,10 @@ not seen.
   load. Nobody leaves there to play a match again; an accident or a dying tab ends there too. And 31 such ends in a day
   is a lot to do on purpose. The research of 18 December read the same pattern in another player as crashes.
 - **C and D are another.** They come back after hours, almost never at once: a browser that was closed or killed while
-  the game was not in front. C plays the largest saves of the four and is signed in with cloud saves (the report's
-  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before, by what is not known); C's one
+  the game was not in front. C plays the largest saves of the four (the report's
+  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before, by what is not known; an earlier
+  version said here that C is signed in with cloud saves, which this document's session withdrew on 26 December);
+  C's one
   fast return is a crash that Chrome confirms, at the engine's start. D's log holds 54 lines of a `TypeError` of the
   page (`Cannot read properties of null (reading 'dataset')`), which is a defect of its own and not the stop; D's one
   confirmed crash is also at the start.
