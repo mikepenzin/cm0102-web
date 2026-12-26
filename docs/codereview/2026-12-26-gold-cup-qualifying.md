@@ -7,7 +7,7 @@
 
 What I ran, rules on, season databases (`gold_cup_qualifying_run.py` of this head, and my own count of the logs):
 
-- New careers of 2019 to 2026, 17 Gold Cups from 2021 to 2031: each has 16 different teams in four groups of four, and 3 or 7 different teams from the
+- New careers of 2019 to 2026, 19 Gold Cups from 2021 to 2031: each has 16 different teams in four groups of four, and 3 or 7 different teams from the
   qualifying. All eight that had 15 teams are right. When clubs are missing, the best seeds have the byes (Costa Rica, Jamaica, Honduras).
 - Begun in main `351b5587`, Gold Cup of 2025: 2023 saved after 612 days has 16 teams, six from the qualifying and one by the ranking (it had none from
   the qualifying); 2022 after 860 days and 2024 after 247 days have 16 teams and seven from the qualifying.
