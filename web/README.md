@@ -1020,7 +1020,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   was cut goes on from there, with no second copy. While that copy waits, as it came, and the other device plays on, the later version takes its
   place at the next start, once it is stored whole; a copy played on here stays, and the later version comes beside it. While a game runs no file is replaced: the
   later version comes in beside the copy, the save here goes up in the same visit, and the copy of before (`outdated` in the state) is not sent and goes at the
-  next start. It goes only while the later version is here or in the cloud: when the player deletes that one, this copy is a save like any other (review C570). Saved games
+  next start. It goes only while that very later version is here (size, time and fingerprint, read again from the file) and the cloud has no other one of
+  its name: deleted, played on, renamed, not to be read, its name given to another career, or a note that does not say, and this copy is a save like any other (review C570
+  and after). In the same way `beside` counts only while the copy is as it came (`besideAs`): else the server keeps the version that the save here goes over. Saved games
   says at its mark that it goes, and how to keep it. One such copy at the most. A message says that the copy is only in this browser and that a save has to be
   removed from the cloud; after that it goes up by itself. Before, the other device's version was written over and kept nowhere in the cloud.
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab
