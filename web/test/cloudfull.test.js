@@ -50,7 +50,7 @@ async function conflict(max, filled, { changed = true } = {}) {
   globalThis.fetch = (url, opts = {}) => (String(url).startsWith('http') ? realFetch(url, opts)
     : realFetch(`${base}${url}`, { ...opts, headers: { ...Object.fromEntries(new Headers(opts.headers ?? {})), cookie } }));
 
-  const toasts = [], lines = [], device = (FS, id) => createCloudSync({ FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
+  const toasts = [], lines = [], device = (FS, id, more = {}) => createCloudSync({ ...more, FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
   const save = (FS, name, bytes, at) => { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); };
   const phoneFS = memFS(), laptopFS = memFS();
   save(laptopFS, 'Career.sav', v1, T);
@@ -63,7 +63,7 @@ async function conflict(max, filled, { changed = true } = {}) {
   save(laptopFS, 'Small.sav', small, T + 60000);
   const objects = () => [...s3fake.objects].filter(([k]) => /^(saves|backup)\//.test(k));
   const inCloud = (bytes) => objects().filter(([, o]) => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(Buffer.from(bytes)); } catch { return false; } }).map(([k]) => k.split('/').at(-1) && (k.startsWith('backup/') ? 'kept: ' : '') + Buffer.from(k.split('/').at(-1).split('.')[0], 'base64url').toString());
-  return { s3fake, toasts, lines, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
+  return { s3fake, toasts, lines, inCloud, laptopFS, save, laptop: (more) => device(laptopFS, 'laptop', more), phone: () => device(phoneFS, 'phone'), phoneFS, copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
 }
 
 const pending = (c, start) => {
@@ -119,4 +119,57 @@ test('no place left, and the player deletes the copy: the laptop\'s career goes 
   await c.laptop().run({ replace: true });
   assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
   assert.deepEqual(c.copies(), []);
+});
+
+// Review C563: the phone plays on while the laptop's career waits.
+const phonePlays = async (c, i) => {
+  const bytes = fakeSaveBytes(40 + i, 9000);
+  c.save(c.phoneFS, 'Career.sav', bytes, T + 90000 + i * 60000);
+  await c.phone().run({ replace: false });
+  return bytes;
+};
+for (const restarts of [false, true]) {
+  test(`no place left, and the phone plays on five times (the laptop ${restarts ? 'starts each time' : 'stays open'}): one copy, the newest at a start`, async () => {
+    const c = await conflict(2, 1), open = c.laptop();
+    await open.run({ replace: false });
+    let last;
+    for (let i = 1; i <= 5; i++) {
+      last = await phonePlays(c, i);
+      await (restarts ? c.laptop() : open).run({ replace: restarts });
+      assert.deepEqual(c.copies(), [OTHER], `play ${i}`);
+      assert.deepEqual(c.inCloud(last), ['Career.sav'], `play ${i}: the phone's career stays`);
+    }
+    c.laptopFS.unlink('/user/Small.sav');
+    await c.laptop().remove('Filler 0.sav');
+    await c.laptop().run({ replace: true });
+    assert.deepEqual(c.copies(), [OTHER]);
+    assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(last), 'the copy is the phone\'s last');
+    assert.deepEqual(c.inCloud(last), [OTHER]);
+    assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+  });
+}
+
+test('no place left, the copy was played on here, then the phone plays on: the played copy stays, the phone\'s comes beside it', async () => {
+  const c = await conflict(2, 1), mine = fakeSaveBytes(60, 9000);
+  await c.laptop().run({ replace: false });
+  c.save(c.laptopFS, OTHER, mine, T + 95000);
+  const last = await phonePlays(c, 1);
+  await c.laptop().run({ replace: true });
+  assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(mine));
+  assert.equal(c.copies().length, 2);
+  assert.deepEqual(c.inCloud(last), ['Career.sav']);
+});
+
+// Review C564.
+test('no place left, and the copy cannot be read at the next start: it is not deleted, so nothing goes over the phone\'s career', async () => {
+  const c = await conflict(2, 1);
+  await c.laptop().run({ replace: false });
+  c.laptopFS.unlink(`/user/${OTHER}`);          // not in the list of saves; the vault knows its record
+  const unreadable = () => new Map([[OTHER, { size: phones.length, mtime: T + 90000 }]]);
+  await c.laptop({ unreadable }).run({ replace: true });
+  assert.deepEqual(c.inCloud(phones), ['Career.sav']);
+  const last = await phonePlays(c, 1);
+  await c.laptop({ unreadable }).run({ replace: true });
+  assert.deepEqual(c.inCloud(last), ['Career.sav']);
+  assert.ok(!c.copies().includes(OTHER), 'the record of the copy is not written over');
 });
