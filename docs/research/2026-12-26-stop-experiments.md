@@ -9,52 +9,62 @@ Every statement is marked: **[M]** measured here, **[R]** read in the code (file
 **[S]** supposed. "Stand-in" means made-up bytes or a made-up save in a save's layout: no game file and no real save
 was used here. The original's own code is not in this repository: where an address of the original is given, it is the
 one that the named file of this project cites, and it was not read again here. The runs that need the real engine were
-sent to the session that has the game files (section 12); their results are added there when they come.
+done by the session that has the game files ("the other session" below; its numbers are marked **[M, there]**): its
+document `docs/research/2026-12-26-first-minute-memory.md` and the lines of my probe from its runs A to D, both on
+`claude/first-minute-memory`, 7d7117fa. Section 12 has them.
 
 ## The six at a glance
 
 | # | The adviser's experiment | Verdict | What it would save | Risk | Effort | How sure |
 |---|---|---|---|---|---|---|
-| 1 | Background analysis off while the game is played, for a test group | **Leave it.** What runs is small. | Two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none | What runs: sure **[R]**. The numbers: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone |
-| 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 36 MB (12 kept) or up to 48 MB (emptied), one to one in the tab | low; it is the vault, so the strong review | small | The saving after a load: sure **[M]**. Fewer pieces did not lower a load's peak with the real engine **[M, there]**. That a load gets no slower: a model here; the game's real order is run B |
-| 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two differ by 10 to 40 MB, and Asyncify is the larger; it was 16 to 33% slower in Firefox | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux by the other session **[M, there]**; no Android phone measured |
-| 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | Less than the note of 7 December suggested: with the real engine the working files are 118 MB for a save of 149 MB. 35 MB of that is the same for every save, so a small save has more working files than its own size. The small step: some tens of MB of peak at a load (35 to 44 MB seen in the real run; 150 MB at worst in the stand-in) | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | The size: measured today with the real engine by the other session, for one save **[M, there]**. Small saves and what a week of play touches: runs A1 and D |
-| 5 | The additional 115 MB of Changing Rules | **Very likely found; run C proves it or not. Do it later, small.** The club records merge at a new game. | 50 to 115 MB of the tab in every visit that makes a new game of 2001 (changing rules is on by default); less in a start that also reads a squad database | low to medium: engine code at a new game; the merged files must stay byte for byte | small to medium | The code: sure **[R]**. That it is the 115 MB: very likely, not proved. The files' sizes give 113 to 123 MB against 115 measured **[M]**; the proof is run C, with the switch off |
-| 6 | Recovery checkpoints | **Do it, as a decision, not as new machinery:** the Auto Save file is the checkpoint; after a stop, one line and a button. No saves by the clock. | no memory. Progress: the minutes lost at a stop | medium: a save is itself a heavy moment for memory; a default of the original changes | small to medium | The parts that exist: sure **[R]**. A save's time and peak on a phone: not measured |
+| 1 | Background analysis off while the game is played, for a test group | **Leave the experiment.** What runs is small. **But fix what it led to:** each look at a save joins the save's stored parts, and after such a join Chromium itself can end the tab (new on 26 December, section 3). The fix is in the vault, for every reader. | The experiment: two short peaks of 50 to 70 MB, a third to two thirds of a second for each save that is new; nothing that lasts. The fix: one way in which the tab dies at the start of a visit and after a save, with memory to spare | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none for the experiment; the fix is small, in the vault | What runs: sure **[R]**. Its cost: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone. The kill: measured with the real page, 2 of 41 loads **[M, there]**, and with a small page here, 2 of 2 runs **[M]**. How many of the players' stops it is: not known |
+| 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 40 MB stay in the tab after a load, with every save measured. 12 MB "on mobile" would give 32 MB of that and make a load read a third more from the storage; emptying gives all 40 MB and no more reading | low; it is the vault, so the strong review | small | Measured with the real engine **[M, there]** (run B, one run each): fewer pieces do not lower a load's peak (860, 866 and 975 MB with 12, 3 and 1 kept); with one piece a load reads nine times as much and takes 2 s longer; with three it is no slower |
+| 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two are within about 30 MB wherever both were measured the same way, Asyncify the larger; it was 16 to 33% slower in Firefox. The fault of row 1 is the page's and the browser's, the same with both engines | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux **[M, there]**; no Android phone measured |
+| 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | The working files are 45, 68 and 151 MB for saves of 38, 118 and 218 MB (about 113 MB for one of 149 MB): they follow the players loaded and the years played more than the save's size, and are never under 33 MB. The small step: 35 MB off the peak of a load with a small or middle save, about 100 MB with the largest, and 4 to 19 MB that today stay for the whole visit | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | Measured with the real engine, four saves, one run each **[M, there]** (run A), on a computer. What a week of play touches: only its last minute is in the lines so far (section 6) |
+| 5 | The additional 115 MB of Changing Rules | **Found and proved (run C): the club records merge at a new game. Do it later, small.** | 50 to 115 MB of the tab in every visit that makes a new game of 2001 (changing rules is on by default); less in a start that also reads a squad database. In the run the game's whole database was read a second time and its largest files were built again, to add 29 clubs and 16 cities | low to medium: engine code at a new game; the merged files must stay byte for byte | small to medium | The code: sure **[R]**. That it is the 115 MB: proved for a start of 2001 **[M, there]**: the engine's own heap is 177.1 MB with the merge and 61.4 MB with it switched off, and the tab 113 to 117 MB lower; one run each |
+| 6 | Recovery checkpoints | **Do it, as a decision, not as new machinery:** the Auto Save file is the checkpoint; after a stop, one line and a button. No saves by the clock. | no memory. Progress: the minutes lost at a stop | medium: a save is itself a heavy moment for memory (the tab 133 MB higher for under a minute with a save of 116 MB); a default of the original changes | small to medium | The parts that exist: sure **[R]**. A save's cost: one run in the lab, 1.7 s **[M, there]**; on a phone not measured |
 
-The numbers marked **[M, there]** are the other session's, measured with the real game. On 26 December it withdrew
-those of a first visit and of cloud saves and is checking the rest (section 12); none of the six verdicts rests on
-the withdrawn ones.
+The numbers marked **[M, there]** are the other session's, measured with the real game on a Linux computer. It
+corrected its document on 26 December (its test tool had inflated every run that downloads: section 12) and then ran my
+runs A to D. This version uses the corrected numbers only.
 
 ## In ten lines
 
 1. The adviser starts from "160 of 167 stops happened during ordinary gameplay". Half right: in most of them a game
    was running and was not loading or saving. But most of those stops are not crashes, and of the 7 that certainly are,
    5 came in the first minute of a visit, before any play.
-2. So the first two things stay yesterday's: put the fixed count on the live site (it is not there yet, checked today;
-   it needs a small change of its own, since a promote would bring the whole preview), and the start of a visit. What
-   to change at the start is open again: the other session measured it today, then found that its test tool had
-   inflated the numbers of a first visit and of cloud saves, and withdrew them (section 12). One of its proposals is
-   left for now: browsers without JSPI can read the game files from the browser's cache by a server setting.
-3. New: on Android the memory number in our reports is rounded by Chrome and up to 20 minutes old. In a short visit
-   it says nothing about the game; in a long one it is a rough reading of a part of the tab (133 to 326 MB in 18 of
-   19 such reports, counted by yesterday's session). What a phone's whole tab takes is in no report. Two numbers that
-   the page counts itself would show its own part exactly, on iPhones too.
-4. Experiment 1: leave it. What runs in the background is two short looks at a save, a third to two thirds of a
-   second for each save that is new.
-5. Experiment 2: worth 36 MB and safe, but far too small to show in the stops. Emptying the cache after a load gives
-   up to 48 MB on every device.
-6. Experiment 3: leave it. Nearly every stop ran the same engine, and the other one is slower.
-7. Experiment 4 is smaller than it looks: measured today with the real game, the working files are 118 MB for a save
-   of 149 MB. Moving them to disk is one to two weeks of risky work for that: not now. A small step saves some tens of
-   MB while a save loads.
-8. Experiment 5: very likely found (one run with the real game still has to prove it). A new game with changing rules
-   reads the game's whole database into memory a second time and builds changed copies beside it; that memory is not
-   given back in that visit. It can be cut.
-9. Experiment 6: most of it exists (the game's Auto Save, and its own file). Missing: telling the player after a stop
-   what was kept, and Auto Save on for new careers. No saves by the clock: a save is itself a heavy moment for memory.
-10. No experiment with groups of players can prove anything in under two months at our size: we see about one certain
-    crash a day. What we can measure within days is memory itself.
+2. So the first thing stays yesterday's: put the fixed count on the live site. It is not there yet (checked today), and
+   it needs a small change of its own, since a promote would bring the whole preview.
+3. New today, found by the other session, and second in my order: Chrome itself can end the tab a few seconds after a
+   save was opened or read, because of the way the page puts a stored save's pieces together. It is not memory, and no
+   save is lost by it. By the code it can happen on the live site too, and it fits four of the seven certain crashes:
+   the ones Chrome reported without a reason, all in the first minute, three of them on computers with 16 and 32 GB.
+   It fits; it is not proved. The fix is small, in the page's storage code, and should be in before the Career diary
+   reaches players.
+4. The start of a visit was measured again, without the test tool's fault: it is small. A first visit takes about
+   260 MB. Heavy are only browsers without JSPI on older computers and Chromebooks: 780 MB at the start and 1,580 MB
+   with a save of 149 MB open. A server setting that exists would take about 500 MB off that; its speed on an old
+   device has to be looked at first.
+5. On Android the memory number in our reports is rounded by Chrome and up to 20 minutes old. In a short visit it
+   says nothing about the game; in a long one it is a rough reading of a part of the tab (133 to 326 MB in 18 of 19
+   such reports). The lab shows 150 to 290 MB for the same part with a game in play: nothing unusual in what we can
+   see. What a phone's whole tab takes is in no report. Two numbers that the page counts itself would show its own
+   part exactly, on iPhones too.
+6. Experiments 1 and 3: leave them. What runs in the background is two short looks at a save (the fix of line 3 is
+   what makes them safe). Nearly every stop ran the same engine, the other one is slower, and line 3's fault is the
+   same with both.
+7. Experiment 2, measured with the real game: 40 MB stay in memory after a load. Keeping fewer pieces does not lower
+   the peak of a load and makes it read more; emptying the cache after a load gives the 40 MB on every device. Too
+   small to show in the stops.
+8. Experiment 4 is smaller than it looks: the working files are 45 to 150 MB (saves of 38 to 218 MB). Moving them to
+   disk is one to two weeks of risky work for that: not now. A small step takes 35 to 100 MB off the peak of a load.
+9. Experiment 5: found and proved. A new game with changing rules reads the game's whole database into memory a second
+   time and builds changed copies beside it, in the measured start to add 29 clubs: 115 MB that the visit never gives
+   back. It can be cut.
+10. Experiment 6: most of it exists (the game's Auto Save, and its own file). Missing: telling the player after a stop
+    what was kept, and Auto Save on for new careers. No saves by the clock: a save is a heavy moment itself. And no
+    experiment with groups of players can prove anything in under two months at our size (about one certain crash a
+    day); what we can measure within days is memory itself.
 
 ## 1. The premise, tested
 
@@ -79,13 +89,17 @@ or a save.
 - Of the 7 crashes that Chrome itself confirmed, 5 were in the first minute: the engine starting, the start screen, a
   save being opened. One was at a new season's setup after 110 minutes (4 GB, Windows). One was in play: a 2 GB
   Chromebook with a save of 270 MB. So "ordinary gameplay" fits 1 of the 7.
+- Four of the 7 were reported by Chrome without a reason, all in minute 0 or 1, three of them on Windows computers
+  with 16 and 32 GB (yesterday's table of the seven). The three with a reason say "out of memory". Since 26 December
+  one way is known in which a tab ends at just that moment with memory to spare: "The join" in section 3.
 - The live site still counts the old way: its `lastvisit.js` has no `createLastNote` (fetched from the live site at
   01:31 and again at 01:47 UTC on 26 December, after a deploy, release 33efb67039fc; main has it) **[M]**. Until that
   is live, the counts hold closes.
 
 **What follows for the six.** Five of them aim at memory while a game is played. The evidence that memory ends a game
 in play exists for small computers (2 and 4 GB), not for the 8 GB phones that make most of the count. That evidence
-is weaker than it looked, in both directions: see the next section.
+is weaker than it looked, in both directions: see the next section. And the crashes at the start of a visit, where
+most of the certain ones are, need not be memory either (section 3).
 
 ## 2. What the reports cannot show (new)
 
@@ -105,7 +119,7 @@ that browser gets the rounded number; one who did may get the exact one, and nee
 - The same script shows the behaviour: a page locked to its site reports 315.5 MB after 300 MB were made; the same
   page not locked reports 10.0 MB at the start, after the 300 MB, 10 seconds later and after a reload. **[M]**
 
-**Counted since from the reports, by yesterday's session [M, there]** (it had them; I did not read them:
+**Counted since from the reports, by yesterday's session [M, by that session]** (it had them; I did not read them:
 `docs/research/2026-12-25-sudden-stops-causes.md`, section 3, "The JavaScript heap of a phone, counted", added on
 26 December):
 
@@ -118,23 +132,32 @@ that browser gets the rounded number; one who did may get the exact one, and nee
   not make the number exact; which two reporters get it exact, and why, is not known.
 
 So a short visit's number is the value of the page's start, still kept: it says nothing about the game, and it is all
-there is for B and D. A long visit's number is a real reading, rounded up by 6% at most and up to 20 minutes old. It
-is the JavaScript heap with its typed arrays, so the working files of section 6 and the read cache are inside it.
-The engine's block of 896 MB is not, by the numbers themselves: computers say 116 and 180 MB exactly with that block
-in place. For A and C such readings exist: 141 to 273 MB and 117 to 527 MB. The 527 MB at
-"0 minutes" on player C's phone means "between 497 and 527 MB at some moment of the last 20 minutes in that tab",
-perhaps of the visit before. So that heap was really reached. What reached it is not known: the other session's
-measurement that pointed at saves coming in from the cloud was withdrawn by its author (section 12). "The JavaScript
-heap is at most 37% of its limit" holds for computers only. iPhones and iPads give no such number at all.
+there is for B and D. A long visit's number is a real reading, rounded up by 6% at most and up to 20 minutes old. It is
+the JavaScript heap with its typed arrays, so the working files of section 6 and the read cache are inside it. The
+engine's block of 896 MB is not, by the numbers themselves: computers say 116 and 180 MB exactly with that block in
+place. For A and C such readings exist: 141 to 273 MB and 117 to 527 MB. The 527 MB at "0 minutes" on player C's phone
+means "between 497 and 527 MB at some moment of the last 20 minutes in that tab", perhaps of the visit before. So that
+heap was really reached. What reached it is not known. In the lab the heap came to 414 MB in the load of a save of
+218 MB and to 370 MB with four cloud saves of 142 MB coming in at a start, and 490 MB is the highest of any run
+**[M, there]**; player C has Cloud Saves, so both kinds can have been in that tab. "The JavaScript heap is at most 37%
+of its limit" holds for computers only. iPhones and iPads give no such number at all.
+
+**The same sum in the lab [M, there]** (run A: my probe in the real page, a Linux computer). With a game in play the
+JavaScript heap was 149, 180 and 286 MB for saves of 38, 118 and 218 MB, and at its highest in the run 170, 244 and
+414 MB. What the page counts of it: the working and language files 70, 99 and 191 MB, and the read cache 40 MB; the
+rest is the page itself and garbage that waits for a collection. The phones' long visits say 133 to 326 MB with saves
+of 30 to 167 MB. That is within what the lab shows for such games, a load's high point included. So the part of a
+phone's tab that the reports show is what the lab shows for the same game: no sign there of memory that grows without
+end.
 
 **What this changes.** Yesterday's point 5, "memory is not what ends the game on the four 8 GB phones", stood on three
 legs: the engine's memory never grew, the saves are 30 to 167 MB, and the JavaScript heap was small. The third leg is
 gone: for B and D there is no reading at all, and for A and C it is 141 to 527 MB, not 10 MB. What the page holds
 outside the engine's memory (the working files of section 6, the read cache, a save being written, a cloud save being
-packed) shows on a phone only as that one rounded sum, in a long visit; the parts of it, and the tab as a whole, are
-in no report. Run A gives the same sum in the lab with a known save, to set beside the phones'. I still think the
-first reading of the fast group more likely (the game is left and opened again), for the reason given there: Chrome
-sent no crash report for any of the 54. But memory on phones is now "not seen", not "seen to be small".
+packed) shows on a phone only as that one rounded sum, in a long visit; the parts of it, and the tab as a whole, are in
+no report. Where a phone does report the sum, it is the lab's (above). I still think the first reading of the fast group
+more likely (the game is left and opened again), for the reason given there: Chrome sent no crash report for any of the
+54. But memory on phones is now "not seen", not "seen to be small".
 
 **The remedy is small.** The page can count what it holds itself, exactly, in every browser: the bytes of the files in
 the engine's file system that are in memory (the working files), and the bytes in the vault's read cache. `probe.js`
@@ -161,10 +184,11 @@ could at least mark a heap number that is one of the 100 steps as "rounded".
 | The folder's small files to the browser's storage | everyone | every 15 s; the working files are left out | `web/loader.js:2779`, `web/saves.js:306` |
 | The visit's mark, the memory breadcrumb, the minute's statistics | everyone (statistics: who allowed them) | seconds to a minute; a few numbers | `web/breadcrumb.js` |
 
-The ledger and the diary read through one queue and one worker, in pieces of 1 MB, from the save as the vault stored
-it (`web/lookqueue.js`, `web/diaryworker.js`, `web/savepieces.js:15`). Progress between saves, the Scout, the Planner,
-Season review and Squad Hub's editor read a save only on a click. The engine has one thread and does nothing in the
-background. The live states of the features are in the server's store and were not read.
+The ledger and the diary read through one queue and one worker, in pieces of 1 MB, from the save as the vault stored it
+(`web/lookqueue.js`, `web/diaryworker.js`, `web/savepieces.js:15`). Progress between saves, the Scout, the Planner and
+Squad Hub's editor read a save only on a click; the Season review reads each save it does not know yet when Saved games
+is opened, and a save's own review on a click. The engine has one thread and does nothing in the background. The live
+states of the features are in the server's store and were not read.
 
 **b) Measured [M]** (`background_look.mjs`; a stand-in save of 270 MB, Chromium 159, a Linux computer; a phone is
 slower, how much was not measured):
@@ -180,32 +204,118 @@ slower, how much was not measured):
 The stand-in's bytes are random, so the gzip is slower and larger than a real save's: its time is an upper bound for
 this computer. The peaks are the worker and its buffers; they are gone when the read ends.
 
-**Saves coming in from the cloud: measured by the other session, and withdrawn by it.** Its first numbers (about
-200 MB left by each save of 142 MB until a collection, a heap of 578 MB with four of them) came from runs in which the
-test tool itself kept a copy of everything downloaded inside the tab (section 12). So how heavy this is, is not known.
-It stays in the table above because the code does it, at the start of a visit, not during play.
+**Saves coming in from the cloud [M, there].** Four saves of 142 MB that came in at the start of a later visit took
+the tab to 627 and 630 MB, 370 MB of it JavaScript heap; one save on a first visit, 532 MB. (Its first numbers, a heap
+of 578 MB, were the test tool's; these are measured again without it.) It is the largest heap the lab has seen outside
+a load. It comes at the start of a visit, not during play, and it is no analysis.
 
-**c) Could it be the cause?** Of the first-minute crashes: the ledger's first look falls at second 20, so it adds a peak
-of about 50 MB to the fullest minute of a visit for each save that is new to it, one after the other and never two at
-once (the newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is about a
-tenth, or less, of what the tab holds a minute into a game (480 to 670 MB: the 667 MB of
-`docs/research/idle-memory-growth.md:68` were measured in a first visit under the test tool and may be up to about
-190 MB too high, section 12), not a cause. Of the
-four heavy Android players: no. Their stops come minutes after a load with no save before, and nothing above runs then.
-Against it in general: the reads are short, in a worker, and end when a save begins.
+**The join: a reader of a stored save can make Chromium end the tab (new on 26 December) [M, there] [M] [R].**
 
-**d) What a player would lose.** Nothing at once. Switched off during play, the ledger and the diary would learn of a
-save at the next start, in the first minute, where memory is tightest: worse than today. No risk to saves: they only
-read.
+*What the other session saw* (`docs/research/2026-12-26-first-minute-memory.md`, section 1). In 41 loads of a save of
+38 MB in a plain Chromium 159 on Linux, with no limit on memory, the tab died twice: 46.65 and 46.75 s after the start,
+about 7 s after the save was open, at 440 to 480 MB. The browser's own word in the second: "Terminating render process
+for bad Mojo message: Received bad user message: Bad blob references in BlobRegistry::Register". The first kept no
+output; that it is the same is supposed from the same moment. What the page does at that moment, from a run in which
+every use of a Blob was logged: it writes the settings and language files into the storage, and the Career diary
+reads the save, its look beginning 45 s after the start (`web/diarybook.js:25`, `:140`). Its reading of
+Chromium's source: the vault stores a save in parts of 4 MB, and whoever reads the save as a whole joins them into one
+Blob (`new Blob(parts)`, `web/vault.js:253`). When the handles of an earlier read of the same parts are collected as
+garbage in the instant of a new read, the browser no longer knows a part that the page then names in the join. It
+takes the message for a forged one and ends the tab. The order of the browser's messages is its supposition; the kill
+is measured.
 
-**e) The smallest honest experiment.** None with players. Reads of a third to two thirds of a second cannot move a count
-of stops, and section 9 says what size a countable effect needs. The measurement above is the experiment. For the cloud
-upload: once the numbers for every visit exist (yesterday's solution 2), compare the stops per 100 visits of Android
-players with and without Cloud Saves at the same save size. No new data is needed for that.
+*Checked here [M].* Its small page (`blob_join.mjs` on that branch: ten stored parts read again and again, a
+collection forced close to each read, nothing of the game) on this machine, Chromium 159.0.8154.112, 45 s a run. Joined
+as the vault does: 2 runs of 2 ended with the same message, after 1,380 and 1,210 reads. Joined while the page keeps a
+handle to every part: 9,640 reads, not ended. Read one by one and never joined: 7,420 reads, not ended. (Its own
+count: 8 of 10, 0 of 5, 0 of 4.) The forced collection is what makes it frequent: without one, it says, thousands of
+reads did not end a tab.
 
-**f) Verdict: leave it.** Two small things instead: let the first looks wait until the first minutes of a visit are
-over (it belongs to the work on the start), and keep an eye on the upload of large saves on phones. What is heavy in
-the background may be the cloud's saves coming in at a start, which is no analysis; how heavy, is open (above).
+*Who joins [R].* Every read of a stored save as one Blob goes through `blobOf` (`web/vault.js:245-253`): one read of
+all the parts' records, and one join. Its callers:
+
+- the vault itself at every start: `mount` reads the first byte of every stored save, to see that it can be read
+  (`probe`, `web/vault.js:197`, `:509`). One join for each save in the folder, before the engine runs;
+- the game, the first time it opens a save for reading (`web/vault.js:347`); that joined Blob stays with the file for
+  the visit;
+- the year ledger: 20 s after the engine starts and 30 s after each save, every save it has not seen
+  (`web/yearbook.js:119`);
+- the Career diary: 45 s after the start and after a save (`web/diarybook.js:140`, through `storedBlob`,
+  `web/saves.js:582`);
+- the Season review: when Saved games is drawn, each save it does not know yet (`web/saves.js:880`,
+  `web/review.js:216`), and when a review is opened (`web/review.js:187`);
+- Cloud Saves when it sends a save (`readBlobNow`, `web/saves.js:589`, from `web/account.js:371` and `:423`); and on a
+  click a report with a save, the editor, Progress between saves, a zip of the saves.
+
+So the joins of one save sit close together at two moments: the start of a visit with a load (the probe, the game's
+open, the ledger at second 20, the diary at second 45), and the minute after each save (the ledger, the diary, the
+upload).
+
+*On the live site [R] [M].* The live site runs `deploy/main`, 2ded988b (its `vault.js`, fetched at 05:56 UTC on 26
+December, is that commit's byte for byte; `yearbook.js` is served, `diarybook.js` is not). It has the same join
+(`web/vault.js:246-255` there), and every save the game writes is stored in parts (`putParts`, `:271`, `:825`; its
+comment dates that to 21 November; a save stored before as one Blob and not written since is read without a join,
+`:247`). It has no Career diary. It has the probe at every start (`:198`, `:502-510`), the game's open (`:348`), the
+year ledger with the same two moments (`web/yearbook.js:18`, `:90`, `:174`; `web/loader.js:2301-2302`), the Season
+review (`web/saves.js:668`; `web/review.js:371`, `:404`) and the upload (`web/saves.js:458`). So what the fault needs,
+an older read of a save's parts and a new one, is there in the first minute of a visit. Whether the moment is met there,
+and how often, nobody has measured; the other session is looking at it.
+
+*What Chrome reports of it [R]* (Chromium 159.0.8154.112,
+`content/browser/renderer_host/render_frame_host_impl.cc`, `MaybeGenerateCrashReport`, line 17833; the same branches in
+158.0.8127.88). A tab's process that the browser kills for a bad message (`RESULT_CODE_KILLED_BAD_MESSAGE`) gets a
+crash report without a reason: the comment says "Report these as generic crashes with no reason". On Android a kill by
+the browser is otherwise not reported, and this one is excepted there by name; on ChromeOS too. Only a document that is
+active is reported. So this kill would arrive here as a certain crash with reason "none", from a computer and from a
+phone. Not tried: that a phone really sends it.
+
+*What fits, and what does not.*
+
+- Four of the week's seven crash reports have no reason, and all four are in minute 0 or 1: "the engine had just
+  begun" twice, "starting the engine", "the game opens a save from its start screen". Three are Windows computers with
+  16 and 32 GB, where a shortage of memory explains nothing (yesterday's table of the seven) **[M, yesterday's]**. The
+  three reports with a reason say "out of memory" and are not this.
+- A tab that crashes by itself is reported without a reason too. So the four fit, and none is proved. One of them
+  carried a JavaScript heap of 1,561 MB, which no run has reproduced (the lab's highest is 490 MB): that one may well
+  be something else.
+- The fast group of players A and B, 54 stops with no crash report, is not explained by it: this kill sends a report
+  (unless their browser sends none at all, which was open before).
+- The lab's kills needed the Career diary as the second reader, or a forced collection. The live site has neither; its
+  readers are the others of the list.
+
+**c) Could it be the cause?** By its memory: no. The ledger's first look falls at second 20, so it adds a peak of about
+50 MB to the first minute of a visit for each save that is new to it, one after the other and never two at once (the
+newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is a tenth, or less,
+of what the tab holds with a save open (440 to 860 MB, section 12). Of the four heavy Android players: no. Their stops
+come minutes after a load with no save before, and nothing above runs then. By the join: it can be, for the crashes at
+the start of a visit and in the minute after a save, as far as "fits" goes (above). The readers of the adviser's
+"background analysis" are two of the six kinds that join.
+
+**d) What a player would lose.** With the looks switched off: nothing at once, but the ledger and the diary would
+learn of a save at the next start, in the first minute, where most joins already are: worse than today. No risk to
+saves: they only read. The kill itself loses no save either: a join reads, and a save is whole in the storage before
+any reader joins it (the vault keeps the version before until the new one is stored: `web/README.md`, "Auto Save"). The
+player loses the play since the last save: seconds after a load, up to a minute after a save.
+
+**e) The smallest honest experiment.** None with players. Reads of a third to two thirds of a second cannot move a
+count of stops, and at four reports without a reason in a week a test group with the looks off would show nothing
+(section 9); the game's own open and the vault's probe would join all the same. For the join the lab has the failing
+case already: the small page, and the real page at 2 in 41. After a fix, the same runs, and from the field the crash
+reports without a reason in the first minute of a visit: four in the week before, so two to three weeks after the fix
+is live say whether most of them went. Yesterday's solution 5 (the visit's id in Chrome's crash report) would tie each
+such report to its visit's last lines. For the cloud upload: once the numbers for every visit exist (yesterday's
+solution 2), compare the stops per 100 visits of Android players with and without Cloud Saves at the same save size.
+No new data is needed for that.
+
+**f) Verdict: leave the experiment, and fix the join.** The fix belongs where the join is, in one place of the vault:
+then every reader is safe, the game's own included. The small page shows two ways that did not end a tab in tens of
+thousands of reads: keep a handle to every part for as long as the joined Blob is in use, or read the parts one by one
+and never join. Which of them is for the change itself, with the vault's code open; the other session proposes the
+handles and names the risk (a replaced save must never be read through old handles, and a held handle can keep a deleted
+file on the disk). It is the vault: a test that fails first, the strong review, the preview first. It should be in
+before the Career diary reaches players (`docs/live-readiness.md:152` proposes 2 January for Club Legends): the diary's
+look is what read the save at the moment of the measured kills. Still open beside it: an eye on the upload of large
+saves on phones, and the saves coming in from the cloud at a start (section 10).
 
 ## 4. Experiment 2: the read cache from 48 MB to 12 MB on mobile
 
@@ -232,25 +342,32 @@ it holds. A read of the storage took 2.5 ms here and 8 ms with the page's thread
 (the file's first 64 KB before each of 138 members) is mine; the game's real order of reads is not known here. In the
 model 3 pieces cost 3 reads more in 67, and only 1 piece makes the vault read the same pieces again and again.
 
-**With the real engine [M, the other session, today].** A save of 149 MB loaded with 3 pieces kept in place of 12: the
-tab's peak was not lower but higher, 696 and 697 MB against 649 and 658
-(`docs/research/2026-12-26-first-minute-memory.md`, "Opening a save"). So fewer pieces save nothing while a save
-loads; what they save is what stays afterwards.
+**With the real engine [M, there]** (run B: the save of 218 MB loaded with 12, 3 and 1 pieces kept, one run each):
 
-**c) Could it be the cause?** No. 36 MB is 5 to 8% of a tab that holds 480 to 670 MB a minute into a game
-(`docs/research/idle-memory-growth.md:68`, with the doubt of section 12 on that number).
+| Pieces kept | Held 30 s after the load | Read from the storage in the load | From the click to the game in play | The tab at its highest |
+|---|---|---|---|---|
+| 12 (today) | 40.4 MB | 256 MB in 83 reads | about 5.5 s | 860 MB |
+| 3 | 8.1 MB | 344 MB in 105 reads | about 5 s | 866 MB |
+| 1 | 0.1 MB | 2,348 MB in 611 reads | about 7.5 s | 975 MB |
+
+The seconds are good to about one. So fewer pieces do not lower the peak of a load: the cache is small beside what a
+load moves. With 12 pieces the game reads 1.2 times the save's size; with 3, 1.7 times; with 1, eleven times, and the
+load is 2 s longer. My model was too kind to 3 pieces (3 reads more in 67; really 22 more in 83) and right about 1.
+And the 12 pieces stay: 30 s after the load the cache held 40.1, 41.3 and 40.4 MB with the three saves of run A, and in
+run D it still held the same 41.3 MB four minutes into the game.
+
+**c) Could it be the cause?** No. 40 MB is 5 to 9% of a tab that holds 440 to 860 MB with a save open (section 12).
 
 **d) What a player would notice.** Nothing, as long as a load is not slower. Saves are only read here, never written.
 
-**e) The smallest honest experiment.** In the lab only, and half done: the peak of a load with 3 pieces is above. Still
-open in run B: the reads of the storage and the seconds, and what the tab holds a minute after the load. With players
-it cannot answer: a change of 5% in memory would need thousands of stops to show (section 9).
+**e) The smallest honest experiment.** In the lab only, and done: run B above. With players it cannot answer: a
+change of 5% in memory would need thousands of stops to show (section 9).
 
 **f) Verdict: do it later, in a better form.** Empty the cache a short while after the last read of a file (some
-seconds without a read). That gives back up to 48 MB on every device, phone or not, and a load is no slower and its
-peak no higher, because while the game reads the pieces are there. 12 MB "on mobile" is the weaker form of the same
-thing. Either is a few lines in the vault with its own test and the strong review. It is not worth a release of its
-own: it belongs with the small step of experiment 4.
+seconds without a read). That gives back the 40 MB on every device, phone or not, and a load reads no more and is no
+slower, because while the game reads the pieces are there. 12 MB "on mobile" is the weaker form of the same thing:
+32 MB, paid with a third more reading in every load. Either is a few lines in the vault with its own test and the
+strong review. It is not worth a release of its own: it belongs with the small step of experiment 4.
 
 ## 5. Experiment 3: Asyncify against JSPI on the affected Android devices
 
@@ -259,20 +376,22 @@ JSPI, so to every Chrome on Android, and the Asyncify engine to Safari without J
 the owner exists: `?engine=asyncify` in the address, or `cm0102-engine` in the browser's storage (`web/engine.js:8-20`).
 There is no way today to give an engine to a group of players.
 
-**b) What is known of the cost.** The Asyncify engine is the larger one and the slower one. A minute into a game the
-tab held 681 MB with it and 667 MB with JSPI (`docs/research/idle-memory-growth.md:68-74`, a Linux computer) **[M]**.
-Both were first visits under the test tool, so both may be up to about 190 MB too high (section 12); the 14 MB
-between them should stand, since both runs downloaded the same game files.
-In Firefox a new game took 16% longer and 14 days of holiday 33% longer (`web/README.md`, "Other browsers") **[M]**.
-With the real engine on a later visit the two differ by 10 to 40 MB at every step: the start 249 against 257 MB, a
-new game 722 to 733 against 743, a save of 149 MB opened 649 to 658 against 678 to 693 **[M, the other session,
-today; it is checking these after the fault of section 12 and expects them to stand]**.
+**b) What is known of the cost.** The Asyncify engine is the slower one, and it is no lighter. In Firefox a new game
+took 16% longer and 14 days of holiday 33% longer (`web/README.md`, "Other browsers") **[M]**. With the real engine in
+Chromium the two are within about 30 MB wherever both were measured the same way **[M, there]**: a first visit 258 and
+262 MB against 261; a later visit's start 252 against 257; a save of 149 MB opened 773 to 817 against 787; one of
+218 MB 819 and 820 against 842 and 849. (An older pair, 667 against 681 MB a minute into a game,
+`docs/research/idle-memory-growth.md:68-74`, was measured in first visits under the test tool: both too high by the
+same, section 12.) That is the Asyncify engine with the large game files read from the browser's cache, as Safari,
+Firefox and devices of 2 GB or less get it. Where it holds every game file in memory (section 6 c), the tab takes
+778 MB at the start of a later visit and 1,577 MB with the save of 149 MB open.
 
 **c) Could JSPI be the cause?** 164 of the 167 stops ran JSPI, because nearly every visit does: without the count of
 all visits that says nothing. The one known fault of an engine's kind is Firefox's JSPI, and it showed as an error of
 the page, not as a tab that died (`web/engine.js:21-24`). What speaks against it for the fast group of players A and
 B: a tab that the engine kills would send Chrome's crash report, and none came. What cannot be ruled out: nothing here
-measured an Android phone.
+measured an Android phone. The fault of section 3 (the join) is not an engine's: it is in the page's vault and the
+browser's storage code, and both engines read a save through the same `blobOf`. The other engine would not avoid it.
 
 **d) What a player would notice.** A slower game on the other engine. Saves are the same on both (the two saves were
 byte for byte the same in the Firefox comparison), so a player can go back at any time.
@@ -304,42 +423,61 @@ the game in play … live only while the game runs"). This is so on every device
 
 **b) What it costs.**
 
-- **Size, with the real engine [M, the other session, today].** A save of 149 MB (every league, every player loaded)
-  leaves 118 MB of working files in the page's memory (the players' statistics 73 MB, the matches' 35 MB) and 19 MB of
-  language files; the game's own memory grows by 180 MB more (`docs/research/2026-12-26-first-minute-memory.md`,
-  "Opening a save"). So this loaded game costs the tab about 400 MB over the start screen (the step from 250 to
-  650 MB), and 118 MB of that, under a third, is working files, the part that a change of the page could move. **I
-  first took "1.8 to 1.9 times the save" for the working files from the note of 7 December ("the load unpacks every
-  part into temporary files there"); that was the size of all unpacked parts, measured natively, and the real run
-  corrects it.**
-- **The share is not the same for every save [R].** The table of the matches' statistics (`match_stats_matches.tmp`)
-  is 34.5 MB from the first day of a game and does not grow (`docs/research/2026-12-07-save-size.md:162-164`; the
-  35 MB above). So a small save has more working files than its own size: 35 MB and more for a save of 30 MB. What
-  grows with the save is the rest (83 of the 118 MB above). By that, a save of 270 MB has about 185 to 215 MB of
-  working files **[S]**, and the saves of the four phones (30 to 167 MB) about 50 to 130 MB **[S]**. Run A1 measures
-  the small end.
-- **The copies while a save loads [M, stand-in].** The memory file system grows a file by an eighth each time it is
-  full and copies the whole file (Emscripten, `expandFileStorage`). The page gives room at once only to the save that
-  is being written (`web/room.js:10`), not to the files of a load. `growth_copies.mjs` with the real sizes above (73,
-  35 and 10 MB and ten files of 2 MB), written in pieces of 200,000 bytes: 995 MB copied for growth, 0.4 s against
-  0.1 s, and the tab's peak +303 MB against +145 MB with the room given at once. The stand-in runs too fast for the
-  browser to free the old arrays, so that is the worst case. In the real run the tab's peak of the load was 35 to
-  44 MB over what the game then holds, and a forced collection gave back 44 MB **[M, the other session]**. So the
-  copies cost some tens of MB of peak at a load, at most about 150 MB. The exact number: line 5 of the probe in run A.
-- **What a week of the game touches:** not known. Run D.
+**Size, with the real engine [M, there]** (run A: my probe's counts in the real page, one run each; the save of
+149 MB is from the other session's first measurement; on the units, section 12):
+
+| Save | Working files | Language files | The game's own heap | JavaScript heap, the game in play | The tab: before the load, at its highest, a minute after |
+|---|---|---|---|---|---|
+| 38 MB (France, 2025) | 45 MB in 54 files | 18 MB | 56 MB | 149 MB | 255, 446, 417 MB |
+| 118 MB (every league, every player, 2003) | 68 MB in 201 files | 19 MB | 186 MB | 180 MB | 258, 631, 603 MB |
+| 149 MB (every league, every player, 2025) | about 113 MB (118 million bytes) | 18 MB | not in these runs | not in these runs | 773 to 817 MB at its highest |
+| 218 MB (the 149 MB game played on to August 2026) | 151 MB in 239 files | 18 MB | 217 MB, and 313 MB as the game plays on | 286 MB | 262, 860, 845 MB |
+
+Two files make most of the working files: the table of the matches' statistics, 32.9 MB in every save from the first day
+(`docs/research/2026-12-07-save-size.md:162-164`), and the history of the players' statistics, 11, 29 and 93 MB in the
+three saves of run A. That one follows the players loaded and grows as the game is played: about 70 MB in the save of
+149 MB, 93 MB in the same game a year on. So a small save has more working files than its own size, and for a large one
+the share follows the players and the years, not the size alone: 60 to 123% of the save here. By these, a save of 270 MB
+has about 190 to 220 MB of working files **[S]**, and the saves of the four phones (30 to 167 MB) about 45 to 130 MB
+**[S]**. **I first took "1.8 to 1.9 times the save" for the working files from the note of 7 December ("the load unpacks
+every part into temporary files there"); that was the size of all unpacked parts, measured natively, and the real runs
+correct it.**
+
+All of it is in the JavaScript heap, with the language files and the read cache: 70, 99 and 191 MB of files in memory
+in the three runs. The engine's memory block grew beside it: 896 MB with the small save, 1,056 MB with the middle one,
+and 1,227 MB with the largest as the game played on (on Linux a tab pays only for the part of that block that was
+written).
+
+**The copies while a save loads [M, there].** The memory file system grows a file by an eighth each time it is full
+and copies the whole file (Emscripten, `expandFileStorage`). The page gives room at once only to the save that is
+being written (`web/room.js:10`), not to the files of a load. Counted in the three real loads: room grown 80, 209 and
+297 times, and 352, 527 and 1,225 MB copied. At the largest step the old and the new room of one file are in memory
+together: 68 MB for the file of 33 MB with the small and the middle save, 197 MB for the file of 93 MB with the
+largest. The JavaScript heap's highest point in the load was 65 and 128 MB over what stayed, with the middle and the
+largest save. And the room stays larger than the files for the whole visit, by 4, 8 and 19 MB. With the room given at
+once none of this happens. The stand-in had said so (`growth_copies.mjs` with the sizes of the 149 MB save: 995 MB
+copied, the tab's peak +303 MB against +145 MB with the room given at once; a worst case, since nothing is collected
+in 0.4 s).
+
+**What a week of the game touches: not measured yet.** Run D played 7 days of holiday with the middle save and then
+saved. My probe counts the pages of 64 KB that were touched since its row before, and the lines I have hold only the
+last row before the save: in those 50 seconds, 9 of the 202 working files and 11.4 MB of their 69 MB (the history of
+the players' statistics 9.2 MB of its 29.5; the matches' table 0.4 MB of its 32.9). In run A2 the half minute after
+the load touched 8.4 MB in 8 files. The rows between are asked for. The save itself touched every one of the 202
+files, since it packs them: files that had been moved out of memory would all be read back at each save.
 
 **c) Could it be the cause?** Less likely than it looked. The one certain crash in play is the 2 GB Chromebook with a
-save of 270 MB: about 185 to 215 MB of working files in a tab that also held the game's 1,056 MB block. It ran Chrome
+save of 270 MB: about 190 to 220 MB of working files in a tab that also held the game's 1,056 MB block. It ran Chrome
 103, which has no JSPI. Such a browser gets every game file in the page's memory, unless the device says 2 GB or less
 (`web/engine.js:54-60`, `web/breadcrumb.js:238`); whether that exception was live when it crashed I cannot tell from
 here. By the code and the deploy notes such a tab holds the game files themselves, all 467 MB of them **[R]**
 (`web/engine.js:47-60`; `web/deploy/README.md`, "The Asyncify engine's game files"): a far larger block than the working
-files, and a server setting that exists moves it (`CM_ASYNCIFY_READS=all`). The other session measured 1,436 MB in such
-a tab with a save of 149 MB against 693 MB with the files read from the cache: a load on a later visit, of the kind it
-expects to stand after the fault of section 12 and is checking. The 4 GB Chromebook on Chrome 103 with six stops is in
-that class. For the four phones the working files are about 50 to 130 MB **[S]**. No report shows them alone; a long
-visit's rounded heap number has them inside its sum (section 2). Their phones have 8 GB or more and none of their
-stops came with a crash report.
+files, and a server setting that exists moves it (`CM_ASYNCIFY_READS=all`). Measured **[M, there]**: such a tab takes
+778 MB at the start of a later visit and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files
+read from the cache; under a limit of 2,000 MB on the whole browser it ended with the save of 218 MB, where the other
+kinds played on. The 4 GB Chromebook on Chrome 103 with six stops is in that class. For the four phones the working
+files are about 45 to 130 MB **[S]**. No report shows them alone; a long visit's rounded heap number has them inside
+its sum (section 2). Their phones have 8 GB or more and none of their stops came with a crash report.
 
 **d) What a player would notice, and the risk.** Nothing, if it works. The risk is the highest of the six for the
 large step: every read and write of the game's own files would pass through new code, and a fault there is a broken
@@ -355,13 +493,15 @@ changes; the proof is the same-save check and saves that are byte for byte the s
    file moves, nothing a player can see. The same for the first save of a career, which has no save in the folder to
    take its room from and is written "as before" (`web/README.md`, "Room for a save while the game writes it"): the
    working files' sizes give an upper limit. The experiment is in the lab: the tab's peak during the load of the largest
-   save, and during a career's first save, before and after.
+   save, and during a career's first save, before and after. Run A is the before: 68 and 197 MB held at the largest
+   step, where 33 and 93 MB are needed.
 2. **The working files in pages, with the pages not in use on disk** (1 to 2 weeks; "fix 2" of
    `docs/research/2026-12-07-save-size.md`). The engine runs on the page's own thread and the site is not
    cross-origin isolated, so the browser's fast file access for workers is out of reach; the design that fits is the
    one the vault already uses for saves: pieces in memory, the rest in the browser's storage, written behind the game.
-   It would move the working files and nothing else: 118 MB of the 650 MB that the tab holds with a save of 149 MB.
-   The other session's verdict on it is "not worth it now", and after its numbers I agree.
+   It would move the working files and nothing else: 45 to 151 MB of the 446 to 860 MB that the tab holds with the
+   saves of run A, and every save would read them all back from the disk. The other session's order has only the small
+   step, and after its numbers I agree.
 
 **f) Verdict: the small step later; the large step not now.** The large step comes back only if the two new numbers
 of section 2 show that visits which stop hold much more in working files than visits which close.
@@ -372,11 +512,11 @@ of section 2 show that visits which stop hold much more in working files than vi
 176 MB in a game with changing rules and 61 MB without. 176 less 61 is the adviser's 115.
 `docs/web-port/memory-reserve.md:504-509` measured it and says "which code holds it is not found".
 
-**b) The code that very likely holds it [R].** The club records merge, `src/recomp_rt/win/season_records.c`. That
-it is the 115 MB is not proved until run C; what follows is what the code does. It runs inside the
-wrap of the game's load of the database files 0x524d50 (`src/recomp_rt/win/season_dates.c:725-734`; its comment names
-the callers: Start New Game 0x81ce00 and two other new game paths, 0x827110 and 0x828110, while a saved game loads
-through 0x524d10 and is not touched). With changing rules on, or a start after 2001 (`season_records.c:1013`), it
+**b) The code that holds it [R], proved by run C (below).** The club records merge,
+`src/recomp_rt/win/season_records.c`. It runs inside the wrap of the game's load of the database files 0x524d50
+(`src/recomp_rt/win/season_dates.c:725-734`; its comment names the callers: Start New Game 0x81ce00 and two other new
+game paths, 0x827110 and 0x828110, while a saved game loads through 0x524d10 and is not touched). With changing rules
+on, or a start after 2001 (`season_records.c:1013`), it
 
 - reads `index.dat` and every file it names into the engine's own heap, whole (`db_read`, `:245-275`; `read_all`,
   `:213-235`): the whole database;
@@ -388,13 +528,13 @@ through 0x524d10 and is not touched). With changing rules on, or a start after 2
 - hands those copies to the game's loader as files in memory (`win_memory_file`, `:1033`);
 - frees all of it after the load (`season_records_after_load`, `:1046-1053`).
 
-Sizes **[M]**, from `tools/clean_files/manifest.tsv`: the 20 files of the database are 61.6 MB. The eight files that
-the merge always changes (staff 36.7 MB, club 7.3, staff history 6.3 and five small ones) are 51.8 MB; with the three
-name files, which change when a new player brings a new name, 61.1 MB. So the database once and the second copies are
-113 to 123 MB, against 115 MB measured. The match cannot be closer than that from here: which files change, and how
-much of the freed room later needs took, is the real engine's to say (run C). The second number in the memory note
-fits too: with the Winter 2025 data set the heap reached 134 MB, 73 MB over the 61, which is that data set read once
-with no second copies, as it must be when the data set holds the clubs already (`:941`) **[S]**.
+Sizes **[M]**, from `tools/clean_files/manifest.tsv`: the 20 files of the database are 61.6 MB. The eight files that the
+merge always changes (staff 36.7 MB, club 7.3, staff history 6.3 and five small ones) are 51.8 MB; with the three name
+files, which change when a new player brings a new name, 61.1 MB. So the database once and the second copies are 113 to
+123 MB, against 115 MB measured. Run C says which end: no player and no name came with the new clubs of 2001, so the
+name files were not built again, and the sum for that case is 113.4 MB against 115.7 MB measured. The second number in
+the memory note fits too: with the Winter 2025 data set the heap reached 134 MB, 73 MB over the 61, which is that data
+set read once with no second copies, as it must be when the data set holds the clubs already (`:941`) **[S]**.
 
 **Not every start is the same [R].** A start takes the club records of its own season (`:737-746`). None of 2001's
 names a squad database; those of 2002, 2003, 2005 to 2011, 2013, 2014, 2016, 2020, 2022, 2023 and 2025 do (the
@@ -406,12 +546,22 @@ first year (the review's small points found this).
 (`src/recomp_rt/host/web.c:174`). After the load the 115 MB are free inside the heap and the game's later needs are
 served from them, but the tab has written those pages and the browser keeps them for the rest of the visit.
 
-**With the real engine [M, the other session, today; it is checking these after the fault of section 12 and expects
-them to stand].** A new game (England, 2001) takes the tab from 249 MB at the start screen to 722 to 733 MB: the
-heaviest thing of a later visit measured there, and it ended under a limit of 900 MB on the whole browser (a save of
-149 MB opened at 1,000 MB and ended at 800). The written part of
-the engine's memory is 262 MB in a new game against 102 MB with a save of 38 MB loaded. Both fit 115 MB of the merge;
-neither proves it.
+**With the real engine [M, there]** (run C: a new game, England, 2001, changing rules on, as players have it, and the
+same with the merge switched off by `RECOMP_CLUB_RECORDS=off`; one run each, read 50 s into the game):
+
+| | The engine's own heap | The game's heap | The tab at its highest | The tab at the end |
+|---|---|---|---|---|
+| as players have it | 177.1 MB | 107.8 MB | 721 MB | 694 MB |
+| the merge switched off | 61.4 MB | 107.7 MB | 608 MB | 577 MB |
+
+115.7 MB of the engine's own heap, and 113 to 117 MB of the tab. The game's heap is the same in both, so nothing else
+moved. The engine's log of the merge in that start: "club records of 2001: 29 clubs, 0 players (0 held by this
+database already), 0 new names, 16 new cities, 0 career rows; 3 rows whose club this database holds". So the second
+reading of the whole database and the second copies of its largest files served to add 29 clubs and 16 cities. Both
+runs had the test tool, which makes a new game's tab about 100 MB larger for a reason not found (without it: 592 to
+659 MB at its highest); the difference between the two runs does not rest on that. After a large save a new game is
+the heaviest thing a later visit does. (In the other session's table of limits a new game ended under 1,000 MB on the
+whole browser; that run had the tool's 100 MB, so it says little.)
 
 **For whom.** Changing rules is on by default (`src/recomp_rt/win/options.c:59`), so every visit that makes a new
 game, on every device. Not a visit that loads a save: there the heap holds 60 to 61 MB, which is the median of the
@@ -426,18 +576,17 @@ game is made on an iPhone (`web/loader.js:3593-3598`).
 `RECOMP_RECORDS_DUMP` writes them to a folder, so the files before and after a change can be compared, and the
 same-save check proves the game.
 
-**e) The smallest honest experiment.** In the lab: run C, a new game with the test switch `RECOMP_CLUB_RECORDS=off`
-against on (`:1010`; the switch plays another game, so it is for this number only). Then the change itself. The
-breadcrumb already carries the engine's own heap, so the field shows it without anything new: the reports with more
-than 150 MB there should end.
+**e) The smallest honest experiment.** In the lab, and done: run C, a new game with the test switch
+`RECOMP_CLUB_RECORDS=off` against on (`:1010`; the switch plays another game, so it is for this number only). Then the
+change itself, with the same two numbers after it. The breadcrumb already carries the engine's own heap, so the field
+shows it without anything new: the reports with more than 150 MB there should end.
 
-**f) Verdict: very likely the 115 MB, to be proved by run C; then do it, later and small.** Two ways, cheapest
-first: free each file's first copy as soon as its second is
-built (little gain: the largest pair, 73 MB of staff, still stands together once); or hand the loader each changed
-file as a list of parts, its own rows and the added rows in turn, so that no second copy is built (52 to 61 MB less
-in a start of 2001; less in a start that reads a squad database, where that database sets the highest point and
-would have to be read a table at a time for the same gain). Reading the database only once in all needs the game's
-own loader to share its copy and is not small. Which way: decided with the code open, in its own change.
+**f) Verdict: it is the 115 MB (run C). Do it, later and small.** Two ways, cheapest first: free each file's first copy
+as soon as its second is built (little gain: the largest pair, 73 MB of staff, still stands together once); or hand the
+loader each changed file as a list of parts, its own rows and the added rows in turn, so that no second copy is built
+(52 to 61 MB less in a start of 2001; less in a start that reads a squad database, where that database sets the highest
+point and would have to be read a table at a time for the same gain). Reading the database only once in all needs the
+game's own loader to share its copy and is not small. Which way: decided with the code open, in its own change.
 
 ## 8. Experiment 6: recovery checkpoints
 
@@ -455,16 +604,23 @@ here.
 | A save that the page asks for | For the host of an online game only (`src/recomp_rt/host/net_web.c:83-107`, `src/recomp_rt/win/leave_save.c:3-6`) | online hosts |
 | After a stop | The player is told nothing (the owner, 5 December). Three exceptions: an Android visit that ended in the background, a second new-game stop on an iPhone, a cloud save left in the cloud (`web/loader.js:3572-3612`) | everyone |
 
-**b) What a save costs.** A save is the heaviest thing that ordinary play does by itself, as far as it was measured.
-The game writes the whole save into the tab's memory first, and the vault then stores it: with a save of 690 MB the
-tab's peak is 2.2 GB while it is written and 2.3 GB while it is stored, from 0.9 GB (`web/README.md`, "Room for a save
-while the game writes it") **[M, there]**. That is the save's own size at least, and up to twice it (how much of that
-measurement was the test's own copy of the bytes I cannot tell from the text). Taken down to the saves of phones, a
-save of 30 to 270 MB costs a peak of 30 to 540 MB for some seconds **[S]**, a pause of the game for as long, and on
-disk its own size again (the Auto Save file), three times a career's size at the moment of a save. A career's first
-save has no room given at once and costs more (section 6). On phones Cloud Saves then packs and sends the whole save
-(section 3). The time and the peak of a save were never measured on a phone; run D gives them for a middle save in
-the lab. In the reports the phase was "saving" in 8 stops.
+**b) What a save costs.** A save is the heaviest thing that ordinary play does by itself. The game writes the whole
+save into the tab's memory first, and the vault then stores it.
+
+Measured with the real engine **[M, there]** (run D: the save of 118 MB after 7 days of holiday, the new save 116 MB;
+one run, on a computer where two other games ran at the time, so the seconds are an upper value). The game stood still
+for 1.7 s. While the save was written the files in the page's memory went from 98 to 217 MB, the JavaScript heap from
+153 to 280 MB, and the tab from 644 to 777 MB. Three seconds after the save the vault had it and the file had left the
+memory, but the heap was still at 278 MB: the save's bytes wait for a collection. A minute later the tab was back at
+643 MB. So a save costs the tab about its own size, for some seconds to a minute.
+
+An older measurement fits (`web/README.md`, "Room for a save while the game writes it") **[M, in that note]**: with a
+save of 690 MB the tab's peak is 2.2 GB while it is written and 2.3 GB while it is stored, from 0.9 GB: up to twice the
+save. Taken to the saves of phones, a save of 30 to 270 MB costs a peak of 35 to 540 MB **[S]** and a pause of the game,
+and on disk its own size again (the Auto Save file): three times a career's size at the moment of a save. A career's
+first save has no room given at once and costs more (section 6). On phones Cloud Saves then packs and sends the whole
+save, and in the minute after a save the readers of section 3 join its parts. The time and the peak of a save were never
+measured on a phone. In the reports the phase was "saving" in 8 stops.
 
 **c) Could missing recovery be the cause of a stop?** No: it does not prevent one. It is the only one of the six that
 helps whatever the cause is, and it helps the largest group we have, the tabs that phones end in the background.
@@ -543,6 +699,11 @@ difference of tens of MB shows within days. The honest design for the memory ite
    not hold more, memory outside the engine is not what ends them and experiments 2 and 4 can rest. If they did, the
    size of the difference says which to build.
 
+**One exception: a fault that is all or nothing.** The fix of the join (section 3) is not a matter of a few percent.
+If that fault is what ends those tabs, the crash reports without a reason in the first minute of a visit go from four
+a week to none. By the first row of the table that needs 8 or 9 such reports in all, before and after together: the
+week we have, and two to three weeks after the fix is live. No groups are needed, since the fix goes to everyone.
+
 ## 10. One order: the six with yesterday's three
 
 "Yesterday's three" are read as solutions 1 to 3 of its section 9: the fixed count live, the numbers for every visit,
@@ -551,25 +712,32 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
-| 2 | **The start of a visit** (yesterday's 4): first the measurement, made again | Where 5 of the 7 certain crashes are. What to change there is open again: the first-minute document's numbers for a first visit and for cloud saves are withdrawn by their author, and with them the gain of its change "store the large files without the second reading". Its other proposal is left for now: browsers without JSPI read the game files from the browser's cache (a server setting that exists); the code says such a tab holds all 467 MB of them, and its numbers for a later visit (713 to 257 MB at the start, 1,436 to 693 MB with a save of 149 MB) are being checked (section 12). With it: the year ledger's first look waits until the start is over | the measurement: the other session's, under way; the setting: none, with a look at the speed on old devices; the look: a line |
-| 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
-| 4 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
-| 5 | **Experiment 5:** the 115 MB of a new game | The largest saving of memory among the six: 50 to 115 MB off the heaviest thing a later visit does. Engine code, so its own change with the same-save check | small to medium |
-| 6 | **Experiment 2 in its better form, with the small step of experiment 4:** the read cache emptied after a load; room at once for the working files of a load | Up to 48 MB after a load and some tens of MB at its peak. One change of the vault's side, one review | small |
-| – | **Experiment 4, the large step:** the working files in pages on disk | Not now: 118 MB with a save of 149 MB, for 1 to 2 weeks of the riskiest work. Again only if step 3 shows that stopped visits hold much more | – |
-| – | **Experiment 1** | Leave it | – |
+| 2 | **New: the join of a save's parts** (section 3; the other session's first change) | The one way known in which a tab ends at the start of a visit, or in the minute after a save, with memory to spare. Measured with the real page, repeated with a small page on two machines, on the live site by the code, and it fits four of the seven certain crashes. It should be in before the Career diary reaches players (proposed for 2 January): the diary's look is what read the save at the moment of the measured kills | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview first; for the live site a change of its own, as step 1 |
+| 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI on a device of more than 2 GB (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. The 4 GB Chromebook with six stops is in it | a server setting, no code. First a look at the speed of the game on one such device: nobody has measured it |
+| 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
+| 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
+| 6 | **Experiment 5:** the 115 MB of a new game | Proved (run C). The largest saving of memory among the six: 50 to 115 MB off every visit that makes a new game. Engine code, so its own change with the same-save check | small to medium |
+| 7 | **Experiment 2 in its better form, with the small step of experiment 4:** the read cache emptied after a load; room at once for the working files of a load | 40 MB after a load; 35 to 100 MB off the peak of a load; 4 to 19 MB for the rest of the visit. One change of the vault's side, one review | small |
+| – | **Saves coming in from the cloud at a start** (not one of the six; the other session's fifth change) | Four saves of 142 MB took the tab to 630 MB at a start, 370 MB of it JavaScript heap; up to about 300 MB of that could go **[S, there]**. For members with several large saves; it changes how saves come in, so a full review | later |
+| – | **Experiment 4, the large step:** the working files in pages on disk | Not now: 45 to 151 MB, for 1 to 2 weeks of the riskiest work, and every save would read them back. Again only if step 4 shows that stopped visits hold much more | – |
+| – | **Experiment 1** | Leave the experiment. What it led to is step 2 | – |
 | – | **Experiment 3** | Leave it; at most one willing player, after 1 | – |
 
-Steps 5 and 6 touch the engine and saves: the project's rule sends such changes to the preview first, and the
-orchestrator decides.
+Steps 2, 6 and 7 touch saves and the engine: the project's rule sends such changes to the preview first, and the
+orchestrator decides. Step 2 is wanted on the live site too, where a promote is not the way (below): as a change of
+its own, once the preview has had it.
 
-**Taken out of the order until the new measurement is there** (the orchestrator's word of 26 December, after the
-withdrawal): storing the large files without the second reading, and cloud saves unpacked in a worker. Both were
-part of step 2 in an earlier version of this table, on numbers that their author has withdrawn. What is known of the
-second reading without the test tool is small: the first-minute session's own test page peaks at 127 MB and falls
-back to 25 MB, about 100 MB for a short time (as the orchestrator passed it on), and my stand-in gave 100 to 300 MB
-more on the way than a plain fetch, at a local disk's speed, all of it gone at a collection (section 12). Step 2
-itself stays where it is: 5 of the 7 certain crashes are at the start of a visit, whatever their cause.
+**Why step 2 comes before the numbers.** It is the only item on this list that is a known fault with a known remedy,
+and it is cheap. The others are knowledge (1 and 4) or memory that no report has yet tied to a stop. If the join is
+behind the four crashes without a reason, the certain crashes of a week go from seven to three. If it is not, the fix
+has still closed a way for the tab to die that the lab can show at will.
+
+**What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
+the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB
+at 12 MB a second. Only a connection that brings the whole game in about four seconds gives a short peak of 840 to
+1,120 MB, which falls back to 250 to 290 MB. Storing the large files without the second reading makes no difference at
+normal speeds (258 and 262 MB against 263 and 263), so its author proposes it no longer and it is out of this order.
+What is left of the start is step 3, and the crashes at the start themselves, which step 2 may explain.
 
 **Step 1 is not a promote (review C566; an earlier version of this table said "none: a promote").** A promote puts the
 preview's whole image on the live site (`web/deploy/README.md`, Preview, step 3), and the preview holds everything on
@@ -585,68 +753,73 @@ live branch holds it today. Yesterday's session took the trial one step further 
 with that one place solved by hand the other four apply, and `web/test/lastvisit.test.js` (25 of 25) and
 `web/test/lastclose-check.mjs` pass; the page's other checks were not run there.
 
-**What a player can no longer see or do after these:** nothing. Step 4 adds a line where the owner chose silence and
-changes a default of the original for new careers: both are under "Needs the owner".
+**What a player can no longer see or do after these:** nothing. Step 5 adds a line where the owner chose silence and
+changes a default of the original for new careers: both are under "Needs the owner". Step 3 changes nothing that a
+player sees unless the game gets slower on an old device, which is why its speed is looked at first.
 
 ## 11. What I would not do at all, and what is better
 
 **Not at all.**
 
-- **A test group with background analysis off.** There is nothing in it that lasts long enough to count.
+- **A test group with background analysis off.** Nothing in it lasts long enough to count, and what it led to is
+  mended in the vault for everyone (step 2).
 - **A split of Android players between the two engines.** It cannot answer at our size, and half would get a slower
   game.
 - **Saves by the clock.** They add a heavy moment of play to every device, most of all to those with large careers
   on small phones.
-- **The working files on disk, now.** One to two weeks of the riskiest work for 118 MB with a save of 149 MB, when
-  the 115 MB of a new game and the read cache are cheaper to have.
-- **A separate "mobile" value for the read cache.** Emptying it after a load is better on every device and needs no
-  split.
+- **The working files on disk, now.** One to two weeks of the riskiest work for 45 to 151 MB, when the 115 MB of a
+  new game and the read cache are cheaper to have.
+- **A separate "mobile" value for the read cache.** Emptying it after a load is better on every device, needs no
+  split, and costs no extra reading.
+- **Storing the large game files without the second reading** (an idea for the start of a visit). Measured again, it
+  changes nothing at normal speeds.
 - **Any experiment that is judged by the count of sudden stops before the fixed count is live.**
 - As yesterday: cross-origin isolation, and a smaller engine memory (Q152).
 
 **Better things found on the way.**
 
-1. The Android heap number is rounded and old (section 2). Two numbers that the page counts itself replace it.
-2. The year ledger's first look is at second 20 of a visit, inside the minute where 5 of 7 certain crashes are. It can
-   wait a few minutes at no cost.
-3. The working files of a load are copied again and again as they grow (section 6): some tens of MB of peak, 150 MB
-   at worst, for nothing.
-4. The read cache is never emptied (section 4).
+1. The join (section 3): found by the other session. What this document adds: by the code it is on the live site, and
+   Chrome reports it as a crash without a reason, which is what four of the week's seven are.
+2. The Android heap number is rounded and old (section 2). Two numbers that the page counts itself replace it.
+3. The working files of a load are copied again and again as they grow (section 6): 35 to 100 MB of a load's peak and
+   4 to 19 MB for the whole visit, for nothing.
+4. The read cache is never emptied (section 4): 40 MB for the whole visit.
 5. On phones, Cloud Saves packs and sends the whole save after every save: 9 to 18 s and about 120 MB for a stand-in
    of 270 MB. Not a finding against it (a phone may end the page at any time, so waiting risks the upload), but it is
-   the heaviest thing the page does by itself during play, and the numbers of step 3 will show whether members stop
+   the heaviest thing the page does by itself during play, and the numbers of step 4 will show whether members stop
    more.
-6. A save itself costs a peak of its own size or more (section 8). Any plan that adds saves should be judged against
-   that first.
+6. A save itself costs the tab its own size for up to a minute (section 8). Any plan that adds saves should be judged
+   against that first.
 
 ## 12. Runs of the real engine
 
-No game files are here. Two sources:
+No game files are here. Everything measured with the real game is the other session's (`claude/first-minute-memory`,
+7d7117fa: the real page and both engines built from main ddb499bd, Chromium 159 on a Linux computer without a window;
+read, not run again here).
 
-**The first-minute measurement** (`docs/research/2026-12-26-first-minute-memory.md` on `claude/first-minute-memory`,
-20977d9d; the real page and both engines, Chromium 159 on Linux; read, not run again here). **Its author withdrew a
-part of it on 26 December, 02:11 UTC**: Playwright, the tool that drives the browser in these runs, keeps a copy of
-every downloaded body inside the tab, so every number of a run that downloads was too high; in a browser without it
-the same storing of the game files holds about 25 MB, it says.
+**Its document, corrected on 26 December** (`docs/research/2026-12-26-first-minute-memory.md`). Its first version
+(20977d9d) said that a first visit takes 680 to 1,060 MB because the page reads each large file twice. That was the
+test tool: Playwright switches on Chromium's network inspector, which keeps copies of what a page downloads, inside
+the tab. Its author withdrew every number of a run that downloads (02:11 UTC) and measured them again in a plain
+Chromium. An earlier version of this document had passed the first numbers on, and had explained one phone's heap of
+527 MB with them; both were taken back the same night. The corrected numbers, as used here (the tab at its highest):
 
-- **Withdrawn, not to be used:** a first visit's numbers (680 MB; 850 to 1,060 MB on a fast connection; "250 MB
-  without the second reading"; "about 380 MB stays in the tab"), the limits for a first visit, and the cloud saves'
-  numbers (a heap of 578 MB with four saves of 142 MB). With them falls the gain of its change "store the large files
-  without the second reading", and my use of the cloud saves as the reason for a heap of 527 MB (sections 2 and 3).
-- **Should stand, and its author is checking them** (later visits, nothing downloaded): a later visit's start 250 MB,
-  a new game 722 to 733 MB, a save of 38 MB opened 434 to 447 MB, a save of 149 MB opened 649 to 658 MB. Of that
-  save: 118 MB of working files, 19 MB of language files, 180 MB more of the game's own memory, the 48 MB of the read
-  cache; a forced collection gave back 44 MB (sections 4 and 6). 3 pieces kept in place of 12: the load's peak not
-  lower (section 4). The two engines 10 to 40 MB apart (section 5). Under a limit on the whole browser a new game
-  ended at 900 MB and a save of 149 MB at 800 MB.
-- **A browser without JSPI** (every game file in memory) has numbers of both kinds. Its first visit (1,346 to
-  1,427 MB) is withdrawn with the other first visits. A later visit's start (713 MB, against 257 MB with the files
-  read from the cache) and the save of 149 MB opened (1,436 MB against 693 MB) are later visits with nothing
-  downloaded: of the kind its author expects to stand, though its message does not name them one by one. That such a
-  tab holds all 467 MB of the game files is what the code and the deploy notes say (`readsFromCache`,
-  `web/engine.js:54`; `web/deploy/README.md`, "The Asyncify engine's game files").
-- On the game's working files out of memory its verdict was "Not worth it now"; that rests on numbers of the second
-  group. The sizes of the working files are counted from the engine's file system, not from the tab's memory.
+| What | JSPI | Asyncify, the files read from the cache | A browser without JSPI, every file in memory |
+|---|---|---|---|
+| A first visit at 12 MB a second | 258, 262 MB | 261 MB | 710 MB |
+| A first visit as fast as the machine can (about 4 s) | 837, 965, 1,119 MB, then back to 250 to 290 MB | | 1,535 MB |
+| A later visit, to the start screen | 252 MB | 257 MB | 778 MB |
+| A new game (England, 2001) | 592 to 659 MB | 743 to 754 MB, with the test tool, which adds about 100 MB here | |
+| A save of 38 MB opened | 438 to 555 MB (40 runs) | 468 to 474 MB | |
+| A save of 149 MB opened | 773 to 817 MB | 787 MB | 1,577 MB |
+| A save of 218 MB opened | 819, 820 MB | 842, 849 MB | |
+| Four cloud saves of 142 MB coming in at a start | 627, 630 MB, 370 MB of it JavaScript heap | | |
+
+Under a limit on the whole browser (one run each; its section 4): 2,000 MB ended no run but the browser without JSPI
+with the save of 218 MB. At 1,000 MB the save of 218 MB ended; the save of 149 MB played on there and ended at 800 MB;
+the save of 38 MB played on at 700 MB and ended at 600 MB. Equal runs differ by up to 100 MB, since a part of the
+JavaScript heap is garbage that waits for a collection. Not measured there: Windows, a phone, an iPhone, a Chromebook.
+Its finding of the tab that Chromium ends after a load is in section 3.
 
 **The fault, checked here with a stand-in [M]** (`inspector_copies.mjs`: made-up bytes, the same Chromium started by
 Playwright and bare; the browser's tab processes read from `/proc` after a collection, all of them together, since a
@@ -665,18 +838,17 @@ size that lies between 12 and 25 MB (files of 9 and of 12 MB: +183 and +179 MB).
 cache does not stay, and in a bare browser nothing stays. That fits the withdrawal: a first visit downloads every
 game file, and a later visit takes them from the cache (`cache.match`, `web/loader.js:1554`). It is a stand-in page
 without the game, its service worker or its workers, so it shows the fault and not the size of it in the other
-session's runs: its "380 MB stays" is twice what stayed here, which I cannot explain from here. Its own check in a
-bare browser is the one that counts.
+session's runs (its first "380 MB stays" was twice what stayed here). Its own runs in a plain Chromium are the ones
+that count: the table above.
 
-One thing beside the question, as a hint only. On the way, before the collection, the bare tab rose by 290 to 340 MB
-while it stored the 200 MB with the second reading (460 MB with 400 MB), and by 60 to 190 MB while it only fetched
-them, at the speed of a local disk. All of it went at the collection, so it is used-up memory that the browser had
-not taken back yet, and a browser short of memory takes it back sooner. A first visit on a very fast connection may
-so still have a high point of its own without the tool; the other session's new runs will say. Its own first word,
-as the orchestrator passed it on: without the tool a small test page peaks at 127 MB and falls back to 25 MB.
+One thing beside the question. On the way, before the collection, the bare tab rose by 290 to 340 MB while it stored
+the 200 MB with the second reading (460 MB with 400 MB), and by 60 to 190 MB while it only fetched them, at the speed
+of a local disk. All of it went at the collection: used-up memory that the browser had not taken back yet. The other
+session's plain runs show the same in the real page: only a first visit as fast as the machine can go has a high point
+(837 to 1,119 MB), and it falls back to 250 to 290 MB.
 
 **An older number has the same fault (the review's point).** The 667 MB "a minute into a game" of
-`docs/research/idle-memory-growth.md` (12 December), which sections 3 to 5 use, comes from
+`docs/research/idle-memory-growth.md` (12 December), which section 5 names, comes from
 `tools/research/idle-memory/idle_probe.mjs`: a browser started by Playwright with no profile kept, so a first visit
 that downloads every game file (the note says so itself: "the browser process … holds the game files of the first
 visit"). It may be up to about 190 MB too high. What that note found does not rest on it: the growth per minute, the
@@ -690,41 +862,65 @@ to that (and a file of 270 MB is over the size the tool keeps); `vault_pieces.mj
 not change; the tab's size beside it, in a run that downloads, would be too high.
 
 **The runs asked for**, in one message, with `probe.js` (a page script that logs what the tab holds outside the
-engine's memory; `docs/research/2026-12-26-stop-experiments/README.md`). They were written before that document was
-pushed; what it answers is marked.
+engine's memory; `docs/research/2026-12-26-stop-experiments/README.md`), and what came back **[M, there]**:
 
-| Run | What | Answers | State |
+| Run | What | Result | Used in |
 |---|---|---|---|
-| A1 to A3 | A small, a middle and the largest save loaded, then a minute alone | The working files by save size, the load's copies (section 6); what the tab holds a minute after a load (section 4) | under way (later visits, nothing downloaded); the sizes for 149 MB are above |
-| B1, B2 | The largest save loaded with 3 and with 1 piece kept | Whether a smaller cache makes the game read more (section 4) | the peak with 3 is above; the reads open |
-| C1, C2 | A new game with changing rules, as usual and with `RECOMP_CLUB_RECORDS=off` | The 115 MB (section 7) | under way |
-| D | The middle save, 7 game days, a save | What a week touches of the working files (section 6); a save's seconds and peak (section 8) | under way |
+| A1 to A3 | The saves of 38, 118 and 218 MB loaded, then a minute alone | Working files 45, 68 and 151 MB; JavaScript heap 149, 180 and 286 MB with the game in play; room grown 80, 209 and 297 times; the tab 446, 631 and 860 MB at its highest; the read cache 40 MB after each | sections 2, 4, 6 |
+| B1, B2 | The save of 218 MB loaded with 3 and with 1 piece kept | Held 8.1 and 0.1 MB (12 pieces: 40.4); read from the storage 344 and 2,348 MB (256); the tab 866 and 975 MB (860) | section 4 |
+| C1, C2 | A new game with changing rules, as usual and with `RECOMP_CLUB_RECORDS=off` | The engine's own heap 177.1 against 61.4 MB; the tab 721 against 608 MB at its highest | section 7 |
+| D | The save of 118 MB, 7 game days, a save | The save 1.7 s; the tab 644, 777 and 643 MB; the files in memory 217 MB at their highest. Of what the week touched, only the last row before the save | sections 6, 8 |
 
-**Results of the open runs:** not back when this was written. They are added here when they come, with its author's
-word on whether a browser without the tool gives the same.
+All on main ddb499bd with the JSPI engine, one run each, with the test tool on: nothing is downloaded in these runs,
+but a new game's tab is about 100 MB larger with the tool, for a reason not found. The probe's lines are in
+`docs/research/2026-12-26-first-minute-memory/probe-lines.txt` on that branch, cut at 400 characters.
+
+- **Units.** The probe's MB are of 1,048,576 bytes, like the vault's pieces of 4 MB. The saves' names (38, 118,
+  218 MB) are the other session's, in millions of bytes: 36.6, 112.9 and 208.1 of the probe's.
+- **The save of 218 MB** had been saved during a holiday, so the game played on after the load and its memory grew
+  from 217 to 313 MB: that run's highest point is at the end of its minute, not in the load.
+- **The probe counts a read by the length the game asks for**, not by what it gets (`probe.js`, `mark`). So its
+  "pages read" are upper values: in the save's row of run D they come to 114.5 MB, more than the working files hold.
+- **Run D's rows.** The probe logs a row when a game is in play, 30 s after, every 2 minutes, and at a save; each row
+  counts the working files' pages touched since the row before. The lines I have hold the two rows at the save. The
+  rows before are asked for (section 6). My note for this run had named the save's row alone as "what a week
+  touches": my mistake, corrected in the scripts' README.
+
+**The join, run here [M]** (section 3). The other session's `blob_join.mjs`, from its branch, in this container:
+`NODE_PATH=$(npm root -g) SZ=4000 T=45000 node blob_join.mjs <mode> 10 1000000`, four runs side by side on four cores.
+Mode `usnf` (joined) twice: ended after 1,380 and 1,210 reads, "Bad blob references in BlobRegistry::Register".
+`usnfhold` (handles kept): 9,640 reads in 45 s, not ended. `usnfalone` (one by one): 7,420 reads, not ended.
 
 ## 13. Where this may be wrong
 
-1. **The tabs of the fast group do die, and Chrome on those phones sends no report.** Then memory on phones matters
+1. **The join ends no player's tab.** That Chromium ends a tab this way is measured, in the lab. That it ends
+   players' tabs is not. The lab needed the Career diary as the second reader, which the live site does not have, or a
+   forced collection. The four reports without a reason fit by their kind and their moment only, and a tab that
+   crashes by itself is reported the same way. The remedy is worth its price all the same, because the price is
+   small. What would show that I am wrong: after the fix is live, such reports go on at four a week.
+2. **The tabs of the fast group do die, and Chrome on those phones sends no report.** Then memory on phones matters
    more than sections 1 and 2 say, and experiments 4 and 2 move up. The fixed count (order 1) and the two numbers
-   (order 3) tell.
-2. **The stand-in numbers do not carry to a phone or to the real game.** The read cache and the growth of files were
-   measured with the real code and made-up bytes on a computer; the looks on a made-up save. The times are a
-   computer's. One number of mine was wrong in just this way: I took the working files to be about twice the save,
-   from an older note, until the real run showed 118 MB for a save of 149 MB (section 6). The open runs give the real
-   game's.
-3. **The 115 MB is held by something else.** The sizes fit and the merge is the only code of this project that reads
-   the database at a new game beside the game's own load, but it is proved only by run C.
-4. **Chrome on Android locks this site for some players**, and their heap numbers are exact. Counted since by
+   (order 4) tell.
+3. **Nothing was measured on a phone.** What was a stand-in's is now mostly measured with the real game (runs A to
+   D), but on one Linux computer, one run each. The seconds are a computer's. And a phone's browser collects garbage
+   at other moments, so the peaks that are garbage (a load's copies, a save's bytes) may be lower there, or last
+   longer. One number of mine was wrong for want of a real run: I took the working files to be about twice the save,
+   from an older note, until the runs showed 60 to 123% (section 6).
+4. **The 115 MB is proved for one start:** England, 2001, one run each way. Starts of other seasons read a squad
+   database too (section 7) and were not run.
+5. **What a week of play touches in the working files is not measured.** I first read the last row of run D as the
+   whole week, and told the orchestrator "11 MB of 69"; it is the last 50 seconds before the save. Corrected within
+   the hour; the verdict on the large step of experiment 4 does not rest on it.
+6. **Chrome on Android locks this site for some players**, and their heap numbers are exact. Counted since by
    yesterday's session: 123 of the 127 Android reports are steps, four of two reporters are exact, and a player who is
    signed in got steps all the same (section 2). A value that is not a step is exact, so each report tells which
    kind it has; what makes Chrome lock the site for those two is not known.
-5. **A save changes the game** (section 8, point 7). Then Auto Save on by default is not "the same game" for players
+7. **A save changes the game** (section 8, point 7). Then Auto Save on by default is not "the same game" for players
    and needs Max's judgement before anything else.
-6. **The real game's numbers are another session's, and a part of them fell on the day** (section 12). I had passed
-   the fallen ones on, and had explained one phone's heap of 527 MB with them; both are taken back. The ones the six
-   verdicts use are later visits with nothing downloaded, which their author expects to stand and is checking. If
-   they fall too, verdicts 2, 4 and 5 keep their direction from the code and the stand-ins and lose their sizes.
+8. **The real game's numbers are another session's.** A part of its first numbers fell on the day and was measured
+   again (section 12). I read its document and my probe's lines; I did not see the runs. Where its numbers and my
+   stand-ins can be compared (the read cache's size, the copies of growing files, the test tool's copies, the join),
+   they agree.
 
 ## Needs the owner
 
@@ -733,30 +929,40 @@ Nothing here takes anything away from a player. These need a yes, each as one se
 1. **"Put the fixed count of sudden stops on the live site now, as a small change of its own; everything else on the
    preview stays on the preview."** (Yesterday's first point; the live page still has the old count. It is not a
    promote: section 10, under the table.)
-2. **"The page may send two more numbers with what it already sends when you allowed the statistics: how much memory
+2. **"The Career diary waits until the fix for the tab that Chrome ends after a load is in."** (The diary is proposed
+   for Club Legends on 2 January; its look at a save runs at the moment at which the tab died in the lab, both times.
+   Section 3.)
+3. **"The page may send two more numbers with what it already sends when you allowed the statistics: how much memory
    the game's working files take in the tab, and how much its read cache, in MB."** With yesterday's numbers for every
    visit, the sentence of `web/privacy.html:47-48` would end: "… and how each visit ended, whether the game ran as a
    tab or as the installed app, of the saved game in play its size, its number of leagues, its season and its data
    set, and how much memory the game took in the tab." No name and no file name.
-3. **"After the game stopped while it was on screen, the next start says in one line which save is the newest and
+4. **"After the game stopped while it was on screen, the next start says in one line which save is the newest and
    from when, and offers it first. Club Legends first."** (It reverses "the player is told nothing" of 5 December for
    that line.)
-4. **"New careers in the browser start with Auto Save about once a month of game time, into the Auto Save file; a
+5. **"New careers in the browser start with Auto Save about once a month of game time, into the Auto Save file; a
    player can turn it off in the game."** Max is asked too: it changes a default of the original. And: may the Auto
    Save file come to Club Legends before 23 January?
-5. Only if wanted, and I advise against it now: **"Ask one player who has many stops to play one week with the test
+6. **"Someone with an old computer or Chromebook whose Chrome has no JSPI plays ten minutes with the test address
+   `?engine=asyncify` and ten minutes without, and says whether the game is slower with it."** (Order 3. No agent has
+   such a device. The test address reads the game files from the browser's cache whatever the server says,
+   `web/engine.js:52-53` and `:58`, so no setting and no preview is needed for the look.)
+7. Only if wanted, and I advise against it now: **"Ask one player who has many stops to play one week with the test
    address `?engine=asyncify`."**
 
-No yes is needed for order 5 and 6 (the 115 MB, the read cache, room for the working files): a player sees nothing of
-them. They touch the engine and saves, so they are for the preview first unless the orchestrator decides otherwise.
-
-Order 2 asks nothing of the owner yet: the measurement it would rest on is being made again (section 12).
+No yes is needed for the changes of order 2, 6 and 7 themselves (the join, the 115 MB, the read cache and the room for
+the working files): a player sees nothing of them. They touch saves and the engine, so they are for the preview first
+unless the orchestrator decides otherwise. Order 2 is wanted on the live site too, as a change of its own like the
+count; whether that needs the owner's word is the orchestrator's to say.
 
 ## How it was measured
 
 `docs/research/2026-12-26-stop-experiments/` (its README says how to run each): `jsheap_steps.mjs` (section 2),
 `background_look.mjs` (section 3), `vault_pieces.mjs` (section 4), `growth_copies.mjs` (section 6), `events_needed.mjs`
 (section 9), `inspector_copies.mjs` and `probe.js` (section 12). All on Chromium 159.0.8154.112 in a Linux container,
-with stand-in data. The numbers marked "the other session" are that session's, with the real engine, and were read, not
-run again. The table of section 9 is an exact binomial count. No check of the repository was run: no file of the product
-is changed.
+with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch (sections 3 and 12). The
+numbers marked **[M, there]** are that session's, with the real engine, and were read, not run again. Chromium's
+source was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
+(`content/browser/renderer_host/render_frame_host_impl.cc`). The live site's code was read at `deploy/main`,
+2ded988b. The table of section 9 is an exact binomial count. No check of the repository was run: no file of the
+product is changed.

@@ -45,4 +45,19 @@ The runs asked for on 26 December 2026, each with the probe:
 | A1 to A3 | Load a small save (30 to 40 MB), a middle one (about 100 MB) and the largest (270 MB or more), then leave the game alone for a minute | the PROBE rows "a game is in play" and "30 s after"; the tab's process before the load, its peak during the load, and a minute after |
 | B1, B2 | The largest save again with the vault keeping 3 pieces, then 1: in `web/vault.js` of the folder the run serves, `const KEEP_PIECES = 12;` becomes 3 (then 1), and back after the run | line 4 of "a game is in play" (reads of the storage), the seconds from the click on Ok to the game on screen, against A3 |
 | C1, C2 | A new game of England with changing rules on, as usual, and with `RECOMP_CLUB_RECORDS=off` in the engine's `ENV` (the test switch of `src/recomp_rt/win/season_records.c:1010`; it plays another game, so only for this number) | "own heap" in line 1 of "a game is in play" (176 MB against about 61 MB expected), the tab's process at that moment, and the log line `recomp: club records of 2001: …` |
-| D | The middle save loaded, then a holiday of 7 game days that ends in a save (`RECOMP_SAVE_AFTER_DAYS=7`, the holiday's clicks of `web/test/memory-check.mjs`) | the rows "a save begins" and "3 s after the save": line 5 before the save is what a week of the game touches; the save's seconds from the engine's log; the tab's peak during the save |
+| D | The middle save loaded, then a holiday of 7 game days that ends in a save (`RECOMP_SAVE_AFTER_DAYS=7`, the holiday's clicks of `web/test/memory-check.mjs`) | the rows "a save begins" and "3 s after the save": the save's seconds, the tab's peak during the save. What the week touches is line 5 of **every** row between the load and the save ("30 s after", each "2 minutes on", "a save begins"): each row counts only since the row before. (The first version of this note named the save's row alone; that row holds the last minute, not the week.) |
+
+The results are in section 12 of the document; the probe's lines are in
+`docs/research/2026-12-26-first-minute-memory/probe-lines.txt` on `claude/first-minute-memory`. Two things to know when
+reading them: the probe's MB are of 1,048,576 bytes, and line 5 counts a read by the length the game asks for, so its
+"pages read" are upper values.
+
+## The join (section 3)
+
+Not a script of this folder: `blob_join.mjs` of `claude/first-minute-memory`
+(`docs/research/2026-12-26-first-minute-memory/`), run here as it is, 45 s a run:
+
+    NODE_PATH=$(npm root -g) SZ=4000 T=45000 node blob_join.mjs usnf 10 1000000
+
+`usnf` joins stored parts as the vault does (Chromium ended the tab in 2 of 2 runs here), `usnfhold` keeps a handle to
+every part and `usnfalone` reads the parts one by one (neither ended).
