@@ -2,6 +2,28 @@
 
 Reviewed: `1a045384` against main `2ff2b223`. Native CI is green.
 
+## Heads `ac317ac9` (claude/nations-league-later-years) and `701b6a0c` (claude/gold-cup-schedule-days): C572
+
+**Both READY. C572 Fixed**, no new finding. Native CI is green on both, and both merge into main `2ff2b223` without a conflict. `701b6a0c` is `ba67cd3b` with `ac317ac9` merged in.
+
+`season_nl_day` asks for the label of the edition, which a copy keeps (`season_nl.c` `edition`, `c->repeat = *base`). The other places that copy an edition change season, year and draw only.
+
+What I ran, season databases, `gold_cup_qualifying_run.py` of each head, `RECOMP_GUARD=1`:
+
+- My case, start 2025, rules on, `--more 4`: ok on both heads. In 2026, 2027, 2030 and 2031 the three groups of League C end on day 278 and only the four of League B on day 319.
+  No tie moved on `701b6a0c`.
+- On `701b6a0c` also start 2023, rules on, `--more 5`: ok, no tie moved. Start 2024, rules off, `--more 4`: ok, League C ends on day 287 or 288 in 2024, 2026, 2028 and 2030, the days of 2024.
+- The same save after 300 days (2022, rules on), both heads: equal to main's.
+- No box, no fault.
+- Start 2026, rules on, `--more 5`: C572 is right there too, but the run ends with FAIL for March 2033. See the note.
+
+**Note for a row of its own, no finding against these branches.** In March 2033 all seven ties of the second round are played on 30 March and 6 April in place of 25 and 29 March. The
+second round of the World Cup qualifying has one match day on the first day of the March window of the year before the World Cup (`season_concacaf26_days.c`, an inference there): day 82, 24 March 2033,
+the day before the ties. Its matches have priority 10, the ties 4, so the ties move (`0x5aa96e`), as friendlies made them do. In 2029 that match day is 22 March and nothing clashes.
+Neither branch touches this, so main has it too; I did not play it there. The ties are still over before the draw of 14 April, and that Gold Cup has 16 teams with seven from the qualifying.
+
+What can a player no longer see or do? `ac317ac9`: nothing. `701b6a0c`: the friendlies below, which wait for the owner's word.
+
 ## Head `1a045384`
 
 **NOT READY: one finding, C572.** F190's own change holds. C572 is a gap in F189, which is on main already and which I passed. This branch's own check fails on it, so
@@ -41,6 +63,8 @@ Fixed, on a branch of its own by the orchestrator's order: `claude/nations-leagu
 - This branch at `701b6a0c`: starts 2024 and 2025, rules on, `--more 5`: ok, and no tie moved. I do not have the season databases, so your own case (database 2025) is yours to run.
 - The other tables bound to a year beside it (`season_concacaf26_days.c`, `season_intl_ofc.c`, `season_intl_qual.c`, `season_wc48.c`, `season_intl_copa.c`,
   `season_nl_euro.c`): read, none has the same mistake.
+
+**Fixed.** (heads `ac317ac9` and `701b6a0c`, above)
 
 ### What holds
 
