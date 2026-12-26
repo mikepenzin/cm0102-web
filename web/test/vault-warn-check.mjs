@@ -57,6 +57,16 @@ export function createVault(...a) { const v = createVaultReal(...a); window.__va
   await p.evaluate(() => { window.__toasts.length = 0; document.querySelector('#saves')?.close(); });
   await save('Later.sav', 3);
   check('a save that is stored: "Saved in this browser"', await p.waitForFunction(() => window.__toasts.includes('Saved in this browser'), null, { timeout: 40000 }).then(() => true, () => false));
+  // The card is not in the page (one player's browser, 24 December 2026: each round of the saves ended in "Cannot read properties of
+  // null (reading 'dataset')"): a round that stored still says so, and a save that is not stored is told.
+  await p.evaluate(() => { document.getElementById('notkept-card').remove(); window.__toasts.length = 0; });
+  await save('Fourth.sav', 4);
+  check('the card is not in the page, a save that is stored: "Saved in this browser"', await p.waitForFunction(() => window.__toasts.includes('Saved in this browser'), null, { timeout: 15000 }).then(() => true, () => false));
+  await p.evaluate(() => { document.getElementById('notkept-card')?.remove(); const v = window.__vault; v.stores = (path) => path !== '/user/Fifth.sav'; v.persist = async () => { throw new DOMException('no room', 'QuotaExceededError'); }; });
+  await save('Fifth.sav', 5);
+  await p.waitForSelector(`${CARD}:not([hidden])`, { timeout: 15000 }).catch(() => {});
+  const made = await p.locator(CARD).count() ? await card() : 'no card';
+  check('the card is not in the page, a save that is not stored: the card is made, and names it', made.includes('Fifth.sav') && made.includes('NOT saved'), made.replace(/\s+/g, ' '));
 } finally { await browser.close(); await site.close?.(); }
 console.log(failed ? 'vault warn check: FAILED' : 'vault warn check: all ok');
 process.exit(failed ? 1 : 0);

@@ -38,7 +38,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
-import { mountVisitMark, newGameStops } from './lastvisit.js';
+import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
 import { mountAnswers } from './answers.js';
@@ -115,7 +115,8 @@ let progress = null;                                   // the game's long jobs i
 // The sudden stops in a row while a new game is made (lastvisit.js, newGameStops): the count starts again once a new
 // game is made.
 const newGameCount = newGameStops({ storage: (() => { try { return localStorage; } catch { return null; } })() });
-const visit = mountVisitMark({ storage: (() => { try { return localStorage; } catch { return null; } })(),
+const lastNote = createLastNote();                      // where the last visit was last, kept through a kill of the browser
+const visit = mountVisitMark({ note: lastNote, storage: (() => { try { return localStorage; } catch { return null; } })(),
   onNewGameMade: () => { newGameCount.made(); log('page: the new game is made: the count of new-game stops starts again'); },
   scrub: (tail) => withoutNames(tail, namesIn(window.Module?.FS)) });   // the next visit's automatic report (review C70)
 // The game's steps of a new game (its first one starts the new game, the end of the last is made + 2 minutes). A load
@@ -1576,8 +1577,12 @@ let notKeptWhy = null, notKeptClosed = '';             // why the last round fai
 const notKept = () => (notKeptWhy && vault?.active ? listSaves(window.Module.FS).saves.filter((f) => !vault.stores(f.path)).map((f) => ({ name: f.name,
   path: f.path, at: +f.mtime, why: notKeptWhy, older: vault.hasOlder(f.path), cloud: cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null })) : []);
 const notKeptKey = (rows) => rows.map((r) => `${r.name}:${r.at}`).join('|');
+// One browser had a page without the card (24 December 2026, why is not known): each round of the saves then ended in an error, and a
+// save that was not stored would not have been told. So the card is made where it is not there.
+const notKeptCard = () => $('notkept-card') ?? $('stage').appendChild(Object.assign(document.createElement('div'),
+  { id: 'notkept-card', className: 'consent-card move-card notkept-card', role: 'alertdialog', ariaLive: 'assertive', hidden: true }));
 function drawNotKept() {
-  const rows = notKept(), card = $('notkept-card'), on = rows.length > 0 && notKeptClosed !== notKeptKey(rows);
+  const rows = notKept(), card = notKeptCard(), on = rows.length > 0 && notKeptClosed !== notKeptKey(rows);
   const html = on ? `${keptHtml(rows, { t, esc })}<div class="row">${notKeptWhy !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }      // a round every 2 s: only a change
   card.hidden = !on;
@@ -2974,43 +2979,46 @@ async function start() {
   // problem repeatedly occurred"). The player hears it before the next start, the log and the statistics have it.
   // A mark of a tab that plays now is no sudden stop: it is read only when no tab holds the game (a closed tab's lock goes
   // with it).
+  const wasLast = await lastNote.last();              // before the question below: a tab that begins meanwhile has its own mark
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
-  const lastStop = otherPlays ? null : visit.takeLastStop();
+  const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
   // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
   // The phone says nothing to the page: an Android phone's visit that was in the background is told in plain words (the
-  // report still goes, as before).
-  if (closedInBackground(lastStop)) {
+  // report still goes, as before). Not where only the last note knows it (byNote): the browser itself was killed seconds
+  // after, most often by the player who swiped it away.
+  if (closedInBackground(lastStop) && !lastStop.byNote) {
     log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
     warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
   }
-  if (lastStop?.away && !lastStop.cloudFile) {
-    log(`page: the last visit was closed in the background, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
+  if (lastStop && !isSuddenStop(lastStop)) {
+    log(`page: the last visit was closed${lastStop.away ? ' in the background' : ''}, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
   } else if (lastStop) {
     log(`page: the last visit stopped without the page closing, while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine)`);
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
-    for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop)]) { log(line); seen.push(line); }
+    for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop),
+      ...(wasLast ? [`page: the last note says: ${wasLast.how}`] : [])]) { log(line); seen.push(line); }     // a page with the note counts no normal close: Admin reads it (C581)
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
-    // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
-    // that came when the tab closed stays in the cloud on this device, or each start would close the tab again on it (an
-    // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
-    // save looks lost.
-    const name = lastStop.cloudFile;
-    if (name) {
-      keepInCloud(name);
-      log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
-      warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
-    }
-    // The one exception (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
+    // The one exception to that silence (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
     // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).
     if (newGameCount.after(lastStop, appleMobile())) {
       iphoneHint = true;
       log('page: a second sudden stop in a row while a new game was made, on an iPhone');
     }
+  }
+  // The player is told nothing of the stop itself (Mike, 5 December 2026): the report and the log have it. A cloud save
+  // that came when the tab closed stays in the cloud on this device, however the tab ended, or each start would close the tab again on it (an
+  // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
+  // save looks lost.
+  if (lastStop?.cloudFile) {
+    const name = lastStop.cloudFile;
+    keepInCloud(name);
+    log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
+    warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));
   }
   if (problems.length) {
     const said = problems.map(english).join(' ');

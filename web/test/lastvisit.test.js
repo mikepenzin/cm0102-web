@@ -1,7 +1,8 @@
 // Tests of the sudden-stop mark (lastvisit.js). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mountVisitMark } from '../lastvisit.js';
+import { closedInBackground } from '../breadcrumb.js';
+import { createLastNote, isSuddenStop, mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -211,4 +212,137 @@ test('the last lines are kept without the names of saves (scrub: redact.js, revi
   first.alive(['page: play Leeds.sav: Ok pressed']);
   assert.ok(!s.m.get([...s.m.keys()][0]).includes('Leeds'), 'not in the browser\'s storage either');
   assert.deepEqual(mountVisitMark({ storage: s, now: () => 2000 }).takeLastStop().tail, ['page: play [a save]: Ok pressed']);
+});
+
+// The browser killed as a whole (a player swipes Chrome away on an Android phone; docs/research/2026-12-23-android-stops.md):
+// localStorage had not kept the mark's last change, so the mark on disk is one of a visit still on screen. The note
+// (createLastNote) had: it says how that visit went away.
+const noteOf = (id, how) => ({ id, how, at: 5 });
+test('the last note: a mark whose page had closed (pagehide) is no sudden stop, though the storage still has it', () => {
+  const s = store();
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  assert.equal(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), null);
+  assert.equal(s.m.size, 0, 'the mark is taken off all the same');
+});
+test('the last note: a mark whose page had gone to the background counts as away, and says that the note knew it', () => {
+  const s = store();
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'away')), { step: 'in the game', at: 0, away: true, byNote: true });
+});
+test('the last note: a stop on screen, an earlier visit\'s note and no note change nothing', () => {
+  const before = (how) => ({ ...noteOf('x', how), at: -5 });
+  for (const note of [noteOf('a', 'here'), before('closed'), before('away'), null, undefined, 'odd']) {
+    const s = store();
+    mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+    assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note), { step: 'in the game', at: 0 }, JSON.stringify(note));
+  }
+});
+test('the last note: a visit closed while a cloud save came still names the save (it stays in the cloud), and is no sudden stop', () => {
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
+  a.begin({ step: 'in the game' });
+  a.step('the cloud saves', { cloudFile: 'X' });
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'the cloud saves', at: 0, cloudFile: 'X', closed: true });
+});
+test('which stops go to the developer: not one whose page had closed or was in the background, by the note or without a cloud save coming', () => {
+  for (const [stop, want] of [[{}, true], [{ cloudFile: 'X' }, true], [{ away: true }, false], [{ away: true, byNote: true }, false],
+    [{ cloudFile: 'X', closed: true }, false], [{ cloudFile: 'X', away: true, byNote: true }, false],
+    [{ cloudFile: 'X', away: true }, true], [null, false]])   // the system closed a tab in the background while the save came: the save may be why
+    assert.equal(isSuddenStop(stop), want, JSON.stringify(stop));
+});
+test('the visit says in the note where it is: here, away, back, closed; nothing before it begins or after it ends', () => {
+  const said = [], v = mountVisitMark({ storage: store(), id: 'a', note: { say: (id, how) => said.push(`${id} ${how}`) } });
+  v.away(true); v.away(false); v.end();
+  assert.deepEqual(said, []);
+  v.begin({ step: 'in the game' });
+  v.away(true); v.away(true); v.away(false);
+  v.end({ hide: true });
+  v.away(true);
+  v.resume();
+  v.end(); v.end();
+  assert.deepEqual(said, ['a here', 'a away', 'a here', 'a closed', 'a away', 'a closed']);
+});
+
+test('the last note: a mark that was alive after the note knows better (C324: the browser had closed the note\'s database)', () => {
+  for (const how of ['away', 'closed']) {
+    const s = store();
+    let t = 0;
+    const a = mountVisitMark({ storage: s, id: 'a', now: () => t });
+    a.begin({ step: 'in the game', device: 'iPhone' });
+    t = 20; a.alive(['x']);                            // back on screen; its note was not kept
+    const stop = mountVisitMark({ storage: s, id: 'b', now: () => 30 }).takeLastStop({ id: 'a', how, at: 10 });
+    assert.equal(stop?.step, 'in the game', how);
+    assert.equal(stop.away, undefined, how);
+  }
+});
+test('the last note: a mark that itself says away is told as before, though the page closed after it', () => {
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
+  a.begin({ step: 'in the game' });
+  a.away(true);
+  assert.deepEqual(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(noteOf('a', 'closed')), { step: 'in the game', at: 0, away: true });
+});
+// A stand-in of IndexedDB with one store: each open gives a connection that the test can close, as a browser does.
+function fakeIdb() {
+  const kept = new Map(), dbs = [];
+  const later = (r, result) => { queueMicrotask(() => { r.result = result; r.onsuccess?.(); }); return r; };
+  return { kept, dbs, open: () => {
+    const db = { closed: false, close() { this.closed = true; }, transaction() {
+      if (this.closed) throw new Error('InvalidStateError');
+      return { commit() {}, objectStore: () => ({ get: (k) => later({}, kept.get(k)), put: (v, k) => { kept.set(k, v); return {}; } }) };
+    } };
+    dbs.push(db);
+    return later({}, db);
+  } };
+}
+const tick = () => new Promise((r) => setTimeout(r, 5));
+test('the last note: its database closed by the browser is opened again at the next word, and the newest word is kept', async () => {
+  for (const told of [true, false]) {                  // with a close event, and without one
+    const idb = fakeIdb(), note = createLastNote({ idb, now: () => 7 });
+    assert.equal(await note.last(), null);
+    note.say('a', 'away');
+    idb.dbs[0].closed = true;
+    if (told) idb.dbs[0].onclose();
+    note.say('a', 'here'); note.say('a', 'closed');
+    await tick();
+    assert.deepEqual(idb.kept.get('last'), { id: 'a', how: 'closed', at: 7 }, `close event ${told}`);
+    assert.equal(idb.dbs.length, 2, 'opened once more');
+  }
+});
+test('the last note: no database, or one that never answers, is no note', async () => {
+  for (const idb of [undefined, null, { open: () => ({}) }, { open() { throw new Error('refused'); } }]) {
+    const note = createLastNote({ idb: idb ?? null });
+    note.say('a', 'here');
+    assert.equal(await note.last(20), null);
+  }
+});
+
+test('a later visit wrote its note after the mark was last alive: the mark is an old one on the disk, judged by that visit already', () => {
+  const left = (more = {}) => { const s = store(); let t = 0; const a = mountVisitMark({ storage: s, id: 'a', now: () => t }); a.begin({ step: 'in the game', ...more }); t = 100; a.alive(['x']); return s; };
+  const take = (s, last) => mountVisitMark({ storage: s, id: 'c', now: () => 9000 }).takeLastStop(last);
+  for (const how of ['away', 'closed', 'told']) assert.equal(take(left(), { id: 'b', how, at: 5000 }), null, how);
+  assert.equal(take(left(), { id: 'b', how: 'here', at: 5000 })?.step, 'in the game', 'the later visit was on screen: a stop');
+  assert.equal(take(left(), { id: 'b', how: 'closed', at: 50 })?.step, 'in the game', 'an earlier visit\'s note says nothing of this one');
+  const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 100 });
+  a.begin({ step: 'in the game' }); a.step('getting X from the cloud', { cloudFile: 'X' });
+  const c = take(s, { id: 'b', how: 'closed', at: 5000 });
+  assert.deepEqual([c.cloudFile, c.closed, isSuddenStop(c)], ['X', true, false], 'a cloud save was coming: it stays in the cloud, for what the visit between kept of that is not on the disk either');
+});
+test('a stop that is told is noted as told, so the mark that comes back from the disk is not told again', () => {
+  const s = store(), said = [], note = { say: (id, how) => said.push([id, how]) };
+  mountVisitMark({ storage: s, id: 'a', now: () => 0 }).begin({ step: 'in the game' });
+  const onDisk = s.m.get('cm0102-visit');
+  assert.ok(mountVisitMark({ storage: s, id: 'b', now: () => 50, note }).takeLastStop(noteOf('a', 'here')));
+  assert.deepEqual(said, [['a', 'told']]);
+  s.m.set('cm0102-visit', onDisk);
+  assert.equal(mountVisitMark({ storage: s, id: 'c', now: () => 90, note }).takeLastStop({ id: 'a', how: 'told', at: 50 }), null);
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), cloudFile: 'X' }));
+  const again = mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 });
+  assert.deepEqual([again.cloudFile, isSuddenStop(again)], ['X', false]);
+  // Two tabs in a browser without Web Locks: the one that was told of plays on, and stops later (review C513).
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), seenAt: 70 }));
+  assert.ok(isSuddenStop(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), 'alive after it was told: a stop');
+  // Its line on an Android phone ("Your phone closed the game") does not come a second time either.
+  s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), android: true, away: true, cloudFile: 'X' }));
+  assert.equal(closedInBackground(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), false);
+  assert.equal(mountVisitMark({ storage: store(), id: 'd', now: () => 90, note }).takeLastStop(null), null);
+  assert.equal(said.length, 2, 'no mark, no word');
 });

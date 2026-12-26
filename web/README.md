@@ -1460,6 +1460,19 @@ band in six leagues, three seeds each).
     (another app or tab: `visibilitychange`); iOS closes such a tab to free memory without a pagehide, and the player
     saw nothing stop, so a mark found with `away` is only a log line ("closed in the background: not a sudden stop"), no
     report. One with a cloud save coming still is reported, with its line (its report ends "(in the background)").
+    Where the visit was last is also in IndexedDB (`createLastNote`, database `cm0102-lastnote`: "here", "away" or
+    "closed", written only at a change): Chrome writes localStorage to disk 5 s after a change and at most 60 times an
+    hour, so a player who swiped Chrome away on a phone left a mark that still said "on screen", or one that had been
+    taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
+    note says closed is dropped; one with a cloud save coming is a log line only, no report, whether the note says closed or
+    away (`isSuddenStop`), and the save still stays in the cloud with its line; one whose note says away is the log
+    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that is older than the note
+    of a later visit is an old one that was still on the disk (a reload, played on, then the browser swiped away): that later visit judged it
+    when it began, so it is no stop, unless the later visit itself was on screen. A stop that is told is noted as told, for its removal
+    waits for the disk too; in both cases a cloud save that was coming still stays in the cloud. A mark that was alive after the note, or
+    that itself says away, is told as if there were no note: browsers close a page's database by themselves in the
+    background, and then a word is lost until the next one opens it again. Players see no change. The report of a stop says
+    "page: the last note says: …" where there was a note, and the server's list keeps that as `noted`: Admin tells such a page from one that counts normal closes too.
     Every 5 s, in the same write as the memory breadcrumb (`lastvisit.js` `batch`), and at once with each of the game's
     progress lines, the mark also takes the log's last 30 lines (a line repeated in a row once, with its count; folded
     and scrubbed again only when the log has a new line), how long the visit has run and the device's memory (Chrome
@@ -2025,7 +2038,7 @@ on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its sub
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
 Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
-must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
+must not frighten a member; rights, a record or files that could not be read in full count as no look at all: nothing is noted, told or deleted, review C378), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's
