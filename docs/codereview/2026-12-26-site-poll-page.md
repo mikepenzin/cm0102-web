@@ -4,6 +4,9 @@
 
 **Verdict at bde8b6df: the page's side is ready** once CI's workflow Web is green on it; C588 and C589 are fixed. (At 38b47790: not ready, for those two, both P3.) No save, account or payment is touched, and nothing private leaves the browser from the page.
 
+**e7bf3f13** (bde8b6df with claude/preview-next-b 38855c74 merged in): ready too, once its own CI run (51940979362) is green. The three conflicts were read: both sides are kept in `move.js`, `loader.js` and the server's list of files (compared name by name).
+On the merged code: the poll, What's new, move, early access and server tests, `poll-check.mjs` and `whatsnew-check.mjs`: all ok.
+
 Read: `poll.js`, `polls.js`, `app/src/poll`, the wiring in `loader.js` and `index.html`, `cards.js`, `early.js`, `move.js`, the privacy text, `poll-check.mjs`.
 Run: `poll-check.mjs` on a fresh build (all ok, pictures looked at); five cases of my own on the stand-in site. CI Web 51937067439: success.
 Not run: the real engine, a real phone. The nine translations were not read for their language.
