@@ -2917,7 +2917,7 @@ function runEngine(files, info) {
         const stopSave = mountStopSave({ card: $('stop-save'), log, saves: savesHere, read: (f) => readBlob(FS, f.path), auto: (f) => madeByAuto(FS, f),
           there: () => (!account.me ? null : account.me.user?.cloud ? cloud?.newest() ?? null : 0), access: () => featureAccess(STOP_SAVE_KEY),
           over: () => !running || handedOver || playing(), waits: () => !notKeptCard().hidden || Boolean(onlineUi?.reloadPause.pending()),
-          play: (name) => player.play(name), onClose: () => canvas.focus({ preventScroll: true }) });
+          typing: () => layout.typingRow >= 0, play: (name) => player.play(name), onClose: () => canvas.focus({ preventScroll: true }) });
         account.onAccountChange(stopSave.draw);
       }
       savesRedraw = () => savesPanel.redraw();

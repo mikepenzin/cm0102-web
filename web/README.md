@@ -2073,7 +2073,7 @@ band in six leagues, three seeds each).
     It looks again each second, so a save that comes or goes changes the line, and a game in play takes it away.
     *Which message wins:* the iPhone's line and the cloud save's line of the start box, the card of saves that are not kept, "Resume your
     online game", an invite or the way back to an online game, and the icon's shortcuts all come before it; the background text is of another kind of stop.
-    The card takes the focus once, so Tab goes to its buttons (`keyboard.js` keeps its keys from the game).
+    No save is read for a player who does not have the feature (review C582). The card takes the focus once, not while the player types (review C583), so Tab goes to its buttons (`keyboard.js` keeps its keys from the game).
   - One more line, on an iPhone only (any browser): a second sudden stop in a row while a new game is made shows "An
     iPhone may not have the memory to make a new game. An iPad or a computer can." in the start box, no modal. One
     stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game

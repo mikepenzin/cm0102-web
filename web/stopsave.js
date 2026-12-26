@@ -36,8 +36,8 @@ export function savedWhen(date, now = new Date(), locale = language() === 'en' ?
 
 // card: its element; saves(), read(f), there(): as newestSave; auto(f): made by the game's Auto Save; access(): the feature's
 // state (loader.js featureAccess); over(): a game is in play, or none runs here any more; waits(): another message comes first;
-// play(name): Play, true when it is on its way. Returns { draw }, for a change of account.
-export function mountStopSave({ card, saves, read, there, auto, access, over, waits, play, onClose = () => {}, log = () => {} }) {
+// typing(): an entry of the game takes keys; play(name): Play, true when it is on its way. Returns { draw }, for a change of account.
+export function mountStopSave({ card, saves, read, there, auto, access, over, waits, typing, play, onClose = () => {}, log = () => {} }) {
   let offer = null, of = null, closed = false, focused = false, timer = 0, drawn = '';
   const [text, open, close, badge] = ['[data-text]', '[data-open]', '[data-close]', '[data-badge]'].map((s) => card.querySelector(s));
   function draw() {
@@ -66,6 +66,8 @@ export function mountStopSave({ card, saves, read, there, auto, access, over, wa
   // Each second until it is closed: a save that came, changed or went, or the cloud's answer, may make another one the newest.
   async function look() {
     if (over()) { end(); return; }
+    // No read of a save for a player who does not get the card: on Chromium one soon after the start can end the tab (review C582).
+    if (access().state === 'locked') { draw(); return; }
     const list = saves(), cloud = there(), now = `${cloud}|${list.map((f) => `${f.name}:${f.size}:${+f.mtime}`).join('|')}`;
     if (now !== of) {
       of = now;
@@ -75,8 +77,8 @@ export function mountStopSave({ card, saves, read, there, auto, access, over, wa
       offer = found;
     }
     draw();
-    // Once, when it is first on the screen: Tab then goes to its buttons, and a screen reader reads it.
-    if (!focused && card.getClientRects().length && !document.querySelector('dialog[open]')) { focused = true; card.focus({ preventScroll: true }); }
+    // Once, when it is on the screen and nobody types (review C583): Tab then goes to its buttons, and a screen reader reads it.
+    if (!focused && card.getClientRects().length && !typing() && !document.activeElement?.closest('input, textarea') && !document.querySelector('dialog[open]')) { focused = true; card.focus({ preventScroll: true }); }
   }
   open.onclick = () => { if (offer && play(offer.name)) end(); };
   close.onclick = end;

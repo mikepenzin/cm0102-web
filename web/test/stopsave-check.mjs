@@ -26,6 +26,8 @@ async function context(who = me(), { cloud = { saves: [] }, ...o } = {}) {
   ctx.setDefaultTimeout(20000);
   await ctx.route('**/api/me', (r) => r.fulfill({ json: who }));
   await ctx.route('**/api/saves**', (r) => (cloud ? r.fulfill({ json: { used: 0, maxSaves: 30, store: 's1', ...cloud } }) : r.abort()));
+  // The reads of a save by stopsave.js: it takes the first bytes of its Blob.
+  await ctx.addInitScript(() => { window.__reads = 0; const slice = Blob.prototype.slice; Blob.prototype.slice = function (...a) { if (/stopsave\.js/.test(new Error().stack)) window.__reads++; return slice.apply(this, a); }; });
   await ctx.addInitScript(() => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', 'cm0102-stats-consent': 'no' })) localStorage.setItem(k, v); });
   return ctx;
 }
@@ -71,6 +73,7 @@ part('a stop', async () => {
   const ctx = await context(me({ legend: true, features: { 'stop-save': inDays(9) } }));
   let p = await after(ctx);
   check('Club Legend: after a stop on screen the newest save and when, with the badge', await says(p, /The game stopped last time\. Your newest save is My Career\.sav, from (today|yesterday) .*Early access/), await text(p));
+  check('it read a save for that (the count works)', await p.evaluate(() => window.__reads) > 0);
   check('the start box said nothing of it', !/stopped/.test(p.box), p.box);
   check('the card has the keyboard\'s focus, not a button of it', await p.waitForFunction(() => document.activeElement?.id === 'stop-save', null, { timeout: 4000 }).then(() => true, () => false));
   await shot(p, 'card');
@@ -113,6 +116,31 @@ part('no stop', async () => {
   ]) {
     const ctx = await context(), p = await after(ctx, TWO, { end });
     check(`nothing after ${what}`, await silent(p), await text(p));
+    await ctx.close();
+  }
+});
+
+part('typing', async () => {
+  // The card comes late, over a player who types a name in the game (review C583).
+  const id = (p) => p.evaluate(() => document.activeElement?.id);
+  for (const [what, begin, end] of [
+    ['the phone\'s keyboard is open', () => document.getElementById('kbd').focus(), () => document.getElementById('kbd').blur()],
+    ['an entry of the game takes keys', () => { document.getElementById('canvas').focus(); window.__typingRow = 200; }, () => { window.__typingRow = -1; }],
+  ]) {
+    const ctx = await context();
+    await crash(ctx, await start(ctx));
+    const p = await start(ctx);
+    await give(p, []);
+    await p.waitForTimeout(1500);
+    await p.evaluate(begin);
+    await p.waitForTimeout(500);
+    const was = await id(p);
+    await give(p, TWO);
+    const came = await says(p, /My Career/);
+    await p.waitForTimeout(1500);
+    check(`${what}: the card comes and leaves the focus there`, came && ['kbd', 'canvas'].includes(was) && await id(p) === was, `${was}, then ${await id(p)}`);
+    await p.evaluate(end);
+    check(`${what}: after the typing the card has it, so Tab reaches its buttons`, await p.waitForFunction(() => document.activeElement?.id === 'stop-save', null, { timeout: 4000 }).then(() => true, () => false), await id(p));
     await ctx.close();
   }
 });
@@ -165,6 +193,7 @@ part('who has it', async () => {
   for (const [what, who] of [['below Club Legend, before the day', me(early)], ['signed out, before the day', me(early, null)], ['not released', me({ hidden: ['stop-save'] })]]) {
     const ctx = await context(who), p = await after(ctx);
     check(`${what}: nothing after a stop, no locked line`, await silent(p) && await p.locator('.early-locked:visible').count() === 0);
+    check(`${what}: no save is read for it (review C582)`, await p.evaluate(() => window.__reads) === 0, String(await p.evaluate(() => window.__reads)));
     await ctx.close();
   }
 });
