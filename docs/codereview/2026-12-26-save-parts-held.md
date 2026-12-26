@@ -1,6 +1,9 @@
-# Holding the handles of a save's parts: claude/save-parts-held @ c68fc659, claude/save-parts-held-live @ b117fec5; then 76e4860f and 4a12d15f
+# Holding the handles of a save's parts: claude/save-parts-held @ c68fc659, claude/save-parts-held-live @ b117fec5; then 76e4860f and 4a12d15f; then ccab2b2e and c55e8220
 
 26 December 2026 (UTC). Base: main 2ff2b223, and the live code 2ded988b. The two diffs are the same but for the `checks:` line of `web.yml`.
+
+**Verdict, claude/save-parts-held ccab2b2e: ready. Verdict, claude/save-parts-held-live c55e8220: ready too, and right to go live by itself** if the owner wants it: the storage's format does not change, so the present live code and this one read each other's saves.
+C575, C576 and C594 are fixed. CI is green on both heads (Web 51956681705 and 51956684099, Vault in Firefox and WebKit 51956679101 and 51956683172).
 
 **Verdict at 76e4860f and at the live form 4a12d15f: not ready, for one new finding, C594 (P2).** The stop itself is gone: C575 and C576 are fixed in both, and nothing that I ran ended the tab. But in Chromium the page no longer notices a save that the browser has lost.
 With C594 answered, nothing that I found speaks against the live form going alone. CI's workflow Web is green on both heads (51941709593, 51941711862); it does not have this case. The verdicts below are of the first heads.
@@ -137,6 +140,24 @@ Taken, both halves, and one step further: a save is named as lost whichever part
 - Cost, the vault's step of the start: 60 saves of 25 small parts 0.69 s, main 0.30; 24 saves of 100 MB 0.29, main 0.12.
 - `vault_start.mjs` with BURN=4 on the final heads, in turns: main ended 2 of 2, live 1 of 2, the new heads 0 of 2 each.
 - The real page with the engine, one round on each branch: upload, open, a day played, saved, downloaded, uploaded again, reloaded, Download all: the same bytes; a middle part taken away: the save is named, the others stay.
+
+### Reviewer verdict (26 December 2026, ccab2b2e and c55e8220): **Fixed**, both halves. `vault.js` and `partsfile.js` changed in the same way on both.
+
+- **The lost file:** my script names Lost.sav on both stores and both heads, also when its files were cut to 0. Cut to 1 MB it is still shown, as the author says; every read of it (whole, the first bytes, the stream) now ends with NotReadableError, none is short.
+- **The check reads more streams now, so the stop was tried again:** 0 of 20 runs ended the tab (12 of `vault_start.mjs`, 837 starts, with small and 300 kB parts, both forms, BURN=4, both stores; 8 of my script with forced collections). `keptread-check.mjs 15`: all ok on ccab2b2e.
+- **The changed expectation in `vault-check.cjs`** (the first bytes of each part at an open, was one read) says what the code now does on purpose, and still holds each read to 2 MB.
+- `check()`, `stream()`, `arrayBuffer()`: read; a buffer that is given away is never the one kept for the next cut.
+
+Small point, no answer needed: the price of the check, for one save of 690 MB and four of 100 MB (`2026-12-26-save-parts-held-times.mjs`, one run each; the two stores alike):
+
+| | Start (mount) | First open of the 690 MB save |
+|---|---|---|
+| main 38855c74 | 0.05 s | 0.01 s |
+| ccab2b2e | 0.12 s | 0.06 s |
+| main, processor slowed 6 times | 0.14 s | 0.04 s |
+| ccab2b2e, slowed 6 times | 1.1 s | 1.2 s |
+
+So a slow phone with Chrome may wait about a second more at the start and at the first load of a very large save. A second open costs nothing.
 
 ## What I looked for in 76e4860f and did not find
 
