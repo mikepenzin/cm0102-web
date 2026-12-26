@@ -1,4 +1,4 @@
-# rr.sh <tree> <engines> <port>
+# rr.sh <tree> <engines> <port>: the round of realround.mjs (S, dl and rr/Career.sav: this session's folders, change them)
 S=/tmp/claude-0/s/403448948542/scratchpad; cd $S/fm; export NODE_PATH=$(npm root -g); T=$1 G=$S/fm/$2 P=$3 D=$S/fm/rr/p_$1; F=$S/wmem/docs/research/2026-12-26-first-minute-memory/first_minute.mjs; C=$S/fm/rr/Career.sav
 R="timeout 280 node realround.mjs $S/$T $G $S/dl $D $P"
 rm -rf $D; echo "== $T"; $R up $C

@@ -1,9 +1,11 @@
-import http from 'node:http'; import { mkdtempSync, rmSync, readdirSync, statSync, truncateSync } from 'node:fs'; import { join } from 'node:path'; import { createRequire } from 'node:module';
+// miss.mjs: a stored Blob whose file is gone from the disk (CUT=<bytes>: cut short), read in several ways. STORE=old: Chromium's older storage form.
+// RANGE=1 adds a request for a range of its URL, which closed the whole browser. NODE_PATH=$(npm root -g) node miss.mjs
+import http from 'node:http'; import { mkdtempSync, rmSync, readdirSync, statSync, truncateSync } from 'node:fs'; import { join } from 'node:path'; import { tmpdir } from 'node:os'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(`${process.env.NODE_PATH}/`)('playwright');
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('x'); }); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const args = process.env.STORE === 'old' ? ['--disable-field-trial-config', '--disable-features=IdbSqliteOnDiskRollout,IdbSqliteBackingStore'] : [];
-for (const how of ['buffer', 'fetch', 'fetch cancel', 'stream', 'stream then buffer', 'joined buffer']) {
-  const dir = mkdtempSync('/tmp/claude-0/s/403448948542/scratchpad/ext/b_');
+for (const how of [...(process.env.RANGE ? ['range'] : []), 'buffer', 'fetch', 'fetch cancel', 'stream', 'stream then buffer', 'joined buffer']) {
+  const dir = mkdtempSync(join(tmpdir(), 'miss_'));
   const open = async () => { const c = await chromium.launchPersistentContext(dir, { args }); const p = await c.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/`); return [c, p]; };
   let [c, p] = await open();
   await p.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open('x', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put({ blob: new Blob([new Uint8Array(4 << 20).fill(5)]) }, 1); t.oncomplete = ok; }); });

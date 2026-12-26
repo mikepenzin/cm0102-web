@@ -119,7 +119,7 @@ gone; main does it for the first part alone. The start looks at the first part o
 open looks at all of a save's. A part cut short is told when it is read, never as fewer bytes. What it costs, the vault's step of the start:
 60 saves of 25 small parts 0.69 s against 0.30 on main; 24 saves of 100 MB 0.29 against 0.12.
 **Not to be used:** a request for a range (`Range`) of the URL of a stored Blob whose file is gone closed the whole browser, both storage
-forms (`miss.mjs`'s first version; Chromium 159). Reading a joined Blob with a part cut to 1 MB or less never came back.
+forms (`RANGE=1 miss.mjs`; Chromium 159). Reading a joined Blob with a part cut to 1 MB or less never came back.
 
 **The real page and engine, one round on each branch [M]** (`realround.mjs`, `rr.sh`): a real save uploaded, opened, a day played, saved by the
 game, downloaded, uploaded again, reloaded, Download all: the same bytes each time. One part's file taken away: the next start names the
