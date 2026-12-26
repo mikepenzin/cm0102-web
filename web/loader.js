@@ -10,7 +10,7 @@ import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, allFiles, blobsOf, readBlob, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { accountSaidNo, accountSaysNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
+import { accountKnown, accountSaidNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, saysNoEarly, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { deviceKind, firstSize } from './firstsize.js';
@@ -359,7 +359,6 @@ function mountStatsChoice(info) {
   const mode = info.stats.mode;
   box.hidden = false;
   let answered = false;                                // the question was answered in this visit
-  let earlyNo = false;                                 // a No before the server has said who is signed in: the account's too
   const show = () => {
     input.checked = statsCounted(mode);
     if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
@@ -368,7 +367,7 @@ function mountStatsChoice(info) {
   // No account answers: the browser's answer.
   const answer = (on) => {
     answered = true;
-    earlyNo = !on && !account.me;
+    if (!on && !account.me) saysNoEarly();             // the account's too, once the server has said who is signed in
     setStatsAllowed(on, { tell: true });
     if (!on) forgetVisits();
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
@@ -380,7 +379,6 @@ function mountStatsChoice(info) {
   tellUnsentNo = () => tellerOf.retry().then((said) => { if (said) log(`page: statistics of the account off, sent again: ${said}`); return said; });
   const answerAccount = async (on) => {
     notice.hidden = true;
-    earlyNo = false;
     const told = tellerOf.answer(on);
     if (!on) show();
     const said = await told;
@@ -406,7 +404,7 @@ function mountStatsChoice(info) {
     notice.hidden = false;
   };
   const follow = (me) => {
-    if (me && earlyNo) { earlyNo = false; if (me.user && me.user.stats !== 'off') accountSaysNo(me.user.id ?? ''); }
+    if (me) accountKnown(me.user ? me.user.id ?? '' : null);
     setAccountStats(me?.user ? me.user.stats ?? null : undefined, me?.user?.id);
     if (me && saidNo()) forgetVisits();                // me: the server said who it is; before that a browser's No may be an account's Yes
     const untold = Boolean(me?.user) && me.user.stats === null && !accountSaidNo();

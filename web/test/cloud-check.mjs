@@ -1361,6 +1361,18 @@ try {
     await p.unroute('**/api/me', { behavior: 'wait' });
     await waitFor('the account is told', async () => (await meStats()) === 'off');
     check('a No before the account is known is told to the account, and holds', await box() === false && await p.evaluate(NOTE) === null);
+    // The same, and the visit ends before that answer comes: the next one tells the account (review C593).
+    await p.evaluate(async () => { localStorage.setItem('cm0102-stats', 'on'); await fetch('/api/account/stats', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: '{"on":true}' }); });
+    await p.route('**/api/me', (r) => r.abort());
+    await p.reload();
+    await p.waitForFunction(() => document.getElementById('help-stats-on')?.checked, null, { timeout: 30000 });
+    await p.evaluate(() => document.getElementById('help-stats-on').click());
+    await p.unroute('**/api/me');
+    counted.length = 0;
+    await p.reload();
+    await waitFor('the account is told at the next visit', async () => (await meStats()) === 'off' && await p.evaluate(NOTE) === null);
+    await p.waitForTimeout(3500);
+    check('a No in a visit that never knew the account is told by the next one, and nothing was counted', await box() === false && counted.length === 0, counted.join());
     // Signing out sends what is not sent yet, and leaves nothing.
     await p.click('#settings-open');
     await p.check('#help-stats-on');
