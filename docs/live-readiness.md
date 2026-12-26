@@ -13,7 +13,7 @@ players after the middle of January.
 2. **Days planned on the preview are the exception:** they count from the main site's first minute. The steps before the deploy are in part 3, A.
 3. For everyone at once: 15 options of the game's own box also on the Settings page, safer saves with two devices, and the game's rules nearer to real life (part 1).
 4. The privacy texts have the owner's yes (part 2).
-5. The way back works, and going back to `2cc642fa` lost nothing in the trial (part 4).
+5. The way back works, and going back to `2cc642fa` lost nothing in the trial (part 4). Testers need one step before it (part 4, How to go back).
 6. What to look at in the first hours, and when to go back: part 6.
 
 ## 1. What changes for a player
@@ -325,7 +325,11 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
 
 ### How to go back
 
-Two commands (`web/deploy/README.md`, Going back). **Always name the commit that was live before the big version**, straight after `--back`: `2cc642fa` as of 26 December. Look it up on the day with the
+**First, the testers.** `2cc642fa` does not know the tester's role: about an hour after the way back it would write a tester with no Cloud Saves of their own the goodbye email, and delete, with no email and no backup, the year ledger
+of one who has nothing else in the cloud. Before `--back`: Admin, People, the filter **Testers**; on each line with **Give Club Legend**, press it. Only a signed-in admin can. So the owner presses it **on the same day as Make tester**,
+and an emergency then needs nothing. If Admin does not open: go back, then the same within the first hour, by the testers' emails. All of it: `web/deploy/README.md`, "Testers and going back".
+
+Then two commands (`web/deploy/README.md`, Going back). **Always name the commit that was live before the big version**, straight after `--back`: `2cc642fa` as of 26 December. Look it up on the day with the
 first line, for a small fix may go live before. Without a commit, `--back` goes to what ran before the last deploy: after a small fix on top of the big version that is the big version itself (review C386).
 
 ```bash
@@ -422,6 +426,7 @@ an hour apart (Admin has no visits by hour).
 
 ### If you go back
 
-1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back 2cc642fa` (never without the commit, part 4), then the checks of "At once" again.
-4. Tell the players only if they saw something break. 5. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
+1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. The testers (part 4, How to go back): each has Club Legend as a gift or by a membership; the orchestrator
+alone cannot give it, and does not wait for it. 4. `cloud-deploy.sh --back 2cc642fa` (never without the commit, part 4), then the checks of "At once" again.
+5. Tell the players only if they saw something break. 6. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
 they were (`early/release.json`): change the days on the admin page if the time away was long. Who saw the What's new note already does not get it again.

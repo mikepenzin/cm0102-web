@@ -1402,8 +1402,9 @@ badge Not released, and have everything of a Club Legend, free and with no end d
 - **Not released features**: a server route passes `tester` beside `admin` to `early.allows`. `isAdmin` never means a tester: a new use of either is decided on its own.
   For admins only: Admin and its routes, the Admin MCP, the pretend days, backgrounds not published, and a preview that is for admins only.
 - **A store that does not answer**: nobody is a tester from it, and the plan says `readFailed`, on which nothing is noted, told or deleted. The next good read has the role again.
-- **Taken back**: the own level at the next load, what is not released gone, and the cloud saves under "When Cloud Saves end" (the email, two weeks).
-- **A version that does not know testers** (`--back`, or a main site older than the preview): see `web/deploy/README.md`, "Going back".
+- **Taken back**: the own level at the next load, what is not released gone, and the cloud saves under "When Cloud Saves end" (the email, two weeks). A gift stays until it is taken back too.
+- **A version that does not know testers** (`--back`, or a main site older than the preview): see `web/deploy/README.md`, "Testers and going back": until the version to go back to
+  knows them, a tester gets the gift Club Legend too.
 - **The draw**: `draw.mjs` `TESTERS_OUT` leaves testers out of it (not drawn, not invited, no news). It is off until the draw's rules say so.
 - Tests: `test/tester.test.js`, `test/tester-check.mjs`.
 

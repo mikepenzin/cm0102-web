@@ -171,14 +171,33 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
 - When the site check or the push fails, it says that the two branches are not moved: run it again before any other deploy. It then deploys nothing twice, only
   checks the site and moves them. Run once more it has nothing to do: it never goes forward to the bad version.
 - After a deploy whose site check failed, the next one is noted with the way back of before both.
-- **Testers** (web/README.md, "Testers"): a version from before them does not read the role, so a tester is at their own level there. If that level has no Cloud Saves
-  and they have cloud files, that version's hourly job (from 29 December 2026) notes it about a minute after its start, and emails them the goodbye about an hour later. The files are deleted
-  two weeks after that email, never sooner, and stay another 30 days in the backups. Once a version that knows testers runs again, its first hourly look clears the note, and nothing was lost.
-  To avoid the email: before `--back`, or within its first hour, press Give Club Legend on each tester (Admin, People); every version reads that gift. Note who they are before
-  `--back`: the older admin page has no filter Testers.
-  The same holds while only the preview knows testers: give the role after the main site has this version, or give the gift too.
 - What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
+- **Before it, a step of its own when that version does not know testers** ("Testers and going back", below).
 - Test: `bash web/test/way-back-test.sh`.
+
+### Testers and going back
+
+Every version up to `2cc642fa`, and any other without `/api/admin/tester` in `web/server.mjs`, does not read the tester's role (web/README.md, "Testers"). A tester is at their own level there. If that is Free or Supporter,
+that version takes their cloud files for those of ended Cloud Saves (its hourly job, from 29 December 2026; its first look is about a minute after its start):
+
+| What the tester has in the cloud | What happens on the older version |
+|---|---|
+| A save, a data set, a tactic or a picture | The goodbye email about an hour later. The files go two weeks after that email, never sooner, and stay 30 more days in the backups. When a version that knows testers runs again before that, its first look clears the note and the files stay |
+| **Only the year ledger**, or it and the careers of the diary | **The ledger is deleted about an hour later, with no email and no backup** (review C388). A browser that has it sends it again; what only the account had is gone. The careers stay |
+
+The gift Club Legend prevents both, for every version reads it. So:
+
+1. **When you make somebody a tester**, while the version to go back to does not know testers: on the same person's line in the list of Admin, People press **Give Club Legend** too. Then a way back in an emergency needs nothing.
+   No such button on the line: they are a Club Legend by a paid membership or a gift already, which is enough while it lasts.
+2. **Before `--back`, if you are not sure that it was done:** Admin, People, the filter **Testers** lists them all. On each line with **Give Club Legend**, press it. No line has it: go on.
+3. **When the site is down and Admin does not open:** go back first. Within the first hour, on the older version's Admin, People, search each tester by email and press **Give Club Legend**. That page
+   does not know testers, so the names must come from who gave the role.
+4. **Who can press it:** an admin signed in on the admin page. A cloud session cannot by itself: its support token reads neither People nor gives a level, and an action of the Admin MCP waits for a person's approval.
+   So for a way back without the owner, step 1 must have been done.
+5. **When the way back is a version that knows testers:** the gift is not needed any more. **Take back** on the line takes only the gift; the role stays.
+
+The same holds while only the preview knows testers, for both sites share the store: make testers after the main site has this version.
+
 
 ## Preview
 

@@ -254,6 +254,12 @@ test('deleting the account removes the role, also one that is being given at tha
   s3.put = async (key, ...a) => { const r = await put(key, ...a); if (key === `roles/${p.sub}.json`) await s3.delete(`accounts/${p.sub}.json`); return r; };
   try { assert.equal(await cloud.setTester(p.sub, true, 'x'), null); } finally { s3.put = put; }
   assert.equal(fake.objects.has(`roles/${p.sub}.json`), false);
+  // Given while the deletion runs, after its first look at the role and before the account's record goes (review C389).
+  const q = await signIn(), del = s3.delete;
+  s3.delete = async (key) => { const r = await del(key); if (key === `links/${q.sub}.json`) await cloud.setTester(q.sub, true, 'x'); return r; };
+  try { assert.equal((await q.call('DELETE', '/api/account')).status, 204); } finally { s3.delete = del; }
+  assert.equal(fake.objects.has(`roles/${q.sub}.json`), false);
+  assert.equal((await (await signIn(q.email, q.sub)).me()).user.tester, false);
 });
 
 test('the admin\'s lists and statistics: a tester is said, and is no paying member', async () => {

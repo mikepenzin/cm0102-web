@@ -77,6 +77,7 @@ try {
   await press(FREE, true);
   check('Make tester asks first, and says what it gives', /everything a Club Legend has/.test(asked[0]) && /They do not get Admin/.test(asked[0]), asked);
   check('the list says who is a tester and since when, and the own level', /Tester · since .*\d{4}/.test(await text(row(FREE).locator('.plan'))) && /Free/.test(await text(row(FREE).locator('.plan'))), await text(row(FREE).locator('.plan')));
+  check('a tester\'s line still has Give Club Legend, the step before a way back to a version without testers', await row(FREE).locator('[data-give-level="legend"]').count() === 1);
   check('the card says it too', /Tester · since .*\d{4} Without the role: Free/.test(await text(card(FREE).locator('[data-tester-fact]'))), await text(card(FREE).locator('[data-tester-fact]')));
   await press(PAID, true);
   check('a tester who pays: the card says that the membership goes on', /Also has a paid membership \(Squad Player\)/.test(await text(card(PAID).locator('[data-tester-fact]'))) && /Squad Player · paid/.test(await text(row(PAID).locator('.plan'))));

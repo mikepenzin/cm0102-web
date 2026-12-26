@@ -1969,6 +1969,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     memberLinks.delete(user.sub);
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
+    // The role once more: one given while this ran, when setTester still found the account (review C389). The account is gone already, so a
+    // failure here stops nothing of what follows.
+    await s3.delete(roleKey(user.sub)).catch((err) => log(`cloud: account ${user.sub}: its role not looked at again (${err.message})`));
+    roles.delete(user.sub);
     setCookie(res, SESSION, null, { secure: secure(req) });
     log(`cloud: account ${user.sub} deleted`);
     try { await onAccountDeleted(user.sub); } catch (err) { log(`cloud: after the deletion of ${user.sub}: ${err.message}`); }
