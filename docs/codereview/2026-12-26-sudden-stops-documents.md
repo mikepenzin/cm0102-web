@@ -314,6 +314,9 @@ With 60 saves stored and the page making garbage the tab ended in 5 runs of 10 w
 So "Nothing ends without a forced collection" of this look's table holds only for a page that makes no garbage (none of 12 runs here). Section 3's account of the fault is written anew with that: "the same id put on the list twice" is withdrawn as the cause,
 and what stands in its place (the join is asked about before the parts' ids are on the browser's list) is marked as supposed, with the four places of Chromium's code it is put together from. My two controls that had said otherwise are named where they stood.
 
+Added later the same day, with the next head. The numbers of this answer are from Chromium's newer storage form (SQLite), which Playwright's Chromium gives a new profile; the code I had cited was the older form's (LevelDB), the one the code gives by default. Section 3 now says so ("Two storage forms") and cites both. The main rows were run again in the older form (section 12, third table): nothing forced, 8 runs of 10 with a newly launched browser for each start, none of 10 never joined, 5 of 10 with every handle kept.
+New since: the site's own `vault.js` through a start (`vault_start.mjs`, section 12, fourth table). 15 runs of 20 ended, 17 of 20 with the fix as built (`claude/save-parts-held`), none of 17 with a check that joins nothing; and none of 8 runs (1,433 starts) when the test ran alone on the machine. So "the browser's own collections are enough" needs a busy processor beside them, and the document says that now at each place.
+
 ## C574: AF "ended inside the vault's own check", and its 1,561 MB as "a page before": the report's own note can say more
 
 - Where: stop-experiments, "In ten lines" 3 ("One more ended inside that check"), section 1's bullet, section 3 ("AF fits by its place", c), the top table's row 1, section 10 row 2, section 13 point 1; `2026-12-25-sudden-stops-causes.md` ("AF ended inside the vault's check").
@@ -342,6 +345,8 @@ Fixed, in the wording and with the log's answer, which came on 26 December at 08
 3. "A page before does not explain it either" is in the bullet, with the lab's highest, 490 MB.
 
 One thing about that number, for whoever reads the answer: AF's is from a Windows computer, where Chrome locks every site, so it is exact and of that second, not a rounded number that may be 20 minutes old. It can still hold a page before's memory until a collection comes (301 MB at once and 8 s later, `heap_after_reload.mjs`).
+
+Added later the same day, with the next head. "That order ended a tab here with no other reader" in AF's bullet rested on runs in the newer storage form. It holds in the older one and with the site's own vault code (section 12, third and fourth tables), on a busy machine; alone on an idle one the start ended no tab in 1,433 starts. AF's bullet is unchanged: a fit by place, not a proof.
 
 The two small points are taken. Verdict f now says that "no slice" must not become "the whole file in memory", names the Blob's own stream (tried since: none of 6 runs ended, where slices of files fetched together ended 4 of 7) and a store in parts, and asks for the memory of a load to be measured.
 The sentence on the page's word says that it tells what the page was doing, not what ended the tab.

@@ -253,13 +253,15 @@ screen where the report says. None is of player A or B.
 with memory to spare, and reports it without a reason: the page joins the parts of a stored save
 (`docs/research/2026-12-26-first-minute-memory.md`, section 1, on `claude/first-minute-memory`; who reads a save so on
 the live site, and Chromium's source for the report: section 3 of the stop experiments' document). The fault needs a
-stored save whose parts are joined in the instant after a collection. One of the four fits by what was read (AI: a
-save was being opened). This document's session read the logs of the other three again on 26 December for that question:
-AF ended in the vault's check of the stored saves or right after it, before the engine ran, and Q and C within 4 and
-5 s of the engine's start, with that check just done and no further read to be seen (the table, and what follows
-from it: section 3 of the stop experiments' document, "What fits, and what does not"). So one more fits by its
-place, and two share only the kind and the moment (review C571; the first version of this note said "it fits these
-four"). It is proved for none, and a tab that crashes by itself is reported the same way.
+stored save whose parts are joined at a moment when the browser is behind: right after a collection in the page, or
+while the device's processors are busy (the stop experiments' section 3; an earlier version of this note named the
+collection only). One of the four fits by what was read (AI: a save was being opened). This document's session read the
+logs of the other three again on 26 December for that question: AF ended in the vault's check of the stored saves or
+right after it, before the engine ran, and Q and C within 4 and 5 s of the engine's start, with that check just done and
+no further read to be seen (the table, and what follows from it: section 3 of the stop experiments' document, "What
+fits, and what does not"). So one more fits by its place, and two share only the kind and the moment (review C571; the
+first version of this note said "it fits these four"). It is proved for none, and a tab that crashes by itself is
+reported the same way.
 
 ## 4. What can end a page without its close handler (question 1)
 

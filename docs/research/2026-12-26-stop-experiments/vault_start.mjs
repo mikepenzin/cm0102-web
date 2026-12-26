@@ -10,6 +10,9 @@
 // Nothing is forced. CHURN=n makes n arrays of 1 MB at every tick of a timer and lets them go 32 ticks later, as a
 // page that is loading makes garbage (start_reload.mjs has the same). STORE=old: the storage format that Chromium's
 // code gives by default (LevelDB); without it Playwright's Chromium 159 gives a new profile the newer one (SQLite).
+// TIMES=1: the page says how long each mount took (for parts of real size: SZ=4194304, with fewer saves).
+// BURN=n: n workers of the page that only count, so that the processor is busy from inside the page's own process
+//   (a real start compiles the engine's code on every core meanwhile; this is only a rough stand-in for that).
 // WEB can be the folder of any version of the page: for another commit, put that commit's vault.js, notkept.js,
 // memcheck.js and (where it has one) midsave.js into a folder of their own.
 // The run ends when Chromium writes "Terminating render process for bad Mojo message", or when the time is up.
@@ -23,7 +26,8 @@ const { chromium } = createRequire(`${process.env.NODE_PATH ?? ''}/`)('playwrigh
 const SECONDS = Number(process.argv[2] ?? 60);
 const WEB = process.env.WEB ?? new URL('../../../web/', import.meta.url).pathname;
 const num = (name, d) => Number(process.env[name] ?? d);
-const C = { SAVES: num('SAVES', 60), PARTS: num('PARTS', 25), SZ: num('SZ', 4000), CHURN: num('CHURN', 0), FRESH: process.env.FRESH === '1' };
+const C = { SAVES: num('SAVES', 60), PARTS: num('PARTS', 25), SZ: num('SZ', 4000), CHURN: num('CHURN', 0), BURN: num('BURN', 0),
+  FRESH: process.env.FRESH === '1', TIMES: process.env.TIMES === '1' };
 const dir = mkdtempSync(join(tmpdir(), 'vault_start_'));
 
 const page = `<!doctype html><meta charset=utf-8><title>vault start</title><script type=module>
@@ -36,6 +40,7 @@ if (C.CHURN) {
   let at = 0;
   setInterval(() => { for (let k = 0; k < C.CHURN; k++) ring[at++ % (32 * C.CHURN)] = new Uint8Array(1 << 20); }, 0);
 }
+for (let k = 0; k < C.BURN; k++) new Worker('/burn.js');
 const { createVault } = await import('/vault.js');
 // A small file system, enough for the vault's mount (its shape is that of web/test/parts-held-check.mjs on the branch
 // claude/save-parts-held).
@@ -64,7 +69,9 @@ if (!count) {
 }
 d.close();
 vault.active = true;
+const before = performance.now();
 await vault.mount();
+if (C.TIMES) await say('the mount took ' + Math.round(performance.now() - before) + ' ms');
 const there = FS.readdir('/user').length;
 if (there !== C.SAVES) await say('the mount shows ' + there + ' of ' + C.SAVES + ' saves');
 await fetch('/next?done');
@@ -77,6 +84,7 @@ let starts = 0;
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/log?')) { console.log(`${at()}  page: ${decodeURIComponent(req.url.slice(5))}`); res.end(); return; }
   if (req.url.startsWith('/next')) { res.end(); if (req.url.endsWith('done')) starts++; if (C.FRESH) next(); return; }
+  if (req.url === '/burn.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end('for (;;) {}'); return; }
   if (req.url === '/') { res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }); res.end(page); return; }
   try { const file = readFileSync(join(WEB, basename(req.url.split('?')[0]))); res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); res.end(file); }
   catch { res.writeHead(404); res.end(); }
