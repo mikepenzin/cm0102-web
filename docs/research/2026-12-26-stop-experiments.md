@@ -41,16 +41,16 @@ runs A to D. This version uses the corrected numbers only.
    102). The live site has no diary. But every start checks each stored save by putting its pieces together, and the
    site's own storage code, run here on made-up saves, ended the tab at that check: with 60 saves stored and the test
    computer busy, in 15 of 20 one-minute runs, also in a browser that had just been opened; with 6 saves about once in
-   500 starts; with the computer otherwise idle, never (1,433 starts). The fix that the other session has built protects
-   a save that is read a second time (none of 102 loads). It does not protect this first check (17 of 20 runs). A check
-   that reads one piece by itself and puts nothing together never ended (17 runs), and it is no slower. So the fix needs
-   that one part more before it goes out. This is a test with made-up saves and not the game: how often a player's
-   device is that busy at a start is not known. Of the week's seven certain crashes one fits by what was read (a save
-   was being opened, and Chrome gave no reason). One more ended in that check of the stored saves or right after it, on
-   a computer with about 6.5 GB of stored saves. Two more ended seconds after it, where one more read of a save would be
-   needed that their logs do not show. The fix is small, in the page's storage code. It belongs on the preview first and
-   must be in before the Career diary reaches players. After some days there it should reach the live site: by itself,
-   unless the whole preview goes live soon anyway.
+   500 to 1,000 starts; with the computer otherwise idle, never (1,433 starts). The fix that the other session has built
+   protects a save that is read a second time (none of 102 loads). It does not protect this first check (17 of 20 runs).
+   A check that reads one piece by itself and puts nothing together never ended (17 runs), and it is no slower. So the
+   fix needs that one part more before it goes out. This is a test with made-up saves and not the game: how often a
+   player's device is that busy at a start is not known. Of the week's seven certain crashes one fits by what was read
+   (a save was being opened, and Chrome gave no reason). One more ended in that check of the stored saves or right after
+   it, on a computer with about 6.5 GB of stored saves. Two more ended seconds after it, where one more read of a save
+   would be needed that their logs do not show. The fix is small, in the page's storage code. It belongs on the preview
+   first and must be in before the Career diary reaches players. After some days there it should reach the live site: by
+   itself, unless the whole preview goes live soon anyway.
 4. The start of a visit was measured again, without the test tool's fault: it is small. A first visit takes about
    260 MB. Heavy are only browsers without JSPI on older computers and Chromebooks: 780 MB at the start and 1,580 MB
    with a save of 149 MB open. On the live site that includes the smallest of them: the change made for devices of
@@ -604,14 +604,20 @@ because the check is itself a first read. What the change needs, as measured:
 1. **The check joins nothing.** It reads the first bytes through the first part's own stream (none of 17 runs ended, and
    it is no slower), or cheaper still, it counts a save's parts by their keys and fetches only the first.
 2. **Before anything joins a save's parts in a page, an earlier read has fetched them and holds them.** At the start the
-   check can be that read. After each save that the game writes it has to be made: the new parts are first read by the
-   year ledger 30 s later, by the diary, or by the upload. Then every join is of the second kind. (After a save: by the
-   code and the account above, not run here.) Holding every stored part from the check on costs about 30 KB of the
-   browser's memory for each part (the other session's number): about 50 MB for a vault of 1,640 parts. For a large
-   vault the cheaper road is point 4, for the game's reads at least.
+   check can be that read. The reviewer tried the walk as that read, with the check joining as today (a trial copy of
+   c68fc659 whose walk holds what it fetched): none of 10 runs of this test ended (666 starts), and none of 22 with a
+   collection forced (`docs/codereview/2026-12-26-save-parts-held.md` on `claude/code-review`, C575) **[M, by the
+   reviewer]**. That way rests on time, as the fix as built does; the check that joins nothing does not. After each save
+   that the game writes such a read has to be made: the new parts are first read by the year ledger 30 s later, by the
+   diary, or by the upload. Then every join is of the second kind. (After a save: by the code and the account above, not
+   run here.) Holding every stored part from the check on costs about 30 KB of the browser's memory for each part (the
+   other session's number): about 50 MB for a vault of 1,640 parts. For a large vault the cheaper road is point 4, for
+   the game's reads at least.
 3. **The walk does not fetch the parts' records** (`records`, `web/vault.js:468-482`: a cursor with values over every
    record). Today every start makes one handle for each stored part and lets it go, which gives the browser's list the
-   more work the larger the vault is. That alone does not make the start safe: with keys only the tab ended as often.
+   more work the larger the vault is. That alone does not make the start safe: with keys only the tab ended as often,
+   and in the reviewer's trial of it 4 runs of 5 ended. It goes with point 1; a walk that is to be the read that holds
+   has to fetch them.
 4. **Where it is cheap, a reader joins nothing.** The game reads a save in pieces of 4 MB, and a stored part is 4 MB
    (`PIECE`, `web/vault.js:48`, `:276-278`, `:387`): piece i is part i's own bytes. For the files stored whole, "no
    slice" must not become "the whole file in memory": an upload of 237 MB is one Blob. Its own stream ended no tab here
@@ -1038,7 +1044,7 @@ and the line after a stop.
 | Order | What | Why here | Effort |
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
-| 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary; then the live site, as a change of its own** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (9 of 102 loads; none of 102 with the fix as built), and with small pages on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same reads are in its code at every start, and its own vault code, run on 60 made-up saves, ended the tab at the start's check in 15 one-minute runs of 20 on a busy machine, in a newly launched browser too; with 6 saves about once in 500 starts; alone on an idle machine never (1,433 starts). The fix as built does not cover that check (17 of 20); a check that joins nothing does (none of 17). With the real page and the live site's readers the lab saw no kill (none in 51 loads, with one stored save). Of the week's seven crash reports one fits by what was read and one more ended in the vault's own check or right after it | small in lines, but it is the vault: a test that fails first (the small pages and `vault_start.mjs` are such tests), the strong review, the preview. The built half (the handles held) is ready for its review; the other half is the check that joins nothing, and first reads that hold before anything joins (section 3 f). Then the live site: after the review and some days on the preview, as a change of its own (a branch from what the live site runs, as step 1), unless a promote is near. The owner's call: "Needs the owner", 9 |
+| 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary; then the live site, as a change of its own** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (9 of 102 loads; none of 102 with the fix as built), and with small pages on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same reads are in its code at every start, and its own vault code, run on 60 made-up saves, ended the tab at the start's check in 15 one-minute runs of 20 on a busy machine, in a newly launched browser too; with 6 saves about once in 500 to 1,000 starts; alone on an idle machine never (1,433 starts). The fix as built does not cover that check (17 of 20); a check that joins nothing does (none of 17). With the real page and the live site's readers the lab saw no kill (none in 51 loads, with one stored save). Of the week's seven crash reports one fits by what was read and one more ended in the vault's own check or right after it | small in lines, but it is the vault: a test that fails first (the small pages and `vault_start.mjs` are such tests), the strong review, the preview. The built half (the handles held) is ready for its review; the other half is the check that joins nothing, and first reads that hold before anything joins (section 3 f). Then the live site: after the review and some days on the preview, as a change of its own (a branch from what the live site runs, as step 1), unless a promote is near. The owner's call: "Needs the owner", 9 |
 | 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
 | 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded. **With it, and small enough to go first: yesterday's 5, what the page was doing, in Chrome's own crash report** | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only). The crash report's word says what the page was doing when a certain crash came (not what ended the tab): of the week's seven, four have no reason and three of those no explanation. Tried here in Chromium 159: the report of a tab that Chromium ended came with the page's words in it (section 12) | small: page, server, the privacy sentence, a table for admins. The crash report's word alone: a few lines in the page, one field on the server, one clause in the privacy page |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
@@ -1432,9 +1438,9 @@ says otherwise; the numbers after "after" are the starts done before the end:
 
 So the site's own code ends the tab at its start in most of these one-minute runs: 15 of 20 for the two versions without
 the fix (15 kills in 780 starts, one in about 50), and 17 of 20 for the two with the handles held (17 in 750). The check
-that joins nothing: none in 15 runs and 1,095 starts. Then the same test with the machine more and less busy (the live
-code, the older form, a newly launched browser for each start unless a row says otherwise; `BURN=n` starts n workers of
-the page that do nothing but count):
+that joins nothing: none in 15 runs and 1,095 starts. (The reviewer ran the row of c68fc659 again on its machine: 8 runs
+of 10 ended.) Then the same test with the machine more and less busy (the live code, the older form, a newly launched
+browser for each start unless a row says otherwise; `BURN=n` starts n workers of the page that do nothing but count):
 
 | What else the four processors had to do | Runs that ended | Starts of the runs that stayed up |
 |---|---|---|
@@ -1568,12 +1574,12 @@ Nothing here takes anything away from a player. These need a yes, each as one se
    own, after its review and some days on the preview, and does not wait for the rest of the preview."** (New on 26
    December: section 3. What speaks for it: the live site's own storage code, run on made-up saves, ends the tab at the
    check that every start makes when the device is busy: with 60 saves in most one-minute runs, with 6 about once in 500
-   starts, in a browser that was just opened too; with the fix's way of reading it never did. Four of the week's seven
-   certain crashes have no reason and no other explanation, one of them fits by what was read, and one ended in that
-   check or right after it. What speaks against: on an idle machine the test never ended, the real game's page has not
-   shown it at a start, and the fix touches the code that reads every save, so it gets the strong review and the preview
-   first either way. The part that is built covers only a save that is read again; the part for the start's check is
-   still to be built. If a promote of the whole preview is near, that is the simpler road.)
+   to 1,000 starts, in a browser that was just opened too; with the fix's way of reading it never did. Four of the
+   week's seven certain crashes have no reason and no other explanation, one of them fits by what was read, and one
+   ended in that check or right after it. What speaks against: on an idle machine the test never ended, the real game's
+   page has not shown it at a start, and the fix touches the code that reads every save, so it gets the strong review
+   and the preview first either way. The part that is built covers only a save that is read again; the part for the
+   start's check is still to be built. If a promote of the whole preview is near, that is the simpler road.)
 
 No yes is needed for the changes of order 2, 6 and 7 themselves (the join, the 115 MB, the read cache and the room for
 the working files): a player sees nothing of them. They touch saves and the engine, so they are for the preview first
