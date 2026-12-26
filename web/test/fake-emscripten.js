@@ -87,6 +87,8 @@
             files.set(path, { data: new Uint8Array(size), size, own: false, mtime: new Date() });
           }
           // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn. A text: these lines with it.
+          // The game's settings, which its box of a first start writes on Ok and on Cancel: a player who has started the game before.
+          if (window.__gameCfg) files.set('/user/game.cfg', { data: new Uint8Array(1024), size: 1024, own: false, mtime: new Date() });
           if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n' + (typeof window.__seedSettings === 'string' ? window.__seedSettings : ''), size: 120, own: false, mtime: new Date() });
           window.__syncLog.push('read done'); cb(null);
         }, window.__slowRead ?? 5));

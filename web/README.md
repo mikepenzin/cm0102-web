@@ -2721,6 +2721,7 @@ page, `app/src/poll` the window, `admin-polls.js` the result). The first one ask
   counts stay). `until` in `polls.js` closes it by itself on a day. Closed, the card and Help's line are gone and an answer gets 410.
 - **The card's moment** is the calmest the page has: the game's first menu, 3 seconds after it is there, with no career loaded, no window open, and
   no other card or What's new (`cards.js`); a first tour goes before it.
+  Nor over the game's own Game Settings box of a first start (no `/user/game.cfg` yet: the box writes it on Ok and on Cancel, `first_database.c`).
   Not at a start after the game stopped on the screen: that one is for the newest save (The newest save after a stop). A career that starts takes the card away. Only for a player who was here before, never on a visit
   through a friend's link, and once: 10 seconds in view, closed or opened, it does not come by itself again (`cm0102-poll:<id>` in this
   browser: `seen`, or `sent`). A browser that keeps no such note gets no card. **Help, Our poll** leads to it as long as it is open.
