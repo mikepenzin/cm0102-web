@@ -147,3 +147,11 @@ Fix agent: the normal quit (`Browser.close`, the game on screen) is a case of `l
 ## What can a player no longer see or do after it?
 
 Nothing is removed. New: after a stop, the card is in the corner of the start screen until it is closed or a game is in play, and it takes the keys once (C583).
+
+## claude/line-after-stop @ 0ecc3b83, on main 6f805a5c: the wait of `lastclose-check.mjs`
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready.** No finding. One file of the checks; CI's workflow Web is green (51980685185).
+
+Read: the whole difference. `turned` looks in the page, 50 times, every 100 ms, and its answer is waited for; `hide` still ends the case when the page is not hidden. The two cases that come back from the background now fail when the page did not come back, where they went on before: the check asks more than it did, and nothing less.
+Run: the whole check 8 times, four at once: all ok, 26 lines each.
+That a pause of the check's process made the red run 51974276466 is likely, as the author says, and not shown.
