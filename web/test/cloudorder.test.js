@@ -296,6 +296,12 @@ const laterCases = {
     await c.phone().run({ replace: false });
     assert.deepEqual(c.inCloud(another), [SECOND]);
   },
+  'another device gives the later copy\'s name to another career, and the later copy is still here': async (c) => {
+    await c.phone().run({ replace: true });
+    c.save(c.phoneFS, SECOND, another, T + 500000);
+    await c.phone().run({ replace: false });
+    assert.deepEqual(c.inCloud(another), [SECOND]);
+  },
   'the player plays on with the later copy': async (c) => c.save(c.laptopFS, SECOND, another, T + 500000),
   'the player renames the later copy': async (c) => c.laptopFS.rename(`/user/${SECOND}`, '/user/Mine.sav'),
   'the note is one of before, with the name alone': async (c) => {
