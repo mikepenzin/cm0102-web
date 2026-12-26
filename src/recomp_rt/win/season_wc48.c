@@ -219,8 +219,7 @@ static void round_fields(uint32_t rec, int round, int value, int teams, int firs
  * third place 17 to 18 July and final 18 to 19 July (the third place first, review 2). The first date of a round must come before its last: a first
  * form with both on the match day for the third place and the final never played them, so the cup never ended
  * and the World Cup and its sections never moved on (a 2025 start: four teams with status 0 on 21 July 2026).
- * The round of 32 (16 matches) plays from 27 June (the groups end on 26 June, groups I to L two days after A to D)
- * to 3 July, with no
+ * The round of 32 (16 matches) is drawn on 28 June (F192: groups J to L end on 27 June) and plays to 3 July, with no
  * kick-off slots: a round holds 8 (0x521f10 takes index 0 to 7, 0x521f28), and the matches then fall between
  * the two dates (inference). The real 2026 dates: round of 32 28 June to 3 July, round of 16 4 to 7 July,
  * quarter-finals 9 to 11 July, semi-finals 14 and 15 July, third place 18 July, final 19 July. The table's first
@@ -234,8 +233,8 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     uint32_t rec = game_malloc(ROUNDS * ROUND_SIZE);
     if (rt_unwinding || !rec) return 0;
     int y = year_of(self);
-    /* Round of 32: first 27 June (the day after the last group day of I to L), last 3 July */
-    first_date(rec, 0, 27, 5, 5, y);
+    /* Round of 32: first 28 June (the day after the last group day, a Sunday in 2026), last 3 July */
+    first_date(rec, 0, 28, 5, 6, y);
     last_date(rec, 0, 3, 6, 5, 1, y, 1);
     round_fields(rec, 0, 0x14, 32, 1, y, 0x383);
     /* Round of 16 (0x92c8a1, 0x92c8b8: 26 to 30 June) */
@@ -277,6 +276,35 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     return rt_unwinding ? 0 : rec;
 }
 
+/* F192. The days of June 2026 of the groups A to L: the two matches of each of the three rounds (local dates,
+ * https://en.wikipedia.org/wiki/2026_FIFA_World_Cup and its pages of the groups, read 26 December 2026). */
+static const uint8_t group_days[GROUPS][3][2] = {
+    {{11, 11}, {18, 18}, {24, 24}}, {{12, 13}, {18, 18}, {24, 24}}, {{13, 13}, {19, 19}, {24, 24}},
+    {{12, 13}, {19, 19}, {25, 25}}, {{14, 14}, {20, 20}, {25, 25}}, {{14, 14}, {20, 20}, {25, 25}},
+    {{15, 15}, {21, 21}, {26, 26}}, {{15, 15}, {21, 21}, {26, 26}}, {{16, 16}, {22, 22}, {26, 26}},
+    {{16, 16}, {22, 22}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}},
+};
+#define LEAGUE_ROUND 0x41u              /* +0 the day of the year, +2 the year offset, +4 the weekday code (0 Monday; 0x68a1a5..0x68a1b4) */
+#define ROUND_SLOTS 5u                  /* 8 television slots of 7 bytes: +4 the weekday, +6 0xff at the end (0x685869, 0x68589d) */
+
+/* The original's template has the matchdays 12, 19 and 24 June, each on its weekday, and two slots a round. The move for
+ * television 0x685640 takes a match of the round to the slot's weekday, up to 3 days either way (0x54a2d0). So the round gets
+ * the day of its first match, and each slot the weekday of its own. The first round of the template is a Friday, 12 June in
+ * 2026: in another year, and with another first day in the table, all days move with it and keep their weekdays. */
+static void real_days(uint32_t rec, int rounds, int group)
+{
+    if (!readable(rec) || rounds != 3) return;
+    int first = (int16_t)rd16(g_mem, rec);
+    for (int i = 0; i < 3; i++) {
+        uint32_t r = rec + (uint32_t)i * LEAGUE_ROUND;
+        const uint8_t *day = group_days[group][i];
+        wr16(g_mem, r, (uint32_t)(first + day[0] - 12));
+        wr8(g_mem, r + 4u, (day[0] - 1u) % 7u);         /* 1 June 2026: a Monday */
+        for (uint32_t k = 0; k < 2 && rd8(g_mem, r + ROUND_SLOTS + 7u * k + 6u) != 0xffu; k++)
+            wr8(g_mem, r + ROUND_SLOTS + 7u * k + 4u, (day[k] - 1u) % 7u);
+    }
+}
+
 /* thiscall (index as a byte, short *rounds, short *id, int *flag), ret 0x10. 48 teams: index -1 to 10 are the
  * groups A to L. The original has 8 group templates (jump table 0x92ccd0, index -1 to 6; index 7 its knockout),
  * all with the matchdays 12, 19 and 24 June (0x92c335, 0x92c360, 0x92c38c) and their own kick-off flags. Groups
@@ -298,18 +326,7 @@ uint32_t season_wc48_template(void (*original)(void))
         original();
         if (rt_unwinding) return cpu.eax;
         if (mapped != idx && readable(out_id)) wr16(g_mem, out_id, (uint32_t)(idx + 0x420));
-        /* Groups E to H play a day after A to D, groups I to L two days after: 8 World Cup matches a day at
-         * most (the original's 8 groups play 16 on each of its three days; the real 2026 groups played from 11
-         * to 27 June). A league round record is 0x41 bytes: +0 the day of the year, +2 the year offset, +4 the
-         * weekday code (league_round_set_date 0x68a160: 0x68a1a5..0x68a1b4). The days stay in June. */
-        int later = idx >= 7 ? 2 : idx >= 3 ? 1 : 0, rounds = readable(out_rounds) ? (int16_t)rd16(g_mem, out_rounds) : 0;
-        uint32_t rec = cpu.eax;
-        for (int i = 0; later && readable(rec) && i < rounds && i < 8; i++) {
-            uint32_t r = rec + (uint32_t)i * 0x41u;
-            wr16(g_mem, r, rd16(g_mem, r) + (uint32_t)later);
-            int wd = rd8(g_mem, r + 4u);
-            if (wd <= 6) wr8(g_mem, r + 4u, (uint32_t)((wd + later) % 7));
-        }
+        real_days(cpu.eax, readable(out_rounds) ? (int16_t)rd16(g_mem, out_rounds) : 0, idx + 1);
         return cpu.eax;
     }
     uint32_t rec = knockout_template(self, rd32(g_mem, sp + 8u), rd32(g_mem, sp + 0xcu), rd32(g_mem, sp + 0x10u));
