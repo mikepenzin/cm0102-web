@@ -1,58 +1,57 @@
-# Review: claude/reads-setting @ c7c5a1b9
+# claude/reads-setting @ c7c5a1b9: the server's settings by site in the repository
 
-26 December 2026, 20:29 (UTC), by the second reviewer. Based on main c964e8fe.
+26 December 2026 (UTC). Reviewer 2. On main c964e8fe. **Verdict: the deploy paths are right with today's values; three findings (all P3) to answer before the merge.** None does harm while `main` says `webkit`; all three matter once that line changes, which is what the file is for.
 
-**Verdict: READY for the preview once CI is green. The main site gets `webkit`, which is what its server does with no value too.** Two findings, both low, neither in the way of tonight's preview: C382 and C383, to be answered **before the `main` line is ever changed.**
+Read: the whole diff, `cloud-deploy.sh`, `preview-image.sh`, `way-back.sh`, `release.sh`, and in flyctl 0.5.42 what `--env` does (`internal/command/deploy/deploy.go:915`: put into the config, which the release keeps, so `fly config save` gives it back). Fly's documents: a secret wins over an env variable of the same name. So the README is right on both.
 
-**Read:** cloud-deploy.sh, preview-image.sh, server-settings.sh and its file, way-back.sh, release.sh, the server's reading of the value, the README, the new section of the document.
+Run: the five new unit tests, the six `-test.sh` scripts, and `cloud-deploy.sh` itself, whole, with stand-ins for flyctl, docker, curl and node and a local copy of the repository as origin:
 
-**Run here:** the real cloud-deploy.sh with stand-ins of fly, docker, curl and node, on a repository of its own (nothing went to Fly or GitHub). server-settings and release tests 11 pass; way-back-test and promote-guard-test all ok.
-
-| The orchestrator's question | What happened |
+| Run | What `fly deploy` got |
 |---|---|
-| `--preview --dry-run` | says "settings (preview): CM_ASYNCIFY_READS=all"; nothing deployed |
-| `--preview` | the preview has `all`, the main site nothing new |
-| `--promote --dry-run`, `--promote` | says and gives `webkit`; the preview's `all` does not come along |
-| `--back` | the main site keeps the value it runs with: `webkit` |
-| `--from` a commit without the file, script of now | `webkit`: the value is the checkout's, not the commit's (C382) |
-| script **and** checkout of before the change | the main site keeps its value; the preview loses `all` without a word, so it is `webkit` again |
-| a secret set by hand | the deploy says it, at a dry run too; Fly's own page says that a secret wins |
-| a line that is no setting | stops before anything is deployed |
+| `--preview --admins` | `--env CM_ASYNCIFY_READS=all` |
+| `--promote` of that preview | `--env CM_ASYNCIFY_READS=webkit` |
+| the main site from main | `--env CM_ASYNCIFY_READS=webkit` |
+| `--promote --dry-run`, a secret of that name set by hand | the note that the secret wins |
+| a bad line, with `--preview` and with a deploy of main | stops; no secret touched, nothing pushed, nothing deployed |
+| a bad line, with `--promote` | stops; nothing pushed, nothing deployed |
+| `--back` | no `--env` |
 
-**So: can the preview's `all` reach the main site?** Not by a promote, a way back or an older commit. By a checkout whose file says so for `main` (C382), by a secret set by hand on cm0102-web, or by `--preview --app cm0102-web`, which nobody should type and which would put the whole preview there (it was so before this branch).
+Not run: a real deploy, a dry run against Fly, the measurements of the document (read only). CI Web 52003951612 was running.
 
-**Not run:** Fly itself. That `fly config save` gives back what `--env` set is the author's word and my stand-in's; were it not so, the main site would have no value, which is `webkit` today.
+## C595: the values come from the checkout, not from the commit that is deployed
 
-## C382: the values are those of the folder the script runs in, not of main
+Where: `web/deploy/cloud-deploy.sh`, `site_settings` (`$repo/web/deploy/server-settings.sh`).
 
-**Where:** web/deploy/cloud-deploy.sh, `site_settings` (`$repo/web/deploy/server-settings.sh`), against `$head` and `$psha`, which come from origin.
+What goes wrong: the script fetches and stages `origin/main`, whatever the checkout is on, but reads `server-settings.txt` from the checkout. The owner says go, `main CM_ASYNCIFY_READS=all` is merged, and a session whose checkout is a commit behind deploys: the page is the new one, the value the old one. It is the same with `--promote`, with the preview, and with a line changed in the checkout but not committed.
 
-**What goes wrong:** the page and server that go out are always origin's, reviewed. The settings are read from the checkout: a session on its own branch, one that did not pull, or an edit that was not committed gives the main site a value that is on no main. The dry run prints it, but not that it differs from main's.
+Run: `origin/main` with `main CM_ASYNCIFY_READS=all`, the checkout one commit behind. The script staged "main: all" and gave Fly `--env CM_ASYNCIFY_READS=webkit`; a `--promote --dry-run` also said webkit. The printed line shows the value, but not that it is an old one.
 
-**Seen:** the checkout's `main` line changed to `all` and not committed, `--from` a commit that says `webkit`: the main site got `all`.
+Severity: P3. How sure: certain (run).
 
-**Severity:** low while both the lines and the person who deploys are few. **How sure:** certain.
+Fix: read the file from a commit, not from the folder. `origin/main`, fetched just before, suits all three (a promote takes a `main` line changed after the preview was built, as the README wants; `--from` an older commit has no such file), and `server-settings.sh` takes a file already.
 
-**Fix:** read the file from origin/main after a fetch (`git show origin/main:web/deploy/server-settings.txt` into the work folder, which server-settings.sh takes as its second argument already), for all three deploys. Not from the commit that goes out: then a changed `main` line would need a new preview before a promote.
+## C596: `--back` keeps the newer version's value and does not say so
 
-## C383: --back does not take a bad value back, and nothing says so when it matters
+Where: `web/deploy/cloud-deploy.sh`, the `--back` part; `web/deploy/README.md`, "Going back".
 
-**Where:** cloud-deploy.sh, the `--back` part, and `how_back`.
+What goes wrong: to pass none is right, since the checkout's value would be the newer one too. But then the older page runs with the newer version's value, and neither `--back` nor its dry run says it; only the new README section does, not "Going back", which is what one reads in that hour. A real case: the main site runs 2cc642fa, which does not have the fix of the stored saves (1d4b30b3). A promote brings that fix together with `main CM_ASYNCIFY_READS=all`, something is bad, `--back`: Chrome and Edge before 137 now run the old page with `all`, the pair the document (section 5) says must not be ("the fix for that goes first"), and which can end the tab at a load. If the value itself was what was bad, `--back` does not help at all.
 
-**What goes wrong:** the day the `main` line becomes `all` and players' tabs stop because of it, the deploy's last line says "to go back: … --back". That puts the image back and leaves `all`: the fault stays. The README has it, in a sentence that nobody reads in that hour.
+Run: `--back` after a promote: `fly config save`, then `fly deploy --image` with no `--env`; no word on settings in what it prints.
 
-**Seen:** after a deploy with `all`, `--back` ends with "the main site runs … again" and the value is still `all`.
+Severity: P3 (it needs a changed `main` line and a way back). How sure: the missing word is certain (run); that the older page then ends tabs is from the document, not run.
 
-**Severity:** none today, since `webkit` is the default; it matters with the first real change of the line. **How sure:** certain for the script.
+Fix: `--back` and `--back --dry-run` print which settings the site keeps, and the one command that changes them (`fly secrets set …`); the same line in "Going back".
 
-**Fix:** the smallest: `--back` (its dry run too) prints that the settings stay as they are, with the command that changes one at once (`fly secrets set -a cm0102-web NAME=value`).
+## C597: a release from the Mac gives the main site no settings
 
-## Small points (no answer needed)
+Where: `web/deploy/release.sh`, `fly deploy` in the stage folder.
 
-- When `fly secrets list` fails, the note about a secret is left out without a word; the README says "the deploy says when there is one".
-- release.sh (the Mac) gives no settings, and its own fly.toml has none: a deploy with it puts the main site at the default. The same as `webkit` today, not after a change of the line.
-- The first look at whether it worked: `fly logs` names the choice at the server's start, and files.json has `asyncifyReads`.
+What goes wrong: it deploys with the stage's own `fly.toml`, which has no such line, so that release has no `CM_ASYNCIFY_READS` and the server takes its default, `webkit`. Today that is the same value. Once `main` says `all`, a release from the Mac takes it away silently until the next cloud deploy. The README names `cloud-deploy.sh` only and does not say that the other way does without.
+
+Severity: P3. How sure: from reading both scripts and flyctl; not run.
+
+Fix: pass `server-settings.sh main` there too (the Mac's bash 3.2 has no `mapfile`: a `while read` loop does), or say it in the README.
 
 ## What can a player no longer see or do after it?
 
-Nothing. On the preview, Chrome and Edge before 137 read the large game files from the browser's cache; the fix that this needs for saves (1d4b30b3) is in main.
+Nothing. On the preview (admins only for now) a browser without JSPI reads the game files from its cache; the main site keeps what it has.
