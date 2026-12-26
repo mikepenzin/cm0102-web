@@ -127,15 +127,16 @@ part('typing', async () => {
     ['the phone\'s keyboard is open', () => document.getElementById('kbd').focus(), () => document.getElementById('kbd').blur()],
     ['an entry of the game takes keys', () => { document.getElementById('canvas').focus(); window.__typingRow = 200; }, () => { window.__typingRow = -1; }],
   ]) {
-    const ctx = await context();
+    // Another device has a save of five minutes from now, so no save here is the newest until the check gives a later one: without
+    // that the card could come at its first look, for the stand-in's own save, and take its one focus then (review C584).
+    const ctx = await context(me({}, { cloud: true }), { cloud: { saves: [], unsent: [{ name: 'New.sav', device: 'phone', deviceName: 'iPhone', saved: Date.now() + 5 * 60000 }] } });
     await crash(ctx, await start(ctx));
     const p = await start(ctx);
-    await give(p, []);
-    await p.waitForTimeout(1500);
     await p.evaluate(begin);
-    await p.waitForTimeout(500);
+    await p.waitForTimeout(1500);
     const was = await id(p);
-    await give(p, TWO);
+    check(`${what}: no card before the typing`, await p.locator(CARD).isHidden());
+    await give(p, [['My Career.sav', -10 * 60000]]);
     const came = await says(p, /My Career/);
     await p.waitForTimeout(1500);
     check(`${what}: the card comes and leaves the focus there`, came && ['kbd', 'canvas'].includes(was) && await id(p) === was, `${was}, then ${await id(p)}`);
