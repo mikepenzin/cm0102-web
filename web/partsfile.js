@@ -59,9 +59,14 @@ export class PartsFile {
     return (await this.#last.bytes).subarray(a, b);
   }
   async arrayBuffer() {
+    const all = [...this.#wanted()];
+    if (all.length === 1) {                          // the game's reads: a part each, as the browser gave it, not a second copy
+      const x = await this.#read(all[0]);
+      return x.length === x.buffer.byteLength ? x.buffer : x.slice().buffer;
+    }
     const out = new Uint8Array(this.size);
     let at = 0;
-    for (const w of this.#wanted()) { const x = await this.#read(w); out.set(x, at); at += x.length; }
+    for (const w of all) { const x = await this.#read(w); out.set(x, at); at += x.length; }
     return at === out.length ? out.buffer : out.slice(0, at).buffer;
   }
   stream() {
