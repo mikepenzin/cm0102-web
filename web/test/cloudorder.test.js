@@ -51,7 +51,7 @@ async function conflict(max, filled, { changed = true } = {}) {
   globalThis.fetch = (url, opts = {}) => (String(url).startsWith('http') ? realFetch(url, opts)
     : realFetch(`${base}${url}`, { ...opts, headers: { ...Object.fromEntries(new Headers(opts.headers ?? {})), cookie } }));
 
-  const toasts = [], lines = [], device = (FS, id) => createCloudSync({ FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
+  const toasts = [], lines = [], device = (FS, id, more = {}) => createCloudSync({ ...more, FS, sync: () => {}, log: (l) => { lines.push(l); if (process.env.NOTE_LOG) console.log(l); }, toast: (text) => toasts.push(text), account: 'player@example.com', device: { id, name: id } });
   const save = (FS, name, bytes, at) => { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); };
   const phoneFS = memFS(), laptopFS = memFS();
   save(laptopFS, 'Career.sav', v1, T);
@@ -64,7 +64,7 @@ async function conflict(max, filled, { changed = true } = {}) {
   save(laptopFS, 'Small.sav', small, T + 60000);
   const objects = () => [...s3fake.objects].filter(([k]) => /^(saves|backup)\//.test(k));
   const inCloud = (bytes) => objects().filter(([, o]) => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(Buffer.from(bytes)); } catch { return false; } }).map(([k]) => k.split('/').at(-1) && (k.startsWith('backup/') ? 'kept: ' : '') + Buffer.from(k.split('/').at(-1).split('.')[0], 'base64url').toString());
-  return { s3fake, toasts, lines, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
+  return { s3fake, toasts, lines, inCloud, laptopFS, save, laptop: (more) => device(laptopFS, 'laptop', more), phone: () => device(phoneFS, 'phone'), phoneFS, copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
 }
 
 // Review C561: at the start a large save that never gets through, or that the player does not wait for ("Start without them").
@@ -157,6 +157,58 @@ test('the player deletes the copy before the laptop\'s career is up: it does not
   assert.deepEqual(c.copies(), []);
   assert.deepEqual(c.inCloud(phones), ['kept: Career.sav']);
   assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+});
+
+// The server refuses to write over the phone's version (its copy on the store fails), and the phone plays on: review C563, for this order.
+const refuse = (c) => Object.assign(c.s3fake.faults, { failPuts: 1000, failMatch: /^backup\// });
+const phonePlays = async (c, i) => {
+  const bytes = fakeSaveBytes(40 + i, 9000);
+  c.save(c.phoneFS, 'Career.sav', bytes, T + 90000 + i * 60000);
+  await c.phone().run({ replace: false });
+  return bytes;
+};
+for (const restarts of [false, true]) {
+  test(`no place left, the server cannot keep the phone's version, and the phone plays on three times (the laptop ${restarts ? 'starts each time' : 'stays open'}): one copy`, async () => {
+    const c = await conflict(2, 1), open = c.laptop();
+    refuse(c);
+    await open.run({ replace: false });
+    let last;
+    for (let i = 1; i <= 3; i++) {
+      last = await phonePlays(c, i);
+      await (restarts ? c.laptop() : open).run({ replace: restarts });
+      assert.deepEqual(c.copies(), [OTHER], `play ${i}`);
+      assert.deepEqual(c.inCloud(last), ['Career.sav'], `play ${i}: the phone's career stays`);
+    }
+    c.s3fake.faults.failPuts = 0;
+    c.laptopFS.unlink('/user/Small.sav');
+    await c.laptop().remove('Filler 0.sav');
+    for (let start = 1; start <= 2; start++) {
+      await c.laptop().run({ replace: true });
+      assert.deepEqual(c.copies(), [OTHER]);
+      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(last), 'the copy is the phone\'s last');
+      assert.deepEqual(c.inCloud(last), [OTHER]);
+      assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+    }
+  });
+}
+
+test('the same, but the copy was played on here: it stays, and the phone\'s comes beside it', async () => {
+  const c = await conflict(2, 1), mine = fakeSaveBytes(60, 9000);
+  refuse(c);
+  await c.laptop().run({ replace: false });
+  c.save(c.laptopFS, OTHER, mine, T + 95000);
+  const last = await phonePlays(c, 1);
+  await c.laptop().run({ replace: true });
+  assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(mine));
+  assert.equal(c.copies().length, 2);
+  assert.deepEqual(c.inCloud(last), ['Career.sav']);
+});
+
+test('a new copy does not take the name of a save that cannot be read here', async () => {
+  const c = await conflict(30, 0);
+  await c.laptop({ unreadable: () => new Map([[OTHER, { size: 9000, mtime: T }]]) }).run({ replace: true });
+  assert.deepEqual(c.copies(), ['Career (other device) (2).sav']);
+  assert.deepEqual(c.inCloud(phones), ['Career (other device) (2).sav']);
 });
 
 test('the order: small saves up, what another device changed, the large saves up, what is new from elsewhere', () => {
