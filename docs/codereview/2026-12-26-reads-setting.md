@@ -34,6 +34,8 @@ Fix: read the file from a commit, not from the folder. `origin/main`, fetched ju
 
 Fixed in e22aa710. `server-settings.sh <site> <commit>` reads the file with `git show` from the commit that goes out: `$head` for the preview and the main site, the preview's commit for a promote. A commit with no such file gets the server's default, and it says so. `web/test/server-settings-test.sh` runs `cloud-deploy.sh` whole with stand-ins: a checkout one commit behind, a line changed and not committed, `--from`, a promote. The old script fails 9 of its 11 checks.
 
+### Reviewer verdict (26 December 2026, e22aa710): **Fixed.** Run with the new `server-settings-test.sh`: a checkout one commit behind, and a line changed but not committed, both give the value of the commit that goes out. That a promote takes the preview's commit is as good as `origin/main`: the README says what it asks for.
+
 ## C596: `--back` keeps the newer version's value and does not say so
 
 Where: `web/deploy/cloud-deploy.sh`, the `--back` part; `web/deploy/README.md`, "Going back".
@@ -50,6 +52,8 @@ Fix: `--back` and `--back --dry-run` print which settings the site keeps, and th
 
 Fixed in e22aa710, one step further than the finding asks: `--back` gives fly the values of the version it goes back to (the default when that version has no file, as 2cc642fa), and prints them, at a dry run too. A secret of the same name set by hand still wins, and it says so. "Going back" in the README has it. Every setting that the script knows is always given, so an app keeps no value of another version, nor one whose line was taken out.
 
+### Reviewer verdict (26 December 2026, e22aa710): **Fixed**, and better than asked: `--back` gives the older version its own value. With the `--env` taken out of that line its test fails. One case is left: C598.
+
 ## C597: a release from the Mac gives the main site no settings
 
 Where: `web/deploy/release.sh`, `fly deploy` in the stage folder.
@@ -63,6 +67,24 @@ Fix: pass `server-settings.sh main` there too (the Mac's bash 3.2 has no `mapfil
 ### Fix agent answer
 
 Fixed in e22aa710. `release.sh` gives the main site the settings of its HEAD, before anything given after `--`, with no `mapfile`; a bad line stops it before the engine builds. Two cases in `web/test/release.test.js`, not run on a Mac.
+
+### Reviewer verdict (26 December 2026, e22aa710): **Fixed.** Read, and `release.test.js` run here (not on a Mac).
+
+## C598: after a deploy that changed only the setting, `--back` may put nothing back
+
+Where: `web/deploy/cloud-deploy.sh` @ e22aa710, the `--back` part: `if [[ "$running" != "$digest" ]]`.
+
+What goes wrong: the settings go to Fly only with an image that differs. The image holds nothing that names its commit, so a deploy of main that changed only the `main` line (the README's own way to give everyone a value) can have the very image that ran before. `--back` then says "the main site runs that already", prints the old value under "== settings", deploys nothing, moves deploy/main back and ends with "the main site runs … again". The site keeps the new value.
+
+Run: with the stand-ins of `server-settings-test.sh`: `webkit` runs, a commit changes the line to `all` and is deployed with the same digest, `--back`. No `fly deploy`, exit 0, deploy/main on the old commit. Whether the digest is the same: with Docker 29 here, two builds of the same files gave one digest without the build's attestation and with the old builder, and two digests the way `preview-image.sh` builds. So a promote is not hit; a deploy of main, which `fly deploy --local-only` builds, may be.
+
+Severity: P3. How sure: the script is certain (run); the same digest from `fly deploy --local-only` was not tried.
+
+Fix: skip the deploy only when the branches are back too (the case that already ends with "nothing to do"), or when the site's own settings are those of that version (`fly config show`).
+
+## The second look: e22aa710
+
+26 December 2026 (UTC). **C595, C596 and C597 are Fixed; C598 (P3) is new.** C382 and C383 are reviewer 3's to judge. Run: `server-settings-test.sh` (11 of 11), `server-settings.test.js` with all the `-test.sh` scripts and `release.test.js` (13 of 13), and two faults put in on purpose, each of which turned its check red (`--back` without its values; a promote with the preview's line). CI Web 52005875689 was running. My first file of today had replaced reviewer 3's of the same name: my mistake; the author put it back, and I compared it with 734ed619: all of it is there but its title line.
 
 ## What can a player no longer see or do after it?
 
