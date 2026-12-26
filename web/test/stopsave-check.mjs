@@ -32,7 +32,9 @@ async function context(who = me(), { cloud = { saves: [] }, ...o } = {}) {
   return ctx;
 }
 async function start(ctx, path = '') {
-  const p = await ctx.newPage(); p.lines = [];
+  const p = await ctx.newPage(); p.lines = []; p.asked = new Set(); p.askedAt = Date.now();
+  p.on('request', (r) => { p.asked.add(r); p.askedAt = Date.now(); });
+  for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => { p.asked.delete(r); p.askedAt = Date.now(); });
   p.on('pageerror', (e) => check('no error on the page', false, e.message));
   p.on('console', (m) => p.lines.push(m.text()));
   p.on('dialog', (d) => d.accept());
@@ -46,6 +48,8 @@ async function start(ctx, path = '') {
 // The renderer dies, as when the browser or the system ends the tab: no pagehide.
 async function crash(ctx, p) {
   await p.waitForTimeout(400);                          // the last note is in IndexedDB
+  // No request on its way: a tab that dies with one can stop Playwright itself ("Invalid InterceptionId"). 5 s at most.
+  for (const until = Date.now() + 5000; Date.now() < until && (p.asked.size || Date.now() - p.askedAt < 300);) await p.waitForTimeout(50);
   const cdp = await ctx.newCDPSession(p), gone = new Promise((r) => p.once('crash', r));
   cdp.send('Page.crash').catch(() => {});
   await gone;
