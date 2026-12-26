@@ -187,8 +187,10 @@ It stays in the table above because the code does it, at the start of a visit, n
 
 **c) Could it be the cause?** Of the first-minute crashes: the ledger's first look falls at second 20, so it adds a peak
 of about 50 MB to the fullest minute of a visit for each save that is new to it, one after the other and never two at
-once (the newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is under a
-tenth of what the tab holds a minute into a game (667 MB, `docs/research/idle-memory-growth.md:68`), not a cause. Of the
+once (the newest usually is new: a save made just before the tab was closed; after a sign-in all are). That is about a
+tenth, or less, of what the tab holds a minute into a game (480 to 670 MB: the 667 MB of
+`docs/research/idle-memory-growth.md:68` were measured in a first visit under the test tool and may be up to about
+190 MB too high, section 12), not a cause. Of the
 four heavy Android players: no. Their stops come minutes after a load with no save before, and nothing above runs then.
 Against it in general: the reads are short, in a worker, and end when a save begins.
 
@@ -235,8 +237,8 @@ tab's peak was not lower but higher, 696 and 697 MB against 649 and 658
 (`docs/research/2026-12-26-first-minute-memory.md`, "Opening a save"). So fewer pieces save nothing while a save
 loads; what they save is what stays afterwards.
 
-**c) Could it be the cause?** No. 36 MB is about 5% of a tab that holds 670 MB a minute into a game
-(`docs/research/idle-memory-growth.md:68`).
+**c) Could it be the cause?** No. 36 MB is 5 to 8% of a tab that holds 480 to 670 MB a minute into a game
+(`docs/research/idle-memory-growth.md:68`, with the doubt of section 12 on that number).
 
 **d) What a player would notice.** Nothing, as long as a load is not slower. Saves are only read here, never written.
 
@@ -259,6 +261,8 @@ There is no way today to give an engine to a group of players.
 
 **b) What is known of the cost.** The Asyncify engine is the larger one and the slower one. A minute into a game the
 tab held 681 MB with it and 667 MB with JSPI (`docs/research/idle-memory-growth.md:68-74`, a Linux computer) **[M]**.
+Both were first visits under the test tool, so both may be up to about 190 MB too high (section 12); the 14 MB
+between them should stand, since both runs downloaded the same game files.
 In Firefox a new game took 16% longer and 14 days of holiday 33% longer (`web/README.md`, "Other browsers") **[M]**.
 With the real engine on a later visit the two differ by 10 to 40 MB at every step: the start 249 against 257 MB, a
 new game 722 to 733 against 743, a save of 149 MB opened 649 to 658 against 678 to 693 **[M, the other session,
@@ -670,6 +674,14 @@ them, at the speed of a local disk. All of it went at the collection, so it is u
 not taken back yet, and a browser short of memory takes it back sooner. A first visit on a very fast connection may
 so still have a high point of its own without the tool; the other session's new runs will say. Its own first word,
 as the orchestrator passed it on: without the tool a small test page peaks at 127 MB and falls back to 25 MB.
+
+**An older number has the same fault (the review's point).** The 667 MB "a minute into a game" of
+`docs/research/idle-memory-growth.md` (12 December), which sections 3 to 5 use, comes from
+`tools/research/idle-memory/idle_probe.mjs`: a browser started by Playwright with no profile kept, so a first visit
+that downloads every game file (the note says so itself: "the browser process … holds the game files of the first
+visit"). It may be up to about 190 MB too high. What that note found does not rest on it: the growth per minute, the
+kind of memory that grows, and the difference between the engines. The 115 MB of section 7 is not touched either: it
+is the engine's own count of its heap, not the tab's size.
 
 **My own scripts and this fault.** None of the numbers measured here comes from a download inside the measured time.
 `background_look.mjs` fetches its stand-in save before it takes the tab's size and reports only what each look adds
