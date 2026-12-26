@@ -208,6 +208,9 @@ stored in part records of 4 MB, each written on its own (`vault.adoptStream`; ke
 `{ size, mtime, partsId, parts }`), so no more than a part is in memory; even with the cloud route through the server,
 an iPhone still closed the tab when the whole save was one Blob. Readers join the parts into one Blob of the storage
 (`blobOf`), a rename or an older copy keeps or shares them, and each start removes the parts that no record names.
+In browsers made from Chromium the page also holds a handle to each part it has read (`createHolder`; about 30 KB of the
+browser's memory each, none of the save's bytes) until the part goes: without it Chromium could end the tab when the save
+was read again, seen 7 to 8 s after a load, in 9 of 102 loads (`docs/research/2026-12-26-first-minute-memory.md`, section 1).
 
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
@@ -2808,6 +2811,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   new one is whole there (The version before stays, above); `BROWSER=firefox` or `webkit` for another browser.
 - `NODE_PATH=$(npm root -g) node web/test/vault-warn-check.mjs`: the card of a save that found no room: its text, Download,
   Make room, Close, and the browser's question before the tab is left.
+- `NODE_PATH=$(npm root -g) node web/test/parts-held-check.mjs [seconds]`: a kept save read again and again by the page, a worker and
+  the page before the game runs, each time as the browser collects the read before: the tab lives (without the held
+  handles Chromium ends it, most times within the 40 s). A replaced and a removed save give their room back.
 - `NODE_PATH=$(npm root -g) node web/test/vault-check.cjs`: the vault alone in Chromium, with a real IndexedDB and a
   small file system (seconds): a save read in pieces, never more than 4 MB from the storage at once.
 - `NODE_PATH=$(npm root -g) node web/test/cloud-check.mjs`: the accounts and cloud saves in Chromium, with stand-ins of
