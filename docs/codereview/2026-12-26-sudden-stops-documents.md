@@ -263,8 +263,10 @@ No finding is open: e78ab749 is the head to merge. Still to come by the document
 - **The three claims from the code hold.** The server keeps nothing of `crash_report_api` (`web/stats.mjs`, `crash`); a step's text can hold a save's name on the live site (`web/loader.js:2202` at 2ded988b); the privacy page says the browser's
   crash reports come whatever the answer (`web/privacy.html:77-80`). So a fixed word without an id is the right proposal, and its clause in the privacy page is the owner's to allow, as the document has it.
 
-**f6d5897a, one commit more, read and run: no finding, and it is now the head to merge.** The script's second mode fills the tab's own JavaScript heap. Two runs here, one with the test features off: each report came at once with
+**f6d5897a, one commit more, read and run: no finding.** The script's second mode fills the tab's own JavaScript heap. Two runs here, one with the test features off: each report came at once with
 `"reason":"oom"` and the page's words. One more run of the first mode: ended after 9,980 reads, the report 8.4 s later, without a reason. The document's numbers and its list of what was not tried are right.
+
+**c3aa0ff6, the wording of the two small points below and a switch of the script (`ARGS`, run once): both are taken, nothing else changed. No finding: this is the head to merge.**
 
 Small points (no answer needed):
 
