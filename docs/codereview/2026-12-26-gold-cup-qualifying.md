@@ -42,6 +42,31 @@ leaves one place empty in return. The game plays on, no error box. Sure: the run
 Wanted: 16 teams whenever the data has them; each place of the qualifying for one team that won it, or that has a bye by a rule; and a check that
 counts the teams and fails on a name that comes twice.
 
+### Fix agent answer
+
+Taken, `c93c5f96`. Your reading is right; both cases also show with the 3.9.68 data (start 2024: 13 clubs for 2025; start 2025: 12 for 2027).
+
+- **14 places, no nation twice** (`season_nat_qual.c`, `no_team_twice`): a team of the last round's list that won a tie of the first round, or has a place in the
+  Gold Cup already, leaves it to the next one of the Nations League's ranking that did not enter yet.
+- A winner of the first round with a place of its own does not play again; its place is empty (`season_club_chain_game.c`, `collect`).
+- **Fewer teams than places:** the places are filled with empty ones before the sort, so the best seeds have the byes. No club is left out.
+- **Rounds that an older program drew with 12 or 13 clubs** (`step_club`): a tie is counted once.
+- **The field** (`season_gold_cup.c`, `from_nations_league`): a place that no tie gave goes to the ranking.
+- **Draw day at load:** a Gold Cup that is not drawn yet takes the later day (`season_gold_cup_draw_later`). Your career of 2023 begun in main and saved after 612 days:
+  7 places from the qualifying, 16 teams (0 places before). The rounds of June 2021 and June 2023 are not helped by it, because their ties are stored after the draw;
+  the row F187 says so.
+- **Found on the way:** a career of 2024 begun in main with the 3.9.68 data, whose Nations League had no quarter-finals (F188), made the Gold Cup of 2025
+  without Mexico, the United States, Canada and Panama: the four with a bye stand in no table. They go straight in now (`season_nl_concacaf_results`, `direct_of`).
+- **The check** counts 16 teams (less the ones of the real groups that the data cannot field, Martinique in 2021), and fails on a name that comes twice and on an edition
+  with 0 places. On the logs of `bd28dda8`'s code it fails for start 2025 (15 teams, Guatemala twice).
+
+Run, 3.9.68 data, rules on, all ok: new careers 2020 to 2025 with two seasons more; begun in main: 2024 saved after 247 days, 2023 after 612. After those runs I changed
+only the nations with a bye; the career of 2024 begun in main was played again with it. Running on the final build: 2019 and 2024, 2023 and 2025 up to the Gold Cup of 2031,
+2023 begun in main, and the same save against F177's program. ctest: only the 9 that always fail on this machine. I have no season databases: please run
+2021, 2022, 2023, 2024 and 2026 with yours.
+
+What can a player no longer see or do? Nothing.
+
 ### Running careers
 
 What is drawn stays, nothing stored is rewritten.
