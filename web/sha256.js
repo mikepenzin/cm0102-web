@@ -77,7 +77,9 @@ onmessage = async (e) => {
     const h = createSha256();
     for (const part of blob.blobs ?? [blob]) {            // a kept save comes as its parts (partsfile.js), always all of them
       const r = part.stream().getReader();
-      for (;;) { const { done, value } = await r.read(); if (done) break; h.update(value); }
+      let left = part.size;
+      for (;;) { const { done, value } = await r.read(); if (done) break; h.update(value); left -= value.length; }
+      if (left) throw new Error('a part of the file ends early');       // cut short on the disk: no fingerprint, not a wrong one
     }
     postMessage({ id, sha: h.hex() });
   } catch (err) { postMessage({ id, sha: null, error: String(err) }); }

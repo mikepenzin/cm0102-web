@@ -28,16 +28,38 @@ test('every cut gives the same bytes as a Blob, a cut of a cut too', async () =>
   assert.deepEqual(await bytes(f.slice(20, 220).slice(70, 190)), await bytes(b.slice(20, 220).slice(70, 190)));
   assert.deepEqual([...new Uint8Array(await new Response(f.slice(30, 215).stream()).arrayBuffer())], [...all.subarray(30, 215)]);
 });
-test('the first bytes of a part come from its stream, and small cuts of one part read it once', async () => {
+test('small cuts of one part read it once', async () => {
   const { blobs, said } = stored(), f = new PartsFile(blobs);
-  await f.slice(0, 1).arrayBuffer();
-  assert.deepEqual(said.splice(0), ['whole 0']);
   await Promise.all([[120, 130], [140, 150], [101, 199]].map(([a, z]) => f.slice(a, z).arrayBuffer()));
   assert.deepEqual(said, ['whole 1']);
-  const big = new Uint8Array(600 << 10).fill(3), b = new Blob([big]), asked = [], stream = b.stream.bind(b);
-  b.stream = () => { asked.push('stream'); return stream(); };
-  assert.deepEqual(await bytes(new PartsFile([b]).slice(2, 9)), Array(7).fill(3));
-  assert.deepEqual(asked, ['stream']);
+});
+// A part whose file is gone (left: null) or was cut to left bytes, as Chromium answers for one: the stream says "network error" or ends early.
+const hurt = (left) => ({ size: 100,
+  arrayBuffer: async () => { throw new DOMException('gone', left === null ? 'NotFoundError' : 'NotReadableError'); },
+  stream: () => new ReadableStream({ start(c) { if (left === null) { c.error(new TypeError('network error')); return; } if (left) c.enqueue(new Uint8Array(left)); c.close(); } }) });
+const drain = (f) => new Response(f.stream()).arrayBuffer();
+test('a part whose file is gone is told by check, a read and the stream, with the browser\'s error (review C594)', async () => {
+  const good = () => new Blob([all.subarray(0, 100)]);
+  for (const at of [0, 1, 2]) {
+    const f = new PartsFile([0, 1, 2].map((k) => (k === at ? hurt(null) : good())));
+    await assert.rejects(f.check(), { name: 'NotFoundError' });
+    await assert.rejects(f.arrayBuffer(), { name: 'NotFoundError' });
+    await assert.rejects(drain(f), { name: 'NotFoundError' });
+    await (at ? f.check(0) : assert.rejects(f.check(0), { name: 'NotFoundError' }));      // out of time: the first part alone
+  }
+  await new PartsFile([good(), good()]).check();
+});
+test('a part cut short never reads as fewer bytes', async () => {
+  for (const left of [0, 40]) {
+    const f = new PartsFile([new Blob([all.subarray(0, 100)]), hurt(left)]);
+    await assert.rejects(f.arrayBuffer(), { name: 'NotReadableError' });
+    await assert.rejects(drain(f), { name: 'NotReadableError' });
+    if (!left) await assert.rejects(f.check(), { name: 'NotReadableError' });
+  }
+});
+test('a stream that breaks off goes on from the part itself', async () => {
+  const blob = { size: 100, arrayBuffer: async () => all.slice(0, 100).buffer, stream: () => new ReadableStream({ start(c) { c.enqueue(all.slice(0, 30)); c.close(); } }) };
+  assert.deepEqual([...new Uint8Array(await drain(new PartsFile([blob])))], [...all.subarray(0, 100)]);
 });
 test('a whole part comes as the browser gave it, with no second copy in memory', async () => {
   const buffer = new ArrayBuffer(100), blob = { size: 100, arrayBuffer: async () => buffer };

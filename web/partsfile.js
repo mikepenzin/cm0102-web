@@ -9,21 +9,24 @@
 // Chrome, Edge, Opera, Samsung Internet, a test's HeadlessChrome; not Chrome on an iPhone (CriOS), which is WebKit.
 export const isChromium = (agent) => /Chrome\/\d/.test(agent ?? '');
 
-const HEAD = 256 << 10;                              // a read that ends this early in a part takes the start of its stream
 const WHOLE = 8 << 20;                               // a file stored whole (an older page's upload) and larger than this is cut, not read whole
 
-async function head(blob, n) {
-  const r = blob.stream().getReader(), out = new Uint8Array(n);
-  let at = 0;
-  try {
-    while (at < n) {
-      const { done, value } = await r.read();
-      if (done) break;
-      const some = value.subarray(0, n - at);
-      out.set(some, at); at += some.length;
-    }
-  } finally { r.cancel().catch(() => {}); }
-  return out.subarray(0, at);
+const lost = () => new DOMException('a stored part of this file cannot be read', 'NotReadableError');
+
+// A part's bytes, or the browser's own error for one whose file is gone or was cut short: a stream only says "network error", or ends early.
+async function whole(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes.length !== blob.size) throw lost();
+  return bytes;
+}
+
+// Is a stored part's file there? By the first bytes of its own stream; throws as whole does. Not by a request for a range of its URL: with
+// the file gone, that closed the whole browser (Chromium 159). One cut short can pass here: a read of it says so (whole, stream).
+async function there(blob) {
+  const r = blob.stream().getReader();
+  try { if ((await r.read()).value?.length || !blob.size) return; } catch { /* asked below, for the right error */ } finally { r.cancel().catch(() => {}); }
+  if (blob.size > WHOLE) throw lost();
+  await whole(blob);
 }
 
 export class PartsFile {
@@ -48,15 +51,18 @@ export class PartsFile {
     }
   }
   async #read({ blob, k, a, b }) {
-    if (a === 0 && b === blob.size) return new Uint8Array(await blob.arrayBuffer());
+    if (a === 0 && b === blob.size) return whole(blob);
     if (this.#last.k !== k) {
-      if (b <= HEAD && blob.size > HEAD) return (await head(blob, b)).subarray(a);
       if (blob.size > WHOLE) return new Uint8Array(await blob.slice(a, b).arrayBuffer());
-      const last = this.#last, bytes = blob.arrayBuffer().then((x) => new Uint8Array(x));
+      const last = this.#last, bytes = whole(blob);
       last.k = k; last.bytes = bytes;
       bytes.catch(() => { if (last.bytes === bytes) last.k = undefined; });    // asked again at the next read
     }
     return (await this.#last.bytes).subarray(a, b);
+  }
+  // Are its parts there? The first always, the others until the time until (performance.now()). Throws the browser's error.
+  async check(until = Infinity) {
+    for (const { blob, k } of this.#wanted()) if (!k || performance.now() < until) await there(blob);
   }
   async arrayBuffer() {
     const all = [...this.#wanted()];
@@ -71,22 +77,28 @@ export class PartsFile {
   }
   stream() {
     const all = this.#wanted();
-    let part = null;                                 // the reader of a part wanted whole: its own stream, never in memory whole
+    let part = null;                                 // a part wanted whole goes as its own stream: { blob, reader, got }
     return new ReadableStream({
       pull: async (c) => {
         for (;;) {
           if (part) {
-            const { done, value } = await part.read();
-            if (!done) { c.enqueue(value); return; }
+            const { done, value } = await part.reader.read().catch(() => ({ done: true }));
+            if (!done) { part.got += value.length; c.enqueue(value); return; }
+            const { blob, got } = part;
             part = null;
+            if (got < blob.size) {                   // it broke off
+              if (blob.size > WHOLE) throw lost();
+              c.enqueue((await whole(blob)).subarray(got));
+              return;
+            }
           }
           const { value: w, done } = all.next();
           if (done) { c.close(); return; }
-          if (w.a === 0 && w.b === w.blob.size) part = w.blob.stream().getReader();
+          if (w.a === 0 && w.b === w.blob.size) part = { blob: w.blob, reader: w.blob.stream().getReader(), got: 0 };
           else { c.enqueue((await this.#read(w)).slice()); return; }
         }
       },
-      cancel: (why) => part?.cancel(why),
+      cancel: (why) => part?.reader.cancel(why),
     }, { highWaterMark: 0 });
   }
   toString() { throw new TypeError('a kept file read in parts is not a Blob (partsfile.js): take vault.blob for one'); }
