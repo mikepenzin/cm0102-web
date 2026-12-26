@@ -147,3 +147,28 @@ With changing rules off a cup that the start season does not hold stays off (Q39
 ### Open item
 
 The Copa America of 12 teams of slice 27 takes Mexico and Canada as guests in every year (0x5e2009, 0x5e1ffe). In 2019 and 2021 its dates meet those of the Gold Cup, so two finals can hold one nation at once. Slice 27 owns the Copa America's guests.
+
+### The March ties beside Europe's qualifying (F191, known and left)
+
+From 2025 on a nation can have a March tie of the UEFA Nations League (quarter-final or play-off, two legs) and two matches of a qualifying group in the same days. Both have priority 10, so `FIXTURE_MANAGER::add_fixture` 0x5aa680 moves the one that is made last, the tie: the first leg one day earlier, the second three days later. Every tie is played.
+
+Counts, changing rules on, careers begun in 2020, 2022 and 2024 (3.9.68 data, 26 December 2026):
+
+| Edition | Careers | Legs a day earlier | Legs three days later | Other |
+|---|---|---|---|---|
+| March 2025 | 3 | 15 | 13 | |
+| March 2027 | 2 | 24 | 19 | 2 matches of the finals in June, three days later |
+| March 2029 | 1 | | | 1 leg three days earlier |
+
+In June 2023 two matches of the finals moved by three days for the same reason, in one career.
+
+In real life a nation with a March tie went to a group of four, which begins in September, or rested on both March days of a group of five. The game cannot do so: it draws Europe's groups before the Nations League has begun. The World Cup's qualifying is drawn on 25 March of the year before (0x9191fc..0x919216), the Euro's on 10 March (0x57e90c..0x57e926), the Nations League itself in February (season_nl_table.c) or, when the edition before it ends later, on the day after that (31 March 2026), and its groups end in mid November. The real draws were on 13 December 2024 and 6 December 2026.
+
+What would solve it (choice A, not built): both draws in December for the campaigns from the World Cup of 2026 on, the nations with a tie first into the groups of four, at most one of them in a group of five, and there a fixed match list (+0xea, as `season_nl_fixtures`) in which that nation rests on the first two match days. The groups would then appear about nine months later than now. Euro 2028 would stay partly as it is: the class holds at most 10 groups, of five or six, and a group of six has no rest day. Decision of 26 December 2026: left, because the ties are one to three days off and all are played.
+
+Left too, the same clash in other places (same runs, and changing rules off for starts in 2001, 2008, 2016 and 2022):
+
+- Africa: qualifiers of the Cup of Nations against those of the World Cup, 7 to 14 days later (March 2017, March 2028).
+- Asia: qualifiers of the Asian Cup against those of the World Cup, 7 or 8 days later (November 2013, September 2024), one a day earlier (October 2025).
+- Oceania: the World Cup's qualifying tournaments of two groups in a few days, up to 7 days either way (2001, 2009, 2017, 2021, 2025), and matches in a Confederations Cup.
+- Changing rules off: the edition of the start year is played again and again, so its days meet other competitions more often (the Nations League of autumn 2028 and March 2029, the Copa America beside the Confederations Cup).
