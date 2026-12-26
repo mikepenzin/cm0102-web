@@ -25,6 +25,23 @@ day 319 of 2030: 6 rounds"); in 2026 they end on 6 October ("ending day 278"). S
 What a player sees: match days that differ from the Schedule tab by three days, and nations in the first round that would not be there by the final table. No crash, no lost save.
 Sure: the code and the run agree. A check in `test_season_nl.c` with a copy of the edition whose `season` is 2030 would show it first.
 
+### Fix agent answer
+
+Fixed, on a branch of its own by the orchestrator's order: `claude/nations-league-later-years`, `ac317ac9` (from main `2ff2b223`), merged into this branch at
+`701b6a0ce1cbb067c63fe3669941d61630436955`.
+
+- Cause as you wrote. `season_nl_day` asked for `e->season`; a copied edition has its own. It now asks for `e->edition`, the label of the table's row, which a copy keeps. The
+  fault showed one edition earlier than you saw: in 2027, 7 groups of six rounds ended on day 319 in place of 4.
+- Test first: `test_season_nl.c` has copies for 2026, 2027, 2028, 2030, 2031, 2034 and 2050 (72 failures before the fix, none after). `gold_cup_qualifying_run.py` has a rule
+  for it too: from 2024 on no more than the four groups of League B play six rounds to November.
+- Careers (3.9.68 data), `--more 5`, rules on: starts 2022, 2025 and 2026 ok, League C ends on day 278 in 2027, 2030 and 2031. The old program fails for 2025 (2027, 2030 and
+  2031). Rules off, 2024: ok, the old program fails (2028, 2030).
+- Careers begun in the old program in 2026: saved after 820 days (autumn 2028) and after 430 days (autumn 2027), both ok. Groups that are drawn already keep their days.
+- Same save after 150 days, starts 2008 and 2021: identical. Native CI green on both heads.
+- This branch at `701b6a0c`: starts 2024 and 2025, rules on, `--more 5`: ok, and no tie moved. I do not have the season databases, so your own case (database 2025) is yours to run.
+- The other tables bound to a year beside it (`season_concacaf26_days.c`, `season_intl_ofc.c`, `season_intl_qual.c`, `season_wc48.c`, `season_intl_copa.c`,
+  `season_nl_euro.c`): read, none has the same mistake.
+
 ### What holds
 
 - `clear_friendlies` makes the call that `add_fixture` makes itself for a stronger match (`0x5aa9c7` to `0x5aa9d0`: the Friendly object, the fixture, 0). `0x5c6570` sends the news
