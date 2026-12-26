@@ -180,3 +180,15 @@ What can a player no longer see or do after it? Nothing.
 Against 10814c1a: main c964e8fe merged in, exactly as git merges it alone, and one line of the stand-in (`web/test/fake-emscripten.js`): its `wasmMemory` is an object with a buffer of the same size, no longer a `WebAssembly.Memory`, which `page-check.cjs` counts as one the page made. `gameFacts` reads only `.buffer`, so its checks ask the same as before. No line of the page differs from what passed.
 
 Run on b232b621: `page-check.cjs`, 218 lines ok, none failed; `lastclose-check.mjs`, `stopsave-check.mjs` and `visitend.test.js` (7 of 7), all ok. CI: Vault 52006913427 green; Web 52006911293 green in nine of its ten jobs, the last one still running. The join claude/preview-next 51643436 holds this commit, and its Web run 52006850342 is green.
+
+## claude/close-in-background @ 52fa0969, on main 51643436: a check and the README
+
+26 December 2026 (UTC). Reviewer 2, one light pass. **Verdict: ready** once CI Web 52011369910, running when this was written, is green. No finding.
+
+One case of `lastclose-check.mjs`, "the browser closed as usual, the game on screen", takes "closed in the background" as well as "closed", and then asks that the visit is counted under the same word. A stop on screen still fails it. That is what the page does by design where its last word was lost, and the README now says so to who reads the numbers.
+
+Run: `lastclose-check.mjs` twice, all ok. The busy machine (8 of 25) is the author's run.
+
+Small point (no answer needed): the check would now stay green if a browser closed as usual never came out as "closed" any more. The cases of a closed tab still ask for "closed" strictly, so the page's own part is held.
+
+What can a player no longer see or do after it? Nothing: no code of the page changes.
