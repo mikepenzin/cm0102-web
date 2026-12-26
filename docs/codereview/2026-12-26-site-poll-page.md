@@ -87,3 +87,18 @@ Run on 1b980b1b: `poll-check.mjs` (with its two new scenes) and `stopsave-check.
 
 What can a player no longer see or do after it? Nothing they have today: the poll is not out yet. A player whose every visit ends with a stop gets no card, and finds the poll in Help.
 The owner's as before: the privacy page's part "Polls" and the poll's words.
+
+## claude/site-poll @ 054884e3, on main 1b980b1b: no card over the Game Settings box of a first start
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready** once CI's workflows Web (51992464075) and Vault (51992465553), running when this was written, are green. No finding.
+
+Read: the whole commit, and what it rests on. The box opens by itself when the settings do not come from game.cfg (0x81ba23, 0x81bd82), and its input 0x8259a0 calls 0x5d8480, which writes the file (0x5d87ea), for Ok on the copy (0x29) and for Cancel on the live object (0x28): `docs/research/2026-10-16-options-screen.md`, sections "From" and "Input". I read that document, not the original's code. So the file is there once the box is closed either way. Where it is not written after all, or cannot be looked at, there is no card and nothing else changes: Help, Our poll stays.
+Run on 054884e3: `poll-check.mjs` all ok; with `!firstBoxUp()` taken out of `loader.js` its new line fails, and only that one.
+Not run: the real engine. The fault was seen with it, so one look at the preview with it is worth having: the box up and no card, then Ok, and the card some seconds later.
+
+Small points (no answer needed):
+
+- CLAUDE.md asks for the address where a change relies on the original's code: the comment at `firstBoxUp` could name 0x8259a0 and 0x5d8480 beside `first_database.c`, whose header only says it.
+- The same box can be opened from the start screen's menu (0x81bd70), and game.cfg is there then: a player who opens it before the card has come can still get the card over it. The card can be closed, so this is small, and the page has no sign of that box that I know of.
+
+What can a player no longer see or do after it? Nothing; the card comes later at a first start.
