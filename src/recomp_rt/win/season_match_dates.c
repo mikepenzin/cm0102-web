@@ -359,7 +359,10 @@ static uint32_t made(uint32_t comp, int s)
     return readable(st) ? rd32(g_mem, st) : 0;
 }
 
-/* Puts the m days of the store that the match days (cup 0) or the cup rounds (cup 1) of a stage have in their rows of d. Both
+/* The rows of one kind: 0 the match days of a table, 1 every round of a cup, else the rounds with that code. */
+static int of_kind(int code, int cup) { return cup > 1 ? code == cup : (code != 0) == cup; }
+
+/* Puts the m days of the store that the match days (cup 0) or the cup rounds (cup 1, or one round code) of a stage have in their rows of d. Both
  * can be in one stage: Asia plays its first ties in stage 0, and the draw puts a group there. A day of the table without a match of its own goes, but
  * - before the career: a round that was played before the first day may have no match in the store;
  * - from today on, after the last match that is made: a round that is still to be made. But a table has all its matches at once, and
@@ -377,7 +380,7 @@ static int stage_days(uint32_t comp, int stage, int cup, const Stored *s, int m,
         const SeasonDate *r = &d->row[i];
         long day = season_abs_day(r->year, 1, 1) + r->day;
         int k = 0;
-        if (r->stage != stage || (r->code != 0) != cup) continue;
+        if (r->stage != stage || !of_kind(r->code, cup)) continue;
         while (k < n && t[k] < day) k++;
         if (k < n && t[k] == day) continue;
         memmove(t + k + 1, t + k, sizeof *t * (size_t)(n - k)), memmove(row + k + 1, row + k, sizeof *row * (size_t)(n - k));
@@ -390,7 +393,7 @@ static int stage_days(uint32_t comp, int stage, int cup, const Stored *s, int m,
     int keep = 0, month, dom;
     for (int i = 0; i < d->n; i++) {
         SeasonDate r = d->row[i];
-        if (r.stage == stage && (r.code != 0) == cup) {
+        if (r.stage == stage && of_kind(r.code, cup)) {
             long day = season_abs_day(r.year, 1, 1) + r.day;
             int k = 0;
             while (k < n && t[k] != day) k++;
@@ -425,6 +428,13 @@ static int stored_days(uint32_t comp, const Stored *all, int count, SeasonDates 
     for (int k = -2; k < 128; k++) {
         int stage = k < 0 ? -1 : k / 2, cup = k & 1, at = 0, m = 0;
         while (at < count && (all[at].stage != stage || (all[at].code != 0) != cup)) at++;
+        if (cup && season_wc48(comp)) {         /* a round at a time: else a later round takes the day of one with more days than its table has */
+            for (; at < count && all[at].stage == stage && all[at].code; at += m) {
+                for (m = 0; at + m < count && all[at + m].stage == stage && all[at + m].code == all[at].code;) m++;
+                changed |= stage_days(comp, stage, all[at].code, all + at, m, d);
+            }
+            continue;
+        }
         while (at + m < count && all[at + m].stage == stage && (all[at + m].code != 0) == cup) m++;
         changed |= stage_days(comp, stage, cup, all + at, m, d);
     }
