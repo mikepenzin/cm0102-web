@@ -1,8 +1,9 @@
 # The scripts behind `docs/research/2026-12-26-stop-experiments.md`
 
 Throwaway measuring scripts, not product code. None changes anything in `web/` or in a save. Each needs Playwright
-(`NODE_PATH=$(npm root -g)`) and ends in under a minute. The first five need no game files: they use made-up bytes or a
-stand-in save (random numbers in a save's layout), so they say what the browser does, not what a phone or the game does.
+(`NODE_PATH=$(npm root -g)`) and ends in under a minute; `events_needed.mjs` is plain Node. All but `probe.js` need
+no game files: they use made-up bytes or a stand-in save (random numbers in a save's layout), so they say what the
+browser does, not what a phone or the game does.
 
 | Script | What it answers | Run |
 |---|---|---|
@@ -10,6 +11,7 @@ stand-in save (random numbers in a save's layout), so they say what the browser 
 | `vault_pieces.mjs` | Experiment 2: what the vault's read cache holds, and what fewer pieces cost in reads of the storage | `node vault_pieces.mjs 270 12,3,1` |
 | `background_look.mjs` | Experiment 1: time, memory and stutter of the page's own reads of a save (year ledger, Career diary) and of the cloud upload's packing | `node ../2026-12-22-career-diary-measure/gen.mjs 10 /tmp/w.sav 270`, then `node background_look.mjs /tmp/w.sav` |
 | `growth_copies.mjs` | Experiment 4, the smaller step: what it costs that working files grow inside the memory file system. Its files have the sizes that the real engine showed for a save of 149 MB. The order matters (the largest last is the worst case), and the stand-in is faster than the browser's collection, so its peak is the worst case | `node growth_copies.mjs`, and `node growth_copies.mjs 2 2 2 2 2 2 2 2 2 2 10 35 73` |
+| `events_needed.mjs` | Section 9: how many certain crashes an experiment with two groups of players needs before a difference means something, asked in one direction and in both (an exact count) | `node events_needed.mjs` |
 | `probe.js` | For a run of the real engine: what the tab holds outside the engine's memory, at the moments that matter | below |
 
 ## Runs of the real engine (they need the game files)
