@@ -3563,8 +3563,8 @@ async function start() {
   // How this browser's storage keeps a file's Blob (disk.js): the way cloud saves and uploads are stored follows it.
   storageCopiesFiles().then((c) => log(c ? 'page: the browser\'s storage copies files: cloud saves are unpacked on disk, not in memory'
     : 'page: the browser\'s storage keeps references to files: a save is copied by the browser before it is stored'));
-  // The last visit stopped without the page closing: the system closed the tab, most likely for its memory (iOS: "A
-  // problem repeatedly occurred"). The player hears it before the next start, the log and the statistics have it.
+  // The last visit stopped without the page closing: the system may have closed the tab (iOS: "A
+  // problem repeatedly occurred"), why is not known. The player hears it before the next start, the log and the statistics have it.
   // A mark of a tab that plays now is no sudden stop: it is read only when no tab holds the game (a closed tab's lock goes
   // with it).
   const wasLast = await lastNote.last();              // before the question below: a tab that begins meanwhile has its own mark

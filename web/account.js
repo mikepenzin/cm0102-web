@@ -1041,8 +1041,8 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
       // Saves left in the cloud on this device (keepInCloud): bringing one here closed the tab last time.
       const keptNames = Object.keys(keptInCloud());
       const kept = keptNames.length ? `<p class="small">${esc(keptNames.length > 1
-        ? t('Left in the cloud on this device: the last try to bring them here closed the tab, most likely for its memory. The game here runs without them.')
-        : t('Left in the cloud on this device: the last try to bring it here closed the tab, most likely for its memory. The game here runs without it.'))}</p>
+        ? t('Left in the cloud on this device: the last try to bring them here closed the tab. The game here runs without them.')
+        : t('Left in the cloud on this device: the last try to bring it here closed the tab. The game here runs without it.'))}</p>
         ${keptNames.map((n, i) => `<div class="row"><span class="small">${esc(n)}</span><button data-kept="${i}">${esc(t('Get it here'))}</button></div>`).join('')}` : '';
       const member = u.cloudFrom === 'membership' && offer?.url
         ? `<div class="row"><button id="account-member">${esc(t('Your membership'))}</button>

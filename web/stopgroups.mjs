@@ -6,7 +6,7 @@
 //            memory   the same, for memory
 //            page     an error of the page ended a game that ran
 //            chrome   a sudden stop with a crash report of the browser near its time (stats.mjs crashOfStops: a match, not a link)
-//   unclear  away     ended in the background while a cloud save was coming, which may be why (lastvisit.js isSuddenStop); the others there
+//   unclear  away     ended in the background while a cloud save was coming (lastvisit.js isSuddenStop); the others there
 //                     are not reported
 //            silent   gone on screen, in a browser that sends no crash reports
 //            noword   gone on screen, in one that sends them, and none came near that time

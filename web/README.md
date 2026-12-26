@@ -2138,10 +2138,10 @@ band in six leagues, three seeds each).
     connection, a file, a browser that cannot run it; review C374). Reports that players sent are left out. Tests:
     `test/stopgroups.test.js`, early-check.mjs.
   - A stop in the foreground on an iPhone or iPad whose last memory breadcrumb (`breadcrumb.js`) has the engine's
-    memory at its start size or over it (896 MB, `memcheck.js`) adds "page: probably closed by iOS for memory: …" to
+    memory at its start size or over it (896 MB, `memcheck.js`) adds "page: a stop on screen on an iPhone, the engine's memory …" to
     the report (`memoryStopLines`; report 7ksrt3, 8 December 2026). The engine has that memory from its start, so on
-    those devices nearly every foreground stop after the start gets the line: it names the likely cause, it does not
-    measure it. (Up to 0.8.1 the mark was 1 GB, and the engine a reserve of 1,856 MB once the game ran.) Numbers only,
+    those devices nearly every foreground stop after the start gets the line, and it names no cause (up to 26 December 2026 it said
+    "probably closed by iOS for memory"). (Up to 0.8.1 the mark was 1 GB, and the engine a reserve of 1,856 MB once the game ran.) Numbers only,
     no save name.
   - More diagnostics (8 December 2026, nothing a player sees): the breadcrumb's phase is also "loading save" (the size of
     the save the engine reads while the game says "Loading game data"; one log line at the load), "editor open" and
