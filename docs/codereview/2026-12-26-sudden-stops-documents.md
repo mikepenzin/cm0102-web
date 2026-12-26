@@ -96,7 +96,7 @@ which neither of you could: read once more, GET only, nothing refused, deleted a
 - By player, now in section 6's row: A 10 MB in 47 and 141 to 273 MB in 9; B 10 MB in all 19; C 10 MB in 1 and 117 to
   527 MB in 16; D 10 MB in all 15. So "not seen" is whole for B and D. For A and C the long visits give a real reading,
   rounded up by 6% at most and up to 20 minutes old. It does not make the phones' memory "seen to be small".
-- Player C is signed in with cloud saves and gets the rounded number all the same.
+- Player C is signed in with cloud saves and gets the rounded number all the same. (Withdrawn by its author on 26 December: C is not signed in. The same holds for "a member" in C571's table below.)
 
 ### Reviewer verdict (26 December 2026, 9289008d): **Fixed**, at every place named. The counts from the reports are the author's; I have not read the reports.
 
@@ -273,6 +273,48 @@ Small points (no answer needed):
 - "The next ones explain themselves" (section 11 no. 8) and "what a certain crash was, Chrome can tell us itself" (the tenth line) say a little more than it gives. The word says what the page was doing, not what ended the tab: "a save was being read" makes the join
   likely, "in the game" says nothing new.
 - For whoever builds it: two reads of a save can overlap (the game's and the ledger's), so one word that the first reader clears when it ends would hide the second.
+
+## Fifth look: claude/stop-experiments @ 7b5c7cec (the vault's own reads at a start, and the logs of the four reports)
+
+26 December 2026 (UTC). **Two findings, C573 and C574, both P3: two sentences for the owner say more than the runs and the logs give.** The plan does not change with them: the preview first, before the Career diary; the live site not asked for yet.
+Read: the change since c3aa0ff6; the vault, loader and play of 2ded988b at the lines named; `bucket_context.cc` and `blob_reader.h` at 159.0.8154.112. The logs of the reports were not read by me: what they say is as that session gave it.
+
+| Claim | Holds? |
+|---|---|
+| The live site's own reads at a start can meet the fault, with no other reader | **Yes, with a forced collection, on made-up bytes.** Here: the start alone ended in 1 of 2 runs (at "the probe of each file"); the check, then the game's open, in 0 of 2 (theirs 4 of 5) |
+| Nothing ends without a forced collection | Here too: 0 of 1 (380 loads) |
+| Never joined and never sliced stays up | Here too: 0 of 1 (420 loads) |
+| Kept handles do not cover the start | By the code, yes (the page before's and the walk's are not held). Here 0 of 2 ended, theirs 2 of 4 |
+| "An older joined Blob" is not needed | **Yes.** It was in my C571 as well; the withdrawal is right. Every read of a record gets the same reader (`bucket_context.cc`, `BindBlobReader`) |
+| The walk fetches every part's Blob; a file stored whole is read by slices | **Yes** (`web/vault.js:468`, `:387` at 2ded988b) |
+| The memory number after a reload is the page before's | **Yes**, run here: 301 MB, also after 8 s |
+| C is not signed in | Corrected in both documents; my own two lines above carry a note now |
+
+## C573: "13 of 25 runs in the live site's own order" is not the count of that order
+
+- Where: stop-experiments, the top table's row 1, section 9 ("in the vault's own order, in 13 of 25 runs"), section 10 row 2 ("that order ended the tab when a collection was forced (13 of 25 runs)").
+- What goes wrong: 13 of 25 is 4 of 5, 2 of 5, 4 of 10 and 3 of 5 of the table in section 12. The last of these is not the live site's order (its walk asks for keys only). And the runs of the live order with a collection forced elsewhere are left out: the saves checked last (0 of 5),
+  a collection at the end of the page (0 of 3), one page that never loads again (0 of 1), one large save (0 of 2), and the pauses of 2, 10 and 100 ms (3 of 6). All runs of that order with a forced collection are 13 of 37 by my count.
+- Why it matters: "about half" reads like a rate of the live site. The rows say something better: it comes when the collection falls right before the second read of a save, and not at the other places tried.
+- Severity: P3. How sure: sure (added up from the table).
+- Fix: "when a collection was forced right before a save was read again: 10 of 20 runs; at the other places tried: none", or the 13 of 37; and in section 9 the same rows named that a fix is to be tried against.
+
+## C574: AF "ended inside the vault's own check", and its 1,561 MB as "a page before": the report's own note can say more
+
+- Where: stop-experiments, "In ten lines" 3 ("One more ended inside that check"), section 1's bullet, section 3 ("AF fits by its place", c), the top table's row 1, section 10 row 2, section 13 point 1; `2026-12-25-sudden-stops-causes.md` ("AF ended inside the vault's check").
+- What goes wrong:
+  1. **The place.** Section 3's table has it right: at most 3 s after the note that the user folder was read, "in them or right after". The sentences for the owner say "inside". What comes right after the check on that way: the older copies' clearing, the settings, the pictures, and the engine's own start up to its first note.
+  2. **The memory.** "Not this visit's own doing by anything measured … what else could make such a number there is not known." The page has two ways of its own to read much into memory just before that note, and both leave a trace in the report:
+     the user folder read from the browser's older store (`FS.syncfs`; the note then says how many files and bytes, `readFiles`, `readBytes`: `web/breadcrumb.js:154`), and saves moved from that store to the vault, one after the other, each whole in memory
+     (`migrateFrom`, `web/vault.js:446-466`; the log then has "… files of the user folder moved to the browser's storage"). The browser's storage held 7,096 MB there. If either is large, the 1,561 MB is this visit's own, and AF speaks for memory at the start, not for the join.
+  3. A page before does not explain the number either: no page of the lab reached more than 490 MB, so its 1,561 MB would be as unexplained as this one's.
+- Severity: P3 (one of the two reports on which the join is weighed for the live site). How sure: sure of the code; what AF's note says I do not know.
+- Fix: ask the session that may read the logs for those three things of AF's report (the files and bytes read, the "moved" line, "hooked" or not), and write what it finds. Until then "ended in the vault's check or right after it", and the two other ways named beside the [S].
+
+Small points (no answer needed):
+
+- Verdict f: "no slice of a file stored whole" would, taken by the word, read an upload of 237 MB whole into memory. The Blob's own `stream()` or a store in parts are ways without that; whoever builds it should have the memory of a load measured too.
+- Section 10, row 2: "the page's word … has shown the kill there". The word can show that a tab ended while a save was read, not that Chromium ended it.
 
 ## What can a player no longer see or do after it?
 
