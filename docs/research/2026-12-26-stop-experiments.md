@@ -66,7 +66,8 @@ runs A to D. This version uses the corrected numbers only.
 10. Experiment 6: most of it exists (the game's Auto Save, and its own file). Missing: telling the player after a stop
     what was kept, and Auto Save on for new careers. No saves by the clock: a save is a heavy moment itself. And no
     experiment with groups of players can prove anything in under two months at our size (about one certain crash a
-    day); what we can measure within days is memory itself.
+    day); what we can measure within days is memory itself. And what a certain crash was, Chrome can tell us itself:
+    its crash report can carry a word from the page about what it was doing (tried today; it works).
 
 ## 1. The premise, tested
 
@@ -103,7 +104,8 @@ or a save.
 **What follows for the six.** Five of them aim at memory while a game is played. The evidence that memory ends a game
 in play exists for small computers (2 and 4 GB), not for the 8 GB phones that make most of the count. That evidence
 is weaker than it looked, in both directions: see the next section. And the crashes at the start of a visit, where
-most of the certain ones are, need not be memory either (section 3).
+most of the certain ones are, are not explained: three of the four without a reason came on computers with 16 and
+32 GB, where memory explains nothing, and the one other way that is known fits one of them (section 3).
 
 ## 2. What the reports cannot show (new)
 
@@ -291,7 +293,8 @@ about 7% **[M, there]**. The other session is looking for it in runs without the
 crash report without a reason: the comment says "Report these as generic crashes with no reason". On Android a kill by
 the browser is otherwise not reported, and this one is excepted there by name; on ChromeOS too. Only a document that is
 active is reported. So this kill would arrive here as a certain crash with reason "none", from a computer and from a
-phone. Not tried: that a phone really sends it.
+phone. **Tried here [M]** (`crash_report_note.mjs`, section 12): Chromium 159 on Linux sent the report of a tab that
+it had ended this way, with no reason in it, 0.1 and 4.6 s after the kill. Not tried: that a phone really sends it.
 
 *What fits, and what does not* (corrected after the review, C571: the first version said that the fault fits four
 of the seven certain crashes; it had not asked of each of the four whether a save was read a second time).
@@ -336,8 +339,9 @@ count of stops, and at four reports without a reason in a week a test group with
 (section 9); the game's own open and the vault's probe would join all the same. For the join the lab has the failing
 case already: the small page, and the real page at 2 in 41. After a fix, the same runs. The field cannot judge it at
 our size: only a report without a reason whose last line is a save being opened or read counts, and the week had one
-(section 9). Yesterday's solution 5 (the visit's id in Chrome's crash report) would tie each such report to its
-visit's last lines. For the cloud upload: once the numbers for every visit exist (yesterday's
+(section 9). What the field can be given instead is a word in each crash report about what the page was doing:
+yesterday's solution 5, tried here now, and it works (section 12; order 4). Then the next report without a reason
+says itself whether a save was being read. For the cloud upload: once the numbers for every visit exist (yesterday's
 solution 2), compare the stops per 100 visits of Android players with and without Cloud Saves at the same save size.
 No new data is needed for that.
 
@@ -755,7 +759,7 @@ and the line after a stop.
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
 | 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (2 of 41 loads), and with a small page on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same join is in its code, but with its readers the lab saw no kill (0 in 41 loads), and one of the week's seven crash reports fits by what was read | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview. The live site gets it with the next promote; as a change of its own only when a run without the diary has shown the kill there, or if the owner wants it with this said |
 | 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
-| 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
+| 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded. **With it, and small enough to go first: yesterday's 5, what the page was doing, in Chrome's own crash report** | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only). The crash report's word is the one thing that says what a certain crash was: of the week's seven, four have no reason and three of those no explanation. Tried here in Chromium 159: the report of a tab that Chromium ended came with the page's words in it (section 12) | small: page, server, the privacy sentence, a table for admins. The crash report's word alone: a few lines in the page, one field on the server, one clause in the privacy page |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 6 | **Experiment 5:** the 115 MB of a new game | Proved (run C). The largest saving of memory among the six: 50 to 115 MB off every visit that makes a new game. Engine code, so its own change with the same-save check | small to medium |
 | 7 | **Experiment 2 in its better form, with the small step of experiment 4:** the read cache emptied after a load; room at once for the working files of a load | 40 MB after a load; 35 to 100 MB off the peak of a load; 4 to 19 MB for the rest of the visit. One change of the vault's side, one review | small |
@@ -774,12 +778,24 @@ it is cheap, and a feature with a date waits for it. The others are knowledge (1
 yet tied to a stop. How many of the week's crashes it explains is not known: one of the seven fits by what was read.
 The fix closes a way for the tab to die that the lab can show at will, and that is reason enough for the preview.
 
+**The smallest part of step 4 can go first.** `window.crashReport` lets a page leave a few words that Chrome puts into
+its crash report when the tab dies. The page would set one word at the moments it already notes for a visit (the engine
+starting, a save being opened, saves being sent), and a new one while a stored save is read, with no id; where a step's
+text holds a save's name today (`web/loader.js:2202` on the live site), the word leaves it out. The server keeps of a
+crash report today its reason, the page, the browser, the site's release, the time and whether the tab was on screen
+(`web/stats.mjs:628-655`); it would keep this word too, when it is one of the page's own fixed words and nothing else.
+That answers for every certain crash what the page was doing, also for players who said no to the statistics, since the
+report is Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page: "Needs the owner", 8.
+Yesterday's solution 5 proposed the visit's id in the same place; that ties a report to a visit and is for the players
+who allowed the statistics. The word alone asks less and already answers the open question of this document.
+
 **What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
 the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB
 at 12 MB a second. Only a connection that brings the whole game in about four seconds gives a short peak of 840 to
 1,120 MB, which falls back to 250 to 290 MB. Storing the large files without the second reading makes no difference at
 normal speeds (258 and 262 MB against 263 and 263), so its author proposes it no longer and it is out of this order.
-What is left of the start is step 3, and the crashes at the start themselves, which step 2 may explain.
+What is left of the start is step 3, and the crashes at the start themselves, of which step 2 may explain one; the
+others are open.
 
 **Step 1 is not a promote (review C566; an earlier version of this table said "none: a promote").** A promote puts the
 preview's whole image on the live site (`web/deploy/README.md`, Preview, step 3), and the preview holds everything on
@@ -836,6 +852,9 @@ player sees unless the game gets slower on an old device, which is why its speed
 7. Main's change of 25 December for devices of 2 GB or less (the game files out of the tab's memory there, after the
    2 GB Chromebook's crash) is not on the live site (section 6 c). The setting of step 3 gives the live site that and
    the larger devices in one step, without new code, once the speed has been looked at.
+8. Chrome's crash report can say what the page was doing (section 12, tried in Chromium 159). Three of the week's
+   seven certain crashes have neither a reason nor an explanation; with one word from the page in each report, the
+   next ones explain themselves. It is the cheapest piece of knowledge on this list.
 
 ## 12. Runs of the real engine
 
@@ -947,6 +966,20 @@ setting costs, and the owner's sentence 6 stays. No answer yet.
 Mode `usnf` (joined) twice: ended after 1,380 and 1,210 reads, "Bad blob references in BlobRegistry::Register".
 `usnfhold` (handles kept): 9,640 reads in 45 s, not ended. `usnfalone` (one by one): 7,420 reads, not ended.
 
+**The crash report with the page's own words, tried here [M]** (`crash_report_note.mjs`; yesterday's solution 5 said
+"not tried in 159"). A page of made-up bytes calls `window.crashReport.initialize(1024)` and `set(key, value)`, then
+runs the small page's loop until Chromium ends the tab; a local server receives what Chrome sends to the page's
+`Reporting-Endpoints`. Chromium 159.0.8154.112, Linux, without a window; three runs of 75 s, two of them side by side.
+
+- `window.crashReport` is there, with `initialize`, `set` and `delete`.
+- The tab was ended in 2 of the 3 runs, after 9,170 and after 570 reads, each time with "Bad blob references in
+  BlobRegistry::Register". The third was not ended in its 75 s.
+- Each kill gave one report of type "crash", 4.6 and 0.1 s after it. Its body, whole:
+  `{"crash_report_api":{"round":"9170","step":"joining the parts of a stored save","visit":"made-up-visit-id"},`
+  `"is_top_level":true,"visibility_state":"visible"}`. No `reason`: as the source says (section 3).
+- Not tried: Windows, Android, a tab that dies of too little memory, and a Chrome from before this API (its Intent to
+  Ship is of January 2026, yesterday's section 9; such a browser's report has no such words, and nothing else changes).
+
 ## 13. Where this may be wrong
 
 1. **The join ends no player's tab.** That Chromium ends a tab this way is measured, in the lab. That it ends
@@ -1009,6 +1042,11 @@ Nothing here takes anything away from a player. These need a yes, each as one se
    `web/engine.js:52-53` and `:58`, on the live site too, so no setting and no preview is needed for the look.)
 7. Only if wanted, and I advise against it now: **"Ask one player who has many stops to play one week with the test
    address `?engine=asyncify`."**
+8. **"Chrome's own crash report may also say what the game's page was doing at that moment, for example starting the
+   engine or opening a saved game: one of the page's own fixed words, with no id, no name and no save name."** (Order
+   4, its smallest part.) The sentence of `web/privacy.html:77-80` would read: "… the time, whether the tab was on
+   screen, and what the game's page was doing at that moment (for example starting, or opening a saved game)." It is
+   Chrome's own report, so it comes whatever the player answered about the statistics; that is why it carries no id.
 
 No yes is needed for the changes of order 2, 6 and 7 themselves (the join, the 115 MB, the read cache and the room for
 the working files): a player sees nothing of them. They touch saves and the engine, so they are for the preview first
@@ -1018,10 +1056,10 @@ unless the orchestrator decides otherwise. Order 2 reaches the live site with th
 
 `docs/research/2026-12-26-stop-experiments/` (its README says how to run each): `jsheap_steps.mjs` (section 2),
 `background_look.mjs` (section 3), `vault_pieces.mjs` (section 4), `growth_copies.mjs` (section 6), `events_needed.mjs`
-(section 9), `inspector_copies.mjs` and `probe.js` (section 12). All on Chromium 159.0.8154.112 in a Linux container,
-with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch (sections 3 and 12). The
-numbers marked **[M, there]** are that session's, with the real engine, and were read, not run again. Chromium's source
-was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
+(section 9), `inspector_copies.mjs`, `probe.js` and `crash_report_note.mjs` (section 12). All on Chromium 159.0.8154.112
+in a Linux container, with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch
+(sections 3 and 12). The numbers marked **[M, there]** are that session's, with the real engine, and were read, not run
+again. Chromium's source was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
 (`content/browser/renderer_host/render_frame_host_impl.cc`), and at the first tag the three places of the join
 (`blob_reader.cc` and `blob_reader.h`, `blob_storage_context.cc`, `blob_registry_impl.cc`). The live site's code was
 read at `deploy/main`, 2ded988b; of the live site itself, two things were fetched on 26 December: `vault.js` (that

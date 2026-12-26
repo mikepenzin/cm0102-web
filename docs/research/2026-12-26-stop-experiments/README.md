@@ -1,9 +1,9 @@
 # The scripts behind `docs/research/2026-12-26-stop-experiments.md`
 
 Throwaway measuring scripts, not product code. None changes anything in `web/` or in a save. Each needs Playwright
-(`NODE_PATH=$(npm root -g)`) and ends in under a minute; `events_needed.mjs` is plain Node. All but `probe.js` need
-no game files: they use made-up bytes or a stand-in save (random numbers in a save's layout), so they say what the
-browser does, not what a phone or the game does.
+(`NODE_PATH=$(npm root -g)`) and ends in under a minute (`crash_report_note.mjs` in 75 s at most); `events_needed.mjs`
+is plain Node. All but `probe.js` need no game files: they use made-up bytes or a stand-in save (random numbers in a
+save's layout), so they say what the browser does, not what a phone or the game does.
 
 | Script | What it answers | Run |
 |---|---|---|
@@ -13,6 +13,7 @@ browser does, not what a phone or the game does.
 | `growth_copies.mjs` | Experiment 4, the smaller step: what it costs that working files grow inside the memory file system. Its files have the sizes that the real engine showed for a save of 149 MB. The order matters (the largest last is the worst case), and the stand-in is faster than the browser's collection, so its peak is the worst case | `node growth_copies.mjs`, and `node growth_copies.mjs 2 2 2 2 2 2 2 2 2 2 10 35 73` |
 | `events_needed.mjs` | Section 9: how many certain crashes an experiment with two groups of players needs before a difference means something, asked in one direction and in both (an exact count) | `node events_needed.mjs` |
 | `inspector_copies.mjs` | Section 12: does the test tool change what a tab holds? The same stand-in page in a Chromium started by Playwright and bare. Under Playwright what the page downloads stays in the tab (about 190 MB at most here, and only files under a size between 12 and 25 MB); what it reads from the browser's cache does not; bare, nothing stays | `node inspector_copies.mjs 40 5`, then `node inspector_copies.mjs` (8 files of 25 MB) |
+| `crash_report_note.mjs` | Section 12: does Chrome's crash report say what the page was doing? A page of made-up bytes leaves words with `window.crashReport`, Chromium ends its tab (the join of stored parts), and a local https server prints the report as Chrome sent it. Needs `openssl` (a certificate for 127.0.0.1, made in a temporary folder and removed). A run may end without a kill: run it again | `node crash_report_note.mjs` |
 | `probe.js` | For a run of the real engine: what the tab holds outside the engine's memory, at the moments that matter | below |
 
 ## Runs of the real engine (they need the game files)
