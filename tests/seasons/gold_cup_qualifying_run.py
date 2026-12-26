@@ -19,6 +19,9 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
     - a nation that loses in the first round of a Gold Cup qualifying does not play in the second (F189)
     - a tie home and away of the Gold Cup's qualifying is played on its days: the log of the moved matches (RECOMP_TEST_FIXTURE_HOLD=log)
       has none of them. The rounds of 2021 and 2023, at one ground, are left out (F190)
+    - a leg of the March ties of the UEFA Nations League that meets another match of one of its nations is moved by LEG days at most, and
+      the first leg stays before the second (F191); the same for the Gold Cup's qualifying in the year before a World Cup, whose
+      qualifying has a match day beside it (F193)
     - from 2024 League C of the CONCACAF Nations League, whose places go to that first round, is over by mid October, in the
       editions after the table too (C572); only the four groups of League B play six rounds to November
 With changing rules off a new career has no such qualifying: the run says "none played".
@@ -49,6 +52,10 @@ PHASE = re.compile(r"club chain: (new_(?:goldcup|ofc|acn|asian)_qual) (\d+) phas
 DRAW = re.compile(r"season gold cup (\d+): the draw is on (\d+)\.(\d+)\.(\d+), after the qualifying")
 PLACES = re.compile(r"season gold cup (\d+): \d+ places from the qualifying:(.*)$", re.M)
 MOVED = re.compile(r"fixtures: test: a (.*?) move of CONCACAF Gold Cup Qualifying from day (\d+) of (\d+) to day (\d+) of (\d+)")
+LEGS = re.compile(r"fixtures: test: clash severity \d+, priority \d+, (.*) v (.*)\n(?:.*\n){0,3}?.*fixtures: test: a (.*?) move of (?:\S+ )?UEFA Nations League "
+                  r"from day (\d+) of (\d+) to day (\d+) of (\d+)")
+MARCH = range(60, 100)
+LEG = 4
 FIELD = re.compile(r"season gold cup (\d+): \d+ teams: (.*)$", re.M)
 LEAGUE = re.compile(r"stage plan of (?:\S+ )?CONCACAF Nations League ending day (\d+) of (\d+): 6 rounds")
 LEAGUE_B = 4        # its groups
@@ -74,7 +81,7 @@ def planned():
 
 def judge(log, plan, year0, rules):
     """The faults, and the rounds looked at."""
-    bad, seen, last = [], [], {}
+    bad, seen, last, moved = [], [], {}, collections.Counter()
     fields = {int(y): [t[2:].strip() for t in teams.split(";") if t.strip()] for y, teams in FIELD.findall(log)}
     places = {int(y): [t.strip() for t in teams.split(";") if t.strip()] for y, teams in PLACES.findall(log)}
     draws = {int(y): datetime.date(int(a), int(m), int(d)) for y, d, m, a in DRAW.findall(log)}
@@ -98,7 +105,21 @@ def judge(log, plan, year0, rules):
     for (what, day, year, to, to_year), n in sorted(collections.Counter(MOVED.findall(log)).items()):
         if int(year) not in (2021, 2023):
             was, now = (datetime.date(int(y), 1, 1) + datetime.timedelta(int(d)) for d, y in ((day, year), (to, to_year)))
-            bad.append(f"Gold Cup qualifying: a {what} moves {n} matches of {was} to {now}")
+            if int(year) < 2029 or int(year) % 4 != 1 or abs((now - was).days) > LEG:    # the World Cup's qualifying is beside it (F193)
+                bad.append(f"Gold Cup qualifying: a {what} moves {n} matches of {was} to {now}")
+    ties, far = collections.defaultdict(dict), collections.Counter()
+    for home, away, what, day, year, to, to_year in LEGS.findall(log):
+        if int(day) in MARCH:
+            was, now = (datetime.date(int(y), 1, 1) + datetime.timedelta(int(d)) for d, y in ((day, year), (to, to_year)))
+            ties[year, frozenset((home, away))][was] = now
+            far[was, now] += abs((now - was).days) > LEG
+            moved[int(year), (now - was).days] += 1
+    bad += [f"Nations League: {n} legs of {was} are played on {now}" for (was, now), n in sorted(far.items()) if n]
+    for (year, pair), days in sorted(ties.items(), key=str):
+        if [days[d] for d in sorted(days)] != sorted(set(days.values())):
+            bad.append(f"Nations League {year}: the legs of {' and '.join(sorted(pair))} are out of order")
+    for year in sorted({y for y, _ in moved}):
+        seen.append(f"Nations League, March {year}, legs moved: " + ", ".join(f"{n} by {k:+d}" for (y, k), n in sorted(moved.items()) if y == year))
     if rules == "on" or year0 >= 2024:          # without the rules the edition of the start year is played again and again
         late = collections.Counter(int(y) for d, y in LEAGUE.findall(log) if int(y) >= 2024 and int(d) > LATE)
         bad += [f"Nations League {y}: {n} groups of six rounds play to November, League B has {LEAGUE_B}: League C too"

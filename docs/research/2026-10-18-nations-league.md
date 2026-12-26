@@ -147,3 +147,32 @@ With changing rules off a cup that the start season does not hold stays off (Q39
 ### Open item
 
 The Copa America of 12 teams of slice 27 takes Mexico and Canada as guests in every year (0x5e2009, 0x5e1ffe). In 2019 and 2021 its dates meet those of the Gold Cup, so two finals can hold one nation at once. Slice 27 owns the Copa America's guests.
+
+### The March ties beside Europe's qualifying (F191)
+
+From 2025 on a nation can have a March tie of the UEFA Nations League (quarter-final or play-off, two legs) and two matches of a qualifying group in the same days: four matches in one window. All have priority 10, so `FIXTURE_MANAGER::add_fixture` 0x5aa680 moves the one that is made last, the tie (0x5aa939, 0x5aa96e). Every tie is played. Friendlies are not in the way: they have priority 9 and are cancelled.
+
+`find_new_fixture_date` 0x5ab510 looks for the new day by its weekday, not by its distance: every Wednesday and Tuesday of its range first, then the weekends, then Monday, Thursday and Friday (the table at 0x5ab593..0x5ab5c5). In March 2031 it took the second legs of Tuesday 25 March to Tuesday 1 April, past the free Thursday 27 March.
+
+Since F191 (`fixture_season_end.c` `near_leg`) a leg goes to the nearest day that the original's own clash check 0x5ad780 finds free (no match of a side the day before, that day and the day after), four days off at most: the first leg away from the second, the second away from the first, at most one day towards each other, so they stay in order. With no such day the original's move stays.
+
+Legs moved, changing rules on, a career begun in 2025 (3.9.68 data, 26 December 2026):
+
+| Edition | Before | Now |
+|---|---|---|
+| March 2027 | 12 a day earlier, 10 three days later | the same: these are the nearest free days |
+| March 2029 | 1 seven days later | 2 four days earlier |
+| March 2031 | 11 three days earlier, 11 seven days later, 1 six days earlier (its legs in the other order) | 12 two days earlier, 11 two days later |
+
+The two careers differ after the first match that is played on another day, so the ties of 2029 and 2031 are not the same ones. The rule holds for the ties of the qualifying of the Gold Cup, Africa and Asia too: eight matches of the Cup of Nations' qualifying in March 2028 went 8 and 11 days later and now go two days earlier or later. F193, the Gold Cup's qualifying beside the World Cup's in March 2033, is the same clash.
+
+In real life a nation with a March tie went to a group of four, which begins in September, or rested on both March days of a group of five. The game cannot do so: it draws Europe's groups before the Nations League has begun. The World Cup's qualifying is drawn on 25 March of the year before (0x9191fc..0x919216), the Euro's on 10 March (0x57e90c..0x57e926), the Nations League itself in February (season_nl_table.c) or, when the edition before it ends later, on the day after that (31 March 2026), and its groups end in mid November. The real draws were on 13 December 2024 and 6 December 2026.
+
+What would keep the planned days (choice A, not built): both draws in December for the campaigns from the World Cup of 2026 on, the nations with a tie first into the groups of four, at most one of them in a group of five, and there a fixed match list (+0xea, as `season_nl_fixtures`) in which that nation rests on the first two match days. The groups would then appear about nine months later than now. Euro 2028 would stay partly as it is: the class holds at most 10 groups, of five or six, and a group of six has no rest day.
+
+The same clash in other places, counted before F191 (careers begun in 2020, 2022 and 2024, and changing rules off for starts in 2001, 2008, 2016 and 2022):
+
+- Africa: qualifiers of the Cup of Nations against those of the World Cup, 7 to 14 days later (March 2017, March 2028).
+- Asia: qualifiers of the Asian Cup against those of the World Cup, 7 or 8 days later (November 2013, September 2024), one a day earlier (October 2025).
+- Oceania: the World Cup's qualifying tournaments of two groups in a few days, up to 7 days either way (2001, 2009, 2017, 2021, 2025), and matches in a Confederations Cup.
+- Changing rules off: the edition of the start year is played again and again, so its days meet other competitions more often (the Nations League of autumn 2028 and March 2029, the Copa America beside the Confederations Cup).

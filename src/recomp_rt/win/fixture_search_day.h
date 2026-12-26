@@ -19,3 +19,13 @@ static inline int search_day(int first_year, int first, int last_year, int last,
     if (*d < 0) *y -= 1, *d = days_in(*y) - 1;
     return 1;
 }
+
+/* F191: the k-th day to try for a leg of a tie of two nations beside its own day, in days from it, nearest first; 0 when there is no
+ * k-th. The first leg goes away from the second and the other way round, at most one day towards it: legs are three days apart or more,
+ * so they stay in order. */
+#define NEAR_TRIES 5
+static inline int near_leg_day(int second, int k)
+{
+    static const signed char away[NEAR_TRIES] = {1, -1, 2, 3, 4};
+    return k < 0 || k >= NEAR_TRIES ? 0 : second ? away[k] : -away[k];
+}
