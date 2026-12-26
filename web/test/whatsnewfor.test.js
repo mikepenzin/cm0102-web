@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createEarly } from '../early.mjs';
 import { FEATURES_KEY, NEWS_KEY, mountWhatsNew } from '../whatsnew.js';
 import { setPretend } from '../christmas.js';
+import { movableSetting } from '../move.js';
 
 const word = (key, o = {}) => ({ key, name: key, title: key.toUpperCase(), line: 'L', where: 'saves', ...o });
 // shortlist and pinch-zoom: what the site had before (features.js RELEASED_BEFORE).
@@ -323,4 +324,16 @@ test('what the browser keeps: the features under their own key, an account\'s wi
   const keys = [...A.local.keys()].filter((k) => k.startsWith(FEATURES_KEY)).sort();
   assert.equal(keys.length, 2);
   assert.ok(keys[0] === FEATURES_KEY && /:[0-9a-f]{16}$/.test(keys[1]));
+});
+
+test('C587: a guest who moves their saves to the new address is not told again of what they saw at the old one', async () => {
+  const w = world(), G = w.browser();
+  await settled(w, [G, null]);
+  await w.owner({ one: ['2027-01-06', '2027-01-08'], two: ['2027-01-06', '2027-01-20'] });
+  w.at('2027-01-08');
+  assert.deepEqual(told(await w.start(G)), ['one']);
+  const there = w.browser(Object.fromEntries([...G.local].filter(([k]) => movableSetting(k))));
+  assert.equal(await w.start(there), null);
+  w.at('2027-01-20');
+  assert.deepEqual(told(await w.start(there)), ['two'], 'the next one is told there');
 });
