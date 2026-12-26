@@ -31,7 +31,9 @@ export function createCrashWord({ api = globalThis.crashReport, again = false, a
   const jobs = [];                                   // { word } of what runs beside: two may overlap, and the end of one leaves the other's word
   const put = (key, value) => { try { api.set(key, value); } catch { /* it says nothing then */ } };
   const tell = () => {
-    const word = jobs.at(-1)?.word ?? phase ?? base;
+    // A stored save being read goes before all. An upload can last minutes, so it is told only when the game does nothing else (review C580).
+    const read = jobs.some((j) => j.word !== 'cloud'), idle = !phase && (base === 'open' || base === 'game');
+    const word = read ? jobs.findLast((j) => j.word !== 'cloud').word : jobs.length && idle ? 'cloud' : phase ?? base;
     if (ready && word !== told) { told = word; put('doing', word); }
   };
   // Chrome takes words only once it has made room for them.
