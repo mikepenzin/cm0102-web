@@ -43,8 +43,9 @@ runs A to D. This version uses the corrected numbers only.
    reaches players.
 4. The start of a visit was measured again, without the test tool's fault: it is small. A first visit takes about
    260 MB. Heavy are only browsers without JSPI on older computers and Chromebooks: 780 MB at the start and 1,580 MB
-   with a save of 149 MB open. A server setting that exists would take about 500 MB off that; its speed on an old
-   device has to be looked at first.
+   with a save of 149 MB open. On the live site that includes the smallest of them: the change made for devices of
+   2 GB on 25 December is not live. A server setting that exists would take about 500 MB off for all of them; its
+   speed on an old device has to be looked at first.
 5. On Android the memory number in our reports is rounded by Chrome and up to 20 minutes old. In a short visit it
    says nothing about the game; in a long one it is a rough reading of a part of the tab (133 to 326 MB in 18 of 19
    such reports). The lab shows 150 to 290 MB for the same part with a game in play: nothing unusual in what we can
@@ -382,9 +383,9 @@ Chromium the two are within about 30 MB wherever both were measured the same way
 262 MB against 261; a later visit's start 252 against 257; a save of 149 MB opened 773 to 817 against 787; one of
 218 MB 819 and 820 against 842 and 849. (An older pair, 667 against 681 MB a minute into a game,
 `docs/research/idle-memory-growth.md:68-74`, was measured in first visits under the test tool: both too high by the
-same, section 12.) That is the Asyncify engine with the large game files read from the browser's cache, as Safari,
-Firefox and devices of 2 GB or less get it. Where it holds every game file in memory (section 6 c), the tab takes
-778 MB at the start of a later visit and 1,577 MB with the save of 149 MB open.
+same, section 12.) That is the Asyncify engine with the large game files read from the browser's cache, as Safari
+and Firefox get it (and devices of 2 GB or less on main, not yet on the live site: section 6 c). Where it holds every
+game file in memory, the tab takes 778 MB at the start of a later visit and 1,577 MB with the save of 149 MB open.
 
 **c) Could JSPI be the cause?** 164 of the 167 stops ran JSPI, because nearly every visit does: without the count of
 all visits that says nothing. The one known fault of an engine's kind is Firefox's JSPI, and it showed as an error of
@@ -468,16 +469,18 @@ files, since it packs them: files that had been moved out of memory would all be
 
 **c) Could it be the cause?** Less likely than it looked. The one certain crash in play is the 2 GB Chromebook with a
 save of 270 MB: about 190 to 220 MB of working files in a tab that also held the game's 1,056 MB block. It ran Chrome
-103, which has no JSPI. Such a browser gets every game file in the page's memory, unless the device says 2 GB or less
-(`web/engine.js:54-60`, `web/breadcrumb.js:238`); whether that exception was live when it crashed I cannot tell from
-here. By the code and the deploy notes such a tab holds the game files themselves, all 467 MB of them **[R]**
-(`web/engine.js:47-60`; `web/deploy/README.md`, "The Asyncify engine's game files"): a far larger block than the working
-files, and a server setting that exists moves it (`CM_ASYNCIFY_READS=all`). Measured **[M, there]**: such a tab takes
-778 MB at the start of a later visit and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files
-read from the cache; under a limit of 2,000 MB on the whole browser it ended with the save of 218 MB, where the other
-kinds played on. The 4 GB Chromebook on Chrome 103 with six stops is in that class. For the four phones the working
-files are about 45 to 130 MB **[S]**. No report shows them alone; a long visit's rounded heap number has them inside
-its sum (section 2). Their phones have 8 GB or more and none of their stops came with a crash report.
+103, which has no JSPI. Such a browser gets every game file in the page's memory, all 467 MB of them **[R]**
+(`web/engine.js:47-60`; `web/deploy/README.md`, "The Asyncify engine's game files"). Main excepts a device that says
+2 GB or less since 25 December (7f4e2788; `web/engine.js:59`, `web/breadcrumb.js:238`). **That exception is not on
+the live site [R] [M]:** the same line at `deploy/main`, 2ded988b, has no such case, and the live site's `files.json`
+said `asyncifyReads: webkit` on 26 December. So that Chromebook's tab held every game file when it crashed, and would
+today. It is a far larger block than the working files, and a server setting that exists moves it, in the live site's
+code too (`CM_ASYNCIFY_READS=all`; `web/server.mjs:638` and `web/engine.js:59` there). Measured **[M, there]**: such a
+tab takes 778 MB at the start of a later visit and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the
+files read from the cache; under a limit of 2,000 MB on the whole browser it ended with the save of 218 MB, where the
+other kinds played on. The 4 GB Chromebook on Chrome 103 with six stops is in that class. For the four phones the
+working files are about 45 to 130 MB **[S]**. No report shows them alone; a long visit's rounded heap number has them
+inside its sum (section 2). Their phones have 8 GB or more and none of their stops came with a crash report.
 
 **d) What a player would notice, and the risk.** Nothing, if it works. The risk is the highest of the six for the
 large step: every read and write of the game's own files would pass through new code, and a fault there is a broken
@@ -713,7 +716,7 @@ and the line after a stop.
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
 | 2 | **New: the join of a save's parts** (section 3; the other session's first change) | The one way known in which a tab ends at the start of a visit, or in the minute after a save, with memory to spare. Measured with the real page, repeated with a small page on two machines, on the live site by the code, and it fits four of the seven certain crashes. It should be in before the Career diary reaches players (proposed for 2 January): the diary's look is what read the save at the moment of the measured kills | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview first; for the live site a change of its own, as step 1 |
-| 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI on a device of more than 2 GB (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. The 4 GB Chromebook with six stops is in it | a server setting, no code. First a look at the speed of the game on one such device: nobody has measured it |
+| 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
 | 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 6 | **Experiment 5:** the 115 MB of a new game | Proved (run C). The largest saving of memory among the six: 50 to 115 MB off every visit that makes a new game. Engine code, so its own change with the same-save check | small to medium |
@@ -790,6 +793,9 @@ player sees unless the game gets slower on an old device, which is why its speed
    more.
 6. A save itself costs the tab its own size for up to a minute (section 8). Any plan that adds saves should be judged
    against that first.
+7. Main's change of 25 December for devices of 2 GB or less (the game files out of the tab's memory there, after the
+   2 GB Chromebook's crash) is not on the live site (section 6 c). The setting of step 3 gives the live site that and
+   the larger devices in one step, without new code, once the speed has been looked at.
 
 ## 12. Runs of the real engine
 
@@ -886,6 +892,16 @@ but a new game's tab is about 100 MB larger with the tool, for a reason not foun
   rows before are asked for (section 6). My note for this run had named the save's row alone as "what a week
   touches": my mistake, corrected in the scripts' README.
 
+**One more pair of runs, asked for on 26 December after these: the speed without JSPI.** Step 3 of the order waits
+for it. The other session's runner has both switches (`first_minute.mjs` on its branch: `NOJSPI=1` is a browser without
+JSPI, where the page takes the Asyncify engine by itself; `READS=all` is the server's `CM_ASYNCIFY_READS`). The same
+later visit twice, with the save of 118 MB and run D's week of holiday that ends in a save: once with `NOJSPI=1` alone
+(every game file in memory, as such a browser has it today) and once with `NOJSPI=1 READS=all` (the large files read
+from the browser's cache). To note: the seconds to the start screen, to the save open, for the seven days and for the
+save, and the tab at its highest. What it can say: how much slower the reads from the cache make the game on one fast
+Linux computer. What it cannot: the speed on an old device, whose storage is slower. So it gives the least that the
+setting costs, and the owner's sentence 6 stays. No answer yet.
+
 **The join, run here [M]** (section 3). The other session's `blob_join.mjs`, from its branch, in this container:
 `NODE_PATH=$(npm root -g) SZ=4000 T=45000 node blob_join.mjs <mode> 10 1000000`, four runs side by side on four cores.
 Mode `usnf` (joined) twice: ended after 1,380 and 1,210 reads, "Bad blob references in BlobRegistry::Register".
@@ -946,7 +962,7 @@ Nothing here takes anything away from a player. These need a yes, each as one se
 6. **"Someone with an old computer or Chromebook whose Chrome has no JSPI plays ten minutes with the test address
    `?engine=asyncify` and ten minutes without, and says whether the game is slower with it."** (Order 3. No agent has
    such a device. The test address reads the game files from the browser's cache whatever the server says,
-   `web/engine.js:52-53` and `:58`, so no setting and no preview is needed for the look.)
+   `web/engine.js:52-53` and `:58`, on the live site too, so no setting and no preview is needed for the look.)
 7. Only if wanted, and I advise against it now: **"Ask one player who has many stops to play one week with the test
    address `?engine=asyncify`."**
 
@@ -961,8 +977,9 @@ count; whether that needs the owner's word is the orchestrator's to say.
 `background_look.mjs` (section 3), `vault_pieces.mjs` (section 4), `growth_copies.mjs` (section 6), `events_needed.mjs`
 (section 9), `inspector_copies.mjs` and `probe.js` (section 12). All on Chromium 159.0.8154.112 in a Linux container,
 with stand-in data. The other session's `blob_join.mjs` was run here as it is on its branch (sections 3 and 12). The
-numbers marked **[M, there]** are that session's, with the real engine, and were read, not run again. Chromium's
-source was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
-(`content/browser/renderer_host/render_frame_host_impl.cc`). The live site's code was read at `deploy/main`,
-2ded988b. The table of section 9 is an exact binomial count. No check of the repository was run: no file of the
-product is changed.
+numbers marked **[M, there]** are that session's, with the real engine, and were read, not run again. Chromium's source
+was read from its public repository at the tags 159.0.8154.112 and 158.0.8127.88
+(`content/browser/renderer_host/render_frame_host_impl.cc`). The live site's code was read at `deploy/main`, 2ded988b;
+of the live site itself, two things were fetched on 26 December: `vault.js` (that commit's, byte for byte) and two keys
+of `files.json` (`asyncifyReads`, `engines`). The table of section 9 is an exact binomial count. No check of the
+repository was run: no file of the product is changed.
