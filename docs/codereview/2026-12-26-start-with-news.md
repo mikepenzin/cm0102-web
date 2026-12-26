@@ -20,3 +20,7 @@ The release counts as seen in all of them.
 **For the merge:** `claude/close-in-background` a25d8b07, also ready, puts the same wait in the same place of `web/test/info-check.mjs` with another remark over it. The two conflict there (tried). Keep one of the two waits. Both also touch `web/README.md`, in other places, which merges by itself.
 
 What can a player no longer see or do after it? Nothing.
+
+## The same branch @ 911b75b2: ready
+
+26 December 2026 (UTC). Against 89f93289 only the two lines in `web/test/info-check.mjs` are gone; that file is main's again. The conflict with `claude/close-in-background` a25d8b07 is gone too (tried). The page code is what CI Web 52017664147 runs on. Until a25d8b07 is in, `info-check.mjs` can fail by chance here as on main: merge that one first. Nothing was run again.
