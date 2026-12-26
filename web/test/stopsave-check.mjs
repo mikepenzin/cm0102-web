@@ -170,8 +170,8 @@ part('one message at a time', async () => {
 
 part('the cloud', async () => {
   for (const [what, cloud, shows] of [
-    ['a newer save in the cloud that stays there', { saves: [{ name: 'New.sav', etag: '"1"', rawSize: 9, saved: Date.now() + 60000, newer: true, game: '9.9.9' }] }, false],
-    ['a newer save on another device, not in the cloud yet', { saves: [], unsent: [{ name: 'New.sav', device: 'phone', deviceName: 'iPhone', saved: Date.now() + 60000 }] }, false],
+    ['a newer save in the cloud that stays there', { saves: [{ name: 'New.sav', etag: '"1"', rawSize: 9, saved: Date.now() + 5 * 60000, newer: true, game: '9.9.9' }] }, false],
+    ['a newer save on another device, not in the cloud yet', { saves: [], unsent: [{ name: 'New.sav', device: 'phone', deviceName: 'iPhone', saved: Date.now() + 5 * 60000 }] }, false],
     ['a cloud that was not reached', null, false],
     ['a cloud with nothing newer', { saves: [{ name: 'Old.sav', etag: '"1"', rawSize: 9, saved: Date.now() - 9 * DAY, newer: true, game: '9.9.9' }] }, true],
   ]) {
