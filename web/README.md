@@ -1452,8 +1452,8 @@ place in `PLACES` there, or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
-  the browser checks in groups (page check, christmas, cloud and draw, two more); a new check goes into a group in the
-  workflow's matrix.
+  the browser checks in groups; a new check goes into a group in the workflow's matrix, well under its time limit. The
+  browser jobs check out `web/`, `tools/clean_files/` and `docs/web-port/` only: a check that reads a file elsewhere needs its folder there.
 - **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand** too: `test/squad-facilities-check.mjs` (the same needs, and node): the squad status of a computer club's player and a

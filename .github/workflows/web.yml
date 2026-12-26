@@ -81,9 +81,12 @@ jobs:
           - name: page check
             timeout: 30
             checks: page-check.cjs
-          - name: Angular screens, install, christmas, phone host, invite card
+          - name: Angular screens, old browsers, add leagues, poll, phone host, invite card
             timeout: 20
-            checks: app-check.mjs oldbrowsers-check.mjs install-check.mjs addleagues-check.mjs christmas-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs oldbrowsers-check.mjs addleagues-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
+          - name: christmas, install
+            timeout: 20
+            checks: christmas-check.mjs install-check.mjs
           - name: every feature released and not, the admin page's days, language
             timeout: 20
             checks: release-check.mjs adminearly-check.mjs i18n-check.mjs
@@ -99,11 +102,22 @@ jobs:
           - name: what is typed in Squad Hub is in the file
             timeout: 25
             checks: typed-check.mjs
-          - name: review, end, memory, move, tour, news, settings, backgrounds
+          - name: review, end, memory, move, a stop during a save
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs savesroom-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs stopsave-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs
+          - name: gone saves, last close, tour, news, settings, backgrounds
+            timeout: 20
+            checks: savesroom-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs
     steps:
+      # Only what the checks read, 34 of the repository's 180 MB: the whole of it once took 6 minutes to fetch (26 December 2026).
+      # docs/web-port has the game's release (preview.mjs gameIn), which the server goes without, saying nothing, when it is not
+      # there. A check, or a part of the server, that reads a file elsewhere needs its folder here.
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            web
+            tools/clean_files
+            docs/web-port
       - uses: actions/setup-node@v4
         with:
           node-version: 22

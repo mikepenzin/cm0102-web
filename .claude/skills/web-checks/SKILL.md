@@ -5,7 +5,7 @@ description: Which checks to run for a change to the browser page and server (we
 
 # Checks of the page (web/)
 
-CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
+CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in the groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
 ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, release-check.mjs, adminearly-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, timeline-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, savesroom-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, stopsave-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, poll-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
