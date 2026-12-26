@@ -59,6 +59,11 @@ if [[ ! -d build-web-asyncify && $jspi_only -eq 0 ]]; then
   exit 1
 fi
 
+# The main site's settings as this commit has them (server-settings.txt), before anything is built: a bad line stops here.
+lines="$(web/deploy/server-settings.sh main "$head")"
+settings=(); while IFS= read -r line; do settings+=("$line"); done <<< "$lines"       # no mapfile in the Mac's bash
+echo "== settings (main): $(grep -v '^--env$' <<< "$lines" | tr '\n' ' ')"
+
 # Before the engines, which take minutes: can this Node.js build the Angular screens?
 [[ $no_app -eq 1 ]] || node web/build-app.mjs --node
 
@@ -85,7 +90,7 @@ node web/deploy/stage.mjs "${stage_args[@]}"
 
 echo "== fly deploy"
 cd web/deploy/stage
-fly deploy ${fly_args[@]+"${fly_args[@]}"}
+fly deploy "${settings[@]}" ${fly_args[@]+"${fly_args[@]}"}
 # Deployed: kept, so the next run without a new commit stops at once (set -e: a failed deploy never gets here).
 echo "$head" > "$last_file"
 # The live engines and season tables are this commit's now: a cloud deploy compares main with it (cloud-deploy.sh).
