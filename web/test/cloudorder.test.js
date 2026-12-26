@@ -380,7 +380,9 @@ test('the plan: a place is kept for each conflict before new saves have them, an
   assert.deepEqual(order(1), ['both Career', 'up Small', 'up New'], 'the last one is the conflict\'s');
   // The cloud's is here as a copy of an earlier, cut sync, or of one that found no place: the job says so, and the sync looks after it.
   local.set('Career (other device).sav', { size: 12, mtime: 900 });
-  for (const s of [state, {}, { 'Career.sav': { etag: '"2"', size: 10, mtime: 100, beside: 'Career (other device).sav' } }]) {
-    assert.equal(planSync(local, cloud, s).jobs.find((j) => j.name === 'Career.sav').beside, 'Career (other device).sav');
-  }
+  const beside = 'Career (other device).sav', note = (besideAs) => ({ 'Career.sav': { etag: '"2"', size: 10, mtime: 100, beside, besideAs } });
+  const job = (s) => planSync(local, cloud, s).jobs.find((j) => j.name === 'Career.sav');
+  for (const s of [state, {}, note({ size: 12, mtime: 900 })]) assert.equal(job(s).beside, beside);
+  // Not the copy as it came, or a note of before that does not say: the server keeps the version that the save goes over.
+  for (const s of [note({ size: 12, mtime: 800 }), note()]) assert.deepEqual([job(s).beside, job(s).over], [undefined, true]);
 });
