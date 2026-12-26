@@ -4,8 +4,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { fromCareer, readFacts } from '/story.js';
 import { Locked } from '../early';
-import { Loading } from '../loading';
 import { Account, PAGE } from '../page';
+import { released } from '../press';
 import { t } from '../texts';
 import { Timeline } from '../timeline/timeline';
 import type { Running as Now, StorySeason } from '../timeline/types';
@@ -18,7 +18,7 @@ const read = new WeakMap<Career, Map<number, Facts>>();
 
 @Component({
   selector: 'rv-seasons',
-  imports: [Loading, Locked, NgTemplateOutlet, Timeline],
+  imports: [Locked, NgTemplateOutlet, Timeline],
   template: `
     @if (!managers().length) {
       <p class="small">{{ t('No finished season yet: the first review comes at the end of the season') }}</p>
@@ -94,8 +94,10 @@ export class Seasons {
           const got = await readFacts(career, manager, { pause: () => new Promise<void>((r) => { setTimeout(r); }), gone: () => mine !== turn });
           if (!got || mine !== turn) return;
           read.set(career, (read.get(career) ?? new Map<number, Facts>()).set(manager, got));
-          this.facts.set(got);
           this.page.log(`page: the career's timeline, ${got.size} seasons read in ${Date.now() - t0} ms`);
+          await released();                                          // lines are added to the seasons, and the Review buttons move
+          if (mine !== turn) return;
+          this.facts.set(got);
         } catch (err) { this.page.log(`page: the career's timeline: ${(err as Error)?.message}`); }
         if (mine === turn) this.reading.set(false);
       });

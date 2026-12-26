@@ -251,6 +251,24 @@ describe('Season review', () => {
     expect(reads).toBe(1);
   });
 
+  it('the timeline: what is read while a button is held waits for the end of the press, so that the button stays under the finger', async () => {
+    for (const end of ['click', 'pointercancel']) {
+      let give = (): void => {}, reads = 0;
+      const s = await screen({ timeline: true, career: { readPeople: () => { reads++; return new Promise<void>((r) => { give = r; }); } } });
+      await till(s, () => Boolean(s.el.querySelector('.stop')) && reads === 1);
+      const send = (type: string) => s.el.querySelector('.stop.gold, .stop')!.dispatchEvent(new Event(type, { bubbles: true }));
+      send('pointerdown');
+      give();
+      for (let i = 0; i < 20; i++) await s.shown();
+      expect(s.el.querySelector('cm-timeline cm-loading')).not.toBeNull();
+      expect(s.text('.events') ?? '').not.toContain('Al Good');
+      if (end === 'click') send('pointerup');
+      send(end);
+      await till(s, () => !s.el.querySelector('cm-timeline cm-loading'));
+      expect(s.text('.events')).toContain('Al Good');
+    }
+  });
+
   it('the timeline: a file that is made is saved; one that cannot be made says so, and the buttons are there again', async () => {
     const saved: File[] = [], asked: unknown[] = [];
     let fails = true;

@@ -46,7 +46,7 @@ let made = 0;
         <p class="small">{{ t('Made on this device: nothing is sent to our server. Your notes are never in it.') }}</p>
       </div> }
     }
-    @if (reading()) { <cm-loading>{{ t('Reading the players of your seasons…') }}</cm-loading> }
+    @if (reading()) { <cm-loading class="reading">{{ t('Reading the players of your seasons…') }}</cm-loading> }
     @for (c of chapters(); track c.key) {
       <section class="club" [attr.aria-labelledby]="c.key">
         <header><h3 [id]="c.key" data-raw>{{ c.club.name }}</h3>@if (c.stops.length) { <span>{{ w.years(c) }}</span> }</header>
