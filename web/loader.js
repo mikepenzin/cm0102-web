@@ -993,7 +993,7 @@ closeCareers = () => appScreens.close($('careers'));
 // Whose diary it is: the account of /api/me's last answer. Without an answer (offline) the one of the last visit, kept in
 // this browser; with neither the diary stays shut: a player who is signed in must not find a second one.
 const DIARY_WHO = 'cm0102-diary-who';
-let diaryAt = '';
+let diaryAt = '', diaryTold = false;
 // Delete account: its diary goes from this browser in every state of the page, also with no diary made yet (diarystore.js).
 async function forgetDiary(id) {
   try { if (diaryWho() === id) localStorage.removeItem(DIARY_WHO); } catch { /* nothing kept */ }
@@ -1012,6 +1012,8 @@ function diaryFollows() {
   if (at === diaryAt) return;
   diaryAt = at;
   if (account.me) try { if (locked) localStorage.removeItem(DIARY_WHO); else localStorage.setItem(DIARY_WHO, id ?? 'guest'); } catch { /* not kept */ }
+  if (locked && !diaryTold) return;                     // never this player's in this visit: its store is not opened
+  diaryTold = true;
   diary.setAccount(id === 'guest' ? null : id, { cloud: Boolean(user?.cloud), since: user?.since ?? null });
   diary.soon();
 }

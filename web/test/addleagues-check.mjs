@@ -21,7 +21,7 @@ const site = await startDemoSite({ appDir: join(dirname(fileURLToPath(import.met
 
 const CHROME = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split('.')[0]}.0.0.0 Safari/537.36`;
 const LATER = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
-const me = (who, cloud = false) => ({ auth: true, offer: { price: '$5 a month', coffee: true, url: 'https://example.com/coffee' }, early: { legend: who === 'legend', features: who === 'open' ? {} : { [KEY]: LATER } },
+const me = (who, cloud = false) => ({ auth: true, offer: { price: '$5 a month', coffee: true, url: 'https://example.com/coffee' }, early: { hidden: [], legend: who === 'legend', features: who === 'open' ? {} : { [KEY]: LATER } },
   user: who === 'out' ? null : { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: who === 'legend' ? 'legend' : 'free', cloud, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } });
 // The engine's worker: each run gives its files, and the page's window hears what was asked. The merge's worker: the faults that the scene wants.
 const ENGINE = `onmessage = ({ data }) => { new BroadcastChannel('ran').postMessage({ env: data.env, save: data.save?.bytes.length ?? 0 });

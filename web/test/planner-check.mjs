@@ -24,7 +24,7 @@ const LAPTOP = { viewport: { width: 1280, height: 800 } };
 
 // /api/me: early: the day has not come; level: of the player signed in (null: signed out).
 const OFFER = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
-const me = (level, early) => ({ auth: true, offer: OFFER, early: { legend: level === 'legend', features: early ? { 'squad-planner': LATER } : {} },
+const me = (level, early) => ({ auth: true, offer: OFFER, early: { hidden: [], legend: level === 'legend', features: early ? { 'squad-planner': LATER } : {} },
   user: level && { id: 'acc-1', name: 'Tom', email: 'player@example.com', level, cloud: level !== 'free', since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } });
 
 const text = async (p, at) => (await p.locator(at).allInnerTexts()).join('\n').replace(/\s+/g, ' ').trim();
