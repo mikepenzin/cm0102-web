@@ -1,23 +1,21 @@
 # The main site's next version: what changes, what is needed, the way back
 
-24 December 2026. Live: `ba81dd92` (the branch deploy/main; release 289 of the app). Read and tried: main as it will be with `dd658b20` (the
-orchestrator's merges of 24 December). First written for `da724388`; what came since is in parts 1, 4 and 6. Nothing here is live, and
-the owner decides. From the code and git; what was tried and what was only read is said in part 4.
+26 December 2026. Live: `2cc642fa` (the branch deploy/main). Read and tried: main at `9df26e4e`, with claude/release-days on top. Nothing here is live, and
+the owner decides. From the code and git; what was tried and what was only read is said in parts 3 and 4.
 
 ## In short
 
-1. 28 new features, and **none of them shows to any player by itself**: since `claude/release-days` a new feature is not released until the owner
-   releases it, to Club Legends and then to everyone, on the admin page's Early access tab (part 3, A). So the version can go live on any day,
-   and the features come out in waves.
-2. For everyone at once: saves are safer (a full disk, two devices, a browser that keeps nothing), and the game's own rules are nearer to real life.
-3. The privacy page needs the owner's yes (part 2).
-4. The way back works. Going back to `ba81dd92` can lose a newer save or data set after a full disk; **going back to `claude/live-small-fixes`
-   (`c15a1278`) loses nothing** (part 4). So best is to put that on the main site first. Its way into main is prepared.
-5. What to look at in the first hours, and when to go back: part 6.
+1. 31 new features, and **no player sees anything of them until the owner releases them**: only admins do. The owner releases each on the admin page's Early access
+   tab, to Club Legends and then to everyone (part 3, A). Tried with the real server, for every kind of player, in the Christmas week and after it.
+2. **Days planned on the preview are the exception:** they count from the main site's first minute. The steps before the deploy are in part 3, A.
+3. For everyone at once: 15 options of the game's own box also on the Settings page, safer saves with two devices, and the game's rules nearer to real life (part 1).
+4. The privacy page needs the owner's yes (part 2).
+5. The way back works, and going back to `2cc642fa` lost nothing in the trial (part 4).
+6. What to look at in the first hours, and when to go back: part 6.
 
 ## 1. What changes for a player
 
-"Early" is the key in `web/features.js`: hidden from players until the owner releases it, then Club Legends first, then everyone, under the usual
+"Early" is the key in `web/features.js`: hidden from every player until the owner releases it, then Club Legends first, then everyone, under the usual
 levels. "Everyone": from the first minute.
 
 ### New, early
@@ -25,38 +23,43 @@ levels. "Everyone": from the first minute.
 | What | Where | Key |
 |---|---|---|
 | **Careers**: a diary of every career, kept also when its save is gone; notes, trophies, a picture to share | Saved games, a new tab | `career-diary` |
+| **Career timeline**: the story of a career, with a PDF and a picture | Season review and Careers | `career-timeline` |
 | **Squad planner**: your squad by position, contracts, loans and gaps | Squad Hub of a save, the new tab Planner | `squad-planner` |
 | **Injuries and bans**: who can't play for you and for your next opponent | The same tab | `injuries-bans` |
 | **Add leagues**: more countries in a career you already have, as a new save beside the old one; Chrome, Edge and Firefox (from 115) on a computer | Squad Hub, its start | `add-leagues` |
 | **Progress**: who grew and who faded between two saves | Squad Hub of a save, a new tab | `squad-progress` |
 | **Install the game** as an app | Help; the tip on a phone | `install-app` |
+| **The newest save after a stop**: the next start names it, with Open it | The start, after the game stopped on the screen | `stop-save` |
+| **A poll about online worlds**: asked once; one day, for every player at once | A card, and a line in Help | `poll-online-worlds` |
 | **Your reports**: what you sent, and how each report stands | Help | `my-reports` |
 | Scout: **value for money**, and **export to a spreadsheet** | Squad Hub, Scout | `value-for-money`, `scout-export` |
-| Nine game options: positions in every tactics view; scores in the middle; compare without asking; attributes as stars or hidden; clear Future line; bids up to 175m; no price complaints; squad status of every player; training facilities as a number | Settings, Patches | `tactics-positions`, `middle-scores`, `compare-without-asking`, `attribute-display`, `clear-future-line`, `more-offer-amounts`, `no-price-complaints`, `any-squad-status`, `facilities-number` |
+| Ten game options: the Auto Save in a file of its own; positions in every tactics view; scores in the middle; compare without asking; attributes as stars or hidden; clear Future line; bids up to 175m; no price complaints; squad status of every player; training facilities as a number | Settings, Patches | `auto-save-own-file`, `tactics-positions`, `middle-scores`, `compare-without-asking`, `attribute-display`, `clear-future-line`, `more-offer-amounts`, `no-price-complaints`, `any-squad-status`, `facilities-number` |
 | Nine rules for a new game: more substitutes; 30 players for European cups; bigger national squads; Basque clubs sign any player; no foreign limits in a country; loans can be ended at any time; restricted tactics; your manager's potential is 200; a limit of marking and positioning | Settings, Patches, Rules of a new game | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end`, `restricted-tactics`, `manager-potential-200`, `marking-limit` |
 
-All 18 options are off by default, and off is the original game. Players below Club Legend see each feature locked, with its day.
+All 19 options are off by default, and off is the original game. Once a feature is with Club Legends, the others see it locked, with its day (the newest save after a stop shows them nothing).
 
 ### For everyone, at once
 
+**Settings: 15 options that have no key** (the owner's choice: they said that all new features wait)
+- Text size, Side bar text, Rating colours, Card icons, Assist icons, Goal difference, Star players, Position colours, Key attributes, Clean sheets, Last scout rating, Plan with
+  injured, Hide unavailable, Squad columns, Load every player. Players have them on the live site already, in the game's own Options box; on the Settings page they are new.
+- With them comes a search, "Find an option", and "Missing a player?" in Help. To hold them back too, they need a key first: a small change before the deploy.
+
 **Saves**
-- A save stays in the browser until its new version is stored whole. Before, a tab closed about 2 seconds after a save could lose it.
-- No room on the disk: the game says so, keeps the older version, and offers Download and Make room.
-- A browser that keeps nothing (some private windows): "NOT saved in this browser", with Download. Before it said "Saved".
 - An older browser (Chrome and Edge before 137, for example), with the game's Save Safely turned off: a tab closed in the middle of the game's own save no
   longer loses the save there was (`midsave.js`, C342 to C344).
 - Two devices: a save that a later one replaced is kept 30 days, and Saved games has a way to bring it back.
 - Two devices that send the same save at the same moment no longer lose one, also between the site's two machines.
-- Older copies of a save no longer all become the same copy.
-- Download all says what is missing from the zip.
+- Saves that the browser deleted by itself are told, with what to do.
+- Safer saving on a full disk, and the card "NOT saved in this browser", are live already.
 
 **The game**, whatever its options
 - A look at the Home or Away table no longer changes who plays a play-off or who goes up or down.
 - The Assistant's picks stay inside the next match's limits on foreign and older players.
-- **Not fixed yet, and the same on today's live version** (so the big version makes nothing worse): a career that starts in 2005/06 can stop in its first autumn, about late October to
-  November, at the play-off between Asia and Europe for the World Cup. The game reads a leftover value there, and stops only when that value is bad. The same read was seen in careers from 2009/10
-  and 2013/14, and is expected from 2017/18. Seven careers from 2001/02 went through that autumn without a stop (part 4). A fix is on its way; these facts are from the session that works on it and not final.
-- New games that stopped at the start now start: some data sets with an earlier season (Italy, the MLS of 2001, October 2021).
+- Gold Cup qualifying: the right teams, each once, on their days. The World Cup of 48 teams and the Nations League finals are played on their real days.
+- Brazil's state championships have the clubs and the year of their season.
+- A key pressed too early on the start screen, or in Save Game and Load Game, no longer sends the name into the wrong place.
+- The stop in Asia's World Cup play-off (careers from 2005/06) is fixed, and live already.
 
 **The game with changing rules on**
 - A new game on the data of another year finds more clubs of a season's real league lists (Zenit, Dynamo Moscow and many more were left out).
@@ -70,24 +73,26 @@ All 18 options are off by default, and off is the original game. Players below C
   What is typed into a box replaces what it had.
 - Squad Hub: one row of tabs over the whole window; its start scrolls when the list of saves is long.
 - Saved games on a phone: the tabs keep to two rows. Tabs no longer move when another is chosen.
-- Help: how the game's own Auto Save works. Answers to reports are marked as read also on Safari and iPhones before iOS 26.
+- Saved games: the long warning is behind an info button (ⓘ).
+- Answers to reports are marked as read also on Safari and iPhones before iOS 26.
 - A report can be answered by email too.
 
 ### What goes away or moves
 
-Nothing that a player has today was found to be taken away. What is different:
+Nothing that a player has today was found to be taken away. Compared on 26 December: every English text of the live page is still there, but for 19 sentences that now say it in other
+words. What is different:
 - **Season review, and Squad Hub's Clubs, Scout and Staff** are drawn by the new screens. If they do not load, the page says so, with Try again.
-- **Saved games**: Careers is the second tab, so Tactics and those after it move one place.
-- **Squad Hub**: Planner and Progress stand among the tabs, so Staff and Clubs move.
+- **Once released:** Careers is the second tab of Saved games, so Tactics and those after it move one place; Planner and Progress stand among Squad Hub's tabs, so Staff and Clubs move.
 - **A season's name**: "2002" for a league played in one calendar year, "2002/03" for the others. Before: always the second form.
 - **Fewer "sudden stops" in Admin**: a tab that was closed as usual, or on a phone in the background, is no longer reported as one. The number falls without
   the game being better.
 - **Sent reports**: at most 20 a day from one person. Before: no limit of one's own (200 a day for all).
-- **After 1 January**: see part 3, A. This is the one case where players see something and lose it again.
+- **After 1 January**: only if a feature is released to Club Legends before 2 January (part 3, A). This is the one case where players see something and lose it again.
 
 ## 2. The privacy page: every new sentence
 
-Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (compared on 24 December).
+Word for word from `git diff 2cc642fa origin/main -- web/privacy.html` (26 December). **The page is public, so it tells of Careers, shared careers and Polls while these still
+wait.** It can stay so: a text that comes before the feature does no harm, the other way round does.
 
 **The preview**
 - "The test version of the site keeps its own data in your browser, apart from the main site's." and "A report also says whether it came from the
@@ -110,7 +115,7 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
 **Chrome's crash reports** (approved by the owner, 26 December 2026)
 - "We keep only the kind of crash (for example out of memory), the page, the browser's name and version and the system, for example "Chrome 142 · Android", the time,
   whether the tab was on screen, **and what the game's page was doing at that moment (for example starting, or opening a saved game, and whether it had just been
-  loaded again)**." *Why:* the page leaves one of its own fixed words in that report. It goes to the main site as a small change of its own.
+  loaded again)**." *Why:* the page leaves one of its own fixed words in that report. It comes with the big version.
 
 **Answers by email**
 - "When you send a report from your account, or the game sends one after an error, the developer may send the answer to your email too. That email
@@ -136,7 +141,7 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   to 30 days. The diary in your browser stays."
 - *Why:* new personal data (names, notes), also of other people in the same save.
 
-**Polls (only if you answer)** (a new part, 26 December, the branch `claude/site-poll`; not on main yet)
+**Polls (only if you answer)** (a new part)
 - "Sometimes the page asks players a few questions about what they would like next. When you press Send, your answers go to our server, which only
   adds them up: how many players gave each answer, in all and by the page's language, by membership level (or signed out) and by computer or phone,
   how many gave the same two answers together, and how many answered on each day. No name, account, email, IP address or random id is kept with
@@ -158,36 +163,52 @@ The terms, refunds, pricing and draw rules pages do not change.
 
 ### Before the deploy
 
-**A. Which features come when.** After the deploy the 28 new features stand under Not released on Admin, Early access: only admins see them, with a
+**A. Which features come when.** After the deploy the 31 new features stand under Not released on Admin, Early access: only admins see them, with a
 "Not released" badge, so the owner can try each on the main site. The 41 the site has now keep their days exactly.
+
+**Steps, so that nothing comes out by itself:**
+1. Before the deploy, open the **preview's** admin page, Early access. The panel "What comes when on the main site" says how many are not released and how many of them are planned.
+2. Under "Not released" a planned feature has a yellow mark, "planned for" a day or "comes to Club Legends with the new version". On each one that should not come out by itself,
+   press **Clear the days**. A day given on an older preview shows here too, and goes the same way.
+3. Reload the page. It should say "0 of them planned", and no line "With the new version" should be there.
+4. Do not plan again until the deploy is done.
+5. Right after the deploy, open the **main site's** admin page, Early access: **Not released should show 31.** If one is not there, press Take back on it.
+
+What a plan does if it stays: a day ahead counts as planned. A Club Legends day that has passed: the feature comes out with the version. Both days passed: it opens to every
+player at once.
+
+**Tried on 26 December** (`web/test/mainsite-check.mjs`, which stays in CI, so a later feature is checked too): the real server and page as the main site, over a store as the live version leaves
+it. Signed out, free, Squad Player and Club Legend, on 28 December and on 8 January: no window, text, What's new, answer of the server or note in the browser names one of the 31.
+An admin has them all. Releasing now, on a day, a wave to everyone and taking back were each right at the player's next load. Two small leaks were found and closed. What stays readable for
+who looks into the page's own files or the answer of `/api/me`: the keys' names. The engine and the store were stand-ins.
+
 - Release one, or several as a wave, to Club Legends: now or on a day (00:00 UTC). The day for everyone is filled in 14 days later; change it or
   leave it empty.
 - A wave before 2 January goes to every signed-in player, for the Christmas week makes each a Club Legend (`christmas.js`, until 2 January 00:00
   UTC); those below Club Legend then lose it until its day for everyone. From 2 January on nobody loses anything.
 - An option on Settings, Patches needs Game options, and some parts of online play need Online play: the page asks before releasing half a feature.
 - **A proposal for the waves** (a suggestion, by judgement and not by any count of what players ask for; the owner changes it as they like). A week apart, each for everyone
-  14 days after Club Legends. The 28 keys, each once:
+  14 days after Club Legends. The 31 keys, each once, 30 in the waves:
 
   | Wave | Club Legends | Everyone | What | Why together |
   |---|---|---|---|---|
-  | 1. Your career | 2 January | 16 January | `career-diary`, `squad-planner`, `injuries-bans`, `install-app` | The biggest new screens. Injuries and bans is on the Planner tab, so the tab comes whole |
+  | 1. Your career | 2 January | 16 January | `career-diary`, `career-timeline`, `squad-planner`, `injuries-bans`, `install-app`, `stop-save` | The biggest new screens. The timeline is also in Careers. Injuries and bans is on the Planner tab, so the tab comes whole |
   | 2. Know your players | 9 January | 23 January | `squad-progress`, `value-for-money`, `scout-export`, `my-reports` | Squad Hub and the Scout; Your reports is small and goes along |
   | 3. Rules for a new game | 16 January | 30 January | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end` | All chosen when a new game starts: one reason to start one |
   | 4. What you see in the game | 23 January | 6 February | `attribute-display`, `middle-scores`, `tactics-positions`, `clear-future-line`, `facilities-number`, `any-squad-status`, `auto-save-own-file`, `compare-without-asking` | Small options for a career that already runs |
   | 5. Money and a harder game | 30 January | 13 February | `more-offer-amounts`, `no-price-complaints`, `restricted-tactics`, `manager-potential-200`, `marking-limit` | They change how hard the game is |
   | 6. More leagues in a career | 6 February | 20 February | `add-leagues` | The strongest, and the only one that makes a new save out of a career: alone, so a fault is seen at once and taken back alone |
 
+  `poll-online-worlds` has one day, for every player at once, and is in no wave: on whichever day the owner wants to ask.
+
   Wave 6 stands last so that the dates of the other five stay; it needs none of them, so the owner can move it to any earlier day.
 
   All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
-- **The days can be planned before the deploy**, on the preview's admin page, Early access: for the 28 new features only, one or a wave. A plan does nothing until the big
+- **The days can be planned before the deploy**, on the preview's admin page, Early access: for the 31 new features only, one or a wave. A plan does nothing until the big
   version is on the main site; a day that has passed by then means that the feature comes out with it, and to all
   players at once if the day for everyone has passed too. **Before the big version goes live, look at the plan and ask the owner about every planned day that has passed or falls
   within the next days.** The version that goes
   live must have this in it (`withPlans` in `web/early.mjs`; `--promote` of the preview has): one from before takes the file with the plan for unreadable.
-- **Right after the deploy**, look that the list Not released holds what it should: a day that somebody saved on the preview's admin page for a new
-  feature before then counts as released.
-
 **B. The privacy text** of part 2: a yes.
 
 **C. The mail service.** `RESEND_API_KEY`, `CM_PUBLIC_URL`, `CM_SESSION_SECRET` and `CM_CONTACT` are set on the main app (their names seen, no value). So answers by email
@@ -201,7 +222,9 @@ means that two machines can still, rarely, write over each other's direct upload
 
 | Name | What to do |
 |---|---|
-| `CM_DIARY_SYNC` | **Leave unset.** The diary's copy in the account stays off until the owner says so. It is the only setting of the server that is new. |
+| `CM_DIARY_SYNC` | **Leave unset.** The diary's copy in the account stays off until the owner says so. |
+| `CM_SUPPORT_ANSWERS`, `CM_ANSWER_FROM` | New. **Leave unset:** answers to reports by the support token stay off. |
+| `CM_ASYNCIFY_READS` | New. `web/deploy/server-settings.txt` gives the main site `webkit`, which is what it does today. |
 | `CM_CLOUD_GRACE_FROM` | Nothing. Without it 29 December 2026, as the terms say, and the same on the live version: from that day Cloud Saves that ended are deleted after two weeks, with an email first. This starts with or without the deploy. |
 | `CM_CHRISTMAS` | Nothing. Unset is on; the week ends by itself on 2 January, 00:00 UTC. |
 | `CM_ADMIN_MCP_CLIENTS` | Leave as it is. The admin tools for Claude stay off on the main site while it is not set. |
@@ -218,6 +241,10 @@ means that two machines can still, rarely, write over each other's direct upload
 - **After it: `cloud-deploy.sh --back --dry-run` at once** (part 4), so that the way back is known.
 
 ## 4. The way back
+
+**Tried again on 26 December: main, then back on `2cc642fa`, then main again: every line passed (34).** The saves, data sets, tactics, changes made in Squad Hub, the early access
+days and the kept versions are there, byte for byte. After a full disk the cloud keeps the newest save and the newest data set too, for the live version has those fixes now. So the losses of
+`ba81dd92` in the table below no longer count; the table is of 24 December, for the versions it names.
 
 ### What was tried
 
@@ -247,7 +274,7 @@ results. The script: `docs/investigations/live-readiness/` (`back.mjs`, `serve.m
 
 ### The real engines, one career in turn
 
-Another session played real careers on main's engine (`776a0773`), then on today's live one (`ba81dd92`), then on main again, and some the other way round, both built for Linux: 15 chains, 44 legs of 10 to 380 days.
+Another session played real careers on main's engine (`776a0773`), then on the live one of 24 December (`ba81dd92`), then on main again, and some the other way round, both built for Linux: 15 chains, 44 legs of 10 to 380 days.
 The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-engines-trial).
 
 - **Nothing broke:** no error box of the game's, no stop, and every save opens in the next engine. With changing rules off and none of the new rules, both engines play the same game, byte for byte.
@@ -278,13 +305,14 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
 
 ### What could not be tried
 
+- The real engines were not played again with `2cc642fa` and today's main; the careers above are of 24 December.
 - **The browser's own build of the two engines, and a player who plays by hand** (transfers, the registration screen, matches watched on screen). The trial above used Linux builds of the same sources.
 - Safari, iPhones, Android and Firefox.
 - The real store and its conditions, and a real mail.
 
 ### How to go back
 
-Two commands, once `claude/deploy-way-back` is in main (`web/deploy/README.md`, Going back):
+Two commands (`web/deploy/README.md`, Going back):
 
 ```bash
 web/deploy/cloud-deploy.sh --back --dry-run
@@ -295,26 +323,18 @@ web/deploy/cloud-deploy.sh --back
 - **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
   the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
 - `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
-- **By hand, if `--back` does not work.** Both steps **need the owner's yes**: the first is a forced push, the second changes the main site. The branches go
-  first, so that no other deploy can come between (review C508). To today's version, release 289, whose image was in the registry on 24 December:
+- **By hand, if `--back` does not work:** `web/deploy/way-back.sh read` prints the image's digest of the version before and the two commits. The two steps (the branches
+  first, then the image, review C508) both **need the owner's yes**: the first is a forced push, the second changes the main site.
 
   ```bash
-  git fetch origin && git push --force-with-lease origin ba81dd92^{commit}:refs/heads/deploy/main ba81dd92^{commit}:refs/heads/deploy/engine
-  fly deploy --wg=false -a cm0102-web --image registry.fly.io/cm0102-web@sha256:6778b8bf0ec53fa888ef292bf2d18e8a024894455a468f3df25cd11dca390900
+  git fetch origin && git push --force-with-lease origin 2cc642fa^{commit}:refs/heads/deploy/main <the engine's commit>^{commit}:refs/heads/deploy/engine
+  fly deploy --wg=false -a cm0102-web --image registry.fly.io/cm0102-web@<the digest>
   ```
 
-  The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`). For another version: `web/deploy/way-back.sh read` prints its digest and the two commits.
+  The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`).
 
-**Advice, in this order:**
-1. `claude/deploy-way-back` into main, so that the next deploys are noted.
-2. `claude/live-small-fixes` (`c15a1278`) on the main site, **with the owner's yes**: `cloud-deploy.sh --from c15a1278`. It is the live version with three fixes: the save, the data
-   sets, Firefox's start. No engine is built for it. `--back` then returns to it from the big version. It has no fix for two machines (C424); that comes only with main.
-   With a yes for the save's fix alone, `2a32f9fb` goes in its place, and going back to it can still lose a data set.
-3. **Then it goes into main, and the preview is deployed again,** before the big version (review C507). Without it `--promote` refuses, and a plain deploy of main goes
-   live but cannot move its two branches. Prepared: `claude/live-small-fixes-into-main` (`e6e9a1ae`, on main `26360725`), a merge that changes no file of main; its message has the
-   proof, file by file. On a newer main an ordinary merge of `e6e9a1ae` is enough (`git merge e6e9a1ae`): tried by the reviewer, it leaves main's files as they are. Do not
-   repeat `-s ours`, which would drop a later commit of the live branch without a word. It holds `2a32f9fb` and `83c8f3e8` too, so it serves whichever goes live.
-4. The big version on the owner's day, and `--back --dry-run` at once after it.
+**The order on the day:** the preview with the commit that goes live, the steps of part 3, A, the deploy or `--promote`, and `--back --dry-run` at once after it. The live version's
+own fixes are all in main already.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
 A yes in advance, for the days after the big version, saves the time when it matters. Without the two branches set back, a later small fix of main would go live on the old
@@ -323,9 +343,9 @@ engine, unnoticed by the guard (review C508); `--back` sets them itself.
 ## 5. The What's new note
 
 Written in ten languages on `claude/live-next-texts`, "Your careers now have a home"; not to be merged before the owner agrees to the text.
-**As written it no longer fits, and must change before it is merged:** it names Careers, Planner, Progress and the 18 game options, which no player sees
+**As written it no longer fits, and must change before it is merged:** it names Careers, Planner, Progress and 18 game options, which no player sees
 until the owner releases them, and it takes its date and its last line from "14 days after the deploy", which is no longer so (a feature may
-have no day yet). Two ways: the note comes with the wave that releases those features, or it says only what is for everyone at once (safer saving). The
+have no day yet). On the main site today it would name features that nobody may see. Two ways: the note comes with the wave that releases those features, or it says only what is for everyone at once (safer saving). The
 new features list themselves in What's new when they are released, without a note.
 
 ## 6. The first hours after the deploy
@@ -337,7 +357,7 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 - **Deploy in the morning of a quiet day**, so that somebody looks during the hours after it, not at night.
 - **Three things mean: go back at once.** The page does not open, or the game does not start, for everybody. A player lost a save because of the new version. Players
   can't sign in.
-- **Going back takes a few minutes and loses no save** if the three small fixes went live first (part 4). Players then don't see the new features until they come again.
+- **Going back takes a few minutes and lost no save in the trial** (part 4). Players then don't see the new features until they come again.
 - **Everything else can wait for a fix**: a wrong text, a new screen that does not open, one browser with a fault. The older version is not needed for that.
 - **Where you look**: Admin, Overview, the panel Versions. Compare "Error reports per 100 visits" of the newest line with the last line, the week before. Up to twice as many is
   no reason to worry: players try new things, and the new version may report more. On a phone the table moves sideways.
@@ -353,7 +373,7 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 | | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
 | **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
 | | The three signs of a lost save (below) | None | One: stop and look |
-| **The next morning** | The same, and Early access: the 28 new features stand under Not released, or on the days the owner gave; the older ones have their days as before | They do | Correct them on that page |
+| **The next morning** | The same, and Early access: the 31 new features stand under Not released, or on the days the owner gave; the older ones have their days as before | They do | Correct them on that page |
 
 **Levels, by the Versions panel** (at least 50 visits; below that the panel says so itself, and only single reports count):
 
