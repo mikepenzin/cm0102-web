@@ -5,6 +5,7 @@
 // (cloud.mjs, server.mjs) and the stand-in store.
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,8 @@ let tmp, google;
 const realFetch = globalThis.fetch, realTimeout = globalThis.setTimeout, open = [];
 // The pauses before a request is tried again (3 and 10 s) take no time here.
 globalThis.setTimeout = (f, ms, ...rest) => realTimeout(f, ms === 3000 || ms === 10000 ? 0 : ms, ...rest);
+// The page's fingerprints come from a worker (sha256.js), which Node does not have: a stand-in with the same answers.
+globalThis.Worker = class { async postMessage({ id, blob }) { const sha = createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex'); this.onmessage({ data: { id, sha } }); } };
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-full-test-'));
   mkdirSync(join(tmp, 'game'));
@@ -275,6 +278,54 @@ test('no place left, and the later copy, only here, cannot be read at the next s
     assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(phones), `start ${start}`);
   }
 });
+
+// The later copy's name says nothing: another career can have it by now. Only that very version, whole and here, lets the outdated copy go.
+const another = fakeSaveBytes(70, 9000), NOTE = '/user/.cloud-sync.json';
+const deleteLater = async (c, page) => { c.laptopFS.unlink(`/user/${SECOND}`); await page.remove(SECOND, { deleted: true }); };
+const laterCases = {
+  'the player deletes the later copy and gives its name to another career': async (c, page) => { await deleteLater(c, page); c.save(c.laptopFS, SECOND, another, T + 500000); },
+  'the same, with the very size and time of the later copy': async (c, page) => {
+    const { size, mtime } = c.laptopFS.stat(`/user/${SECOND}`);
+    await deleteLater(c, page);
+    c.save(c.laptopFS, SECOND, another, +mtime);
+    assert.equal(c.laptopFS.stat(`/user/${SECOND}`).size, size);
+  },
+  'the player deletes the later copy, and another device sends another career of that name': async (c, page) => {
+    await deleteLater(c, page);
+    c.save(c.phoneFS, SECOND, another, T + 500000);
+    await c.phone().run({ replace: false });
+    assert.deepEqual(c.inCloud(another), [SECOND]);
+  },
+  'the player plays on with the later copy': async (c) => c.save(c.laptopFS, SECOND, another, T + 500000),
+  'the player renames the later copy': async (c) => c.laptopFS.rename(`/user/${SECOND}`, '/user/Mine.sav'),
+  'the note is one of before, with the name alone': async (c) => {
+    const state = JSON.parse(Buffer.from(c.laptopFS.readFile(NOTE)).toString()), o = state.outdated[OTHER];
+    state.outdated[OTHER] = { size: o.size, mtime: o.mtime, later: SECOND };
+    c.laptopFS.writeFile(NOTE, JSON.stringify(state));
+  },
+};
+for (const [how, act] of Object.entries(laterCases)) for (const synced of [false, true]) {
+  // Not with a sync: a page that is open has its own note in memory; and the same size and time are looked into only where a file would go.
+  if (synced && /of before|very size/.test(how)) continue;
+  test(`an outdated copy here, and ${how}${synced ? ', with a sync before the page closes' : ''}: it stays, and goes up`, async () => {
+    const { c, page } = await cutThenPlayed(), its = { size: phones.length, mtime: T + 90000 };
+    await page.run({ replace: false });
+    assert.equal(page.status(OTHER, its), 'goes');
+    await act(c, page);
+    if (synced) {
+      await page.run({ replace: false });
+      assert.notEqual(page.status(OTHER, its), 'goes', 'Saved games no longer says that it goes');
+    }
+    for (let start = 1; start <= 2; start++) {
+      const next = c.laptop();
+      await next.run({ replace: true });
+      assert.ok(c.copies().includes(OTHER), `start ${start}`);
+      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(phones), `start ${start}`);
+      assert.equal(next.status(OTHER, its), 'cloud');
+    }
+    assert.ok(c.inCloud(phones).includes(OTHER));
+  });
+}
 
 test('a new copy does not take the name of a save that cannot be read here', async () => {
   const c = await conflict(30, 0);
