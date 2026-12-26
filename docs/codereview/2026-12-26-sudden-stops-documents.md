@@ -253,6 +253,22 @@ One more change since the head you read, not part of this finding: a83b6903. The
 
 No finding is open: e78ab749 is the head to merge. Still to come by the document's own word, and to be looked at then for the numbers only: run D's earlier rows, the speed without JSPI, and a run without the diary.
 
+## Fourth look: claude/stop-experiments @ 18e7e89f (the crash report with the page's own words)
+
+26 December 2026 (UTC). **No finding: 18e7e89f is the head to merge.** One commit on e78ab749: the script `crash_report_note.mjs`, and its results in the document.
+
+- **It works, repeated here.** Four runs in Chromium 159.0.8154.112 on Linux: three tabs were ended, and each sent one crash report 0.3 to 0.4 s later with the page's words in it and no reason; one was not ended in 75 s.
+- **It is not a trial of the test browser only.** Playwright's Chromium switches on Chrome's test features by itself. Two of my runs had that off (`--disable-field-trial-config`): `window.crashReport` was there, and the one tab that ended sent its words.
+  Chromium's source has it as stable at that tag (`runtime_enabled_features.json5:1590`).
+- **The three claims from the code hold.** The server keeps nothing of `crash_report_api` (`web/stats.mjs`, `crash`); a step's text can hold a save's name on the live site (`web/loader.js:2202` at 2ded988b); the privacy page says the browser's
+  crash reports come whatever the answer (`web/privacy.html:77-80`). So a fixed word without an id is the right proposal, and its clause in the privacy page is the owner's to allow, as the document has it.
+
+Small points (no answer needed):
+
+- "The next ones explain themselves" (section 11 no. 8) and "what a certain crash was, Chrome can tell us itself" (the tenth line) say a little more than it gives. The word says what the page was doing, not what ended the tab: "a save was being read" makes the join
+  likely, "in the game" says nothing new.
+- For whoever builds it: two reads of a save can overlap (the game's and the ledger's), so one word that the first reader clears when it ends would hide the second.
+
 ## What can a player no longer see or do after it?
 
 Nothing: documents and measuring scripts only.
