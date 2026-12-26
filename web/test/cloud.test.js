@@ -987,19 +987,6 @@ test('the cloud\'s copy that this device sent itself is not taken for a change e
   }
 });
 
-// On a disk that is nearly full Chromium deletes the site's whole storage after a write that found no room: a save that waits
-// for its upload behind a large one, or behind a download, is then gone from both places.
-test('the saves go up before anything comes down, the small ones first; with few places left in the cloud the newest have them', async () => {
-  const { planSync } = await import('../account.js');
-  const local = new Map([['Career', { size: 200, mtime: 900 }], ['Behind', { size: 50, mtime: 800 }], ['Mid', { size: 30, mtime: 700 }], ['Small', { size: 5, mtime: 600 }]]);   // the newest first, as listSaves gives them
-  const cloud = new Map([['Career', { etag: '"1"' }], ['Behind', { etag: '"2"' }], ['Elsewhere', { etag: '"1"' }]]);
-  const state = { Career: { etag: '"1"', size: 190, mtime: 100 }, Behind: { etag: '"1"', size: 50, mtime: 800 } };
-  const order = (options) => planSync(local, cloud, state, options).jobs.map((j) => `${j.do} ${j.name}`);
-  assert.deepEqual(order({}), ['up Small', 'up Mid', 'up Career', 'down Behind', 'down Elsewhere']);
-  assert.deepEqual(order({ places: 2 }), ['up Small', 'up Mid', 'up Career', 'down Behind', 'down Elsewhere']);
-  assert.deepEqual(order({ places: 1 }), ['up Mid', 'up Career', 'up Small', 'down Behind', 'down Elsewhere'], 'one place: the newer of the two has it, as before');
-});
-
 test('a large save that went up less than 10 minutes ago waits; it goes when that time is past, or when the tab is left', async () => {
   const { planSync, BIG_SAVE, BIG_EVERY_MS } = await import('../account.js');
   assert.equal(BIG_SAVE, 100 << 20);

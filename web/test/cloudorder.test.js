@@ -1,5 +1,6 @@
-// A save changed on two devices while the cloud has no place left (the most saves an account keeps), or one that a new save
-// wants too: the other device's version is never written over unless it is kept somewhere else in the cloud. Whole devices
+// The order of a sync (account.js planSync), and what it must never cost: a career played on another device comes down though a large
+// upload does not get through; and with no place left in the cloud (the most saves an account keeps), or one that a new save
+// wants too, the other device's version is never written over unless it is kept somewhere else in the cloud. Whole devices
 // (account.js createCloudSync, a file system each, a restart is a new one on the same files) against the real server
 // (cloud.mjs, server.mjs) and the stand-in store.
 import { test, before, after, afterEach } from 'node:test';
@@ -16,7 +17,9 @@ import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
 let tmp, google;
-const realFetch = globalThis.fetch, open = [];
+const realFetch = globalThis.fetch, realTimeout = globalThis.setTimeout, open = [];
+// The pauses before a request is tried again (3 and 10 s) take no time here.
+globalThis.setTimeout = (f, ms, ...rest) => realTimeout(f, ms === 3000 || ms === 10000 ? 0 : ms, ...rest);
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-full-test-'));
   mkdirSync(join(tmp, 'game'));
@@ -24,14 +27,15 @@ before(async () => {
   google = await fakeGoogle();
 });
 afterEach(() => { globalThis.fetch = realFetch; for (const c of open.splice(0)) c.close(); });
-after(() => { google.close(); rmSync(tmp, { recursive: true, force: true }); });
+after(() => { globalThis.setTimeout = realTimeout; google.close(); rmSync(tmp, { recursive: true, force: true }); });
 
 const T = 1765000000000, OTHER = 'Career (other device).sav';
 const v1 = fakeSaveBytes(1, 9000), phones = fakeSaveBytes(2, 9000), laptops = fakeSaveBytes(3, 9000), small = fakeSaveBytes(4, 100);
 
 // A cloud that keeps max saves, with a career played on on a phone and, a little earlier, on a laptop that also has a new
 // small save. filled: other saves in the cloud beside the career.
-async function conflict(max, filled) {
+// changed: false: the laptop's career is as it was, and only the phone played on.
+async function conflict(max, filled, { changed = true } = {}) {
   const s3fake = await fakeS3(), s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40), cloudUsers: ['player@example.com'],
     google: google.google, log: () => {}, maxSaves: max });
@@ -56,11 +60,26 @@ async function conflict(max, filled) {
   await device(phoneFS, 'phone').run({ replace: true });
   save(phoneFS, 'Career.sav', phones, T + 90000);
   await device(phoneFS, 'phone').run({ replace: false });
-  save(laptopFS, 'Career.sav', laptops, T + 60000);
+  if (changed) save(laptopFS, 'Career.sav', laptops, T + 60000);
   save(laptopFS, 'Small.sav', small, T + 60000);
   const objects = () => [...s3fake.objects].filter(([k]) => /^(saves|backup)\//.test(k));
   const inCloud = (bytes) => objects().filter(([, o]) => { try { return gunzipSync(o.body ?? o.bytes ?? o.data).equals(Buffer.from(bytes)); } catch { return false; } }).map(([k]) => k.split('/').at(-1) && (k.startsWith('backup/') ? 'kept: ' : '') + Buffer.from(k.split('/').at(-1).split('.')[0], 'base64url').toString());
   return { s3fake, toasts, lines, inCloud, laptopFS, laptop: () => device(laptopFS, 'laptop'), copies: () => [...laptopFS.files.keys()].filter((p) => /other device/.test(p)).map((p) => p.slice(6)) };
+}
+
+// Review C561: at the start a large save that never gets through, or that the player does not wait for ("Start without them").
+for (const how of ['its upload fails', 'the player starts without it']) {
+  test(`a large save that was never sent, and ${how}: the career played on the phone is here all the same`, async () => {
+    const c = await conflict(30, 0, { changed: false });
+    c.laptopFS.writeFile('/user/Big.sav', Buffer.concat([fakeSaveBytes(30), Buffer.alloc(21 << 20, 7)]));
+    c.laptopFS.utime('/user/Big.sav', T - 1000, T - 1000);
+    const abort = new AbortController(), pageFetch = globalThis.fetch;
+    globalThis.fetch = async (url, opts) => { if (/Big\.sav/.test(url) && how === 'its upload fails') throw new TypeError('Failed to fetch'); return pageFetch(url, opts); };
+    const onStep = (text, job) => { if (job.name === 'Big.sav' && how !== 'its upload fails') abort.abort(new DOMException('skip', 'AbortError')); };
+    await c.laptop().run({ replace: true, signal: abort.signal, onStep });
+    assert.ok(Buffer.from(c.laptopFS.readFile('/user/Career.sav')).equals(phones), 'the old career is still here: played on, it goes over the newer one');
+    assert.deepEqual(c.inCloud(small), ['Small.sav'], 'the small save went first');
+  });
 }
 
 test('one place left, wanted by a new small save too: the other device\'s version gets it', async () => {
@@ -138,6 +157,15 @@ test('the player deletes the copy before the laptop\'s career is up: it does not
   assert.deepEqual(c.copies(), []);
   assert.deepEqual(c.inCloud(phones), ['kept: Career.sav']);
   assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+});
+
+test('the order: small saves up, what another device changed, the large saves up, what is new from elsewhere', () => {
+  const MB = 1 << 20, local = new Map([['Newest.sav', { size: 200 * MB, mtime: 900 }], ['Behind.sav', { size: 50 * MB, mtime: 800 }], ['Both.sav', { size: 40 * MB, mtime: 700 }],
+    ['Large.sav', { size: 30 * MB, mtime: 600 }], ['Small.sav', { size: 5 * MB, mtime: 500 }], ['Tiny.sav', { size: MB, mtime: 400 }]]);
+  const cloud = new Map([['Behind.sav', { etag: '"2"', saved: 1000 }], ['Both.sav', { etag: '"2"', saved: 1000 }], ['Elsewhere.sav', { etag: '"1"' }], ['Newest.sav', { etag: '"1"' }]]);
+  const state = { 'Behind.sav': { etag: '"1"', size: 50 * MB, mtime: 800 }, 'Both.sav': { etag: '"1"', size: 39 * MB, mtime: 1 }, 'Newest.sav': { etag: '"1"', size: 190 * MB, mtime: 1 } };
+  assert.deepEqual(planSync(local, cloud, state).jobs.map((j) => `${j.do} ${j.name.slice(0, -4)}`),
+    ['up Tiny', 'up Small', 'down Behind', 'both Both', 'up Large', 'up Newest', 'down Elsewhere']);
 });
 
 test('the plan: a place is kept for each conflict before new saves have them, and a version kept here only never goes unkept', () => {
