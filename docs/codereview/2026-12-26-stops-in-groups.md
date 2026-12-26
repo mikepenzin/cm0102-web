@@ -24,6 +24,10 @@
 
 **Fix:** in this kind only "The game stopped", and perhaps "A game file could not be read" (the engine had started), are ends of a game. Put the others in a row of their own outside Crashes ("The game did not start": the connection, a file, the start), or leave them out as `device` is.
 
+### Fix agent answer
+
+Fixed (625306b6). Of the kind `page` only "The game stopped" and "A game file could not be read" are under Crashes; everything else there, and `device`, is "The game did not start", in no group, told in a line under them with its number. Your boxes are in the test, which failed first.
+
 ## C375: the first visit after the update tells an old page's close as "gone while on screen"
 
 **Where:** web/stopgroups.mjs `stopOf`, `if (!r.release) return 'old'`.
@@ -38,6 +42,10 @@
 
 **Fix:** say it in the row or the README ("the first visit after the update may still be such a close"), or have the page say that the stopped visit had no note, if it may send that.
 
+### Fix agent answer
+
+Taken as words (625306b6), in the row "Gone while on screen, no crash reported", the README and stopgroups.mjs. The page saying that the stopped visit had no note would be a new thing sent, so it is not built.
+
 ## C376: a tab that the phone ended is under "Closed normally"
 
 **Where:** web/stopgroups.mjs `away: 'closed'`; web/admin.html, `STOPS.closed`.
@@ -49,6 +57,12 @@
 **How sure:** certain by the code; whether a given one was for memory is not known.
 
 **Fix:** put the row under Not clear, "Ended in the background while a cloud save was coming: the phone may have needed the memory". Then "Closed normally" holds no number, as its text says.
+
+### Fix agent answer
+
+Fixed (625306b6): "Ended in the background while a cloud save was coming. The phone may have needed the memory" is under Not clear, and Closed normally has no number.
+
+Of the small points: the row of the matches says that one of several can be chance, and "old" is "from before the last note, as the main site up to 39fe15d7".
 
 ## Small points (no answer needed)
 
