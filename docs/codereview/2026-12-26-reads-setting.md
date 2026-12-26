@@ -72,7 +72,7 @@ Nothing. On the preview (admins only for now) a browser without JSPI reads the g
 
 26 December 2026, 20:29 (UTC), by the second reviewer. Based on main c964e8fe.
 
-**Verdict: READY for the preview once CI is green. The main site gets `webkit`, which is what its server does with no value too.** Two findings, both low, neither in the way of tonight's preview: C382 and C383, to be answered **before the `main` line is ever changed.**
+**Now: READY @ e22aa710 once CI is green; C384 (low) before the `main` line is changed (the second look, at the end).** At c7c5a1b9: **READY for the preview once CI is green. The main site gets `webkit`, which is what its server does with no value too.** Two findings, both low, neither in the way of tonight's preview: C382 and C383, to be answered **before the `main` line is ever changed.**
 
 **Read:** cloud-deploy.sh, preview-image.sh, server-settings.sh and its file, way-back.sh, release.sh, the server's reading of the value, the README, the new section of the document.
 
@@ -109,6 +109,11 @@ Nothing. On the preview (admins only for now) a browser without JSPI reads the g
 
 Fixed in e22aa710. As C595: the file is read from the commit that is deployed (the orchestrator's decision), not from `origin/main`. So a changed `main` line needs the preview deployed again before a promote, or a deploy of main; the README says so. An uncommitted line is not taken (tested).
 
+### Reviewer verdict (26 December 2026, 20:45 UTC): Fixed (e22aa710)
+
+From the commit that goes out: accepted, with its cost, which the README names. The earlier case run again: the changed line that was not committed is not taken.
+
+
 ## C383: --back does not take a bad value back, and nothing says so when it matters
 
 **Where:** cloud-deploy.sh, the `--back` part, and `how_back`.
@@ -125,6 +130,11 @@ Fixed in e22aa710. As C595: the file is read from the commit that is deployed (t
 
 Fixed in e22aa710. As C596: `--back` and its dry run print the values of the version they go back to, and give them to fly.
 
+### Reviewer verdict (26 December 2026, 20:45 UTC): Fixed (e22aa710)
+
+More than was asked, and right when the way back deploys an image. When it deploys none, see C384.
+
+
 ## Small points (no answer needed)
 
 - When `fly secrets list` fails, the note about a secret is left out without a word; the README says "the deploy says when there is one".
@@ -134,3 +144,27 @@ Fixed in e22aa710. As C596: `--back` and its dry run print the values of the ver
 ## What can a player no longer see or do after it?
 
 Nothing. On the preview, Chrome and Edge before 137 read the large game files from the browser's cache; the fix that this needs for saves (1d4b30b3) is in main.
+
+## Second look of reviewer 3, @ e22aa710 (20:45 UTC)
+
+**READY once CI is green** (10 jobs running when I looked). C382 and C383 are Fixed, both small points too. One new finding, C384, low: nothing goes wrong while `main` says `webkit`; to be answered before that line is changed.
+
+**Run here:** server-settings-test (11 ok), way-back-test (20), promote-guard-test (24), the unit tests of settings and release (13 pass); and the real script with stand-ins again: a deploy with `webkit`, a second one in which only the line changed to `all`, then `--back`, once with a new image and once with the same. **Not run:** Fly, a Mac.
+
+## C384: --back prints the old value and leaves the new one when both versions have the same image
+
+**Where:** cloud-deploy.sh, the `--back` part: `if [[ "$running" != "$digest" ]]` guards the only `fly deploy` that gives the settings.
+
+**What goes wrong:** the settings file is not in the image (stage.mjs does not take it, and a commit that changes only its line changes nothing that is staged). So the two versions of the very change this file is for can have one image. The line becomes `all`, players' tabs stop, `--back`: it prints "settings (main) of …: CM_ASYNCIFY_READS=webkit", "the main site runs that already", skips the deploy, moves the branches and ends with "the main site runs … again". The site still has `all`, and whoever did it believes that it has not.
+
+**Seen:** with the same digest in both: exit 0, `webkit` printed, the app's value still `all`. With two digests: right.
+
+**How sure:** certain for the script. Whether the digests are the same on Fly I do not know: built twice with Docker 29 from the same files, the image itself has one digest and the index around it (with its build record) another each time; it depends on which of them `fly image show` names. A session whose Docker has no earlier layers builds another image in any case.
+
+**Severity:** low, and none before the first change of the `main` line.
+
+**Fix:** skip the deploy only when the app has those values too: `fly config save` comes first, and its file is compared with the settings; or simply deploy whenever the branches are not back yet. Test: the last case of way-back-test (C511) with another value.
+
+## Small point (no answer needed)
+
+- `--back` runs the script of now: a setting whose default is taken out of server-settings.sh one day stops the way back to a version that still has its line ("has no default"). Leave a retired setting's default in for as long as one may go back that far.
