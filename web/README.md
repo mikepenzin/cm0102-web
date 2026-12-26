@@ -2077,7 +2077,7 @@ band in six leagues, three seeds each).
     taken off, and a close was reported as a sudden stop (`docs/research/2026-12-23-android-stops.md`). A mark whose
     note says closed is dropped; one with a cloud save coming is a log line only, no report, whether the note says closed or
     away (`isSuddenStop`), and the save still stays in the cloud with its line; one whose note says away is the log
-    line only, without the start box's "Your phone closed the game" (`byNote`). A mark that is older than the note
+    line only, without the start box's "The game stopped while it was in the background" (`byNote`). A mark that is older than the note
     of a later visit is an old one that was still on the disk (a reload, played on, then the browser swiped away): that later visit judged it
     when it began, so it is no stop, unless the later visit itself was on screen. A stop that is told is noted as told, for its removal
     waits for the disk too; in both cases a cloud save that was coming still stays in the cloud. A mark that was alive after the note, or

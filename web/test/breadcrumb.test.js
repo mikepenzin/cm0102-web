@@ -289,7 +289,7 @@ test('memoryNowLine: the numbers of the moment the engine ended with no error (F
   assert.equal(memoryNowLine({ module: { get HEAPU8() { throw new Error('gone'); } }, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)', 'a dead engine does not throw');
 });
 
-test('closedInBackground: an Android visit that was in the background when it stopped (the phone freed its memory)', () => {
+test('closedInBackground: an Android visit that was in the background when it stopped', () => {
   assert.equal(closedInBackground({ step: 'in the game', away: true, android: true }), true);
   assert.equal(closedInBackground({ step: 'in the game', android: true }), false, 'in front: a real stop');
   assert.equal(closedInBackground({ step: 'in the game', away: true }), false, 'a computer: no such word');

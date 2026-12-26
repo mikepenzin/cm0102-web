@@ -92,7 +92,7 @@ export function crumbLines(stop, now = Date.now()) {
 }
 
 // The line of the sudden-stop report when the stop was most likely iOS closing the tab for its memory: an iPhone or iPad,
-// in the foreground (a stop in the background is the system freeing memory for another app), and the engine's memory
+// in the foreground (of a stop in the background nothing says why), and the engine's memory
 // at MEMORY_STOP or over it at the last breadcrumb: the engine had its memory (memcheck.js: 896 MB from its start,
 // growing with the game; up to 0.8.1 a reserve of 1,856 MB once the game ran, and this mark 1,024 MB). iOS says nothing
 // to the page (report 7ksrt3, 8 December 2026: Chrome on an iPhone, the Asyncify engine, a new game stopped after
@@ -104,8 +104,8 @@ export function memoryStopLines(stop) {
   return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
 
-// An Android phone's visit that was in the background when the page was last alive: the phone closed the tab to free
-// memory (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
+// An Android phone's visit that was in the background when the page was last alive. The page knows only that: the phone may have
+// closed the tab, for memory or not, or the player did (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
 export const closedInBackground = (stop) => Boolean(stop?.android && stop.away && !stop.closed);   // closed: told by an earlier visit (lastvisit.js)
 
 // The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit

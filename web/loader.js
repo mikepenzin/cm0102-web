@@ -3571,14 +3571,15 @@ async function start() {
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
-  // Closed while in the background (another app, another tab), with no cloud save coming: the system freed the memory
-  // of a tab nobody looked at (iOS does), so no report and no word to the player; the log keeps it.
+  // Closed while in the background (another app, another tab), with no cloud save coming: most often the system
+  // closed a tab nobody looked at, but the page only knows that it was in the background. No report and no word to the
+  // player; the log keeps it.
   // The phone says nothing to the page: an Android phone's visit that was in the background is told in plain words (the
   // report still goes, as before). Not where only the last note knows it (byNote): the browser itself was killed seconds
   // after, most often by the player who swiped it away.
   if (closedInBackground(lastStop) && !lastStop.byNote) {
-    log('page: the last visit was in the background when it stopped: the phone probably closed the game to free memory (Android)');
-    warnings.unshift(() => t('Your phone closed the game while it was in the background, to free memory. Save often, and keep this tab in front while you play.'));
+    log('page: the last visit was in the background when it stopped (Android); why is not known');
+    warnings.unshift(() => t('The game stopped while it was in the background. Save often, and keep this tab in front while you play.'));
   }
   if (lastStop && !isSuddenStop(lastStop)) {
     log(`page: the last visit was closed${lastStop.away ? ' in the background' : ''}, while ${lastStop.step} (${lastStop.device ?? 'a computer'}, ${lastStop.engine ?? '?'} engine): not a sudden stop`);
