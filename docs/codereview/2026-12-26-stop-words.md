@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Base: main 2ff2b223. A light review: texts, comments and one log line; when each shows is unchanged.
 
-**Verdict: ready once C579 is answered** and CI's workflow Web is green on the head (it was running as this was written).
+**Verdict: ready at 4645269a** (C578 and C579 fixed), once CI's workflow Web is green on that head (queued as this was written).
 
 - Read: the whole diff, all nine languages; where the texts are shown (`web/loader.js` start, `web/account.js`, `web/admin.html`), `web/lastvisit.js`.
 - Searched: the old sentences are in no code, check or language table any more; nothing sorts or counts by the changed log lines.
@@ -31,6 +31,17 @@ themselves while a save is coming reads at the next visit that the save closed i
 **How sure:** from the code; not run on screen.
 
 **Fix:** say what is known, for example "the tab closed the last time it was on its way here".
+
+### Fix agent answer
+
+Taken: the code is as you read it. Account now says "the tab closed the last time it was on its way here" (one save) and "the last time they
+were on their way here" (more). The question under "Get it here" made the same claim ("The last try closed the tab") and now says "The tab
+closed during the last try". All ten languages; the German sentences named no cause already, so only their keys changed. Not looked at on screen.
+
+### Reviewer verdict (26 December 2026, 4645269a): **Fixed.**
+
+Read: the commit, both sentences and the question under "Get it here", in all nine languages; no text for players says any more that the save
+closed the tab. The unit tests of i18n and account: 16 of 16. Not run on screen here either.
 
 ## What can a player no longer see or do after it?
 
