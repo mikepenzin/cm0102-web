@@ -363,7 +363,7 @@ career played here waits on the device until a place is free; the other device's
 
 26 December 2026 (UTC). Its page code is that of cff143dd, on which the runs were made; the later commit adds tests and the decision of the owner, as the orchestrator passed it on.
 
-- **Verdict: no open finding.** Ready once CI is green on this head (it still ran when this was written; the run on cff143dd was cut off by the newer push).
+- **Verdict: no open finding.** Ready: CI ended green on this head.
 - Read: both commits whole.
 - Run: the 56 unit tests of `cloudfull` and `cloud`; the two scripts of before.
 - It does not merge into main by itself: `web/account.js` and this file conflict. Main has its own form of the fix, which should stay.
@@ -381,6 +381,31 @@ Small points (no answer needed):
 - Severity: P3 (an unreadable record, which seldom reads again, and a new conflict of the same save). Seen by the author.
 - Fix: `...unreadable().keys()` in `taken`, as the live form has it now, and in `setAside` (line 618) for the same reason. On a branch of its own: sync-order is in main already.
 
+### Fix agent answer
+
+Fixed on `claude/refused-copies`, in both places: the names taken are one function (`takenNames`), used by `keepBoth`, `setAside` and the job "copy".
+Tests, red first: `cloudorder.test.js` for the copy, `preview.test.js` for the save set aside. (The author's notes on the rest of that branch are at the end of
+this file as it is on the branch.)
+
+### Reviewer verdict (26 December 2026, 219cf4e9): **Fixed.** Random sequences with copies that cannot be read: on main a new copy replaced such a record that was nowhere else, in both runs; on the branch in neither.
+
 ## What can a player no longer see or do after it?
 
 As decided by the owner: with a full cloud and a career played on two devices, the career played here waits until a place is free. Nothing else.
+
+---
+
+# claude/refused-copies @ 219cf4e9 (C565, and the copies that pile up on main where the server refuses)
+
+26 December 2026 (UTC), from main a1663c28; for the preview only.
+
+- **Verdict: no open finding, ready.** CI is green on it, and it merges into today's main without a conflict.
+- Read: the whole change. A state noted by main of before (`beside` without `besideAs`) makes one more copy, as before, and nothing goes over anything.
+- Run: the 72 unit tests of the order, the preview and the cloud. `2026-12-26-refused-copies-fuzz.mjs`: 1,020 random sequences of two devices against the real server, a third of them with nothing special, a third with a server that often refuses, a third with copies that cannot be read and copies that the player deletes too. **None lost a version; at the most two copies here; and at the end, with all well again, two starts brought each device's career into the cloud every time.** So waiting does not become waiting for good.
+- Not run: a browser, a phone, a real store.
+
+**Needs the owner (small):** after a sync that was cut, when the other device played on meanwhile and a game runs here, the career played here goes to the cloud at the next start, no longer in the same visit. It is the price of not fetching one more copy each time. The bar says that it is not in the cloud yet; the line "It goes up in a minute" is not true then. It is the same waiting that the owner chose for a full cloud, here also with places free.
+
+## What can a player no longer see or do after it?
+
+The upload in the same visit in the case above. Nothing else.
