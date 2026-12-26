@@ -210,11 +210,19 @@ phase was "saving" in 8, and none of the 8 came back fast.
   - Windows, ChromeOS and Mac: exact in all 29 that have the number. Of Linux's three, two are steps (one reporter:
     a browser that does not lock the site; an Android browser that asks for the desktop site reads "Linux" **[S]**).
   - Of the 123, **95 say 10 MB**, the lowest step: the heap as the page began. Visits under 20 minutes say 10 MB in
-    94 of 104; the other 10 carry a higher step: the heap was already large at the first reading, or the number is
-    that of the page before in the same process **[S]**. Visits of 20 minutes or more say 133 to 326 MB in 18 of 19.
+    94 of 104; the other 10 carry a higher step. Counted on 26 December: nine of them are one reporter's (C: 117 to
+    527 MB), one is another's at 20 MB. Chrome keeps the rounded number for 20 minutes in a process, so 10 MB says
+    "a process under 20 minutes from its first reading" and C's numbers say "a process that was not new" (measured
+    with a small page on 26 December, and `third_party/blink/renderer/core/timing/memory_info.cc:71-94` in Chromium
+    159.0.8154.112; an earlier version marked the reason as supposed). Visits of 20 minutes or more say 133 to
+    326 MB in 18 of 19.
   - Where one log holds two or more of these numbers, they are all the same in 72 of 86 Android logs, and in 1 of 11
     on computers.
-  - Player C is signed in with cloud saves and gets the rounded number all the same.
+  - The four exact numbers are those of the two reporters whose reports carry an account's id; the 18 reporters with
+    a browser's id have the 123 rounded ones. So signing in goes with the exact number, as Chromium's rule says; two
+    reporters only. (Withdrawn on 26 December by this document's session: "Player C is signed in with cloud saves and
+    gets the rounded number all the same." C is not signed in: all 17 of C's reports carry a browser's id. The
+    sentence rested on a log line that every visit writes at its load.)
 - So a phone's number says nothing of the game in a short visit. In a long one it says: at some moment of the last
   20 minutes the heap was at most this, and more than the step below (about 6% less). The number counts typed arrays,
   so a save held in memory is in it; its limit is the heap's alone (`memory_info.cc:48-56`). **[R]** What a phone's
@@ -239,6 +247,21 @@ and 11 stops): no trend that the data can carry. No stop with a save over 100 MB
 
 Five of seven are in the first minute of a visit. The first four came back in 3 to 11 s, as did Y. Every tab was on
 screen where the report says. None is of player A or B.
+
+**Added on 26 December by the session of `docs/research/2026-12-26-stop-experiments.md`.** The four reports with reason
+"none" are all in minute 0 or 1. Since that day one way is known in which Chromium itself ends a tab at such a moment
+with memory to spare, and reports it without a reason: the page joins the parts of a stored save
+(`docs/research/2026-12-26-first-minute-memory.md`, section 1, on `claude/first-minute-memory`; who reads a save so on
+the live site, and Chromium's source for the report: section 3 of the stop experiments' document). The fault needs a
+stored save whose parts are joined at a moment when the browser is behind: right after a collection in the page, or
+while the device's processors are busy (the stop experiments' section 3; an earlier version of this note named the
+collection only). One of the four fits by what was read (AI: a save was being opened). This document's session read the
+logs of the other three again on 26 December for that question: AF ended in the vault's check of the stored saves or
+right after it, before the engine ran, and Q and C within 4 and 5 s of the engine's start, with that check just done and
+no further read to be seen (the table, and what follows from it: section 3 of the stop experiments' document, "What
+fits, and what does not"). So one more fits by its place, and two share only the kind and the moment (review C571; the
+first version of this note said "it fits these four"). It is proved for none, and a tab that crashes by itself is
+reported the same way.
 
 ## 4. What can end a page without its close handler (question 1)
 
@@ -340,9 +363,16 @@ not seen.
 - **Against it:** two of A's fast returns ended while the save was still loading, and four within a minute of the
   load. Nobody leaves there to play a match again; an accident or a dying tab ends there too. And 31 such ends in a day
   is a lot to do on purpose. The research of 18 December read the same pattern in another player as crashes.
-- **C and D are another.** They come back after hours, almost never at once: a browser that was closed or killed while
-  the game was not in front. C plays the largest saves of the four and is signed in with cloud saves (the report's
-  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before, by what is not known); C's one
+- **C and D are another.** They come back after hours, almost never at once (C: 1 of 17 within 16 s; D: 4 of 15): a
+  browser that was closed or killed while the game was not in front **[S]**. That is a supposition and no report marks
+  it (added on 26 December by this document's session, counted again that day): at the last write the page was in the
+  background in none of C's 17 and D's 15, the game was at work in 30 of the 31 that say, and the player's last input
+  was 0 to 60 s before it (C) and 0 to 12 s (D). So at the last write the game was in front and the player at it; "not
+  in front" would need the leaving to be lost between the page and the disk, which section 7 leaves open for a phone.
+  C plays the largest saves of the four (the report's
+  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before, by what is not known; an earlier
+  version said here that C is signed in with cloud saves, which this document's session withdrew on 26 December);
+  C's one
   fast return is a crash that Chrome confirms, at the engine's start. D's log holds 54 lines of a `TypeError` of the
   page (`Cannot read properties of null (reading 'dataset')`), which is a defect of its own and not the stop; D's one
   confirmed crash is also at the start.
