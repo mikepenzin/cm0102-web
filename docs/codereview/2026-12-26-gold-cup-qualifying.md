@@ -1,5 +1,27 @@
 # F187: the qualifying of the Gold Cup (claude/gold-cup-qualifying)
 
+## Head `c93c5f96`: C557
+
+**READY. C557 Fixed**, no new finding. I read the difference from `bd28dda8`. Native CI is green. The merge with main `65faad68` conflicts only in
+`docs/faults/faults.tsv`.
+
+What I ran, rules on, season databases (`gold_cup_qualifying_run.py` of this head, and my own count of the logs):
+
+- New careers of 2019 to 2026, 17 Gold Cups from 2021 to 2031: each has 16 different teams in four groups of four, and 3 or 7 different teams from the
+  qualifying. All eight that had 15 teams are right. When clubs are missing, the best seeds have the byes (Costa Rica, Jamaica, Honduras).
+- Begun in main `351b5587`, Gold Cup of 2025: 2023 saved after 612 days has 16 teams, six from the qualifying and one by the ranking (it had none from
+  the qualifying); 2022 after 860 days and 2024 after 247 days have 16 teams and seven from the qualifying.
+- 2022 saved after 330 days (June 2023) still makes that one Gold Cup without its winners, as on main and as the row F187 says. The check now fails there, rightly.
+- The same save: 300 days (2022) as main's, 720 days with rules off (2010) as F177's.
+- `RECOMP_GUARD=1`: no fault, no box.
+
+I did not play the career of 2024 with the 3.9.68 data (the four nations with a bye); I read that change only.
+
+Note, no finding, and so before this branch: a loser of the first round can play in the second. In a start of 2022 St Kitts & Nevis and Cuba meet in November 2024,
+and both play again in March 2025, because the first round takes the real teams and the second one the places of the game's Nations League.
+
+What can a player no longer see or do? Nothing.
+
 ## Head `d48b9ca1`
 
 Built on F177 (`446129af`); I read the ten files of the difference from it. **NOT READY: one finding, C557.**
@@ -66,6 +88,8 @@ only the nations with a bye; the career of 2024 begun in main was played again w
 2021, 2022, 2023, 2024 and 2026 with yours.
 
 What can a player no longer see or do? Nothing.
+
+**Fixed.** (head `c93c5f96`, above)
 
 ### Running careers
 
