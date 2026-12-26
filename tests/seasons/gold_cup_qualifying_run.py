@@ -17,6 +17,8 @@ Each run plays to the summer of start year + 1 + more. Rules, for every edition 
     - from 2021 that Gold Cup has 16 teams (less the ones of the real groups that the data cannot field), and no team has two
       places from the qualifying (C557)
     - a nation that loses in the first round of a Gold Cup qualifying does not play in the second (F189)
+    - a tie home and away of the Gold Cup's qualifying is played on its days: the log of the moved matches (RECOMP_TEST_FIXTURE_HOLD=log)
+      has none of them. The rounds of 2021 and 2023, at one ground, are left out (F190)
 With changing rules off a new career has no such qualifying: the run says "none played".
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
@@ -44,6 +46,7 @@ FILES = {"GQ": "new_goldcup_qual", "OQ": "new_ofc_qual", "AQ": "new_acn_qual", "
 PHASE = re.compile(r"club chain: (new_(?:goldcup|ofc|acn|asian)_qual) (\d+) phase (\d+): \d+ ties of \d legs \(.*?\) (\d+)\.(\d+)\.(\d+): (.*)$", re.M)
 DRAW = re.compile(r"season gold cup (\d+): the draw is on (\d+)\.(\d+)\.(\d+), after the qualifying")
 PLACES = re.compile(r"season gold cup (\d+): \d+ places from the qualifying:(.*)$", re.M)
+MOVED = re.compile(r"fixtures: test: a (.*?) move of CONCACAF Gold Cup Qualifying from day (\d+) of (\d+) to day (\d+) of (\d+)")
 FIELD = re.compile(r"season gold cup (\d+): \d+ teams: (.*)$", re.M)
 
 
@@ -87,6 +90,10 @@ def judge(log, plan):
                 bad.append(f"{FILES['GQ']} {year}: {' and '.join(tie)} met in round {phase} and both play in round {phase + 1}")
     bad += [f"Gold Cup {y}: the first round has the real nations, not the ones of the game's Nations League" for y in re.findall(
         r"national qualifying: gold cup (\d+): the real nations beside", log)]
+    for (what, day, year, to, to_year), n in sorted(collections.Counter(MOVED.findall(log)).items()):
+        if int(year) not in (2021, 2023):
+            was, now = (datetime.date(int(y), 1, 1) + datetime.timedelta(int(d)) for d, y in ((day, year), (to, to_year)))
+            bad.append(f"Gold Cup qualifying: a {what} moves {n} matches of {was} to {now}")
     for finals, names in places.items():        # a save between the last ties and the draw: the log has no ties
         want = 7 if finals >= 2025 else 3 if finals in (2021, 2023) else 1
         if len(names) < want and ((FILES["GQ"], finals) in phases or (FILES["GQ"], finals - 1) in phases):
@@ -140,6 +147,7 @@ def main(argv):
                        {"changing_rules": rules}, {}, stop_on_box=True)[0]
     codes = {}
     os.environ["RECOMP_SEASON_NL_LOG"] = "1"
+    os.environ["RECOMP_TEST_FIXTURE_HOLD"] = "log"
     qualifier_tabs_run.SAVED = int(arg("--saved", "200"))
     if "--judge" not in argv:
         with concurrent.futures.ThreadPoolExecutor(int(arg("--jobs", "2"))) as pool:
