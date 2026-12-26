@@ -17,6 +17,7 @@ import https from 'node:https';
 import http from 'node:http';
 import { createApp } from '../server.mjs';
 import { createStats } from '../stats.mjs';
+import { CRASH_WORDS } from '../crashword.js';
 
 const require = createRequire(`${process.env.NODE_PATH ?? ''}/`);
 const { chromium } = require('playwright');
@@ -46,21 +47,26 @@ const site = `https://localhost:${front.address().port}`;
 
 const browser = await chromium.launch({ channel: 'chromium', args: ['--ignore-certificate-errors', '--short-reporting-delay'] });
 const crashes = () => (stats.data.crashes ?? []).filter((c) => c.type === 'crash');
-async function crashOnce(name, how, want) {
+async function crashOnce(name, how, want, again = false) {
   const before = crashes().length;
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
   const res = await page.goto(`${site}/?engine=jspi`, { waitUntil: 'domcontentloaded' });
   if (name === 'a crash') check(/api\/crash/.test(res.headers()['reporting-endpoints'] ?? ''), 'the game\'s page names the crash endpoint', res.headers()['reporting-endpoints']);
+  // The page's own word (crashword.js): where Chromium takes it, the report has one of the list, and that this tab loaded it again.
+  if (again) await page.reload({ waitUntil: 'domcontentloaded' });
+  const takes = await page.evaluate(() => typeof window.crashReport?.initialize === 'function');
+  await page.waitForTimeout(2500);
   await how(page, ctx);
   for (let i = 0; i < 60 && crashes().length === before; i++) await new Promise((r) => setTimeout(r, 1000));
   const c = crashes()[0];
   check(crashes().length > before && c.reason === want.reason && c.engine === 'jspi', `${name}: a crash report arrives, reason ${want.reason ?? 'none'}`,
     crashes().length > before ? JSON.stringify({ reason: c.reason, visibility: c.visibility, engine: c.engine, browser: c.browser }) : 'none in 60 s');
+  if (c) check(takes ? Object.hasOwn(CRASH_WORDS, c.doing) && c.load === (again ? 'again' : 'first') : !c.doing, `${name}: what the page was doing${takes ? '' : ' (this browser takes no words)'}`, `${c.doing} ${c.load}`);
   await ctx.close().catch(() => {});
 }
 try {
-  await crashOnce('a crash', async (page, ctx) => { (await ctx.newCDPSession(page)).send('Page.crash').catch(() => {}); }, { reason: null });
+  await crashOnce('a crash', async (page, ctx) => { (await ctx.newCDPSession(page)).send('Page.crash').catch(() => {}); }, { reason: null }, true);
   // Only this browser's renderers (its own list of processes, SystemInfo.getProcessInfo): never another check's.
   await crashOnce('the renderer killed', async () => {
     const { processInfo } = await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo');

@@ -479,7 +479,7 @@ try {
     const a = await c.newPage();
     const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
     const crash = await fetch(`${BASE}/api/crash`, { method: 'POST', headers: { 'content-type': 'application/reports+json' },
-      body: JSON.stringify([{ age: 60000, type: 'crash', url: `${BASE}/`, user_agent: UA, body: { reason: 'oom', is_top_level: true, visibility_state: 'visible' } }]) });
+      body: JSON.stringify([{ age: 60000, type: 'crash', url: `${BASE}/`, user_agent: UA, body: { reason: 'oom', is_top_level: true, visibility_state: 'visible', crash_report_api: { doing: 'load', load: 'again' } } }]) });
     check('Errors: Chrome\'s crash report taken', crash.status === 204, String(crash.status));
     await fetch(`${BASE}/api/report`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'user-agent': UA },
       body: JSON.stringify({ anon: '11111111-2222-4333-8444-0000000000ab', message: 'sudden stop: the last visit stopped while in the game (crash check)', where: 'sudden stop',
@@ -488,9 +488,9 @@ try {
     await a.reload();
     await a.waitForSelector('#reports [data-chrome-said]');
     const said = (await a.locator('#reports tr.rep', { hasText: 'crash check' }).locator('[data-chrome-said]').textContent()).trim();
-    check('Errors: the sudden stop names a Chrome crash near that time (a match, review C184)', said === 'A Chrome crash on the same browser near that time: out of memory, the tab was on screen', said);
+    check('Errors: the sudden stop names a Chrome crash near that time (a match, review C184)', said === 'A Chrome crash on the same browser near that time: out of memory, the tab was on screen. The page: opening a saved game, the page had been loaded again in the same tab', said);
     const counts = (await a.textContent('#crash-counts')).replace(/\s+/g, ' ');
-    check('Errors: the counts of Chrome\'s reports by reason', await a.isVisible('#crash-panel') && /Crash, out of memory ×1/.test(counts), counts);
+    check('Errors: the counts of Chrome\'s reports by reason', await a.isVisible('#crash-panel') && /Crash, out of memory ×1 \(opening a saved game, the page had been loaded again in the same tab\)/.test(counts), counts);
     await shot(a, 'errors-crash');
     await c.close();
   }

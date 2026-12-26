@@ -166,7 +166,8 @@ export const QUIET_MS = 3000;
 // phase is "saving" for the whole save: the engine's flag (rt_web_saving, season.c's wrap of save_game_data 0x82e430),
 // else from the first write open of a .sav to QUIET_MS after its last close. The mark is written when the phase changes
 // and on the timer (tick), not at each open or close of a save's file.
-export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {}, tab = () => undefined }) {
+// onPhase(phase): the phase changed.
+export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {}, tab = () => undefined, onPhase = () => {} }) {
   let writing = null, open = false, lastClose = 0, phase = null, editor = null, readSize = 0;
   const engineSaving = () => {
     const m = module();
@@ -191,6 +192,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
     if (!loadingSave() && visit.currentStep === 'in the game') readSize = 0;
     const was = phase;
     phase = phaseNow();
+    if (phase !== was) onPhase(phase);
     if (phase === 'loading save' && was !== phase) log(`page: loading a save of ${mb(readSize)}`);
     let size;
     const m = module();
