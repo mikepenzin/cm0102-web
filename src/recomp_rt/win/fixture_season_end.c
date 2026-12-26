@@ -984,6 +984,66 @@ static int shares_ground(uint32_t manager, uint32_t fix)
     return shares && !rt_unwinding;
 }
 
+/* F190. The first friendly of two national sides on day d of year y in which one of the two sides plays, or 0. Its competition is the one
+ * of the Friendly object (+4, as 0x5c6710 and 0x5c6596 read it). The lists are read as in other_leg. */
+#define FRIENDLY_OBJECT 0x00ae2c74u
+#define FRIENDLY_CANCEL 0x005c6570u     /* Friendly::on_friendly_fixture_cancelled, thiscall (Fixture *, Club * with no news), ret 8 */
+static uint32_t friendly_on(uint32_t manager, int y, int d, uint32_t home, uint32_t away)
+{
+    uint32_t object = rd32(g_mem, FRIENDLY_OBJECT), rec = readable(object) ? rd32(g_mem, object + 4u) : 0;
+    int types = (int8_t)g_mem[TYPE_COUNT];
+    if (!readable(rec) || !year_in_memory(y)) return 0;
+    if (types < 2 || types > 40) types = 2;
+    for (int slice = 0; slice < 3; slice++)
+        for (int type = 0; type < types; type++) {
+            uint32_t esp = cpu.esp;
+            cpu.esp -= 16;
+            uint32_t date = cpu.esp;
+            wr16(g_mem, date, (uint16_t)d);
+            wr16(g_mem, date + 2, (uint16_t)y);
+            wr32(g_mem, date + 4, 0);
+            uint32_t a[3] = {date, (uint32_t)slice, (uint32_t)type};
+            uint32_t list = call_this(DAY_LIST, manager, 3, a);
+            if (rt_unwinding) return 0;
+            cpu.esp = esp;
+            for (uint32_t node = readable(list) ? rd32(g_mem, list + 2) : 0, n = 0; readable(node) && n < 4000; node = rd32(g_mem, node + 6), n++) {
+                uint32_t f = rd32(g_mem, node);
+                if (!readable(f) || rd32(g_mem, f + FIX_COMP) != rec) continue;
+                uint32_t h = rd32(g_mem, f + FIX_HOME_CLUB), w = rd32(g_mem, f + FIX_AWAY_CLUB);
+                if (h == home || h == away || w == home || w == away) return f;
+            }
+        }
+    return 0;
+}
+
+/* F190. A tie of a national qualifying is drawn ten days before it is played, the friendlies of its window are arranged 12 weeks before
+ * (0x5cbb00). add_fixture moves the new match when the worst clash is not below its priority (0x5aa939): a friendly of two nations has 9
+ * and a cup tie 4, so round two of the Gold Cup's qualifying for 2025 left 21 and 25 March for 26 March and 2 April. A World Cup
+ * qualifier has 10, and there the friendly goes (0x5aa9b4 to 0x5aa9d0). The same here, with the same call: the friendlies of both sides on
+ * the day before, the day and the day after (the days that 0x5ad780 looks at), when they are still to come. */
+static void clear_friendlies(uint32_t manager, uint32_t fix)
+{
+    if (!season_game_changes() || !readable(fix) || !readable(rd32(g_mem, fix + FIX_COMP)) || !season_nat_qual_record(rd32(g_mem, fix + FIX_COMP)))
+        return;
+    uint32_t home = rd32(g_mem, fix + FIX_HOME_CLUB), away = rd32(g_mem, fix + FIX_AWAY_CLUB);
+    int year = (int16_t)rd16(g_mem, fix + FIX_YEAR), day = (int16_t)rd16(g_mem, fix + FIX_DAY);
+    for (int k = -1; k <= 1; k++) {
+        int y = year, d = day + k;
+        if (d < 0) d += days_in(--y);
+        else if (d >= days_in(y)) d -= days_in(y++);
+        if (!before((int16_t)rd16(g_mem, TODAY + 2u), (int16_t)rd16(g_mem, TODAY), y, d)) continue;
+        for (int tries = 0; tries < 2; tries++) {                /* one of each side */
+            uint32_t f = friendly_on(manager, y, d, home, away);
+            if (!f || rt_unwinding) break;
+            fprintf(stderr, "recomp: fixtures: a friendly on day %d of %d is off, a match of %.40s is on day %d\n", d, y,
+                    win_str(rd32(g_mem, fix + FIX_COMP) + 4), day);
+            uint32_t a[2] = {f, 0};
+            call_this(FRIENDLY_CANCEL, rd32(g_mem, FRIENDLY_OBJECT), 2, a);
+            if (rt_unwinding) return;
+        }
+    }
+}
+
 void fixture_season_end_add_fixture(void)
 {
     /* 0.7.3 item 291 and 0.7.4 S14: a round of two zones or subgroups with no match here (one club twice) */
@@ -999,6 +1059,8 @@ void fixture_season_end_add_fixture(void)
         rt_ret_stdcall(1, 2);                   /* a nearby move that is not made (item 194): the match stays */
         return;
     }
+    clear_friendlies(cpu.ecx, rt_arg(0));
+    if (rt_unwinding) return;
     int ground = rt_arg(1) && rt_arg(0) != kept && shares_ground(cpu.ecx, rt_arg(0));
     if (rt_unwinding) return;
     if (ground) {
