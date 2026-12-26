@@ -409,3 +409,51 @@ As decided by the owner: with a full cloud and a career played on two devices, t
 ## What can a player no longer see or do after it?
 
 The upload in the same visit in the case above. Nothing else.
+
+---
+
+# claude/refused-copies @ 290953bd (the career goes up in the same visit)
+
+26 December 2026 (UTC), against main 65faad68. CI green on this head.
+
+- **Verdict: the same-visit upload works as described. One finding, C570: the page's own deletion can take the last copy left. Fix it before the merge.**
+- Read: `keepBoth`, `dropOutdated`, `isOutdated`, `status`, `behind`, `planSync` with the copy left out; who calls the sync with `replace: true` (only the start, before the engine runs);
+  Saved games' marks and Delete.
+- Run: `cloudorder`, `cloud` and `preview` tests: 74 pass. Random sequences with my script of 219cf4e9 and one check more (a copy that the page takes away must be left somewhere, or something played on from it):
+  900 as before, none lost, but they seldom reach the new code. So 154 that begin with the cut sync and the phone playing on, with deletes in Saved games: **2 lost a version** (C570). 84 more with copies
+  that cannot be read and a server that refuses: none.
+- Not run: a browser or a phone. The author ran `cloud-check` and `notkept-check`.
+
+## C570: the player deletes the later copy and keeps the earlier; the next start deletes the earlier one too
+
+- Where: `web/account.js:591` (`dropOutdated`): it asks whether the outdated copy is as it came, not whether the later one still exists. The note (`:618`) does not say which file that is.
+- Failing case: a sync is cut, the phone plays on, the laptop syncs in the same visit. Saved games has "Career (other device).sav" and "Career (other device) (2).sav". The player deletes "(2)" (it goes from the cloud too) and keeps
+  the other. At the next start the page deletes that one, with a line in the log only. Neither is here or in the cloud. The phone's own file is replaced by the laptop's career at the phone's next start, as it is unchanged there and changed in the cloud.
+- What the player was told: the copy is marked "Only here", and the mark's explanation (`web/saves.js:705`) says "This save was removed from the cloud. It goes there again after you save it in the game." It never was in the cloud, and nothing says that it will go.
+- Severity: **P2** (a game lost that the player chose to keep; it needs a cut sync, play on both devices in one visit, and that deletion). How sure: sure, run below; the random sequences found it as well.
+- Fix: keep the later copy's name in the note, and delete the earlier one only while the later is here or in the cloud's list. Otherwise drop the note: then it is a save like any other and goes up. Tried: `later: other` in the note, and in `dropOutdated`
+  `const kept = cloudHas(later) || listSaves(FS).saves.some((f) => f.name === later)`. The test below, `cloudorder` and `preview` then pass, and the same 154 sequences lose nothing in this way. It also keeps the earlier copy while the later one cannot be read.
+- The mark: a text of its own, for example "A later version of this save is kept. This one goes at the next start." (ten languages, skill `web-languages`).
+
+```js
+test('the later copy deleted, the earlier kept: it is still here after the next start', async () => {
+  const { c, page } = await cutThenPlayed();
+  await page.run({ replace: false });
+  c.laptopFS.unlink(`/user/${SECOND}`); await page.remove(SECOND, { deleted: true });
+  for (let i = 1; i <= 2; i++) { await c.laptop().run({ replace: true }); assert.deepEqual(c.copies(), [OTHER], `start ${i}`); }
+});
+```
+
+## The author's question: another way for `dropOutdated` to delete a version that is nowhere else?
+
+None found beside C570.
+
+- **The later copy cannot be read at the next start:** the earlier goes, and the server keeps the later version for 30 days (run). The fix of C570 keeps the earlier as well.
+- **A game that has the copy open:** no. `replace: true` is only at a start, before the engine; a sign-in during a game uses `false`.
+- **Played on here:** another size or time, so it stays and goes up (the author's test).
+- **An older page on the same storage** (a rollback): it does not know the note and sends the earlier copy up as a save. After the new page's next start it is here and in the cloud (run). Nothing is lost.
+- **A copy of the same name in the cloud, from the phone:** it waits for the next start. Delete in Saved games does not touch the cloud's (`holds` is false).
+
+## What can a player no longer see or do after it?
+
+Nothing goes from the screen. New: a file in Saved games that goes by itself at the next start. In the case the orchestrator asked about, the career is in the cloud in the same visit again; so the point under "Needs the owner" of 219cf4e9 is settled.
