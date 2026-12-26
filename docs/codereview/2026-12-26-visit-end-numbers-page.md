@@ -1,9 +1,9 @@
-# claude/visit-end-numbers @ 811b4d9f, the page's side
+# claude/visit-end-numbers @ 811b4d9f, then dfc45eb9
 
 26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
 
-**Verdict: not ready.** C585 and C586, and what the outside reviewer found (with no game running, turning the statistics off leaves the note and the list), which is with the author. A new head comes; I finish on that one,
-with every way the consent goes off (Settings, the account, another tab).
+**Verdict at dfc45eb9: the page's side is ready.** C585, C586 and the outside reviewer's finding (a No with no game running left the note and the list) are fixed. Before the merge: CI's workflow Web green on this head (no run had begun when I
+looked), and what the server's file still asks (C380, the privacy page's words). (At 811b4d9f: not ready, for those three.)
 
 Read: `visitend.js`, its hooks in `loader.js`, `ended` in `stats.js`, the panel in `admin.html`, the two sentences in `privacy.html`.
 Run: `lastclose-check.mjs` whole, all ok; `visitend.test.js` and `lastvisit.test.js`, 31 of 31; and the runs below. Not run: a real game (leagues and season from its memory), `early-check.mjs`.
@@ -28,6 +28,21 @@ end taken but not sent yet), called from Settings, from the account's answer onc
 this tab over an account's Yes that it still knows, until a Yes; so a tab that was turned off there may show "off" until it is loaded again. Tests, failing first: `visitend.test.js` (stopped, running, between take and send, not known yet),
 `statspage.test.js` (another tab); `lastclose-check.mjs` has a No in another tab while the game runs, and one in Settings with no game running.
 
+### Reviewer verdict (26 December 2026, dfc45eb9): **Fixed**, with every way the consent goes off.
+
+Run on the stand-in site with real accounts of it, the note and a list there before each:
+
+| The No | What stays | What is sent at the next visit |
+|---|---|---|
+| in Settings, signed in, the game running | nothing | nothing |
+| on another device: the next start, `/api/me` after 5 s (5 runs) | the list until the answer is known, then nothing | nothing |
+| in Settings of a second tab, signed in | nothing in either tab; the first tab's box goes off | – |
+| signed out, the browser's own older No | nothing | nothing |
+| none: the account says Yes, `/api/me` after 6 s | the list | the end, once |
+
+`lastclose-check.mjs`: all ok; `visitend`, `lastvisit` and `statspage` tests: 34 of 34.
+Small point, no answer needed: a signed-in player who says No and then Yes in a second tab stays off in the first tab until it is loaded again (the author says so). That errs on the right side.
+
 ## C586: a start that failed is counted as "stopped while on the screen"
 
 **Where:** `web/loader.js`, `fail()`: `visitEnd.end('screen')` for every error box that is not quiet, also before the game runs.
@@ -44,6 +59,8 @@ like a game that stops. The groups above leave such starts out on purpose (revie
 ### Fix agent answer
 
 Fixed in dfc45eb9: before the game ran in this visit, `fail()` drops the note (`visitEnd.drop()`), so nothing is sent; after that it is `screen` as before. `lastclose-check.mjs`, "a start that failed on a game file": it sent `{"how":"screen"}` before the fix, nothing now.
+
+### Reviewer verdict (26 December 2026, dfc45eb9): **Fixed.** Run: a start whose engine files did not come sends nothing, then or at the next visit; a stop after the game ran is still `screen` (`lastclose-check.mjs`).
 
 ## What I looked for and did not find
 
