@@ -50,7 +50,7 @@ const ROOM_PAUSES = [2000, 5000, 8000];            // downInstead
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
 const gzip = (blob) => packed(() => blob.stream().pipeThrough(new CompressionStream('gzip')));
 
-// Cloud saves that this device does not bring down by itself: the last try closed the tab (an iPhone, 18 November 2026:
+// Cloud saves that this device does not bring down by itself: the tab closed during the last try (an iPhone, 18 November 2026:
 // iOS closed it while a 446 MB save came at the start, and again at each start after). The next start leaves such a
 // save in the cloud (loader.js, from the sudden-stop mark of lastvisit.js), and the Account dialog has it with "Get it
 // here". { name: since (ms) } in localStorage, for this browser.
@@ -1041,8 +1041,8 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
       // Saves left in the cloud on this device (keepInCloud): bringing one here closed the tab last time.
       const keptNames = Object.keys(keptInCloud());
       const kept = keptNames.length ? `<p class="small">${esc(keptNames.length > 1
-        ? t('Left in the cloud on this device: the last try to bring them here closed the tab. The game here runs without them.')
-        : t('Left in the cloud on this device: the last try to bring it here closed the tab. The game here runs without it.'))}</p>
+        ? t('Left in the cloud on this device: the tab closed the last time they were on their way here. The game here runs without them.')
+        : t('Left in the cloud on this device: the tab closed the last time it was on its way here. The game here runs without it.'))}</p>
         ${keptNames.map((n, i) => `<div class="row"><span class="small">${esc(n)}</span><button data-kept="${i}">${esc(t('Get it here'))}</button></div>`).join('')}` : '';
       const member = u.cloudFrom === 'membership' && offer?.url
         ? `<div class="row"><button id="account-member">${esc(t('Your membership'))}</button>
@@ -1055,7 +1055,7 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
         ${kept}${member}${own}${legal}`;
       for (const b of body.querySelectorAll('button[data-kept]')) b.onclick = () => {
         const name = keptNames[Number(b.dataset.kept)];
-        if (!confirm(t('Bring {name} to this device? The last try closed the tab; if it closes again, the game leaves it in the cloud once more.', { name }))) return;
+        if (!confirm(t('Bring {name} to this device? The tab closed during the last try; if it closes again, the game leaves it in the cloud once more.', { name }))) return;
         keepInCloud(name, false);
         log(`page: cloud saves: ${name}: brought here again, as asked`);
         render();
