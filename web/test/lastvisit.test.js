@@ -340,7 +340,7 @@ test('a stop that is told is noted as told, so the mark that comes back from the
   // Two tabs in a browser without Web Locks: the one that was told of plays on, and stops later (review C513).
   s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), seenAt: 70 }));
   assert.ok(isSuddenStop(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), 'alive after it was told: a stop');
-  // Its line on an Android phone ("Your phone closed the game") does not come a second time either.
+  // Its line on an Android phone ("The game stopped while it was in the background") does not come a second time either.
   s.m.set('cm0102-visit', JSON.stringify({ ...JSON.parse(onDisk), android: true, away: true, cloudFile: 'X' }));
   assert.equal(closedInBackground(mountVisitMark({ storage: s, id: 'c', now: () => 90 }).takeLastStop({ id: 'a', how: 'told', at: 50 })), false);
   assert.equal(mountVisitMark({ storage: store(), id: 'd', now: () => 90, note }).takeLastStop(null), null);

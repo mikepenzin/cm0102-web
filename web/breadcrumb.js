@@ -91,21 +91,21 @@ export function crumbLines(stop, now = Date.now()) {
   return [`page: memory at the last breadcrumb (${c.phase ?? 'unknown phase'}${when}): ${parts.join(', ')}`];
 }
 
-// The line of the sudden-stop report when the stop was most likely iOS closing the tab for its memory: an iPhone or iPad,
-// in the foreground (a stop in the background is the system freeing memory for another app), and the engine's memory
+// The line of the sudden-stop report for a stop on an iPhone or iPad in the foreground with the engine's memory
 // at MEMORY_STOP or over it at the last breadcrumb: the engine had its memory (memcheck.js: 896 MB from its start,
 // growing with the game; up to 0.8.1 a reserve of 1,856 MB once the game ran, and this mark 1,024 MB). iOS says nothing
 // to the page (report 7ksrt3, 8 December 2026: Chrome on an iPhone, the Asyncify engine, a new game stopped after
-// "Initialising Leagues"). The engine's memory is not all the tab used: "probably".
+// "Initialising Leagues"). The number is told and no cause: the engine has it from its
+// start, so nearly every such stop gets the line.
 export const MEMORY_STOP = ENGINE_NEED_PAGES * PAGE;
 export function memoryStopLines(stop) {
   const c = cleanCrumb(stop?.crumb);
   if (!stop || stop.away || !/^(iPhone|iPad)$/.test(String(stop.device)) || !(c.wasm >= MEMORY_STOP)) return [];
-  return [`page: probably closed by iOS for memory: a stop in the foreground on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
+  return [`page: a stop on screen on an ${stop.device}, the engine's memory ${mb(c.wasm)} at the last breadcrumb`];
 }
 
-// An Android phone's visit that was in the background when the page was last alive: the phone closed the tab to free
-// memory (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
+// An Android phone's visit that was in the background when the page was last alive. The page knows only that: the phone may have
+// closed the tab, for memory or not, or the player did (triage of 10 December 2026, 3b). iPhones and iPads have their own line (memoryStopLines).
 export const closedInBackground = (stop) => Boolean(stop?.android && stop.away && !stop.closed);   // closed: told by an earlier visit (lastvisit.js)
 
 // The download breadcrumb (loader.js, the start): what the start did last before the engine ran, kept with the visit
@@ -167,7 +167,8 @@ export const QUIET_MS = 3000;
 // phase is "saving" for the whole save: the engine's flag (rt_web_saving, season.c's wrap of save_game_data 0x82e430),
 // else from the first write open of a .sav to QUIET_MS after its last close. The mark is written when the phase changes
 // and on the timer (tick), not at each open or close of a save's file.
-export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {}, tab = () => undefined }) {
+// onPhase(phase): the phase changed.
+export function createCrumbTracker({ visit, module = () => null, now = () => Date.now(), log = () => {}, tab = () => undefined, onPhase = () => {} }) {
   let writing = null, open = false, lastClose = 0, phase = null, editor = null, readSize = 0;
   const engineSaving = () => {
     const m = module();
@@ -192,6 +193,7 @@ export function createCrumbTracker({ visit, module = () => null, now = () => Dat
     if (!loadingSave() && visit.currentStep === 'in the game') readSize = 0;
     const was = phase;
     phase = phaseNow();
+    if (phase !== was) onPhase(phase);
     if (phase === 'loading save' && was !== phase) log(`page: loading a save of ${mb(readSize)}`);
     let size;
     const m = module();

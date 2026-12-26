@@ -25,6 +25,9 @@
 //                         and takes the file for unread. What the preview's own players get does not come from a plan (cache is without it).
 // A store that does not answer: the last answer read, however old; with none, the features of RELEASED_BEFORE count as open
 // (as before) and every other one as not released.
+// The record's came, { <key>: { legends, everyone } }, beside its features: when a feature first opened to each, where its day does not
+// say it: released with "now" in the middle of a day ("2027-01-05T15:04:05Z"), or its day moved or taken back after it had opened. What's
+// new asks by it what a player has seen (page's since). Beside features, so an older build's change of a feature keeps it.
 // everyone: true (features.js): one day, for every player at once. legends: true: one day, for Club Legends, and never for
 // everyone. Both have only the day for Club Legends in the record, and are not in the copy.
 import { FEATURES, NO_DAY, RELEASED_BEFORE, needsOf } from './features.js';
@@ -42,9 +45,12 @@ export const validDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.te
 // Whether a thing with this day is still early: its day has not begun (UTC).
 export const isEarly = (day, now = Date.now()) => Boolean(day) && day > todayUTC(now);
 
+const dropNull = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const oneDay = (f) => Boolean(f.everyone || f.legends);
 const THERE = 'the main site has the new version: the days are changed on its admin page';
+// A moment of came: a day, or a day and the time in it. Both sort as they came.
+export const momentOf = (t) => `${new Date(t).toISOString().slice(0, 19)}Z`;
 const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 
 export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE, starts = true, now = () => Date.now(), log = () => {} }) {
@@ -86,6 +92,22 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   function withPlans(record, planned) {
     const day = (d) => (validDay(d) ? d : null), mine = features.filter((f) => !wasOut.has(f.key) && isMap(planned?.[f.key]));
     return { ...record, features: { ...record.features, ...Object.fromEntries(mine.map((f) => { const { legends, everyone } = planned[f.key]; return [f.key, oneDay(f) ? { legends: day(legends) } : { legends: day(legends), everyone: day(legends) && day(everyone) }]; })) } };
+  }
+
+  // The features that come out with the main site's first run: they opened now, whatever day was planned for them.
+  function firstCame(record) {
+    const out = (day) => (day && !isEarly(day, now()) ? momentOf(now()) : null);
+    const came = features.filter((f) => !wasOut.has(f.key)).map((f) => { const { legends, everyone } = record.features[f.key]; return [f.key, dropNull({ legends: out(legends), everyone: out(everyone) })]; });
+    return { ...record, came: Object.fromEntries(came.filter(([, c]) => Object.keys(c).length)) };
+  }
+  // came after a change: before and after are the feature as it stood and stands. The first time it opened stays, also when it is taken back.
+  function cameAfter(had, before, after) {
+    const next = { ...had };
+    if (before.state !== 'hidden') next.legends ??= before.legends;
+    else if (after.state !== 'hidden') next.legends ??= momentOf(now());
+    if (before.state === 'open') next.everyone ??= before.everyone;
+    else if (after.state === 'open') next.everyone ??= momentOf(now());
+    return dropNull(next);
   }
 
   // The copy: what the record says of the day for everyone, beside whatever else is in the file.
@@ -142,7 +164,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
         record = firstRecord(plain(copy.value));
         if (starts) {
           const first = record;
-          record = await edit((there) => (there?.features ? null : withPlans(first, there?.planned)));
+          record = await edit((there) => (there?.features ? null : firstCame(withPlans(first, there?.planned))));
           log(`early access: the record written: ${Object.values(record.features).filter((e) => e.legends).length} out, ${Object.values(record.features).filter((e) => !e.legends).length} not released`);
         }
       }
@@ -162,21 +184,45 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
   }
 
   // One feature as it stands: legends, everyone (days or null), state 'hidden', 'legends' or 'open'. here: on this site; false: on the main one.
-  function stand(f, at, here = true) {
+  // t: the moment it is asked for.
+  function stand(f, at, here = true, t = now()) {
     const e = at.features[f.key] ?? {}, day = e.everyone, legends = validDay(e.legends) ? e.legends : null, older = e.older ?? null;
     let everyone = f.legends ? null : f.everyone ? legends : validDay(day) ? day : NO_DAY;
-    if (!starts && here) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open', older };   // the preview
+    if (!starts && here) return { legends, everyone, state: f.everyone ? 'open' : f.legends || isEarly(everyone, t) ? 'legends' : 'open', older };   // the preview
     if (legends && everyone && everyone < legends) everyone = legends;
-    const state = !legends || isEarly(legends, now()) ? 'hidden' : f.legends || isEarly(everyone, now()) ? 'legends' : 'open';
+    const state = !legends || isEarly(legends, t) ? 'hidden' : f.legends || isEarly(everyone, t) ? 'legends' : 'open';
     return { legends, everyone, state, older };
   }
   // Without any answer of the store.
   const unread = (f) => ({ legends: null, everyone: null, state: starts && !wasOut.has(f.key) ? 'hidden' : f.legends ? 'legends' : 'open' });
-  const all = (at) => features.map((f) => [f, at ? stand(f, at) : unread(f)]);
+  const all = (at, t) => features.map((f) => [f, at ? stand(f, at, true, t) : unread(f)]);
   const map = (list, value) => Object.fromEntries(list.map(([f, s]) => [f.key, value(s)]));
 
   const dayOf = (s) => (s.state === 'hidden' || s.everyone === NO_DAY ? null : s.everyone);
+  const openedOf = (list, from) => map(list.filter(([f, s]) => !oneDay(f) && s.state === 'open' && s.everyone >= from), (s) => s.everyone);
   const openDays = (at) => map(all(at).filter(([f, s]) => !oneDay(f) && (s.everyone || s.state === 'hidden')), dayOf);
+
+  // What this player has (What's new, whatsnew.js), each with the moments it opened: { <key>: { legends, everyone } }, everyone only when it is
+  // open to every player. A feature that needs another (features.js) is there once both are, from the later of the two. A moment is missing
+  // on the preview alone, for what the main site has not released.
+  function since(list, at, t, legend) {
+    const states = new Map(list.map(([f, s]) => [f.key, { f, s }])), seen = new Map();
+    const moment = (f, s, who) => { const day = f.everyone ? s.legends : s[who]; return at.came?.[f.key]?.[f.everyone ? 'legends' : who] ?? (day && day !== NO_DAY && !isEarly(day, t) ? day : null); };
+    const both = (a, b) => (a && b ? (a > b ? a : b) : null);
+    const of = (key) => {
+      if (seen.has(key)) return seen.get(key);
+      const { f, s } = states.get(key);
+      let is = { early: s.state !== 'hidden', open: s.state === 'open', legends: moment(f, s, 'legends'), everyone: s.state === 'open' ? moment(f, s, 'everyone') : null };
+      seen.set(key, is);
+      for (const n of needsOf(f).filter((k) => states.has(k)).map(of)) is = { early: is.early && n.early, open: is.open && n.open, legends: both(is.legends, n.legends), everyone: both(is.everyone, n.everyone) };
+      seen.set(key, is);
+      return is;
+    };
+    return Object.fromEntries(list.map(([f]) => [f.key, of(f.key)]).filter(([, is]) => (legend ? is.early : is.open)).map(([k, { legends, everyone }]) => [k, dropNull({ legends, everyone })]));
+  }
+
+  // On a pretend day only what the main site has by then, not what the preview shows without a day.
+  const dated = (mine) => Object.fromEntries(Object.entries(mine).filter(([, s]) => s.legends || s.everyone));
 
   // What the admin page shows of a feature. everyone: null is no day yet.
   const shown = ([f, s]) => ({ key: f.key, name: f.name, ...(f.line ?? f.about ? { line: f.line ?? f.about } : {}), ...(oneDay(f) ? { only: f.everyone ? 'everyone' : 'legends' } : {}),
@@ -238,8 +284,10 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
         if (was.legends !== s.legends || was.everyone !== s.everyone) throw fail(409, `${f.name} was changed meanwhile: look at its days again`);
       }
       const days = Object.fromEntries([...wanted.values()].map(({ f, legends, everyone }) => [f.key, oneDay(f) ? { legends } : { legends, everyone }]));
+      const stood = [...wanted.values()].map(({ f }) => [f, stand(f, record)]);
       if (!starts) return { planned: { ...there?.planned, ...days } };
       Object.assign(record.features, days);
+      record.came = { ...record.came, ...Object.fromEntries(stood.map(([f, was]) => [f.key, cameAfter(record.came?.[f.key], was, stand(f, record))])) };
       return record;
     });
     await readBack(wanted);
@@ -257,8 +305,7 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     async early(fresh = false) { return map(all(await read(fresh)).filter(([f, s]) => !oneDay(f) && s.state === 'legends'), dayOf); },
     // Those open to everyone since a day of the last `days` (What's new, whatsnew.js: new for a player since a release).
     async opened(days = OPENED_DAYS, fresh = false) {
-      const from = addDays(today(), -days);
-      return map(all(await read(fresh)).filter(([f, s]) => !oneDay(f) && s.state === 'open' && s.everyone >= from), (s) => s.everyone);
+      return openedOf(all(await read(fresh)), addDays(today(), -days));
     },
     // The keys not released: no player has anything of them.
     async hidden(fresh = false) { return all(await read(fresh)).filter(([, s]) => s.state === 'hidden').map(([f]) => f.key); },
@@ -272,14 +319,22 @@ export function createEarly({ s3, features = FEATURES, before = RELEASED_BEFORE,
     // /api/me's early: what this player's page draws. hidden: not released (unreleased, for an admin, who has them);
     // released: for a Club Legend, the day each came to Club Legends in the last days (What's new; not on the preview, where
     // every early feature is new); unknown: the store
-    // never answered, so a page keeps what it had (early.js).
-    async page({ level = 'free', admin = false } = {}) {
-      const at = await read(false), list = all(at), legend = level === 'legend', from = addDays(today(), -OPENED_DAYS);
+    // never answered, so a page keeps what it had (early.js); since: what this player has and when it opened (above; not with unknown).
+    // at: an admin's pretend day on the preview (cloud.mjs): the features as of that moment, with what is planned for the main site.
+    async page({ level = 'free', admin = false, at: moment = null } = {}) {
+      const answer = await read(false), t = moment ?? now(), at = moment && answer && noRecord ? withPlans(answer, plans) : answer;
+      const list = all(at, t), legend = level === 'legend', day = todayUTC(t), from = addDays(day, -OPENED_DAYS);
       const hidden = list.filter(([, s]) => s.state === 'hidden').map(([f]) => f.key);
-      const early = await this.early(), noday = Object.keys(early).filter((k) => !early[k]), far = addDays(today(), EARLY_DAYS);
-      return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: await this.opened(), ...(admin ? { hidden: [], unreleased: hidden } : { hidden }),
+      const early = map(list.filter(([f, s]) => !oneDay(f) && s.state === 'legends'), dayOf), noday = Object.keys(early).filter((k) => !early[k]), far = addDays(day, EARLY_DAYS);
+      return { legend, features: Object.fromEntries(Object.entries(early).map(([k, d]) => [k, d ?? far])), ...(noday.length ? { noday } : {}), opened: openedOf(list, from), ...(admin ? { hidden: [], unreleased: hidden } : { hidden }),
         ...(legend && starts ? { released: map(list.filter(([f, s]) => !oneDay(f) && s.state !== 'hidden' && s.legends >= from), (s) => s.legends) } : {}),
-        ...(at ? {} : { unknown: true }) };
+        ...(at ? { since: moment ? dated(since(list, at, t, legend)) : since(list, at, t, legend) } : { unknown: true }) };
+    },
+    // The days to come on which a feature opens to everyone, planned ones too: the preview's pretend days (cloud.mjs, for an admin).
+    async days() {
+      let at = await read(false);
+      if (at && noRecord) at = withPlans(at, plans);
+      return at ? [...new Set(features.map((f) => stand(f, at).everyone).filter((d) => d && d !== NO_DAY && isEarly(d, now())))].sort() : [];
     },
     plan,
     // [{ key, legends: day | null (not released), everyone: day | null (no day yet), was: { legends, everyone } }], one wave

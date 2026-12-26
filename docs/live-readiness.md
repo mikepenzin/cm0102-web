@@ -100,6 +100,11 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
 - "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
 
+**Chrome's crash reports** (approved by the owner, 26 December 2026)
+- "We keep only the kind of crash (for example out of memory), the page, the browser's name and version and the system, for example "Chrome 142 · Android", the time,
+  whether the tab was on screen, **and what the game's page was doing at that moment (for example starting, or opening a saved game, and whether it had just been
+  loaded again)**." *Why:* the page leaves one of its own fixed words in that report. It goes to the main site as a small change of its own.
+
 **Answers by email**
 - "When you send a report from your account, or the game sends one after an error, the developer may send the answer to your email too. That email
   repeats what you wrote in the report, or the error's message. Each of these emails has a link that stops them; we then keep a note of that with

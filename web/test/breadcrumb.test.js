@@ -146,12 +146,13 @@ test('an engine without the save flag: saving from a write open to a quiet secon
 
 // Report 7ksrt3 (8 December 2026): an iPhone's tab stopped in the foreground while a new game was created, with no word
 // to the page. A stop in the foreground on an iPhone or iPad, with the engine's memory at its start size or over it at
-// the last breadcrumb (896 MB since the compact layout, memcheck.js; that report's engine had 1,856 MB), is named as
-// what it most likely was.
-test('a stop in the foreground on an iPhone with the engine at its memory: probably closed by iOS for memory', () => {
+// the last breadcrumb (896 MB since the compact layout, memcheck.js; that report's engine had 1,856 MB), gets a line with
+// that number; the engine has it from its start, so it says nothing of the cause.
+test('a stop in the foreground on an iPhone with the engine at its memory: a line with the number, and no cause', () => {
   const crumb = { wasm: 896 * 1048576, heapTop: 150 * 1048576, phase: 'initialising', at: 1000 };
   const [line] = memoryStopLines({ step: 'Initialising Leagues', device: 'iPhone', crumb });
-  assert.match(line, /probably closed by iOS for memory/);
+  assert.match(line, /a stop on screen on an iPhone, the engine's memory/);
+  assert.doesNotMatch(line, /closed by|for memory/);
   assert.match(line, /896 MB/);
   assert.deepEqual(memoryStopLines({ step: 'x', device: 'iPad', crumb }).length, 1);
   assert.equal(MEMORY_STOP, 896 * 1048576);
@@ -289,7 +290,7 @@ test('memoryNowLine: the numbers of the moment the engine ended with no error (F
   assert.equal(memoryNowLine({ module: { get HEAPU8() { throw new Error('gone'); } }, perf: {} }), 'page: memory when the engine ended: no numbers (the browser told none)', 'a dead engine does not throw');
 });
 
-test('closedInBackground: an Android visit that was in the background when it stopped (the phone freed its memory)', () => {
+test('closedInBackground: an Android visit that was in the background when it stopped', () => {
   assert.equal(closedInBackground({ step: 'in the game', away: true, android: true }), true);
   assert.equal(closedInBackground({ step: 'in the game', android: true }), false, 'in front: a real stop');
   assert.equal(closedInBackground({ step: 'in the game', away: true }), false, 'a computer: no such word');
