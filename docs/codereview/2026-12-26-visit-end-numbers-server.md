@@ -27,6 +27,12 @@ Nor does the page say that these numbers wait in the browser until the next visi
 
 **Fix:** take the new words out of the first sentence, and say it all in the later one, for example: "When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it was closed in the background, or it stopped while on the screen), whether the game ran as a tab or as the installed app, of the saved game in play its size, its number of leagues, its season and its data set, and how much memory the game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made. The server only counts it for the day." The owner said yes to the present words, so they should see the new ones.
 
+### Fix agent answer
+
+Fixed in 29782e9b. The owner said yes to the new words for the preview (told by the orchestrator, 26 December 2026, 18:23 UTC). The added words are out of the sentence of the minute's message, and
+the later sentence is yours with "once and with no id", and "with your browser's system" at its end, for the system is counted too. The same words are in `docs/live-readiness.md`, as approved for the preview only; the
+main site is asked again. The small point about the list is done as well: a No takes `cm0102-save-sets`.
+
 ## Small points (no answer needed)
 
 - The list of saves and their data sets (`cm0102-save-sets`) stays in the browser after a player says No to the statistics. `setStatsAllowed` takes the random id away then; this could go with it.
