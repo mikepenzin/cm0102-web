@@ -78,7 +78,7 @@ export const forgetAccountNo = accountSaidYes;
 export const saidNo = () => accountSaidNo() || (accountAnswered() ? accountStats === 'off' : statsChoice() === 'off');
 export const accountAnswered = () => accountStats === 'on' || accountStats === 'off' || accountSaidNo();
 
-// Tells the server the account's answer (loader.js). id(): the account signed in, or null; send(on): true when the server took it; onNo(): the page's own part of a No.
+// Tells the server the account's answer (loader.js). id(): the account signed in, or null; send(on, id): true when the server took it for that account; onNo(): the page's own part of a No.
 // One request at a time, so that the last answer is the one that the server keeps: of those that wait only the last goes.
 export function createAccountTeller({ id, send, onNo = () => {} }) {
   let turn = 0, lane = Promise.resolve(), busy = 0;
@@ -87,7 +87,7 @@ export function createAccountTeller({ id, send, onNo = () => {} }) {
     busy++;
     const sent = lane.then(async () => {
       if (mine !== turn || id() !== who) return 'superseded';
-      const ok = await Promise.resolve(send(on)).catch(() => false);
+      const ok = await Promise.resolve(send(on, who)).catch(() => false);
       if (ok && !on) sentNo(who);
       if (mine !== turn) return 'superseded';
       if (ok && on) accountSaidYes(who);

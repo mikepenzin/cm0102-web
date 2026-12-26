@@ -116,7 +116,7 @@ test('an account\'s No: at once, through a late account, a failed request and a 
     const click = (id) => { for (const f of heard.click) f({ target: { id } }); };
     const { FEATURE_OF_ID } = await import('../usage.js'), feature = Object.keys(FEATURE_OF_ID)[0];
     let m = await load(1), s = start(m), asked = [], answers = [], id = 'A', nos = 0;
-    const teller = (mod) => mod.createAccountTeller({ id: () => id, send: (on) => { asked.push(on); return new Promise((r) => answers.push(r)); }, onNo: () => { nos++; } });
+    const teller = (mod) => mod.createAccountTeller({ id: () => id, send: (on, who) => { asked.push(on); assert.equal(who, id, 'with the account that is meant'); return new Promise((r) => answers.push(r)); }, onNo: () => { nos++; } });
     let t = teller(m);
     m.setAccountStats('on', 'A'); assert.equal(s.counted, true);
     mock.timers.tick(10000); click(feature); await flush();

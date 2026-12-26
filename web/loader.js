@@ -376,7 +376,7 @@ function mountStatsChoice(info) {
     if (on) { stats?.allowed(); answersPanel?.refresh(); }   // the browser has its id now: its answers, if any
   };
   // Signed in: the account's answer, kept on the server. A No holds here from the click, also when the server does not answer (stats.js).
-  const tellerOf = createAccountTeller({ id: () => (account.me?.user ? account.me.user.id ?? '' : null), send: (on) => account.setStats(on), onNo: forgetVisits });
+  const tellerOf = createAccountTeller({ id: () => (account.me?.user ? account.me.user.id ?? '' : null), send: (on, who) => account.setStats(on, who), onNo: forgetVisits });
   tellUnsentNo = () => tellerOf.retry().then((said) => { if (said) log(`page: statistics of the account off, sent again: ${said}`); return said; });
   const answerAccount = async (on) => {
     notice.hidden = true;

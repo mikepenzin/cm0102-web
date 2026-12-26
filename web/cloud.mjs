@@ -707,6 +707,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const statsValue = (record) => (record?.stats === 'on' || record?.stats === 'off' ? record.stats : null);
   async function statsOf(sub) { return statsValue(await account(sub)); }
   async function setStats(req, res, user) {
+    // The account the page means (x-cm-account): a tab can still know the one before when another tab has signed in (review C381).
+    if (req.headers['x-cm-account'] && req.headers['x-cm-account'] !== accountId(user.sub)) { req.resume(); send(res, 403, { error: 'another account' }); return; }
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     if (typeof body?.on !== 'boolean') { send(res, 400, { error: 'on: true or false' }); return; }
     const record = await changeRecord(user.sub, (had) => ({ ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() }));
