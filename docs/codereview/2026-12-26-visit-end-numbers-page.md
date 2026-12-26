@@ -1,6 +1,9 @@
-# claude/visit-end-numbers @ 811b4d9f, then dfc45eb9
+# claude/visit-end-numbers @ 811b4d9f, dfc45eb9, then 31f1f44b; claude/account-no-live @ e5921de8
 
 26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
+
+**Verdict at 31f1f44b, and at claude/account-no-live e5921de8 (from the live f8cb11ff): not ready, one small finding, C593 (P3), the same in both.** What the commit sets out to do for a player whose account is known works in every order that I
+tried. Nothing in the live form is worse than the live site today: C593 is there now too. CI's workflow Web was cancelled on both heads; each needs a whole run before a merge.
 
 **Verdict at dfc45eb9: the page's side is ready.** C585, C586 and the outside reviewer's finding (a No with no game running left the note and the list) are fixed. Before the merge: CI's workflow Web green on this head (no run had begun when I
 looked), and what the server's file still asks (C380, the privacy page's words). (At 811b4d9f: not ready, for those three.)
@@ -61,6 +64,36 @@ like a game that stops. The groups above leave such starts out on purpose (revie
 Fixed in dfc45eb9: before the game ran in this visit, `fail()` drops the note (`visitEnd.drop()`), so nothing is sent; after that it is `screen` as before. `lastclose-check.mjs`, "a start that failed on a game file": it sent `{"how":"screen"}` before the fix, nothing now.
 
 ### Reviewer verdict (26 December 2026, dfc45eb9): **Fixed.** Run: a start whose engine files did not come sends nothing, then or at the next visit; a stop after the game ran is still `screen` (`lastclose-check.mjs`).
+
+## C593: a No given before the server has said who is signed in is forgotten at the next visit, if this visit ends without that answer
+
+**Where:** `web/loader.js`, `mountStatsChoice`: `earlyNo` lives in this tab only. `accountSaysNo` (the note `cm0102-stats-no`) waits for `/api/me` in `follow`.
+
+**What goes wrong:** a player with an account whose answer is Yes opens the site while `/api/me` is slow or fails (8 s at most, and not asked again in the visit unless something calls `refresh`). They untick the statistics, or press No thanks on the question, which shows then
+because no account is known. The page says off. They close the tab. At the next visit the account's Yes counts again: the box is ticked, and a beat goes. Nothing tells them. It is the case that this commit closes for a known account.
+
+**Run** (`2026-12-26-visit-end-numbers-early-no.mjs`, A1 and A2, both branches):
+
+| | after the No | next visit |
+|---|---|---|
+| `/api/me` fails the whole visit, No thanks on the question | choice off, box off, no note | box **on**, the server says on, one beat sent |
+| `/api/me` takes 7 s, the box unticked, the tab closed before | choice off, box off, no note | box **on**, the server says on, one beat sent |
+
+**Severity:** P3 (a refusal that does not hold; rare). **How sure:** certain, run twice in each form.
+
+**Fix:** keep the early No in the browser too, for the account that the next answer of `/api/me` names (for example an entry without an id in the same note), and take it away when that answer says that nobody is signed in, or at a Yes.
+
+## The other cases of 31f1f44b and e5921de8, run on both: they hold
+
+- **No, Yes, No** quickly, 1.5 s a request: off, the server has off. **Yes, No, Yes:** on, the server has on. The answer between is not sent.
+- **Another account on the same browser**, with a No of the first not sent: the second is counted by its own Yes, nothing is sent for the first; when the first signs in again it is off at once, nothing is counted, and the server gets its No.
+- **Two tabs**, a No that failed in one: the other shows off at once. A Yes there takes the note away, and the first tab, loaded again, sends no old No.
+- **Sign out while the server hangs:** done after 5 s; the note stays (an id, no email), the browser is off.
+- The nine translations were read: they say the same.
+- `statspage`, `visitend` and `i18n` tests: 26 of 26, and 15 of 15 on the live form. The author's `cloud-check.mjs` was not repeated.
+
+Small points, no answer needed: an old No that waits in one browser is sent at its next visit also when the player said Yes on another device since, so the account goes off; that errs on the right side. "Move my saves" takes `cm0102-stats` but not the waiting No.
+The live site beside the preview does not know the note: it goes by the account's answer, as today.
 
 ## What I looked for and did not find
 
