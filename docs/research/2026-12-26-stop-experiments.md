@@ -294,7 +294,8 @@ crash report without a reason: the comment says "Report these as generic crashes
 the browser is otherwise not reported, and this one is excepted there by name; on ChromeOS too. Only a document that is
 active is reported. So this kill would arrive here as a certain crash with reason "none", from a computer and from a
 phone. **Tried here [M]** (`crash_report_note.mjs`, section 12): Chromium 159 on Linux sent the report of a tab that
-it had ended this way, with no reason in it, 0.1 and 4.6 s after the kill. Not tried: that a phone really sends it.
+it had ended this way, with no reason in it, 0.1 to 8.7 s after the kill (three kills). Not tried: that a phone really
+sends it.
 
 *What fits, and what does not* (corrected after the review, C571: the first version said that the fault fits four
 of the seven certain crashes; it had not asked of each of the four whether a save was read a second time).
@@ -969,16 +970,22 @@ Mode `usnf` (joined) twice: ended after 1,380 and 1,210 reads, "Bad blob referen
 **The crash report with the page's own words, tried here [M]** (`crash_report_note.mjs`; yesterday's solution 5 said
 "not tried in 159"). A page of made-up bytes calls `window.crashReport.initialize(1024)` and `set(key, value)`, then
 runs the small page's loop until Chromium ends the tab; a local server receives what Chrome sends to the page's
-`Reporting-Endpoints`. Chromium 159.0.8154.112, Linux, without a window; three runs of 75 s, two of them side by side.
+`Reporting-Endpoints`. Chromium 159.0.8154.112, Linux, without a window; four runs of 60 to 75 s, two of them side by
+side, and one run of the second kind below.
 
 - `window.crashReport` is there, with `initialize`, `set` and `delete`.
-- The tab was ended in 2 of the 3 runs, after 9,170 and after 570 reads, each time with "Bad blob references in
-  BlobRegistry::Register". The third was not ended in its 75 s.
-- Each kill gave one report of type "crash", 4.6 and 0.1 s after it. Its body, whole:
+- The tab was ended in 3 of the 4 runs, after 9,170, 570 and 13,440 reads, each time with "Bad blob references in
+  BlobRegistry::Register". One run was not ended in its 75 s.
+- Each kill gave one report of type "crash", 4.6, 0.1 and 8.7 s after it. Its body, whole, in the first:
   `{"crash_report_api":{"round":"9170","step":"joining the parts of a stored save","visit":"made-up-visit-id"},`
   `"is_top_level":true,"visibility_state":"visible"}`. No `reason`: as the source says (section 3).
-- Not tried: Windows, Android, a tab that dies of too little memory, and a Chrome from before this API (its Intent to
-  Ship is of January 2026, yesterday's section 9; such a browser's report has no such words, and nothing else changes).
+- A second way to die, the same way tried (`crash_report_note.mjs 40 heap`, one run): the tab's own JavaScript heap
+  full, the heap kept at 64 MB so that the run is light. The report came at once, with `"reason":"oom"` and the
+  page's words: `{"crash_report_api":{"step":"filling the heap","visit":"made-up-visit-id"},"is_top_level":true,`
+  `"reason":"oom","visibility_state":"visible"}`. So a report with a reason carries the word too.
+- Not tried: Windows, Android, a tab that the system ends because the whole device is short of memory, and a Chrome
+  from before this API (its Intent to Ship is of January 2026, yesterday's section 9; such a browser's report has no
+  such words, and nothing else changes).
 
 ## 13. Where this may be wrong
 

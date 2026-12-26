@@ -5,7 +5,10 @@
 // (docs/research/2026-12-26-stop-experiments.md, section 3; the loop is that of blob_join.mjs on
 // claude/first-minute-memory, mode usnf). Nothing of the game: ten parts of made-up bytes.
 //
-//   NODE_PATH=$(npm root -g) node crash_report_note.mjs [seconds, 75]
+//   NODE_PATH=$(npm root -g) node crash_report_note.mjs [seconds, 75] [join | heap]
+//
+// join (the default): Chromium ends the tab itself. heap: the tab dies by itself, its JavaScript heap full (the heap is
+// kept at 64 MB for this, so the run is light).
 //
 // It needs openssl (a certificate for 127.0.0.1, made in a temporary folder and removed: Chrome sends reports to https only).
 // It prints whether window.crashReport is there, when the tab was ended, and the crash report as Chrome sent it.
@@ -17,18 +20,20 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(`${process.env.NODE_PATH ?? ''}/`)('playwright');
-const SECONDS = Number(process.argv[2] ?? 75);
+const SECONDS = Number(process.argv[2] ?? 75), HOW = process.argv[3] === 'heap' ? 'heap' : 'join';
 const dir = mkdtempSync(join(tmpdir(), 'crash_note_'));
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
   '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
 
 // The page: what a page of ours would do (a note before each risky step), then the loop that makes Chromium end the tab.
 const page = `<!doctype html><meta charset=utf-8><script type=module>
+const HOW = '${HOW}';
 const say = (t) => fetch('/log?' + encodeURIComponent(t)).catch(() => {});
 const api = window.crashReport;
 await say('window.crashReport: ' + (api ? 'there (' + Object.getOwnPropertyNames(Object.getPrototypeOf(api)).filter((n) => n !== 'constructor').join(', ') + ')' : 'not there'));
 const note = (key, value) => { try { api?.set(key, value); } catch (e) { say('set failed: ' + e); } };
 if (api) { try { await api.initialize(1024); note('visit', 'made-up-visit-id'); note('step', 'starting'); await say('initialized, two notes set'); } catch (e) { await say('initialize failed: ' + e); } }
+if (HOW === 'heap') { note('step', 'filling the heap'); await say('filling the heap'); const all = []; for (;;) all.push(new Array(100000).fill(Math.random())); }
 const db = await new Promise((ok) => { const o = indexedDB.open('v'); o.onupgradeneeded = () => o.result.createObjectStore('s'); o.onsuccess = () => ok(o.result); });
 const put = (value, key) => new Promise((ok, no) => { const t = db.transaction('s', 'readwrite'); t.objectStore('s').put(value, key); t.oncomplete = ok; t.onabort = () => no(t.error); });
 const all = () => new Promise((ok, no) => { const r = db.transaction('s', 'readonly').objectStore('s').getAll(IDBKeyRange.bound('p:', 'p:z')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -70,7 +75,7 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 port = server.address().port;
 
 const errFile = join(dir, 'chromium.err');
-const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', '--js-flags=--expose-gc',
+const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', `--js-flags=--expose-gc${HOW === 'heap' ? ' --max-old-space-size=64' : ''}`,
   '--ignore-certificate-errors', '--short-reporting-delay', `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`],
   { stdio: ['ignore', 'ignore', openSync(errFile, 'w')] });
 let killedAt = null;
@@ -80,7 +85,8 @@ const watch = setInterval(() => {
 }, 200);
 const how = await Promise.race([done, new Promise((ok) => setTimeout(() => ok('time is up'), SECONDS * 1000))]);
 clearInterval(watch);
-console.log(`${at()}  ${how}; the tab was ${killedAt ? `ended at ${killedAt}` : 'not ended'}; reports of type crash: ${reports.filter((r) => r.type === 'crash').length}`);
+console.log(`${at()}  ${how}; ${HOW === 'heap' ? 'the tab filled its heap' : `the tab was ${killedAt ? `ended by Chromium at ${killedAt}` : 'not ended'}`}; reports of type crash: ${reports.filter((r) => r.type === 'crash').length}`);
+if (HOW === 'heap') console.log((readFileSync(errFile, 'utf8').match(/.*(out of memory|OOM|heap limit).*/gi) ?? []).slice(0, 2).join('\n').slice(0, 400));
 browser.kill();
 await new Promise((ok) => setTimeout(ok, 500));
 server.close(); server.closeAllConnections();
