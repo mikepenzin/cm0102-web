@@ -1384,7 +1384,8 @@ main site a feature is in one of three states:
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
   does not have, so nothing that waits comes out, nor in a tab that was open meanwhile (early.js `withNoDays`). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
-  not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
+  not released, all there once released), `test/mainsite-check.mjs` (the real server on the day a new version comes to the main site),
+  `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
 
 ## The preview of an update
 
@@ -1448,7 +1449,7 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
 Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
 there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
 refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
-place in `PLACES` there, or it fails. Where each check runs:
+place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
@@ -4133,6 +4134,10 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and
   everything else open, nothing of it shows; released, it is there with no reload. Then all of them at once on a laptop and an iPhone, and an
   admin's Not released badges. After a build (`node web/build-app.mjs --check`).
+- `NODE_PATH=$(npm root -g) node web/test/mainsite-check.mjs [folder]`: the day a new version comes to the main site. The real server over a store
+  as the version before left it, with real accounts (signed out, free, Squad Player, Club Legend, admin), in the Christmas week and after it. No window,
+  text, hint, What's new, answer of the server or note in the browser names a feature that waits (every key not in `RELEASED_BEFORE`; how else a
+  feature can be named is in its `WORDS`); an admin has all; the days of the others stay; then releases, a wave and taking back, each at the next load. After a build.
 - `NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [screenshot folder]`: the admin page's Early access tab against the server, on a laptop
   and a phone upright and on its side: release, days, a wave, half a feature, take back, two admins at once, the preview's page.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
