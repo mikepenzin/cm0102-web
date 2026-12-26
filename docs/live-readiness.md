@@ -100,11 +100,12 @@ Word for word from `web/privacy.html`. The live page is the one of `ba81dd92` (c
   of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
 - "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
 
-**Usage statistics: how visits end** (approved by the owner, 26 December 2026; preview only for now)
-- "… and data sets your browser keeps, with their total size, **and how each visit ended, whether the game ran as a tab or as the installed app, of the saved game in play its
-  size, its number of leagues, its season and its data set, and how much memory the game took in the tab**." *Why:* to see which games and devices stop more often.
-- "When you come back, the page also tells the server how your last visit ended (you closed it, it was closed in the background, or it stopped while on the screen); the server
-  only counts this for the day, with no id." *Why:* normal closes are counted now, so stops can be read against them.
+**Usage statistics: how visits end** (approved by the owner for the preview, 26 December 2026; asked again for the main site before the big version)
+- "When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it was closed in the background, or it
+  stopped while on the screen), whether the game ran as a tab or as the installed app, of the saved game in play its size, its number of leagues, its season and
+  its data set, and how much memory the game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made. The
+  server only counts it for the day, with your browser's system." *Why:* to see which games and devices stop more often, against the visits that closed
+  normally.
 
 **Chrome's crash reports** (approved by the owner, 26 December 2026)
 - "We keep only the kind of crash (for example out of memory), the page, the browser's name and version and the system, for example "Chrome 142 · Android", the time,
