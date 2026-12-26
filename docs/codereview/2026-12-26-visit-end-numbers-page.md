@@ -174,3 +174,9 @@ Small points (no answer needed):
 - After a load that failed, `rt_web_save_loaded` stays above 0, so a game made after it in the same visit has no set. Rare, and it errs to the side of not telling.
 
 What can a player no longer see or do after it? Nothing.
+
+### The same branch @ b232b621 (26 December 2026, UTC): **ready**, no finding
+
+Against 10814c1a: main c964e8fe merged in, exactly as git merges it alone, and one line of the stand-in (`web/test/fake-emscripten.js`): its `wasmMemory` is an object with a buffer of the same size, no longer a `WebAssembly.Memory`, which `page-check.cjs` counts as one the page made. `gameFacts` reads only `.buffer`, so its checks ask the same as before. No line of the page differs from what passed.
+
+Run on b232b621: `page-check.cjs`, 218 lines ok, none failed; `lastclose-check.mjs`, `stopsave-check.mjs` and `visitend.test.js` (7 of 7), all ok. CI: Vault 52006913427 green; Web 52006911293 green in nine of its ten jobs, the last one still running. The join claude/preview-next 51643436 holds this commit, and its Web run 52006850342 is green.
