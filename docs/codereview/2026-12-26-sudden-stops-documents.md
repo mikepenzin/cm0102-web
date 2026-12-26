@@ -165,6 +165,42 @@ The small points, taken although no answer was asked (044381f3):
 - c1ee2c05 (one commit later, read): the 667 MB is marked so, wherever it is used. Still no open finding; this is the head to merge.
 - Still open by the document's own word: runs A, C and D with the real engine. When they are added, only those numbers need a look.
 
+## Third look: claude/stop-experiments @ b1fc44cb (runs A to D, and "the join")
+
+26 December 2026 (UTC). **One finding, C571: correct it before the owner is asked about the join.** Read: the change since c1ee2c05, the first-minute document and the probe's lines at 7d7117fa, `web/vault.js`, `web/yearbook.js` and
+`web/loader.js` of main and of the live site (2ded988b), and Chromium 159.0.8154.112 (`render_frame_host_impl.cc:17833`, `blob_registry_impl.cc:334`, `indexed_db/instance/blob_reader.cc`). The runs with the real engine are the other session's; I compared the text with its lines only.
+
+| Claim | Holds? |
+|---|---|
+| The numbers of runs A to D | **Yes**, they are those of the probe's lines (the tab's own numbers of runs A to D are in no file, as the author says) |
+| The 115 MB is the club records merge | **Yes**, for a start of 2001: 177.1 against 61.4 MB of the engine's own heap |
+| Chromium can end a tab that joins stored parts | **Yes.** `blob_join.mjs` here: joined, 2 of 2 ended (after 1,300 and 610 reads); handles kept, 6,800 reads, and read one by one, 3,680 reads: not ended |
+| Such a kill is reported as a crash without a reason, on Android and ChromeOS too | **Yes**, by the code. Not tried on a device, as the document says |
+| The live site has the same join, and more than one reader | **Yes**, by the code |
+| It fits four of the week's seven certain crashes | **Not as written:** C571 |
+
+## C571: "it fits four of the seven certain crashes" is too much: for three of them no second read of a save is shown
+
+- Where: stop-experiments, "In ten lines" 3, section 2 (the bullet on the four reports), section 3 "What fits, and what does not", section 9 ("from four a week to none"), section 10 order 2 and "Why step 2 comes before the numbers" ("from seven to three"), section 11 no. 1, section 13 point 1; and the note added to `2026-12-25-sudden-stops-causes.md` ("It fits these four").
+- What goes wrong: the fault needs an **older read of the same part** in that browser. In `blob_reader.cc` a part's first read registers its id before anything can join it; only a reader that lives on after its handles went, held by an older joined Blob, is found missing. The document says so itself ("an older read of a save's parts and a new one"), but does not ask it of the four. On the live code, at a start:
+  - the vault's probe reads each save once, one after the other (`mount`), while the step is still "starting the engine" (`web/loader.js:3127`, `:1717`);
+  - before the game runs, only two others can read a save: the sync of a Cloud Saves member (a fingerprint or an upload, `web/account.js:374`, `:426`), and the year story when the player opened it
+    in front of the game (`web/loader.js:1114-1119`);
+  - then the game's own open, and the year ledger from second 20.
+
+  | Report (yesterday's table) | A second read by then? |
+  |---|---|
+  | AI: "the game opens a save from its start screen" | **Yes**: the probe, then the game's open. This one fits. |
+  | Q and C: "the engine had just begun" | Not in the report. Possible if a save was opened, or the ledger looked, after the last line that was kept; for C, a member, also by the sync |
+  | AF: "starting the engine", 1,561 MB of heap | Only the sync of a member or the year story could be one, and nothing says so. The document already doubts it for its heap |
+
+- Also not said: the lab's own 41 loads speak about the live site. The probe and the game's open ran in every one of them, and the ledger where the save was new to it. Both tabs died at second 46.7, the diary's moment; none died at another. So for the readers that the live site has, the lab has 0 in 41 (which still allows up to about 7%).
+- Why it matters: this line moved the join to place 2, and is the reason for a second change of the live site's vault, the code that every save is read through. And section 9's test (four a week to none) would call a good fix a failure when Q, C and AF were something else.
+- What stays right: the fault is real, a small fix in the vault is worth its price, and it should be in before the Career diary reaches players. That needs none of the four.
+- Severity: P2 (a decision on the live site asked with too strong a reason). How sure: sure of the code and of the order of the reads; what Q, C and AF were is not known.
+- Fix: "one of the four fits by what was read (AI); the other three share only the kind and the moment". In place 2: preview first, for the diary's sake; the live site when a run without the diary has shown the kill there, or as the owner decides with this said. Section 9: count reports whose last line is a save being opened or read, not every one without a reason.
+  The reports have what is needed to look: Q's, C's and AF's logs say which saves the vault listed, and may say whether one was sent or opened.
+
 ## What can a player no longer see or do after it?
 
 Nothing: documents and measuring scripts only.
