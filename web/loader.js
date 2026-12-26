@@ -907,10 +907,13 @@ const installPart = { now: asApp.now, playing, onChange: asApp.onChange, ask: as
   size: async () => { const n = (await appInfo)?.totalBytes; return n ? mb(n) : null; },
   downloadAll: async () => { if (running) await storeEverything().catch(() => {}); return downloadAllHere('install'); } };
 asApp.drawInto($('help-install'), { lines: true });
+// The game's Game Settings box of a first start: up while there is no game.cfg, which it writes on Ok and on Cancel
+// (src/recomp_rt/win/first_database.c). The card would cover its Ok.
+const firstBoxUp = () => { try { window.Module.FS.stat('/user/game.cfg'); return false; } catch { return true; } };
 // The open poll (poll.js): its card at the game's first menu, its line in Help. Not on a visit that joins a friend's game, and a first tour goes first (C588).
 const joiningGame = new URLSearchParams(location.search).has('join');
 const poll = mountPoll({ account, access: featureAccess, storage: (() => { try { return localStorage; } catch { return null; } })(), open: () => appScreens.open('poll'),
-  playing: () => !running || playing(), calm: () => running && !stopped && !joiningGame && !playing() && tour.seen && !tour.open && !document.querySelector('dialog[open]') });
+  playing: () => !running || playing(), calm: () => running && !stopped && !joiningGame && !playing() && tour.seen && !tour.open && !firstBoxUp() && !document.querySelector('dialog[open]') });
 // Beside "Safari deletes these saves after 7 days without a visit": the way out, where it is one. An app on the Home Screen
 // of an iPhone or iPad is exempt (webkit.org, Tracking Prevention); of a Mac's Dock WebKit does not say so.
 asApp.drawInto($('saves-install'), { only: 'ios-safari', link: true });
