@@ -33,7 +33,7 @@
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
 import { engineSaves } from './midsave.js';
-import { whyNot } from './notkept.js';
+import { noRoom, whyNot } from './notkept.js';
 import { PartsFile, isChromium } from './partsfile.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
@@ -255,7 +255,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   let roomAsked = false;
   async function put(key, value) {
     try { return await write(key, value); } catch (e) {
-      if (roomAsked || !makeRoom || !(whyNot(e) === 'full' || /Failed to write blobs/.test(e?.message))) throw e;
+      if (roomAsked || !makeRoom || !noRoom(e)) throw e;
       roomAsked = true;
       if (!await makeRoom()) throw e;
       for (const [i, ms] of roomWaits.entries()) {

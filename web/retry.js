@@ -1,4 +1,4 @@
-import { keptFile } from './gameparts.js';
+import { BIG, BytesFile, keptFile, readWhole } from './gameparts.js';
 
 // Which errors of a game file's download are a dropped connection, so the page asks for the file again
 // (loader.js, download): fetch's TypeError, an error marked again (a short body, a server error), and the browser's
@@ -55,8 +55,11 @@ export async function gameFileBlob(io, url, path, size = null, { fresh = false, 
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const want = new URL(url, 'http://x').searchParams.get('v'), sent = r.headers.get('x-cm-version');
     if (want && sent && sent !== want) throw Object.assign(new Error(), { stale: `version ${sent}, not ${want}` });
-    b = await r.blob();
-    if (size !== null && b.size !== size) throw Object.assign(new Error(), { stale: `${b.size} bytes, not ${size}` });
+    // A large one as it comes, into memory: with little free disk Chrome makes no Blob of it ("Failed to fetch"), and the game stopped on it.
+    b = size > BIG && r.body ? await readWhole(r.body, size) : await r.blob();
+    const came = b.size ?? b.length;
+    if (size !== null && came !== size) throw Object.assign(new Error(), { stale: `${came} bytes, not ${size}` });
+    if (b instanceof Uint8Array) b = new BytesFile(b);
   } catch (e) {
     if (e?.stale) throw stale(e.stale);
     io.log(`page: the game file ${path} did not come from the server (${e?.message ?? e})`);

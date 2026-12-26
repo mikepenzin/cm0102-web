@@ -208,6 +208,27 @@ const WEB = path.resolve(__dirname, '..');
           await slow.persist({ force: true });
           out.auto.push(await kept());
         }
+        // A save that finds no room: makeRoom (the page takes the large game files out of the storage) is asked once, and the write
+        // tries again after a wait; when nothing went, the error comes as before (docs/research/2026-12-26-large-files-kept.md).
+        {
+          const put = IDBObjectStore.prototype.put, tried = [];
+          for (const gives of [true, false]) {
+            const name = `/user/Room ${gives}.sav`;
+            let asked = 0, full = true;
+            const v = createVault({ FS, stable: 0, roomWaits: [20, 40], makeRoom: async () => { asked++; if (gives) full = false; return gives; } });
+            await v.open(); v.active = true; await v.mount();
+            FS.writeFile(name, save(2 * MB, gives ? 31 : 32));
+            IDBObjectStore.prototype.put = function (x, k) { if (full && x?.part) throw new DOMException('full', 'QuotaExceededError'); return put.call(this, x, k); };
+            const said = await v.persist({ force: true }).then(() => 'stored', (e) => e.name);
+            tried.push(said, asked, v.stores(name));
+            await v.persist({ force: true }).catch(() => {});
+            tried.push(asked);
+            IDBObjectStore.prototype.put = put;
+            FS.unlink(name);
+          }
+          out.room = tried;
+          await vault.persist({ force: true });
+        }
         // The save editor's older copy is a copy of the record (copy): the save keeps its name all the time, so a cloud
         // sync in between never finds it missing; then the edited save is stored under the name (adopt).
         await storeSave(FS, 'Edited.sav', new Blob([save(3 * MB, 4)]));
@@ -560,6 +581,8 @@ const WEB = path.resolve(__dirname, '..');
     check('it stays through the vault\'s round, reads back the same, and the next visit lists it', r.uploadKept === 0 && r.uploadSame && r.nextVisit >= 2, JSON.stringify([r.uploadKept, r.uploadSame, r.nextVisit]));
     check('the Auto Save\'s file: the last one stays in the storage until the new one is there, also when there is no room',
       JSON.stringify(r.auto) === JSON.stringify([21, 21, 'QuotaExceededError', 21, 22, 'no file']), JSON.stringify(r.auto));
+    check('a save that finds no room asks once for it: it goes in when the game files went, and says why when nothing did',
+      JSON.stringify(r.room) === JSON.stringify(['stored', 1, true, 1, 'QuotaExceededError', 1, false, 1]), JSON.stringify(r.room));
     check('a renamed save keeps its bytes when a new file is stored under its old name before the vault\'s round',
       JSON.stringify(r.renamedThenAdopted) === JSON.stringify({ old: [0x416ec + 9 * MB, 5], now: [0x416ec + 2 * MB, 9] }), JSON.stringify(r.renamedThenAdopted));
     check('the save editor\'s older copy is a copy of the record: the save stays listed, each keeps its bytes',

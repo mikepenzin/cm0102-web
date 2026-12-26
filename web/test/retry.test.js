@@ -123,3 +123,19 @@ test('limitMs: a cache whose match and open again both never answer: the server\
   assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
   assert.deepEqual([io.reopens, io.gets], [1, 1]);
 });
+
+// With little free disk Chrome makes no Blob of a large download (docs/research/2026-12-26-large-files-kept.md): a file kept in parts whose parts
+// are gone comes from the server as it streams in, and goes back in parts.
+test('a large game file from the server never becomes one Blob, and goes back as the page says', async () => {
+  const size = (9 << 20) + 7, want = new Uint8Array(size).map((_, i) => (i * 7 + (i >> 9)) & 255), kept = [], logs = [];
+  const answer = () => { const r = new Response(want.slice(), { headers: { 'x-cm-version': '3' } }); r.blob = () => Promise.reject(new TypeError('Failed to fetch')); return r; };
+  const io = { cache: () => ({ match: async () => undefined }), reopen: async () => io.cache(), get: async () => answer(), log: (l) => logs.push(l), keep: async (c, url, f) => { kept.push([url, f.size, new Uint8Array(await new Response(f.stream()).arrayBuffer())]); } };
+  const f = await gameFileBlob(io, '/game/Data/staff.dat?v=3', 'Data/staff.dat', size);
+  assert.equal(f.size, size);
+  assert.deepEqual(Buffer.from(await f.slice(4 << 20, (4 << 20) + 50).arrayBuffer()), Buffer.from(want.subarray(4 << 20, (4 << 20) + 50)));
+  assert.equal(Buffer.compare(Buffer.from(await f.arrayBuffer()), Buffer.from(want)), 0);
+  await new Promise((r) => { setTimeout(r, 50); });
+  assert.deepEqual(kept.map((k) => k.slice(0, 2)), [['/game/Data/staff.dat?v=3', size]]);
+  assert.equal(Buffer.compare(Buffer.from(kept[0][2]), Buffer.from(want)), 0);
+  await assert.rejects(gameFileBlob(io, '/game/Data/staff.dat?v=3', 'Data/staff.dat', size + 1), /was updated since/);
+});

@@ -76,6 +76,30 @@ export async function keepBytes(cache, url, bytes) {
   await cache.delete(url);
 }
 
+// A body into memory, at most size bytes and one piece more: more or fewer than size came when the length says so.
+export async function readWhole(body, size) {
+  const out = new Uint8Array(size), reader = body.getReader();
+  let at = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return at === size ? out : out.slice(0, at);
+    if (at + value.length > size) { reader.cancel().catch(() => {}); return new Uint8Array(size + 1); }
+    out.set(value, at); at += value.length;
+  }
+}
+
+// Bytes in memory, read like a Blob (size, slice, arrayBuffer, stream), for a browser with no room to make one.
+export class BytesFile {
+  constructor(bytes) { this.bytes = bytes; }
+  get size() { return this.bytes.length; }
+  slice(a, b) { return new BytesFile(this.bytes.subarray(a, b)); }
+  async arrayBuffer() { return this.bytes.slice().buffer; }
+  stream() {
+    let at = 0;
+    return new ReadableStream({ pull: (c) => { if (at >= this.size) c.close(); else { c.enqueue(this.bytes.slice(at, at + PART)); at += PART; } } }, { highWaterMark: 0 });
+  }
+}
+
 // A file kept whole needs no parts (a page from before parts stored it beside them).
 export async function noDoubles(cache, url, size) {
   if (await cache.match(url)) await dropParts(cache, url, size);

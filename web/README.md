@@ -245,6 +245,16 @@ from the server has no limit: 195 MB of language.ldb on mobile data takes minute
 A server from before (no `asyncifyReads`) means `memory`. Without a cache (an http address that is not this computer), or when the engine's
 reads could not be hooked, every file comes into memory as before.
 
+**The two largest game files in parts (`gameparts.js`, 26 December 2026).** With less than about 4 GB of free disk Chrome's cache takes
+no file of 12 MB or more ("Cache.put() encountered a network error"), so such a player downloaded `language.ldb` and `staff.dat` (232 MB) again at
+every visit and held them in the tab's memory. It takes the same bytes in parts of 4 MB, down to 1 GB free
+(`docs/research/2026-12-26-large-files-kept.md`). Now every browser gets a game file over 8 MB in parts, in the same cache, under the file's
+address with `&part=<n>`; a copy that an earlier visit kept whole stays and is used as it is, and never both. Saves come first: when a write of a save (the
+vault's `put`, or the user folder's) finds no room, these files leave the storage, once a visit, the write tries again 3 and 12 s later
+(`loader.js` roomForSaves), and this device does not store them for 30 days: they come into memory, as before. The way back is the server's
+`CM_GAME_PARTS=off` (files.json `gameParts`): whole again; parts that are there are still read. Check: `test/largefiles-check.cjs`, a real browser on a disk of its own with
+2.5 GB free (Linux, root or sudo).
+
 **Where the saves live (the vault, `vault.js`).** IDBFS keeps every file of the user folder in memory and reads all of
 it at the start, so a player with many saves ran the tab out of memory. With the vault on, saves, older copies and the
 files of the data sets live in an IndexedDB store of their own (`cm0102-vault`), as Blobs that the browser keeps on

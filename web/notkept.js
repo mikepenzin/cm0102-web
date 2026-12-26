@@ -15,6 +15,8 @@ export function whyNot(e) {
   if (/denied|SecurityError|Unsupported environment|insecure|not allowed/i.test(s)) return 'refused';
   return 'other';
 }
+// Whether a write can have failed for want of room: also Chromium's error for a Blob on a full disk.
+export const noRoom = (e) => whyNot(e) === 'full' || /Failed to write blobs/.test(e?.message ?? e);
 const version = (f) => `${f.size}:${+f.mtime}`;
 
 // saves(): the saves of the user folder now ({ name, path, size, mtime } each). stored(f): this version of it is in the

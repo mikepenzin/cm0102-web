@@ -786,6 +786,12 @@ each page takes it at its next start (files.json). A secret wins over the file, 
 CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
 
+## The large game files in parts (CM_GAME_PARTS)
+
+`on` (the default): `language.ldb` and `staff.dat` lie in the browser's cache in parts of 4 MB, which Chrome keeps with little free disk too
+(`web/README.md`, "The two largest game files in parts"). `off`: whole, as before 26 December 2026; nothing is downloaded again for the
+change. Set as the setting above.
+
 ## Settings kept in the repository (server-settings.txt)
 
 `web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.

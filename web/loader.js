@@ -11,7 +11,7 @@ import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortc
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
 import { accountKnown, accountSaidNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, saysNoEarly, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
-import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
+import { OUT_OF_MEMORY, ROOM_WAITS, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { deviceKind, firstSize } from './firstsize.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
@@ -47,7 +47,7 @@ import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
 import { mountPoll } from './poll.js';
 import { mountInfo, infoTag, infoRedrawn } from './info.js';
-import { createKeeper, keepAsk, keptHtml, storageOpens, whyNot } from './notkept.js';
+import { createKeeper, keepAsk, keptHtml, noRoom, storageOpens, whyNot } from './notkept.js';
 import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, keepTip, storageNow } from './gonesaves.js';
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
@@ -1648,7 +1648,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
       const url = fileUrl(f);
       // A large file that is not there whole may be there in parts.
       const kept = cache ? await cache.match(url) ?? (f.size > BIG && await bigKept(cache, url, f.size) ? new Response((await keptFile(cache, url, f.size)).stream()) : undefined) : undefined;
-      const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
+      const barred = f.size > BIG && !kept && hadNoRoom();  // made room for a save: into memory, and not stored (roomForSaves)
+      const leave = lazy && cache && f.size > LAZY_MIN && !barred;     // stays in the cache: not read now
       let buf, refused = false;
       if (kept && leave) { onBytes(f.size, true, f); buf = lazyFile(f); }
       else if (kept) buf = await readAll(kept, f, true);
@@ -1709,7 +1710,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
           try {
             const r = await fetch(url, { signal });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
-            const storing = cache && !refused && !inParts(f) && !(f.size > BIG && hadNoRoom()) ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
+            const storing = cache && !refused && !inParts(f) && !barred ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });
             if (storing) await storing;
             if (cache && !refused && inParts(f)) await keepBytes(cache, url, buf).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`));
@@ -1769,7 +1770,7 @@ function install(FS, files, gameFile) {
 // A game file that came from the server again, back into the cache; in parts it takes the place of a whole copy.
 async function keepAgain(cache, url, b) {
   if (b.size > BIG && gameParts) await keepStream(cache, url, b.stream(), b.size);
-  else if (b.size <= BIG || !hadNoRoom()) await cache.put(url, new Response(b));
+  else if (b.size <= BIG || !hadNoRoom()) await cache.put(url, new Response(b instanceof Blob ? b : b.bytes));
 }
 let gameCache = null;                                 // the cache that the lazy game files are read from
 
@@ -2259,7 +2260,9 @@ function sync() {
   });
 }
 function writeFolder(FS) {
-  storeFolder(FS).then((err) => {
+  storeFolder(FS).then(async (err) => {
+    // No room: the large game files go first, once a visit, and the folder is written again a little later (as the vault's put).
+    if (err && !roomMade && noRoom(err) && await roomForSaves()) { setTimeout(() => { syncing = false; syncAgain = false; sync(); }, ROOM_WAITS[0]); return; }
     syncing = false;
     if (err && !reopened && closedStorage(err) && forgetUserStorage()) {
       reopened = true;                                 // once per failing run: a second failure is reported
