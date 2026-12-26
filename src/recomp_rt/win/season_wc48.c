@@ -196,7 +196,7 @@ static void slot(uint32_t rec, int round, int index, int weekday, int time, int 
 }
 
 /* The fields of a round record as the original writes them (round of 16 0x92c95d..0x92c9a0, quarter-final
- * +0x68, semi-final +0xd0, third place +0x138, final +0x1a0). */
+ * +0x68, semi-final +0xd0, final +0x138, third place +0x1a0). */
 static void round_fields(uint32_t rec, int round, int value, int teams, int first, int year, uint32_t flags)
 {
     uint32_t r = rec + (uint32_t)round * ROUND_SIZE;
@@ -221,8 +221,10 @@ static void round_fields(uint32_t rec, int round, int value, int teams, int firs
 /* The knockout of 48 teams: 6 rounds (month from 0, 5 = June, 6 = July). The original's round of 16 to final
  * (0x92c8a1..0x92cc63) keep their dates, x and y arguments and values, 8 days later:
  * round of 16 26 June to 30 June becomes 4 to 7 July, quarter-finals 9 to 11 July, semi-finals 13 to 15 July,
- * third place 17 to 18 July and final 18 to 19 July (the third place first, review 2). The first date of a round must come before its last: a first
- * form with both on the match day for the third place and the final never played them, so the cup never ended
+ * final 16 to 19 July and third place 16 to 18 July. The final is the round of value 0x96 (0x92cba0) and the third place the last
+ * round, value 0x8c (0x92cc4a; the losers of the semi-finals go to it, 0x51b129..0x51b158): until F196 each had the other's days. As in
+ * the original both are set up on one day, the day after the semi-finals, and the third place plays a day before the final. That first
+ * day must come before the match day: a first form with both on the match day never played them, so the cup never ended
  * and the World Cup and its sections never moved on (a 2025 start: four teams with status 0 on 21 July 2026).
  * The round of 32 (16 matches) begins on 28 June (F192: groups J to L end on 27 June) and plays to 3 July. A round
  * holds 8 slots (0x521f10 takes index 0 to 7, 0x521f28) and one match day, so each tie of the rounds before the third
@@ -259,13 +261,13 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     last_date(rec, 3, 16, 6, 2, 2, y, 1);
     slot(rec, 3, 0, -1, -1, -1, 0);
     round_fields(rec, 3, 0x82, 4, 0, y, 0x283);
-    /* Third place (0x92cb83, 0x92cb9b: 9 to 12 July, y 4): 16 to 18 July (a Saturday), before the final (review 2) */
-    first_date(rec, 4, 17, 6, 3, y);
-    last_date(rec, 4, 18, 6, 5, 1, y, 4);
+    /* Final (0x92cb83, 0x92cb9b: 9 to 12 July, a Sunday, y 4): 16 to 19 July */
+    first_date(rec, 4, 16, 6, 3, y);
+    last_date(rec, 4, 19, 6, 6, 1, y, 4);
     round_fields(rec, 4, 0x96, 2, 0, y, 0x83);
-    /* Final (0x92cc27, 0x92cc42: 9 to 11 July, y 0x80): 18 to 19 July (a Sunday) */
-    first_date(rec, 5, 18, 6, 5, y);
-    last_date(rec, 5, 19, 6, 6, 1, y, 0x80);
+    /* Third place (0x92cc27, 0x92cc42: 9 to 11 July, a Saturday, y 0x80): 16 to 18 July */
+    first_date(rec, 5, 16, 6, 3, y);
+    last_date(rec, 5, 18, 6, 5, 1, y, 0x80);
     round_fields(rec, 5, 0x8c, 2, 0, y, 0x3);
     return rt_unwinding ? 0 : rec;
 }
@@ -860,7 +862,7 @@ RT_WRAP(0092d770, wc_knockout)
 
 void o_0092fdf0(void);
 
-/* The day of the final when the awards wait for it, else 0. The original's final is on 9 to 11 July (0x92cc27, 0x92cc42). A
+/* The day of the final when the awards wait for it, else 0. The original's final is on 9 to 12 July (0x92cb83, 0x92cb9b). A
  * knockout that an older program made (its quarter-finals have the slot bit) keeps 13 July: a save of such a career after that
  * day has the awards, and would get them twice. */
 static int awards_final(int year)
@@ -871,7 +873,7 @@ static int awards_final(int year)
     uint32_t stages = rd32(g_mem, cup + 0xcu), ko = readable(stages) ? rd32(g_mem, stages + 4u * KO) : 0;
     uint32_t rec = readable(ko) ? rd32(g_mem, ko + 0xa3u) : 0;
     if (!readable(rec) || rd16(g_mem, rec + 2u * ROUND_SIZE + 0xdu) & 0x100u) return 0;
-    return (int16_t)rd16(g_mem, rec + 5u * ROUND_SIZE + 3u);
+    return (int16_t)rd16(g_mem, rec + 4u * ROUND_SIZE + 3u);
 }
 
 /* F196. WorldCupAwards::daily_update 0x92fdf0, thiscall (date), every evening after the matches (0x5cd9e2): on 13 July of a
