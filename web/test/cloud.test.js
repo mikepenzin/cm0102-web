@@ -197,15 +197,25 @@ test('what an account saw (What\'s new, the tour): kept with it for every device
   const b = browser();
   google.user = { sub: '1000361', email: 'shown@example.com', email_verified: true, name: 'Shown' };
   await b.signIn();
-  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: null, tour: false }, 'nothing seen yet');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: null, tour: false, everyone: null, legends: null }, 'nothing seen yet');
   const put = (who, body) => who.send('POST', '/api/account/shown', JSON.stringify(body), { 'content-type': 'application/json' });
   assert.equal((await put(browser(), { news: '2026-12-07' })).status, 401, 'signed in only');
   for (const bad of [{}, { news: 'soon' }, { tour: 'yes' }, { tour: false }]) assert.equal((await put(b, bad)).status, 400, JSON.stringify(bad));
-  assert.deepEqual(await (await put(b, { news: '2026-12-07' })).json(), { shown: { news: '2026-12-07', tour: false } });
-  assert.deepEqual(await (await put(b, { tour: true })).json(), { shown: { news: '2026-12-07', tour: true } });
-  assert.deepEqual(await (await put(b, { news: '2026-11-01' })).json(), { shown: { news: '2026-12-07', tour: true } }, 'an older release does not go back');
-  assert.deepEqual(await (await put(b, { news: '2026-12-07b' })).json(), { shown: { news: '2026-12-07b', tour: true } }, 'a later release of the same day');
-  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: '2026-12-07b', tour: true }, 'another device gets them');
+  assert.deepEqual(await (await put(b, { news: '2026-12-07' })).json(), { shown: { news: '2026-12-07', tour: false, everyone: null, legends: null } });
+  assert.deepEqual(await (await put(b, { tour: true })).json(), { shown: { news: '2026-12-07', tour: true, everyone: null, legends: null } });
+  assert.deepEqual(await (await put(b, { news: '2026-11-01' })).json(), { shown: { news: '2026-12-07', tour: true, everyone: null, legends: null } }, 'an older release does not go back');
+  assert.deepEqual(await (await put(b, { news: '2026-12-07b' })).json(), { shown: { news: '2026-12-07b', tour: true, everyone: null, legends: null } }, 'a later release of the same day');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: '2026-12-07b', tour: true, everyone: null, legends: null }, 'another device gets them');
+  // The features (whatsnew.js): the moment of the newest one seen, as every player and as a Club Legend; only forward, never one to come.
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20', legends: null });
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' });
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20', legends: '2026-12-01' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' }, 'not back');
+  const ahead = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  for (const bad of [{ everyone: ahead }, { legends: `${ahead}T00:00:00Z` }, { everyone: '2026-13-40' }, { legends: 'soon' }, { legends: null }, { news: '2026-12-08', everyone: ahead }]) assert.equal((await put(b, bad)).status, 400, JSON.stringify(bad));
+  // A build of before writes shown anew, with what it knows: the features' moments stay.
+  const older = s3fake.objects.get('accounts/1000361.json'), was = JSON.parse(older.body);
+  s3fake.objects.set('accounts/1000361.json', { ...older, body: Buffer.from(JSON.stringify({ ...was, shown: { news: '2026-12-07b', tour: true } })) });
+  assert.equal((await (await put(b, { tour: true })).json()).shown.everyone, '2026-12-20T09:30:00Z');
   const rec = JSON.parse(s3fake.objects.get('accounts/1000361.json').body);
   assert.equal(rec.email, 'shown@example.com', 'the rest of the record stays');
 });

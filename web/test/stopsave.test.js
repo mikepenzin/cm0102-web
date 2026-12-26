@@ -1,8 +1,10 @@
 // Tests of the line after a stop (stopsave.js): when it may show, which save it names, and from when. Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createCloudSync } from '../account.js';
 import { mountVisitMark } from '../lastvisit.js';
+import { PartsFile } from '../partsfile.js';
 import { newestSave, savedWhen, stoppedInGame } from '../stopsave.js';
 import { fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
@@ -58,6 +60,17 @@ test('a newer save in the cloud, or a cloud not known: no older one is named', a
   assert.equal((await newestSave({ saves, read: read(), there: T - 5000 })).name, 'a.sav', 'the cloud has this one');
   assert.equal(await newestSave({ saves, read: read(), there: null }), null, 'not known');
   assert.equal(await newestSave({ saves: [file('gone.sav', 0), file('a.sav', 5000)], read: read(), there: T }), null, 'the newest does not read, and the cloud has it');
+});
+
+test('a kept save is read by its parts, with no stored Blob cut: Chromium can end the tab at a cut (partsfile.js)', async () => {
+  const all = fakeSaveBytes(1), at = [0, 100000, 200000, all.length].filter((n) => n <= all.length);
+  let whole = 0;
+  const parts = at.slice(1).map((to, i) => { const b = new Blob([all.subarray(at[i], to)]), get = b.arrayBuffer.bind(b); b.slice = () => { throw new Error('a stored Blob was cut'); }; b.arrayBuffer = () => { whole++; return get(); }; return b; });
+  assert.equal((await newestSave({ saves: [file('a.sav', 0)], read: async () => new PartsFile(parts), there: 0 }))?.name, 'a.sav');
+  assert.ok(whole > 1, 'read from its parts');
+  // readSave gives such a file, readBlob the joined Blob, which newestSave would cut.
+  const mount = /mountStopSave\(\{[^]*?\}\);/.exec(readFileSync(new URL('../loader.js', import.meta.url), 'utf8'))[0];
+  assert.match(mount, /read: \(f\) => readSave\(FS, f\.path\)/);
 });
 
 test('when: today, yesterday, or a date, by the calendar and not by 24 hours', () => {

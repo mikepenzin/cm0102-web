@@ -1285,7 +1285,7 @@ const crashLabel = (g) => (g.type === 'crash' ? (CHROME_SAID[g.reason ?? 'none']
 function renderCrashes() {
   const list = data.crashes ?? [];
   $('crash-panel').hidden = !list.length;
-  setHtml($('crash-counts'), list.map((g) => `<span data-crash-count="${esc(g.type)}:${esc(g.reason ?? '')}">${esc(g.type === 'crash' ? `Crash, ${crashLabel(g)}` : crashLabel(g))} <b>×${num(g.n)}</b></span>`).join(' · '));
+  setHtml($('crash-counts'), list.map((g) => `<span data-crash-count="${esc(g.type)}:${esc(g.reason ?? '')}">${esc(g.type === 'crash' ? `Crash, ${crashLabel(g)}` : crashLabel(g))} <b>×${num(g.n)}</b>${g.words ? ` (${g.words.map((w) => `${esc(w.text)}${g.n > 1 ? ` ×${num(w.n)}` : ''}`).join('; ')})` : ''}</span>`).join(' · '));
 }
 // The sudden stops and crashes in three groups (stopgroups.mjs). A row pressed shows its reports in the list below.
 const STOPS = {
@@ -1293,8 +1293,8 @@ const STOPS = {
     chrome: ['The browser reported a crash at that time', 'Very likely the same one: matched by browser and time, so one of several can be chance'] }],
   unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent. In the first days after an update of the site also normal closes of the version before'],
     silent: ['Gone while on screen, the browser never says why', 'Safari, Firefox, and every browser on an iPhone or iPad'],
-    away: ['Ended in the background while a cloud save was coming', 'The phone may have needed the memory'],
-    old: ['From a version that counts normal closes too', 'One from before the last note, as the main site up to 39fe15d7: do not read these as crashes'] }],
+    away: ['Ended in the background while a cloud save was coming', 'Why is not known'],
+    old: ['From a version that counts normal closes too', 'One from before the last note: do not read these as crashes'] }],
   start: ['', { start: ['The game did not start', 'the connection, a file, or a browser that can\'t run it'] }],
 };
 const stopName = (k) => Object.values(STOPS).map(([, rows]) => rows[k]?.[0]).find(Boolean) ?? k;
@@ -1353,7 +1353,7 @@ function reportRows(r, i, answering, pick = true) {
   <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
   <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}${backTag(r)}<a href="#" data-report="${i}">${esc(r.message)}</a>${
     r.chrome ? `<div class="small" data-chrome-said title="Matched by browser and time, not by the visit: it may be another player's tab">A Chrome crash on the same browser near that time: ${esc(CHROME_SAID[r.chrome] ?? r.chrome)}${
-      r.chromeVisibility === 'visible' ? ', the tab was on screen' : r.chromeVisibility === 'hidden' ? ', the tab was in the background' : ''}</div>` : ''}${
+      r.chromeVisibility === 'visible' ? ', the tab was on screen' : r.chromeVisibility === 'hidden' ? ', the tab was in the background' : ''}${r.chromeWord ? `. The page: ${esc(r.chromeWord)}` : ''}</div>` : ''}${
     r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
     r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${r.answer.by === 'support' ? '<b data-answer-by>by support</b> ' : ''}${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}${r.answer.emailed ? ` · <span data-emailed title="${esc(when(r.answer.emailed))}">emailed ${esc(ago(r.answer.emailed))}${r.answer.at > r.answer.emailed ? ', before the last change' : ''}</span>` : ''}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
   <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
@@ -1798,6 +1798,7 @@ function renderMembers() {
   const siteLevel = (m) => m.known === false ? `<span class="warn">not in CM_LEVELS: counted as Supporter</span>` : esc(LEVEL_NAME[m.siteLevel] ?? m.siteLevel ?? '–');
   const last = c.last
     ? `<b style="font-weight:500">${esc(c.last.type ?? 'a notification')}</b> · ${esc(ago(c.last.at))} · <span class="${/^refused/.test(c.last.result) ? 'bad' : 'muted'}">${esc(c.last.result)}</span>`
+    : c.webhook === false ? '<span class="muted">None. The webhook is another site\'s; this server only reads the memberships of the store.</span>'
     : '<span class="warn">None yet.</span> Buy Me a Coffee has sent nothing here: in Buy Me a Coffee, Integrations, Webhooks, the address is this site + /api/coffee/webhook with the membership events, and Send test event shows here.';
   // Two parts, each drawn when it changes: the last notification (its "5 min ago" moves each minute), and the table,
   // whose rows keep their elements while they say the same (an account id typed into a row's Link box stays).

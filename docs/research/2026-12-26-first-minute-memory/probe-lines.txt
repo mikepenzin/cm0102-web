@@ -1,0 +1,63 @@
+== A1
+a game is in play at 40 s: JS heap 149.3 MB (peak since the last row 148.5, files' peak 69.9, saving 0 ms); engine memory 896 MB, guest heap 56.1, own heap 61.4, save loaded 36.6
+files in memory 69.9 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 17.6 MB (room 19); /user: working files (*.tmp) 54 files 45 MB (room 49.1) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 36.6 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 10.9/11.1, dan.lng 1.8/1.9, por.lng 1.8/1.9, nor.lng 1.8/1.9, eng.lng 1.8/1.9, hol.lng 1.8/1.9, ita.lng 1.8/1.9
+read cache: 12 pieces, 40.1 MB; storage reads since the last row: 33, 68 MB, largest 4 MB
+working files since the last row: 54 files of 45 MB touched; pages read 3.3 MB, written 47.8 MB, either 47.8 MB; calls r 223 w 544, bytes r 0.9 MB w 45 MB; room grown 80 times, 351.9 MB copied, largest old+new 68.1 MB; most touched (size/touched MB): match_stats_matches.tmp 32.9/32.9, player stats history.tmp 10.9/10.9, injury_history.tmp 0.2/0.3, fixtures_2025.tmp 0.3/0.3, Stadium.tmp 0.1/0.2, fi
+30 s after at 70 s: JS heap 150.4 MB (peak since the last row 170.3, files' peak 69.9, saving 0 ms); engine memory 896 MB, guest heap 56.1, own heap 61.4, save loaded 36.6
+files in memory 68.6 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 17.6 MB (room 17.6); /user: working files (*.tmp) 54 files 45 MB (room 49.1) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 36.6 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 10.9/11.1, dan.lng 1.8/1.8, por.lng 1.8/1.8, nor.lng 1.8/1.8, eng.lng 1.8/1.8, hol.lng 1.8/1.8, ita.lng 1.8/1.8
+read cache: 12 pieces, 40.1 MB; storage reads since the last row: 0, 0 MB, largest 0 MB
+working files since the last row: 0 files of 0 MB touched; pages read 0 MB, written 0 MB, either 0 MB; calls r 0 w 0, bytes r 0 MB w 0 MB; room grown 0 times, 0 MB copied, largest old+new 0 MB; most touched (size/touched MB): none
+== A2
+a game is in play at 41 s: JS heap 179.7 MB (peak since the last row 244.4, files' peak 99.3, saving 0 ms); engine memory 1056.1 MB, guest heap 186.4, own heap 61.4, save loaded 112.9
+files in memory 99.3 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 19.1 MB (room 21.4); /user: working files (*.tmp) 201 files 68.2 MB (room 76.1) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 112.9 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 29.4/32.1, dan.lng 1.9/2.1, por.lng 1.9/2.1, nor.lng 1.9/2.1, eng.lng 1.9/2.1, hol.lng 1.9/2.1, ita.lng 1.9/2.1
+read cache: 12 pieces, 44.9 MB; storage reads since the last row: 57, 158.3 MB, largest 4 MB
+working files since the last row: 201 files of 68.2 MB touched; pages read 12.9 MB, written 78.5 MB, either 78.5 MB; calls r 1050 w 1033, bytes r 4.1 MB w 68.2 MB; room grown 209 times, 526.7 MB copied, largest old+new 68.1 MB; most touched (size/touched MB): match_stats_matches.tmp 32.9/32.9, player stats history.tmp 29.4/29.4, injury_history.tmp 1.6/1.6, fixtures_2003.tmp 1.3/1.4, fixtures_2004.
+30 s after at 71 s: JS heap 181.6 MB (peak since the last row 205.2, files' peak 99.5, saving 0 ms); engine memory 1056.1 MB, guest heap 202, own heap 61.4, save loaded 112.9
+files in memory 97.2 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 19.1 MB (room 19.1); /user: working files (*.tmp) 201 files 68.4 MB (room 76.3) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 112.9 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 29.4/32.1, dan.lng 1.9/1.9, por.lng 1.9/1.9, nor.lng 1.9/1.9, eng.lng 1.9/1.9, hol.lng 1.9/1.9, ita.lng 1.9/1.9
+read cache: 12 pieces, 41.3 MB; storage reads since the last row: 1, 0.3 MB, largest 0.3 MB
+working files since the last row: 8 files of 64.3 MB touched; pages read 7.1 MB, written 6.9 MB, either 8.4 MB; calls r 1843 w 1604, bytes r 3.7 MB w 0.8 MB; room grown 2 times, 0.2 MB copied, largest old+new 0.3 MB; most touched (size/touched MB): player stats history.tmp 29.4/5.8, injury_history.tmp 1.6/1.1, match_stats_matches.tmp 32.9/1, computer events2.tmp 0.2/0.3, computer events1.tmp 0.1/0
+== A3
+a game is in play at 42 s: JS heap 285.5 MB (peak since the last row 413.9, files' peak 191.2, saving 0 ms); engine memory 1058.6 MB, guest heap 216.8, own heap 61.4, save loaded 208.1
+files in memory 191.2 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 17.6 MB (room 19); /user: working files (*.tmp) 239 files 151.2 MB (room 170.4) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 208.1 MB
+largest working files (size/room MB): player stats history.tmp 92.6/104.1, match_stats_matches.tmp 32.9/36.1, staff history.tmp 5.8/6.2, injury_history.tmp 5.9/6.2, club records history.tmp 5/5.5, fixtures_2026.tmp 2.5/2.6, fixtures_2025.tmp 1.9/2, dan.lng 1.8/1.9
+read cache: 12 pieces, 40.4 MB; storage reads since the last row: 83, 256.1 MB, largest 4 MB
+working files since the last row: 239 files of 151.2 MB touched; pages read 16.5 MB, written 162.7 MB, either 162.7 MB; calls r 1568 w 1962, bytes r 6.5 MB w 151.2 MB; room grown 297 times, 1224.7 MB copied, largest old+new 196.7 MB; most touched (size/touched MB): player stats history.tmp 92.6/92.6, match_stats_matches.tmp 32.9/32.9, injury_history.tmp 5.9/6, staff history.tmp 5.8/5.8, club recor
+30 s after at 72 s: JS heap 290.9 MB (peak since the last row 308.1, files' peak 191.3, saving 0 ms); engine memory 1226.6 MB, guest heap 313.1, own heap 61.4, save loaded 208.1
+files in memory 190.8 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 17.6 MB (room 17.6); /user: working files (*.tmp) 239 files 151.7 MB (room 171.3) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 208.1 MB
+largest working files (size/room MB): player stats history.tmp 92.6/104.1, match_stats_matches.tmp 32.9/36.1, staff history.tmp 5.8/6.2, injury_history.tmp 6/6.2, club records history.tmp 5/5.5, fixtures_2026.tmp 2.5/2.6, fixtures_2025.tmp 1.9/2, dan.lng 1.8/1.8
+read cache: 12 pieces, 40.4 MB; storage reads since the last row: 0, 0 MB, largest 0 MB
+working files since the last row: 11 files of 138.4 MB touched; pages read 15.1 MB, written 10.1 MB, either 16.6 MB; calls r 2102 w 1904, bytes r 4.9 MB w 1.3 MB; room grown 4 times, 0.9 MB copied, largest old+new 1.5 MB; most touched (size/touched MB): player stats history.tmp 92.6/8.2, injury_history.tmp 6/3.7, staff history.tmp 5.8/2.6, match_stats_matches.tmp 32.9/0.9, computer events2.tmp 0.6
+== C1
+50.3 PROBE a game is in play at 50 s: JS heap 244.6 MB (peak since the last row 295.9, files' peak 60.1, saving 0 ms); engine memory 896 MB, guest heap 107.8, own heap 177.1, save loaded 0
+recomp: club records table: 840 clubs from /game/Seasons/club_records.tsv
+recomp: club records: San Jose Earthquakes: this database holds the club (record 10053), no new record
+recomp: club records: New Zealand Knights: this database holds the club (record 6005), no new record
+recomp: club records: Melbourne City: this database holds the club (record 7237), no new record
+recomp: club records: Central Coast Mariners: short name Central Coast is that of record 2340, the long name is used
+recomp: club records: Macarthur FC: short name Macarthur is that of record 6937, the long name is used
+recomp: club records of 2001: 29 clubs, 0 players (0 held by this database already), 0 new names, 16 new cities, 0 career rows; 3 rows whose club this database holds
+recomp: club records: squad fill of 0 clubs: 0 players with no club joined, 0 squads under 16
+== C2
+49.8 PROBE a game is in play at 50 s: JS heap 241.8 MB (peak since the last row 294.8, files' peak 60.1, saving 0 ms); engine memory 896 MB, guest heap 107.7, own heap 61.4, save loaded 0
+recomp: club records table: 840 clubs from /game/Seasons/club_records.tsv
+== D
+a save begins at 241 s: JS heap 152.7 MB (peak since the last row 154.3, files' peak 97.6, saving 0 ms); engine memory 1219.4 MB, guest heap 291.5, own heap 61.4, save loaded 112.9
+files in memory 97.6 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 3 files 0 MB (room 0); /user: language files 10 files 19.1 MB (room 19.1); /user: working files (*.tmp) 202 files 68.9 MB (room 76.7) | not in memory: /game: files 492 files 465.8 MB; /user: saves 1 files 112.9 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 29.5/32.1, dan.lng 1.9/1.9, por.lng 1.9/1.9, nor.lng 1.9/1.9, eng.lng 1.9/1.9, hol.lng 1.9/1.9, ita.lng 1.9/1.9
+read cache: 12 pieces, 41.3 MB; storage reads since the last row: 0, 0 MB, largest 0 MB
+working files since the last row: 9 files of 64.8 MB touched; pages read 10.6 MB, written 10.4 MB, either 11.4 MB; calls r 2754 w 1755, bytes r 4.5 MB w 0.5 MB; room grown 5 times, 0 MB copied, largest old+new 0 MB; most touched (size/touched MB): player stats history.tmp 29.5/9.2, injury_history.tmp 1.6/0.9, match_stats_matches.tmp 32.9/0.4, computer events2.tmp 0.4/0.3, staff history.tmp 0.3/0.3
+3 s after the save at 246 s: JS heap 278.3 MB (peak since the last row 279.6, files' peak 217.1, saving 1682 ms); engine memory 1219.4 MB, guest heap 291.5, own heap 61.4, save loaded 112.9
+files in memory 97.5 MB: /game: files 272 files 1.8 MB (room 1.8); /user: other files 4 files 0.3 MB (room 0.3); /user: language files 10 files 19.1 MB (room 19.1); /user: working files (*.tmp) 202 files 68.9 MB (room 76.4) | not in memory: /game: files 492 files 465.8 MB; /user: saves 2 files 228.5 MB
+largest working files (size/room MB): match_stats_matches.tmp 32.9/36.1, player stats history.tmp 29.5/32.1, dan.lng 1.9/1.9, por.lng 1.9/1.9, nor.lng 1.9/1.9, eng.lng 1.9/1.9, hol.lng 1.9/1.9, ita.lng 1.9/1.9
+read cache: 12 pieces, 41.3 MB; storage reads since the last row: 0, 0 MB, largest 0 MB
+working files since the last row: 202 files of 68.9 MB touched; pages read 114.5 MB, written 12.9 MB, either 114.5 MB; calls r 1444 w 887, bytes r 202.7 MB w 3.5 MB; room grown 268 times, 6.5 MB copied, largest old+new 2.7 MB; most touched (size/touched MB): match_stats_matches.tmp 32.9/33.1, player stats history.tmp 29.5/29.7, injury_history.tmp 1.6/1.9, fixtures_2003.tmp 1.4/1.4, fixtures_2004.t
+== A3 read cache
+42.3 PROBE read cache: 12 pieces, 40.4 MB; storage reads since the last row: 83, 256.1 MB, largest 4 MB
+== B1 read cache
+42.1 PROBE read cache: 3 pieces, 8.1 MB; storage reads since the last row: 105, 343.8 MB, largest 4 MB
+== B2 read cache
+44.6 PROBE read cache: 1 pieces, 0.1 MB; storage reads since the last row: 611, 2348.3 MB, largest 4 MB
