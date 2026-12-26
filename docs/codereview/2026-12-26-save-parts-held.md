@@ -71,6 +71,10 @@ columns; the check that joins nothing does not rest on time, and the walk that h
 
 1050 starts with small parts and 1090 with the larger ones.
 
+### Fix agent answer
+
+Taken in the second way: the start joins nothing, and its walk leaves the parts out. The holding is gone.
+
 ## C576: A tab that only read a save keeps its room on the disk after another tab removes or replaces it
 
 (Found also by the owner's outside reviewer; the orchestrator says new heads for it are coming.)
@@ -89,6 +93,10 @@ delete a save to make room. Its room does not come back while tab B is open. The
 **Fix:** let go when the story's reads are done, or tell the other tabs which ids went.
 
 ### Reviewer verdict (26 December 2026, 76e4860f and 4a12d15f): **Fixed.** Nothing is held; the two-tabs script: the room is back at once, with tab B open (new store, one run each).
+
+### Fix agent answer
+
+Taken: nothing is held any more. `keptread-check.mjs` has the case with the year story's tab open, a save replaced and one removed.
 
 ## C594: A save that the browser has lost is no longer noticed in Chromium (76e4860f, 4a12d15f)
 
@@ -116,6 +124,19 @@ and the edited save read by `stream()`, so a part of a save could go up as the w
 
 **Fix:** in `head()`, when the stream fails, ask the part itself (`await blob.arrayBuffer()`, which gives the right error) or throw a NotReadableError; and throw one when the stream ends before the bytes asked for, in `stream()` too. I tried the first two in a copy: Lost.sav is named again on both
 stores, and also when the file was cut to 0. And a case in `vault-check.cjs` with a part over 256 kB.
+
+### Fix agent answer (claude/save-parts-held ccab2b2e, claude/save-parts-held-live c55e8220)
+
+Taken, both halves, and one step further: a save is named as lost whichever part's file is gone (main names it for the first part only).
+
+- `partsfile.js`: `whole` reads a part with `arrayBuffer()` and throws on fewer bytes than its size. `stream()` counts; when a part breaks off it asks `whole` for the rest or for the browser's error. `head()` is gone. sha256.js makes no fingerprint of a part that ends early.
+- `check(until)`: the first bytes of each part's own stream; on a failure or nothing, `whole` gives the error. The start checks the first part of every save and the others for one second at most (`CHECK_MS`); the game's open checks all of a save's parts.
+- **Not covered at the start:** a part cut short with some bytes left. A read of it ends with NotReadableError, never short.
+- Tests, red on 76e4860f first: `partsfile.test.js` (gone, cut, broken off), and `keptread-check.mjs`: saves of 4 + 4 + 2 MB, each part gone or cut, both storage forms. `vault-check.cjs` is changed in what it expects of an open: the first bytes of each part.
+- **Also changed since 76e4860f:** `arrayBuffer()` made a second copy of each part the game reads, about 80 MB more in the tab's peak (0cff72a7, 06c87572). Now 562 MB median against 548 on main, 60 loads each.
+- Cost, the vault's step of the start: 60 saves of 25 small parts 0.69 s, main 0.30; 24 saves of 100 MB 0.29, main 0.12.
+- `vault_start.mjs` with BURN=4 on the final heads, in turns: main ended 2 of 2, live 1 of 2, the new heads 0 of 2 each.
+- The real page with the engine, one round on each branch: upload, open, a day played, saved, downloaded, uploaded again, reloaded, Download all: the same bytes; a middle part taken away: the save is named, the others stay.
 
 ## What I looked for in 76e4860f and did not find
 
