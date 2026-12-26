@@ -31,7 +31,8 @@ minutes, when a save begins and 3 s after it ended:
 5. the working files since the last row: the 64 KB pages read and written (what a file layer on disk would have to
    keep in memory), and how often a file's room grew and how much was copied for it.
 
-The JavaScript heap is exact only with `--enable-precise-memory-info` or in a tab locked to its site (`jsheap_steps.mjs`).
+The JavaScript heap is exact only with `--enable-precise-memory-info` or in a tab locked to its site
+(`jsheap_steps.mjs`).
 The tab's process (RssAnon, its peak) comes from the run itself, at the same moments.
 
 The runs asked for on 26 December 2026, each with the probe:

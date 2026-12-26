@@ -16,7 +16,7 @@ sent to the session that has the game files (section 12); their results are adde
 | # | The adviser's experiment | Verdict | What it would save | Risk | Effort | How sure |
 |---|---|---|---|---|---|---|
 | 1 | Background analysis off while the game is played, for a test group | **Leave it.** What runs is small. | Two short peaks of 50 to 70 MB for half a second after a save; nothing that lasts | none to saves; switched off, the year ledger and the Career diary learn of a save only at the next start | none | What runs: sure **[R]**. The numbers: measured on a stand-in save of 270 MB, on a computer **[M]**; no phone |
-| 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 36 MB (12 kept) or up to 48 MB (emptied), one to one in the tab | low; it is the vault, so the strong review | small | The saving: sure **[M]**. That a load gets no slower: a model here; the game's real order is run B |
+| 2 | The save read cache from 48 MB to 12 MB on mobile | **Do it later, in a better form:** empty the cache when a load has ended, on every device. No experiment with players. | 36 MB (12 kept) or up to 48 MB (emptied), one to one in the tab | low; it is the vault, so the strong review | small | The saving after a load: sure **[M]**. Fewer pieces did not lower a load's peak with the real engine **[M, there]**. That a load gets no slower: a model here; the game's real order is run B |
 | 3 | Asyncify against JSPI on the affected Android devices | **Leave it.** Nobody to compare with, and the other engine is no lighter and is slower. | nothing: with the real engine the two differ by 10 to 40 MB, and Asyncify is the larger; it was 16 to 33% slower in Firefox | medium: a slower game for the test group | none (the test address exists) | sure that the reports cannot answer it (164 of 167 ran JSPI) **[M]**; the engines' memory measured on Linux by the other session **[M, there]**; no Android phone measured |
 | 4 | Temporary working files to disk | **The large step (the files on disk): not now. A small step later:** give each working file its room at once while a save loads. | Less than the note of 7 December suggested: with the real engine the working files are 118 MB for a save of 149 MB, four fifths of the save. The small step: some tens of MB of peak at a load (35 to 44 MB seen in the real run; 150 MB at worst in the stand-in) | small step: low. Large step: high, every read and write of the game's own files | small; the large step 1 to 2 weeks | The size: measured today with the real engine by the other session **[M, there]**. What a week of play touches: run D |
 | 5 | The additional 115 MB of Changing Rules | **Found. Do it later, small.** It is the club records merge at a new game. | 50 to 115 MB of the tab in every visit that makes a new game (changing rules is on by default) | low to medium: engine code at a new game; the merged files must stay byte for byte | small to medium | The code: sure **[R]**. The files' sizes give 113 to 123 MB against 115 measured **[M]**. The proof with the switch off: run C |
@@ -210,9 +210,9 @@ it cannot answer: a change of 5% in memory would need thousands of stops to show
 
 **f) Verdict: do it later, in a better form.** Empty the cache a short while after the last read of a file (some
 seconds without a read). That gives back up to 48 MB on every device, phone or not, and a load is no slower and its
-peak no higher, because while the game reads the pieces are there. 12 MB "on mobile" is the weaker form of the same thing. Either is a few
-lines in the vault with its own test and the strong review. It is not worth a release of its own: it belongs with the
-small step of experiment 4.
+peak no higher, because while the game reads the pieces are there. 12 MB "on mobile" is the weaker form of the same
+thing. Either is a few lines in the vault with its own test and the strong review. It is not worth a release of its
+own: it belongs with the small step of experiment 4.
 
 ## 5. Experiment 3: Asyncify against JSPI on the affected Android devices
 
@@ -590,13 +590,17 @@ Nothing here takes anything away from a player. These need a yes, each as one se
    from when, and offers it first. Club Legends first."** (It reverses "the player is told nothing" of 5 December for
    that line.)
 4. **"New careers in the browser start with Auto Save about once a month of game time, into the Auto Save file; a
-   player can turn it off in the game."** Max is asked too: it changes a default of the original. And: may the Auto Save file come to Club
-   Legends before 23 January?
+   player can turn it off in the game."** Max is asked too: it changes a default of the original. And: may the Auto
+   Save file come to Club Legends before 23 January?
 5. Only if wanted, and I advise against it now: **"Ask one player who has many stops to play one week with the test
    address `?engine=asyncify`."**
 
-No yes is needed for order 5 and 6 (the read cache, room for the working files, the 115 MB): a player sees nothing of
-them. They touch saves and the engine, so they are for the preview first unless the orchestrator decides otherwise.
+No yes is needed for order 5 and 6 (the 115 MB, the read cache, room for the working files): a player sees nothing of
+them. They touch the engine and saves, so they are for the preview first unless the orchestrator decides otherwise.
+
+The two changes of order 2 are the first-minute document's, and what they need is said there: the server setting
+needs a look at the speed on old devices, and storing the large files without the second reading changes how the
+progress bar of a first visit moves, which a player sees, so that one is the owner's too.
 
 ## How it was measured
 
