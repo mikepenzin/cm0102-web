@@ -1,6 +1,8 @@
-# claude/visit-end-numbers @ 811b4d9f, dfc45eb9, then 31f1f44b; claude/account-no-live @ e5921de8
+# claude/visit-end-numbers @ 811b4d9f, dfc45eb9, then 31f1f44b; claude/account-no-live @ e5921de8; then 19c98fd0 and 2cc642fa
 
 26 December 2026 (UTC). Reviewer 2. The server's side is reviewer 3's (2026-12-26-visit-end-numbers-server.md, C380).
+
+**Verdict at 19c98fd0, and at claude/account-no-live 2cc642fa: the page's side is ready in both.** C593 is fixed. Before a merge: a whole green run of CI's workflow Web on each head (none had begun when I looked), reviewer 3's word on C381, and for visit-end-numbers C380 (the privacy page's words).
 
 **Verdict at 31f1f44b, and at claude/account-no-live e5921de8 (from the live f8cb11ff): not ready, one small finding, C593 (P3), the same in both.** What the commit sets out to do for a player whose account is known works in every order that I
 tried. Nothing in the live form is worse than the live site today: C593 is there now too. CI: Web 51946847888 on e5921de8 was cancelled, and 31f1f44b had no run yet; each needs a whole run before a merge.
@@ -88,6 +90,11 @@ because no account is known. The page says off. They close the tab. At the next 
 Fixed as suggested, in 19c98fd0 and 2cc642fa. The early No stands in the same note as `?` (`saysNoEarly`), through a new visit too; the next `/api/me` gives it to the account that it names (`accountKnown`), which is then
 told, or drops it when nobody is signed in; a Yes drops it. Tests, failing first: `statspage.test.js`; `cloud-check.mjs`: `/api/me` refused for the whole visit, a No, a new visit: the account is told and nothing is counted.
 
+### Reviewer verdict (26 December 2026, 19c98fd0 and 2cc642fa): **Fixed.**
+
+The script again on both heads. A1 and A2 (the tab closed before a slow `/api/me`): the note has `?`, the next visit has the box off, the server gets off, and nothing is counted. The cases that held before still hold. New: an early No and then an early Yes leaves no note, and the
+account stays on. An early No and then nobody signed in: the note goes and the browser stays off; the account's own Yes counts when it signs in later, as for any No given signed out.
+`statspage`, `visitend` and `cloud` tests: all pass but "a save larger than 64 MB packed", which fails in my container on main too. C381's part (the account named in the request, 403) I read and found right; its verdict is reviewer 3's.
 
 ## The other cases of 31f1f44b and e5921de8, run on both: they hold
 
