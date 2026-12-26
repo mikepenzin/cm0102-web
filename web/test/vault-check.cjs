@@ -443,8 +443,10 @@ const WEB = path.resolve(__dirname, '..');
         const realBuffer = Blob.prototype.arrayBuffer;
         let failing = true;
         Blob.prototype.arrayBuffer = function () { return failing ? Promise.reject(new DOMException('busy disk', 'NotReadableError')) : realBuffer.call(this); };
+        const realStream = Blob.prototype.stream;
+        Blob.prototype.stream = function () { return failing ? new ReadableStream({ start(c) { c.error(new TypeError('network error')); } }) : realStream.call(this); };
         const FS2 = makeFS(), vault2 = createVault({ FS: FS2, stable: 0 });
-        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; }
+        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; Blob.prototype.stream = realStream; }
         out.flakyMarked = vault2.unreadable().some((x) => x.key === '/user/Good.sav') && !FS2.nodes.has('/user/Good.sav');
         out.retry = await vault2.retry('/user/Good.sav');
         out.flakyBack = FS2.nodes.has('/user/Good.sav') && !vault2.unreadable().some((x) => x.key === '/user/Good.sav');
@@ -485,9 +487,9 @@ const WEB = path.resolve(__dirname, '..');
     const MB = 1 << 20, SIZE = 18 * MB + 123;
     check('no error', !r.error, r.error ?? '');
     // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).
-    check('a save opened to be read: nothing is loaded from the storage but its first bytes (one read of the stream, at most 2 MB by the browser)', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && r.opened.storageReads.length === 1 && r.opened.storageReads[0] <= 2 * MB, JSON.stringify(r.opened));
+    check('a save opened to be read: nothing is loaded from the storage but the first bytes of each part (one read of its stream, at most 2 MB by the browser)', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && r.opened.storageReads.length === 5 && r.opened.storageReads.every((n) => n <= 2 * MB), JSON.stringify(r.opened));
     check('its header (270 KB) comes with one piece of at most 4 MB, not the whole 18 MB',
-      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + r.opened.storageReads[0], JSON.stringify([r.header, r.afterHeader]));
+      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + r.opened.storageReads.reduce((a, b) => a + b, 0), JSON.stringify([r.header, r.afterHeader]));
     check('a read across two pieces, and one at the end of the file', r.acrossPieces?.n === 200 && r.acrossPieces.same && r.atEnd?.n === 10 && r.atEnd.same, JSON.stringify([r.acrossPieces, r.atEnd]));
     check('a read whose pieces were not asked for fails, it gives no wrong bytes', /^error/.test(r.unasked ?? ''), r.unasked);
     check('closed, it is a placeholder again; opened again, nothing new is read from the storage',

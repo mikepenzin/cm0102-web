@@ -86,6 +86,8 @@ const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
 
 // Chromium: a kept file is read part by part, and no Blob is made from a stored one but for a download or a zip (partsfile.js).
 const CHROMIUM = isChromium(globalThis.navigator?.userAgent);
+// The start looks at the first part of every save, and at the others for this long (about 2 ms each): the game's open looks at all of a save's.
+const CHECK_MS = 1000;
 
 const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 
@@ -198,8 +200,10 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // names it in Saved games: the player uploads a copy (adopt) or removes it (forget).
   const unreadable = new Map();
   const cannotRead = (e) => e?.name === 'NotReadableError' || e?.name === 'NotFoundError' || e?.key === 'the browser\'s storage has {have} of the {parts} parts of this file';
-  // Reads the first byte of a record: null when it reads, else the error.
-  const probe = async (rec) => { try { await (await fileOf(rec)).slice(0, 1).arrayBuffer(); return null; } catch (e) { return e; } };
+  // Is a record's file there? null when it is, else the error. A file read in parts: the first part, the others until the time until
+  // (partsfile.js check); else its first byte.
+  const check = async (file, until) => { try { await (file.check ? file.check(until) : file.slice(0, 1).arrayBuffer()); return null; } catch (e) { return e; } };
+  const probe = async (rec, until) => { try { return await check(await fileOf(rec), until); } catch (e) { return e; } };
   const markUnreadable = (key, size, mtime, e) => {
     unreadable.set(key, { key, size, mtime, why: e?.message ?? String(e) });
     log(`page: the vault: the browser can no longer read ${key} (${e?.name ?? 'Error'}: ${e?.message ?? e}); it stays in the browser's storage until the player removes it or uploads a copy`);
@@ -356,7 +360,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (node.vault !== 'out') return;
       let blob = await sourceOf(node);
       if (!node.vaultSource) {
-        const e = await (async () => { try { await blob.slice(0, 1).arrayBuffer(); return null; } catch (x) { return x; } })();
+        const e = await check(blob);
         if (e) { blob = null; gone(node, e); }
       }
       if (node.vault !== 'out') return;
@@ -513,10 +517,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const list = [];                            // { key, size } of each placeholder: the log names them
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
+    const until = performance.now() + CHECK_MS;
     for (const r of all) {
       if (lookup(r.key)) { isThere(r.key, r); continue; }   // a file there already (an older page put it in IDBFS): it wins
       const rec = await get(r.key);
-      const e = rec ? await probe(rec) : null;
+      const e = rec ? await probe(rec, until) : null;
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       isThere(r.key, r);
       placeholder(r.key, r.size, r.mtime);

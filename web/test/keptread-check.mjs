@@ -2,9 +2,10 @@
 // of the read before (partsfile.js). Chromium ends the tab ("Bad blob references in BlobRegistry::Register") where a page
 // joins or cuts the stored Blobs then (26 December 2026, docs/research/2026-12-26-first-minute-memory.md, section 1).
 // Then: a replaced save reads as the new one, and a replaced or removed one gives its room back, also while another tab has
-// read it for the year story. NODE_PATH=$(npm root -g) node web/test/keptread-check.mjs [seconds] [WEB=<another web/>] [ONLY=<text>]
+// read it for the year story. And a save with a part's file gone from the disk, or cut short, is named as lost at the next
+// start and never reads as whole (review C594). NODE_PATH=$(npm root -g) node web/test/keptread-check.mjs [seconds] [WEB=<another web/>] [ONLY=<text>]
 import http from 'node:http';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, truncateSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -88,9 +89,9 @@ let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 // A profile on the disk each time: a private window's storage is in memory, and has none of this.
 const profiles = [];
-const visit = async () => {
-  profiles.push(mkdtempSync(join(tmpdir(), 'keptread-')));
-  const ctx = await chromium.launchPersistentContext(profiles.at(-1), { args: ['--js-flags=--expose-gc'] });
+const visit = async ({ again = false, args = [] } = {}) => {
+  if (!again) profiles.push(mkdtempSync(join(tmpdir(), 'keptread-')));
+  const ctx = await chromium.launchPersistentContext(profiles.at(-1), { args: ['--js-flags=--expose-gc', ...args] });
   const page = await ctx.newPage(), t0 = Date.now();
   let end;
   const died = new Promise((done) => { end = done; });
@@ -122,6 +123,51 @@ try {
       return null;
     })()]);
     check(name, !how && n > 10, `${how ? `${how}, ` : ''}${n} starts`);
+    await shut(ctx);
+  }
+  // Saves of three parts of real size (4, 4 and 2 MB; the bytes of part i all i + 1, a save's own in its second byte), each hurt in its way.
+  for (const [store, args] of [['the new storage form', []], ['the old one', ['--disable-field-trial-config', '--disable-features=IdbSqliteOnDiskRollout,IdbSqliteBackingStore']]]) {
+    const name = `a part's file gone or cut short, ${store}`;
+    if (!name.includes(ONLY)) continue;
+    const hurt = [['Whole', -1], ['NoFirst', 0], ['NoMiddle', 1], ['NoLast', 2], ['CutFirst', 0], ['CutMiddle', 1], ['CutLast', 2]];
+    let { ctx, page } = await visit({ args });
+    await page.evaluate(async (names) => {
+      for (const [k, name] of names.entries()) {
+        const all = new Uint8Array(10 << 20);
+        for (let i = 0; i < 3; i++) { all.fill(i + 1, i * (4 << 20)); all[i * (4 << 20) + 1] = k + 1; }
+        await window.t.vault.adoptStream(`/user/${name}.sav`, new Blob([all]).stream(), 1);
+      }
+    }, hurt.map(([n]) => n));
+    await wait(1500); await shut(ctx);
+    const at = join(profiles.at(-1), 'Default');
+    let found = 0;
+    for (const f of readdirSync(at, { recursive: true }).map((x) => join(at, x))) {
+      const s = statSync(f);
+      if (!s.isFile() || (s.size !== 4 << 20 && s.size !== 2 << 20)) continue;
+      const b = Buffer.alloc(3), fd = openSync(f, 'r'); readSync(fd, b, 0, 3, 0); closeSync(fd);
+      const [what, part] = hurt[b[1] - 1] ?? [];
+      if (!what || b[0] !== b[2] || b[0] !== part + 1) continue;
+      found++;
+      if (what.startsWith('No')) rmSync(f); else truncateSync(f, 1 << 20);
+    }
+    check(`${name}: the check hurt each file`, found === 6, String(found));
+    ({ ctx, page } = await visit({ again: true, args }));
+    const r = await page.evaluate(async (names) => {
+      const { vault, FS } = window.t, t0 = performance.now(), { savesInStorage } = await import('/vault.js');
+      vault.active = true;
+      await vault.mount();
+      const out = { ms: Math.round(performance.now() - t0), shown: FS.readdir('/user').sort(), lost: vault.unreadable().map((x) => x.key.slice(6)).sort(), readAsWhole: [] };
+      const kept = await savesInStorage();
+      for (const n of names) for (const [how, of] of [['bytes', (f) => f.arrayBuffer().then((b) => b.byteLength)], ['stream', async (f) => { let k = 0; const r = f.stream().getReader(); for (;;) { const { done, value } = await r.read(); if (done) return k; k += value.length; } }]]) {
+        const size = await (kept.find((x) => x.name === `${n}.sav`).blob().then(of)).catch((e) => e.name);
+        if (n !== 'Whole' && !/^Not(Found|Readable)Error$/.test(size)) out.readAsWhole.push(`${n} ${how}: ${size}`);
+        if (n === 'Whole' && size !== 10 << 20) out.readAsWhole.push(`${n} ${how}: ${size}`);
+      }
+      return out;
+    }, hurt.map(([n]) => n)).catch((e) => ({ error: e.message.split('\n')[0] }));
+    check(`${name}: the start names each save with a file gone as lost, whichever part it is, and shows the whole one`,
+      ['NoFirst', 'NoLast', 'NoMiddle'].every((n) => r.lost?.includes(`${n}.sav`)) && r.shown.includes('Whole.sav') && !r.lost.includes('Whole.sav'), JSON.stringify(r));
+    check(`${name}: a read of one ends with the browser's error, never short`, r.readAsWhole?.length === 0);
     await shut(ctx);
   }
   if ('room'.includes(ONLY)) {
