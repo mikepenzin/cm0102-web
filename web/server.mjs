@@ -1291,7 +1291,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const coffee = coffeeFromEnv(process.env);
   console.log(cloud ? `accounts and cloud saves: on${process.env.CM_CLOUD_FOR === 'everyone' ? ', for every account'
     : coffee ? `, sold as a Buy Me a Coffee membership (${coffee.levels.names ? `levels ${coffee.levels.names.join(' < ')}: Supporter < Squad Player < Club Legend, CM_LEVELS` : `levels that give Cloud Saves: ${coffee.levels.legacyCloud.join(', ') || 'every level'} (BMC_CLOUD_LEVELS: CM_LEVELS replaces it, web/deploy/README.md)`})`
-    : ', no payments (BMC_WEBHOOK_SECRET and CM_COFFEE_URL, web/deploy/README.md)'}`
+    : ', no payments (BMC_WEBHOOK_SECRET and CM_COFFEE_URL, web/deploy/README.md); memberships in the store are read'}`
     : `accounts and cloud saves: off${someSet ? `, missing ${missing.join(', ')}` : ''} (web/README.md, "Cloud saves")`);
   const port = Number(process.env.PORT ?? 8080), host = process.env.HOST ?? '127.0.0.1';
   const site = { seller: process.env.CM_SELLER, contact: process.env.CM_CONTACT, price: process.env.CM_PRICE, coffee: process.env.CM_COFFEE_URL, youtube: process.env.CM_YOUTUBE_URL };

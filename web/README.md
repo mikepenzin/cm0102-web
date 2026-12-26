@@ -1188,7 +1188,7 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `CM_SELLER`, `CM_CONTACT` | your name and contact email, on the terms, refund, privacy and pricing pages; the name also ends the footer "Made with ♥ by …" of those pages and of the game's page (a strip under the game; not in full screen or on a short screen) |
 | `CM_YOUTUBE_URL` | the YouTube channel of the how-to videos (an `https` address of youtube.com or youtu.be): "Video guides" in the game page's footer and a line in Help |
 | `CM_UPGRADE_URL` | without Buy Me a Coffee: where "Get Cloud Saves" leads |
-| `BMC_WEBHOOK_SECRET` | the signing secret of the Buy Me a Coffee webhook; with it (and a membership page) Cloud Saves are sold as a membership |
+| `BMC_WEBHOOK_SECRET` | the signing secret of the Buy Me a Coffee webhook; with it (and a membership page) Cloud Saves are sold as a membership. Without it nothing is sold and the webhook answers 404, but the memberships in the store still count (the preview reads the main site's) |
 | `BMC_MEMBERSHIP_URL` | the membership page (`https://`); default `CM_COFFEE_URL` + `/membership` |
 | `CM_LEVELS` | the Buy Me a Coffee level names (or ids), lowest first, comma separated, any case: the first is Supporter, the second Squad Player, any later one Club Legend (default `Supporter,Squad Player,Club Legend`); a level not in it counts as Supporter |
 | `BMC_CLOUD_LEVELS` | the older setting, read only without `CM_LEVELS`: its levels are Squad Player, any other Supporter (the log says `CM_LEVELS` replaces it) |
@@ -2979,7 +2979,7 @@ on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its sub
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
 Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
-must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
+must not frighten a member; rights, a record or files that could not be read in full count as no look at all: nothing is noted, told or deleted, review C378), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, pictures, the year ledger, the careers of the Career diary, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note;
