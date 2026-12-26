@@ -3318,6 +3318,7 @@ async function stopHere(store) {
   // Play here anyway after its own wait.
   if (store) await storeEverything().catch((e) => log(`page: the store before the hand-over: ${e?.message ?? e}`));
   handedOver = true;
+  vault?.letGo();                                      // a save that the other tab replaces gives its room back (vault.js createHolder)
   turnRelease?.();
   turnRelease = null;
   for (const id of ['saves-open', 'editor-open', 'kbd-open', 'right-click']) if ($(id)) $(id).hidden = true;   // they would change nothing stored

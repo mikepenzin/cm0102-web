@@ -18,6 +18,7 @@ lines and the last line ("… check: all ok").
 |---|---|---|
 | `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
+| parts-held-check.mjs | ~3 min | vault.js: how a kept save is read (createHolder, blobOf), Chromium's end of the tab |
 | setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
 | smalldisk-check.cjs | ~40 s | the cloud's save where a real, small disk is full (root or sudo; mounts its own): account.js downInstead, saves.js outOfRoom, vault.js canBeRoom. A stand-in that says QuotaExceededError hides what Chromium really says |
 | gonesaves-check.mjs | ~1 min | gonesaves.js, the card for saves the browser deleted, keepAsk in Saved games |
