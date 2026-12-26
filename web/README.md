@@ -2095,7 +2095,8 @@ band in six leagues, three seeds each).
     stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
     data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
     `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
-    Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
+    Shortlists took", or, as the engine writes a step only from 2 s on (a small game has no such line), after the engine has the game and no step
+    runs (`newGameMade`, `madeHere`). A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
     Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
     that only helps).
   - The mark also says when the page is in the background
