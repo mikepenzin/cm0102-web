@@ -1018,7 +1018,9 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   over another device's version only once that version's copy is in the cloud; where the copy finds no place, the server keeps the version
   itself (`x-over`, as above: 30 days) or refuses, and then nothing goes over it. The state remembers the copy (`beside`), so a sync that
   was cut goes on from there, with no second copy. While that copy waits, as it came, and the other device plays on, the later version takes its
-  place at the next start, once it is stored whole; a copy played on here stays, and the later version comes beside it. A message says that the copy is only in this browser and that a save has to be
+  place at the next start, once it is stored whole; a copy played on here stays, and the later version comes beside it. While a game runs no file is replaced: the
+  later version comes in beside the copy, the save here goes up in the same visit, and the copy of before (`outdated` in the state) is not sent and goes at the
+  next start. One such copy at the most. A message says that the copy is only in this browser and that a save has to be
   removed from the cloud; after that it goes up by itself. Before, the other device's version was written over and kept nowhere in the cloud.
 - A cloud copy that this device sent itself is not a change made elsewhere. An upload can go through after its tab
   closed (a large save goes when the tab is left), and the page then never recorded the cloud's new etag: the next start

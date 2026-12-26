@@ -585,20 +585,37 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const { beside, besideAs } = state.saves[name] ?? {}, its = state.saves[beside];
     return beside && !its?.etag && !its?.removed && listSaves(FS).saves.some((f) => f.name === beside) && isStill(beside, besideAs) ? beside : null;
   };
+  // state.outdated: a waiting copy that a later version of the other device came in beside, while a game ran here (keepBoth). It is not sent, and
+  // goes at the next start (dropOutdated). One played on here since is a save like any other.
+  const isOutdated = (name) => Boolean(state.outdated?.[name]) && isStill(name, state.outdated[name]);
+  async function dropOutdated(replace) {
+    for (const n of Object.keys(state.outdated ?? {})) {
+      if (isOutdated(n)) {
+        if (!replace) continue;
+        await dropSave(FS, `${SAVE_DIR}/${n}`);
+        onWrote();
+        log(`page: cloud saves: ${n} goes: a later version of the other device is kept`);
+      }
+      delete state.outdated[n];
+      keep();
+    }
+  }
   async function keepBoth(name, cloudNow, cloudNames, signal, replace) {
     // Here already, and the server refused to write over it, as it could not keep it (up, over): the next sync tries again. When the other
-    // device played on since, the later version takes the waiting copy's place at a start (never while a game runs, which may have it open),
-    // not one more copy each time (review C563). One played on here stays.
-    const waiting = waitingCopy(name);
-    if (state.saves[name]?.beside && (state.saves[name].etag === cloudNow?.etag || (waiting && !replace))) throw waits(name);
-    const taken = takenNames(cloudNames);
-    const other = waiting ?? otherDeviceName(name, taken);
-    const theirs = await down(name, other, signal, waiting ? state.saves[name].besideAs : null);
+    // device played on since, the later version takes the waiting copy's place at a start, not one more copy each time (review C563). One played
+    // on here stays. While a game runs no file is replaced, for the game may have it open: the later version comes in beside it, so that the
+    // save here can go up in this visit, and the copy of before goes at the next start. One such copy at the most: then the save waits.
+    const waiting = waitingCopy(name), instead = replace ? waiting : null;
+    if (state.saves[name]?.beside && state.saves[name].etag === cloudNow?.etag) throw waits(name);
+    if (waiting && !instead && Object.keys(state.outdated ?? {}).some((n) => isOtherDeviceName(n, name) && isOutdated(n))) throw waits(name);
+    const other = instead ?? otherDeviceName(name, takenNames(cloudNames));
+    const theirs = await down(name, other, signal, instead ? state.saves[name].besideAs : null);
     if (!theirs) return;
     // The cloud's version is kept here now (as other): for this save it is no longer a change to bring in, so a sync cut
     // before both uploads are done does not bring it down again as "(other device) (2)" (each cut made one more:
     // docs/research/2026-12-06-cloud-save-copies.md). Its own size and time stay, so the save here still goes up. other
     // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
+    if (waiting && !instead) (state.outdated ??= {})[waiting] = state.saves[name].besideAs;
     const e = state.saves[name];
     state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other, besideAs: { size: theirs.size, mtime: theirs.mtime } };
     delete state.saves[name].older; delete state.saves[name].sending;
@@ -692,7 +709,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     count = saves.length;
     max = maxSaves;
     // A file of the game's Auto Save stays here: it would go up at every auto save. One the cloud has already is a save.
-    const local = new Map(listSaves(FS).saves.filter((f) => !staysHere(f) || saves.some((c) => c.name === f.name)).map((f) => {
+    await dropOutdated(replace);
+    const local = new Map(listSaves(FS).saves.filter((f) => !isOutdated(f.name) && (!staysHere(f) || saves.some((c) => c.name === f.name))).map((f) => {
       const v = { size: f.size, mtime: +f.mtime }, sha = printOf(f.name, v);
       return [f.name, sha ? { ...v, sha } : v];
     }));
@@ -822,6 +840,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     status(name, file) {
       if (busy.has(name)) return 'up';
       if (held.has(name)) return 'later';
+      if (isOutdated(name)) return 'here';
       const e = state.saves[name];
       if (!e) return file && staysHere({ ...file, name }) ? 'here' : 'waiting';
       if (e.tooBig && e.size === file.size && e.mtime === +file.mtime) return 'big';

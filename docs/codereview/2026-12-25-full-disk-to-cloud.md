@@ -280,6 +280,10 @@ other device then brought one more whole copy, "(2)", "(3)". Where it does not r
 - **An unreadable copy** (C564): nothing is lost here, for the server keeps the version or refuses. But a new copy could take the name of an unreadable save
   and go over its record (**C565**). `keepBoth` and `setAside` now leave those names; the list of taken names is one function (`takenNames`), used by the
   third place too, which had it right. Tests, red first: `cloudorder.test.js` and `preview.test.js`.
-- **Behaviour that changes:** after a sync that was cut, with the other device playing on meanwhile, the career here waits for the next start instead of going up
-  in the same visit with one more copy.
-- **Tests:** `cloudorder.test.js`, three red first; the one for a copy played on here was green before. Random sequences (the script of 26 December): 240, no version lost.
+- **In the same visit** (asked for by the orchestrator after the review of 219cf4e9, where the career waited for the next start): after a cut sync, with the other device
+  playing on and a game running here, the later version comes in as a second copy. It and the career go up at once. The copy of before is not sent, is not told
+  as waiting, and goes at the next start (`outdated` in the state, `dropOutdated`); played on here, it is a save like any other. One such copy at the most: only when the
+  server refuses again **and** the other device plays on once more in the same visit does the career wait for the next start. The page's "It goes up in a minute" is
+  not true in that case alone.
+- **Tests:** `cloudorder.test.js`, three red first; the one for a copy played on here was green before. Random sequences: 240 on the first head, and
+  330 with the reviewer's `2026-12-26-refused-copies-fuzz.mjs` on the last: no version lost, two copies at the most, both careers in the cloud at the end.
