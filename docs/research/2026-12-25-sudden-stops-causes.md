@@ -295,8 +295,7 @@ not seen.
   is a lot to do on purpose. The research of 18 December read the same pattern in another player as crashes.
 - **C and D are another.** They come back after hours, almost never at once: a browser that was closed or killed while
   the game was not in front. C plays the largest saves of the four and is signed in with cloud saves (the report's
-  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before; saves coming in from the cloud at a
-  start give such a heap, `docs/research/2026-12-26-first-minute-memory.md` on `claude/first-minute-memory`); C's one
+  JavaScript heap was 527 MB once: reached at some moment of the 20 minutes before, by what is not known); C's one
   fast return is a crash that Chrome confirms, at the engine's start. D's log holds 54 lines of a `TypeError` of the
   page (`Cannot read properties of null (reading 'dataset')`), which is a defect of its own and not the stop; D's one
   confirmed crash is also at the start.

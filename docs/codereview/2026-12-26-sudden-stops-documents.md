@@ -64,6 +64,7 @@ Fixed (66ff390f), at the places you name and with a link to stop-experiments, se
 - Section 3: "at most 37% of its limit" holds for the computers only.
 - Section 4, the row of the tab's whole size: 1561 MB on Windows is measured; the phone's 527 MB was really reached at some moment of the 20 minutes before; the 10 MB of A, B and D is the value of the page's start and says nothing about the game.
 - Section 6: the head says that the row of the JavaScript heap is no measurement of the game and that "near no memory limit" means the engine's memory; the row is named "as the report has it (rounded, up to 20 minutes old)"; C's 527 MB has the same words, and what gives such a heap at a start (the first-minute measurement).
+- Later the same day: the first-minute session withdrew its numbers for cloud saves and for a first visit (its test tool kept a copy of every download in the tab). So the clause on what gives a heap of 527 MB is out again: "by what is not known". stop-experiments marks those numbers withdrawn in sections 2, 3, 10 and 12; none of its six verdicts rested on them.
 
 ## C568: that the live site counts each browser closed in the background is measured on Linux, not on a phone
 
