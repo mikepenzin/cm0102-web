@@ -17,6 +17,8 @@
  * Research: docs/research/2026-10-19-world-cup-48.md (the sites, read in 3.9.68). The bracket and the table of
  * thirds: Annex C of the 2026 regulations as listed by Wikipedia (season_wc48_thirds.c). */
 #include "win.h"
+#include "season_match_dates.h"
+#include "season_uefa_days.h"
 #include "season_intl.h"
 #include "season_wc48.h"
 
@@ -673,6 +675,44 @@ uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie)
     wr8(g_mem, rec + 6u, (uint32_t)t.time);
     wr32(g_mem, rec + 0x13u, t.venue);
     return rec;
+}
+
+/* The record of a round has one day, so the list of match days (season_match_dates.c) had one for each of these two rounds. A knockout
+ * that is not made yet will be late when the groups end late (as knockout48 finds it). One of an older program has its slots. */
+int season_wc48_dates(uint32_t comp, long groups_end, SeasonDates *d)
+{
+    uint32_t stages = rd32(g_mem, comp + 0xcu), rec = 0;
+    if (!season_wc48(comp)) return 0;
+    if ((int32_t)rd32(g_mem, comp + 0x30u) >= KO && readable(stages)) {
+        uint32_t cup = rd32(g_mem, stages + 4u * KO);
+        rec = readable(cup) ? rd32(g_mem, cup + 0xa3u) : 0;
+        if (!readable(rec)) return 0;
+    }
+    int late = rec && rd8(g_mem, rec + 6u) == LATE, was = d->n, keep = 0;
+    SeasonDate of[2];
+    long last[2] = {0, 0};
+    for (int i = 0; i < was; i++) {
+        SeasonDate r = d->row[i];
+        int old = r.stage == KO && (r.round == 0 || r.round == 1) && rec && rd16(g_mem, rec + (uint32_t)r.round * ROUND_SIZE + 0xdu) & 0x100u;
+        if (r.stage != KO || r.round < 0 || r.round > 1 || old) d->row[keep++] = r;
+        else of[r.round] = r, last[r.round] = season_abs_day(r.year, 1, 1) + r.day;
+    }
+    if (keep == was) return 0;
+    d->n = keep;
+    if (!rec && groups_end && last[0]) late = groups_end >= last[0] + ties32[2].day;
+    for (int round = 0; round < 2; round++) {
+        int has[2 * 8] = {0};                                   /* the days from 8 before the round's own */
+        for (int tie = 0; last[round] && tie < 16 >> round; tie++) {
+            TieDay t = late ? late_tie(round, tie) : round ? ties16[tie] : ties32[tie];
+            SeasonDate r = of[round];
+            int m, day;
+            if (has[8 + t.day]++ || d->n >= SEASON_DATES_MAX) continue;
+            season_from_abs_day(last[round] + t.day, &r.year, &m, &day);
+            r.day = (int)(last[round] + t.day - season_abs_day(r.year, 1, 1));
+            d->row[d->n++] = r;
+        }
+    }
+    return 1;
 }
 
 void season_wc48_tie_end(uint32_t rec)

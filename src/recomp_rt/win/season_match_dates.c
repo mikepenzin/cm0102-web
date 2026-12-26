@@ -10,7 +10,8 @@
  * Here such a cup gets its own days: a stage that is made gives the days of its own table, one that is not made yet the days
  * that its engine plans, and the cup's own round table (stage -1) stays where it is played. Another competition of a season
  * game gets the days of the tables that its matches were drawn from, where the class now says others for the same rounds
- * (drawn_days). A qualifying competition gets the days of its matches (stored_days, F177). The base game keeps the original's
+ * (drawn_days). A qualifying competition gets the days of its matches (stored_days, F177), and so does a World Cup of 48 teams, whose
+ * ties each have a day of their own (C591). The base game keeps the original's
  * list.
  *
  * A row, 0x14 bytes (0x48d6fc..0x48d72c, 0x48d955..0x48d987): s32 stage, s32 round, s32 competition id, s16 day of the year,
@@ -26,6 +27,7 @@
 #include "season_match_dates.h"
 #include "season_split.h"
 #include "season_uefa_days.h"
+#include "season_wc48.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -229,10 +231,10 @@ static int drawn_days(uint32_t comp, int now, int year, uint32_t list, int count
 #define FIX_ROUND 0x30u                 /* s16 round code, 0 for a match day of a table (fixture_season_end.c) */
 #define FIX_STAGE 0x42u                 /* s8 */
 typedef struct { long day; int stage, code; } Stored;
-/* first: Oceania's first ties have a stage of its own year, the one before +0x40, because they are played in it (season_ofc_first.c build),
+/* finals: a World Cup of 48 teams. first: Oceania's first ties have a stage of its own year, the one before +0x40, because they are played in it (season_ofc_first.c build),
  * and the stage is gone after the draw of the groups. The section's cycle has four years, so no other edition has that year. For another
  * competition it is the edition. other: matches of clubs, or a finals tournament. */
-typedef struct { uint32_t rec; int edition, first, n, other; Stored *day; } Store;
+typedef struct { uint32_t rec; int edition, first, n, other, finals; Stored *day; } Store;
 
 static int by_stage_day(const void *a, const void *b)
 {
@@ -244,7 +246,7 @@ static int by_stage_day(const void *a, const void *b)
 
 static void store_day(Store *o, long day, int stage, int code, uint32_t home, uint32_t away)
 {
-    if (!o->n && !season_fifa_qualifier(o->rec, home, away)) o->other = 1;
+    if (!o->n && !o->finals && !season_fifa_qualifier(o->rec, home, away)) o->other = 1;
     if (o->other) return;
     for (int i = 0; i < o->n; i++)
         if (o->day[i].day == day && o->day[i].stage == stage && !o->day[i].code == !code) return;
@@ -296,12 +298,12 @@ static void memory_year(Store *o, uint32_t block, int year)
 }
 
 /* The days on which each stage has a match of this edition in the store, each once, by stage, table or cup round, and day. 0 for
- * another competition than a qualifying one. */
+ * another competition than a qualifying one or a World Cup of 48 teams. */
 static int stored(uint32_t comp, const SeasonDates *d, Stored *out)
 {
     const char *file = season_change_file(comp);
     int edition = (int16_t)rd16(g_mem, comp + COMP_YEAR), oceania = file && !strcmp(file, "wc_oceania_league");
-    Store o = {rd32(g_mem, comp + COMP_RECORD), edition, edition - oceania, 0, 0, out};
+    Store o = {rd32(g_mem, comp + COMP_RECORD), edition, edition - oceania, 0, 0, season_wc48(comp), out};
     if (!d->n || !readable(o.rec) || readable(rd32(g_mem, o.rec + RECORD_NATION))) return 0;
     int year = o.edition, last = (int16_t)rd16(g_mem, GAME_DATE + 2);
     for (int i = 0; i < d->n; i++) {
@@ -650,6 +652,12 @@ uint32_t season_match_dates(uint32_t comp, uint32_t list, uint32_t count_at)
     int matches = international && !rt_unwinding ? stored(comp, d, days) : 0;
     changed |= d->n > before && (count || matches);
     int conf = international && (count || matches) && !rt_unwinding ? season_qualifying_conf(comp) : -1;
+    if (!rt_unwinding && season_wc48(comp)) {
+        long groups_end = 0;
+        for (int i = 0; i < matches; i++)
+            if (!days[i].code && days[i].day > groups_end) groups_end = days[i].day;
+        changed |= season_wc48_dates(comp, groups_end, d);
+    }
     if (conf >= 0) changed |= never_played(comp, days, matches, d);
     if (matches && !rt_unwinding) changed |= stored_days(comp, days, matches, d);
     /* The original game (2001, changing rules off) has no plan of FIFA days, but it moves matches too: Oceania's of April 2005. */

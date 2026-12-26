@@ -488,13 +488,42 @@ static int edition_of(uint32_t rec, int edition)
 }
 
 /* RECOMP_SCREEN_SWEEP=finals (F192, tests/seasons/world_cup_days_run.py): a match of the World Cup with a result, on its day
- * and at its ground (id, -1 none). */
+ * and at its ground (id, -1 none), with its round code (0x8c the third place, 0x96 the final). */
 static void finals_match(uint32_t f, uint32_t rec, int year, long at)
 {
     uint32_t obj = rd32(g_mem, rd32(g_mem, COMP_OBJECTS) + 4u * rd32(g_mem, rec)), t[2] = {rd32(g_mem, f + 0x1c), rd32(g_mem, f + 0x20)};
     if (!readable(obj) || strcmp(season_change_file(obj), "world_cup") || !readable(t[0]) || !readable(t[1]) || g_mem[f + 0x43] == 0xff) return;
-    fprintf(stderr, "recomp: screen sweep: finals %d stage %d day %ld ground %d: %.50s v %.50s\n", (int16_t)rd16(g_mem, f + 0x2c), (int8_t)g_mem[f + 0x42],
-            at - day_number(year, 0), (int32_t)rd32(g_mem, f + 4), win_str(t[0] + 4), win_str(t[1] + 4));
+    fprintf(stderr, "recomp: screen sweep: finals %d stage %d day %ld ground %d code %d: %.50s v %.50s\n", (int16_t)rd16(g_mem, f + 0x2c), (int8_t)g_mem[f + 0x42],
+            at - day_number(year, 0), (int32_t)rd32(g_mem, f + 4), (int16_t)rd16(g_mem, f + 0x30), win_str(t[0] + 4), win_str(t[1] + 4));
+}
+
+/* The same: the days of the World Cup's Schedule tab, each as stage:day:round code, when they are others than on the turn before (C591). */
+static void finals_tab(long now)
+{
+    static char last[8192];
+    char text[8192] = "";
+    uint32_t all[MAX_OBJECTS];
+    int comps = season_change_comps(all, MAX_OBJECTS);
+    for (int i = 0; i < comps; i++) {
+        if (!readable(all[i]) || !openable(all[i]) || strcmp(season_change_file(all[i]), "world_cup")) continue;
+        uint32_t esp = cpu.esp;
+        cpu.esp -= 16;
+        uint32_t at = cpu.esp, list = season_schedule_tab_list(all[i], at);
+        if (rt_unwinding) return;
+        int count = list ? (int)rd32(g_mem, at) : 0, edition = (int16_t)rd16(g_mem, all[i] + 0x40);
+        size_t n = (size_t)snprintf(text, sizeof text, "%d:", edition);
+        for (int r = 0; r < count && n < sizeof text - 40; r++) {
+            uint32_t e = list + 0x14u * (uint32_t)r;
+            n += (size_t)snprintf(text + n, sizeof text - n, " %d:%ld:%d", (int)rd32(g_mem, e),
+                                  day_number((int16_t)rd16(g_mem, e + 0xe), (int16_t)rd16(g_mem, e + 0xc)) - day_number(edition, 0), (int16_t)rd16(g_mem, e + 0x12));
+        }
+        if (list) call(FREE, 1, &list);
+        if (rt_unwinding) return;
+        cpu.esp = esp;
+        if (strcmp(text, last)) fprintf(stderr, "recomp: screen sweep: finals tab on day %ld of %s\n", now - day_number(edition, 0), text);
+        memcpy(last, text, sizeof last);
+        return;
+    }
 }
 
 static int matches_between(long from, long to, Match *out, int max)
@@ -628,6 +657,7 @@ static void sweep_qualifiers(void)
     if (mode == 2) {
         matches_between(last, now - 1, NULL, 0);
         last = now;
+        finals_tab(now);
         return;
     }
     int n = matches_between(last, now - 1, m, 8000);

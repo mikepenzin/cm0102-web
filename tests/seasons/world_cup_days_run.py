@@ -17,6 +17,8 @@ was played. Rules, for every World Cup of 12 groups:
     - the round of 32 on the days of the 16 real matches (ROUND_32), moved with the groups: each tie on the day of its place in the
       bracket, and no nation with fewer days of rest before it, or between it and the round of 16, than in 2026
     - every knockout match has a ground, and two matches of one day never the same (not judged in the log of a program without grounds)
+    - from the draw of the groups on the Schedule tab has the days on which each stage plays, and no other (not judged in the log of a
+      program without its lines)
     - no group match on or after the first day of the knockout, and all 104 matches are played by the end of July
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there. The same
@@ -54,7 +56,9 @@ REAL = {
     "K": ((17, 17), (23, 23), (27, 27)),
     "L": ((17, 17), (23, 23), (27, 27)),
 }
-MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?: (.*) v (.*)$", re.M)
+MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?(?: code \d+)?: (.*) v (.*)$", re.M)
+TAB = re.compile(r"screen sweep: finals tab on day (-?\d+) of (\d+):(.*)$", re.M)
+DRAWN = 100             # 10 or 11 April: the groups are drawn on 2 April and have their matches
 KNOCKOUT = 11
 # The round of 32 of 2026 (F194): the number of the match, its day in June (31 is 1 July), the groups of its two sides (a
 # third can come from five groups), and the round of 16: its day, the matches its two sides come from.
@@ -125,6 +129,20 @@ def judge_round_32(year, stages, late, shift):
     return bad
 
 
+def judge_tab(log, year, played):
+    """The Schedule tab, on every turn from the draw of the groups on: the days on which each stage plays, and no other (C591, C592)."""
+    asked = [(int(day), {tuple(map(int, r.split(":")[:2])) for r in rows.split()}) for day, y, rows in TAB.findall(log) if int(y) == year]
+    in_force = [t for t, after in zip(asked, asked[1:] + [None]) if not after or after[0] > DRAWN]
+    bad = []
+    for day, tab in in_force:
+        away, more = played - tab, tab - played
+        if away or more:
+            text = [f"stage {s} {t}: " + ", ".join(f"{d.day}.{d.month}" for d in sorted(date(year, x) for st, x in rows if st == s))
+                    for t, rows in (("lacks", away), ("has beside them", more)) for s in sorted({st for st, _ in rows})]
+            bad.append(f"World Cup {year}, the Schedule tab from {date(year, day)}: {'; '.join(text)}")
+    return bad[:3]
+
+
 def judge(log):
     """The faults, and the finals looked at."""
     groups, late, seen, bad = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(list), [], []
@@ -174,6 +192,7 @@ def judge(log):
         for on, at in sorted(grounds[year].items()):
             if "-1" in at or (at[0] and len(set(at)) < len(at)):
                 bad.append(f"World Cup {year}: {len(at)} knockout matches on {on}, at the grounds {', '.join(at)} (-1: none)")
+        bad += judge_tab(log, year, {(int(s), int(d)) for y, s, d, *_ in MATCH.findall(log) if int(y) == year})
         seen.append(f"{year}: groups to {last}" + (f", knockout {ko[0]} to {ko[-1]}" if ko else ""))
     return bad, seen
 
