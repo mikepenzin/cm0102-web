@@ -83,6 +83,12 @@ because no account is known. The page says off. They close the tab. At the next 
 
 **Fix:** keep the early No in the browser too, for the account that the next answer of `/api/me` names (for example an entry without an id in the same note), and take it away when that answer says that nobody is signed in, or at a Yes.
 
+### Fix agent answer
+
+Fixed as suggested, in 19c98fd0 and 2cc642fa. The early No stands in the same note as `?` (`saysNoEarly`), through a new visit too; the next `/api/me` gives it to the account that it names (`accountKnown`), which is then
+told, or drops it when nobody is signed in; a Yes drops it. Tests, failing first: `statspage.test.js`; `cloud-check.mjs`: `/api/me` refused for the whole visit, a No, a new visit: the account is told and nothing is counted.
+
+
 ## The other cases of 31f1f44b and e5921de8, run on both: they hold
 
 - **No, Yes, No** quickly, 1.5 s a request: off, the server has off. **Yes, No, Yes:** on, the server has on. The answer between is not sent.

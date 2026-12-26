@@ -18,6 +18,13 @@
 
 **Fix:** as the year ledger does (web/cloud.mjs, `yearLedger`): the page names the account it means, `x-cm-account`, and the server refuses with 403 when it is there and is another one; the note then stays. In `setStats` of cloud.mjs that is one line. A server without the line does not mind the header, so page and server can go out in any order, but the live branch needs the line too. Test: the case above.
 
+### Fix agent answer
+
+Fixed as suggested, in 19c98fd0 (visit-end-numbers) and 2cc642fa (account-no-live). The page names the account it means (`x-cm-account`) with every answer, a click as well as a resend; `setStats` of
+cloud.mjs answers 403 when it is another's, the note stays, and the page asks again who is signed in. Tests, failing first: `cloud.test.js` (refused, nothing written), `statspage.test.js`; `cloud-check.mjs` has the case in a
+browser: another account signs in in a second tab, the first misses it, the connection comes back: 403, the other account still on, the note still there.
+
+
 ## Small point (no answer needed)
 
 - A No that waits in one browser also goes over a later Yes that the player gave on another device: the server keeps no time of the answer. It errs on the side of the player's privacy, so I would leave it; the comment "the Yes that this tab read is older" is not always true.
