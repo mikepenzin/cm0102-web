@@ -8,10 +8,13 @@
 //   room       the file's whole room at once (possible where the load knows the size: the save's list of members has it)
 //   chunks     the file in chunks of 4 MB, never copied (what a file kept in pages would do)
 //
-// The files: the unpacked sizes of a stand-in save of 270 MB (gen.mjs of docs/research/2026-12-22-career-diary-measure:
-// 159, 85, 54, 44 MB and twelve of 13 MB, 498 MB together), or the MB given on the command line.
+// The files: the sizes that the real engine showed for a save of 149 MB (docs/research/2026-12-26-first-minute-memory.md,
+// "Opening a save": the players' statistics 73 MB, the matches' 35, the other working files 10, and ten language files
+// of 2 MB), or the MB given on the command line. The order matters (the largest last is the worst), and so does the
+// speed: this stand-in writes faster than the browser frees the old arrays, so its peak is the worst case.
 //
 //   NODE_PATH=$(npm root -g) node growth_copies.mjs [MB of each file ...]
+//   NODE_PATH=$(npm root -g) node growth_copies.mjs 2 2 2 2 2 2 2 2 2 2 10 35 73
 //
 // For each way: the seconds, the bytes copied for growth, and the most the tab's process held over its start (VmHWM,
 // Linux, as root) against what the files hold at the end. About 15 s.
@@ -21,7 +24,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const require = createRequire(`${process.env.NODE_PATH ?? ''}/`);
 const { chromium } = require('playwright');
-const sizes = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [159, 85, 54, 44, ...Array(12).fill(13)];
+const sizes = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [73, 35, 10, ...Array(10).fill(2)];
 const server = createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<!doctype html><title>growth</title>'); });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const url = `http://127.0.0.1:${server.address().port}/`;
