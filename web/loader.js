@@ -1577,8 +1577,12 @@ let notKeptWhy = null, notKeptClosed = '';             // why the last round fai
 const notKept = () => (notKeptWhy && vault?.active ? listSaves(window.Module.FS).saves.filter((f) => !vault.stores(f.path)).map((f) => ({ name: f.name,
   path: f.path, at: +f.mtime, why: notKeptWhy, older: vault.hasOlder(f.path), cloud: cloud && !cloud.stopped ? cloud.status(f.name, f) === 'cloud' : null })) : []);
 const notKeptKey = (rows) => rows.map((r) => `${r.name}:${r.at}`).join('|');
+// One browser had a page without the card (24 December 2026, why is not known): each round of the saves then ended in an error, and a
+// save that was not stored would not have been told. So the card is made where it is not there.
+const notKeptCard = () => $('notkept-card') ?? $('stage').appendChild(Object.assign(document.createElement('div'),
+  { id: 'notkept-card', className: 'consent-card move-card notkept-card', role: 'alertdialog', ariaLive: 'assertive', hidden: true }));
 function drawNotKept() {
-  const rows = notKept(), card = $('notkept-card'), on = rows.length > 0 && notKeptClosed !== notKeptKey(rows);
+  const rows = notKept(), card = notKeptCard(), on = rows.length > 0 && notKeptClosed !== notKeptKey(rows);
   const html = on ? `${keptHtml(rows, { t, esc })}<div class="row">${notKeptWhy !== 'refused' ? `<button data-notkept-room>${esc(t('Make room'))}</button>` : ''}<button data-notkept-close>${esc(t('Close'))}</button></div>` : '';
   if (card.dataset.html !== html) { card.dataset.html = html; card.innerHTML = html; }      // a round every 2 s: only a change
   card.hidden = !on;
