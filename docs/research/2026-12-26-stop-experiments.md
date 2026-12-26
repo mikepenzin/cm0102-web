@@ -69,7 +69,8 @@ or a save.
   save being opened. One was at a new season's setup after 110 minutes (4 GB, Windows). One was in play: a 2 GB
   Chromebook with a save of 270 MB. So "ordinary gameplay" fits 1 of the 7.
 - The live site still counts the old way: its `lastvisit.js` has no `createLastNote` (fetched from the live site at
-  01:31 UTC on 26 December; main has it) **[M]**. Until that is live, the counts hold closes.
+  01:31 and again at 01:47 UTC on 26 December, after a deploy, release 33efb67039fc; main has it) **[M]**. Until that
+  is live, the counts hold closes.
 
 **What follows for the six.** Five of them aim at memory while a game is played. The evidence that memory ends a game
 in play exists for small computers (2 and 4 GB), not for the 8 GB phones that make most of the count. That evidence
@@ -443,7 +444,7 @@ and the line after a stop.
 
 | Order | What | Why here | Effort |
 |---|---|---|---|
-| 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:31 UTC today | none: a promote |
+| 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | none: a promote |
 | 2 | **The start of a visit** (yesterday's 4; measured by the other session today, section 12) | Where 5 of the 7 certain crashes are. With it: the first looks of the year ledger and the diary wait until the start is over | as that session's document says; the looks: a line |
 | 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows memory on phones for the first time. Decides experiments 2 and 4 | small: page, server, the privacy sentence, a table for admins |
 | 4 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
