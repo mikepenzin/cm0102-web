@@ -36,7 +36,7 @@ import rules_report_check as rrc  # noqa: E402
 
 LINE = re.compile(r"recomp: screen sweep: qualifiers (\S+) (\S+) \((.*)\) edition (-?\d+) drawn (\d+) stage (-?\d+) rows (-?\d+) days (\d+): "
                   r"lost (\d+) never (\d+) ahead (\d+) empty (\d+)(.*)$")
-PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+)(?: round -?\d+)?: (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days(?: \|.*)?$")
+PLAN = re.compile(r"recomp: screen sweep: planned (\S+) edition (-?\d+) stage (-?\d+)(?: round (-?\d+))?: (\d+) match days made, (\d+) planned, (\d+) right, (\d+) wrong, up to (\d+) days(?: \|.*)?$")
 WHAT = ("lost", "never", "ahead", "empty")
 SWEEP = {"RECOMP_SCREEN_SWEEP": "qualifiers"}
 SAVED = 200         # days before the save of --reload
@@ -92,9 +92,12 @@ def judge(work, everything):
             editions.setdefault((m[2], m[3], int(m[4])), []).append(m)
         p = PLAN.match(line)
         if p:
-            plans[p[1], int(p[2])][0] += int(p[5])
-            plans[p[1], int(p[2])][1] += int(p[6])
-            plans[p[1], int(p[2])][2] += int(p[5]) if p[4] == "0" else 0
+            plans[p[1], int(p[2])][0] += int(p[6])
+            plans[p[1], int(p[2])][1] += int(p[7])
+            # The play-offs of a European Championship are a semi-final and a final or ties of two legs: the places that the hosts
+            # did not use decide it when the groups end (Euro 2032), so days of the other form may never come.
+            if p[5] == "0" and not (p[1] == "euro_champ_qual" and p[4] not in (None, "0")):
+                plans[p[1], int(p[2])][2] += int(p[6])
     faults = days = checks = 0
     for (file, name, edition), found in editions.items():
         wrong = [m for m in found if any(int(m[i]) for i in range(9, 13))]
