@@ -17,6 +17,8 @@
  * Research: docs/research/2026-10-19-world-cup-48.md (the sites, read in 3.9.68). The bracket and the table of
  * thirds: Annex C of the 2026 regulations as listed by Wikipedia (season_wc48_thirds.c). */
 #include "win.h"
+#include "season_match_dates.h"
+#include "season_uefa_days.h"
 #include "season_intl.h"
 #include "season_wc48.h"
 
@@ -640,7 +642,8 @@ static const TieDay ties8[4] = {
     {0, 1, 0x100}, {0, 2, 0x40},                /* 99 and 100 on 11 July */
 };
 static const TieDay ties4[2] = {{-1, 2, 0x40}, {0, 2, 4}};      /* 101 on 14 July, 102 on 15 July */
-static const TieDay *const round_days[4] = {ties32, ties16, ties8, ties4};
+#define TIE_ROUNDS 4                    /* the rounds of 32 and 16, the quarter-finals and the semi-finals */
+static const TieDay *const round_days[TIE_ROUNDS] = {ties32, ties16, ties8, ties4};
 
 /* Cup::create_tie_fixtures 0x51cb90 (wrapped in season_kind_cup_breaks.c) takes the match day (+3, 0x51ce7c), the kick-off
  * slot (+6, 0x51ce85) and the venue flags (+0x13, 0x51ceb9) from the record of the round, the same for all its ties. These
@@ -664,7 +667,7 @@ static TieDay late_tie(int round, int tie)
 
 uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie)
 {
-    if (round < 0 || round > 3 || tie < 0 || tie >= 16 >> round || !readable(cup)) return 0;
+    if (round < 0 || round >= TIE_ROUNDS || tie < 0 || tie >= 16 >> round || !readable(cup)) return 0;
     if ((int8_t)rd8(g_mem, cup + 0x44u) != KO || (int16_t)rd16(g_mem, cup + 0x3cu) != ROUNDS || year_of(cup) < 2026) return 0;
     uint32_t comp = rd32(g_mem, cup + 4u), rec = rd32(g_mem, cup + 0xa3u);
     if (!readable(comp) || rd32(g_mem, comp) != rd32(g_mem, WC_KEY) || !readable(rec)) return 0;
@@ -677,6 +680,44 @@ uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie)
     wr8(g_mem, rec + 6u, (uint32_t)t.time);
     wr32(g_mem, rec + 0x13u, t.venue);
     return rec;
+}
+
+/* The record of a round has one day, so the list of match days (season_match_dates.c) had one for each of these rounds. A knockout
+ * that is not made yet will be late when the groups end late (as knockout48 finds it). One of an older program has its slots. */
+int season_wc48_dates(uint32_t comp, long groups_end, SeasonDates *d)
+{
+    uint32_t stages = rd32(g_mem, comp + 0xcu), rec = 0;
+    if (!season_wc48(comp)) return 0;
+    if ((int32_t)rd32(g_mem, comp + 0x30u) >= KO && readable(stages)) {
+        uint32_t cup = rd32(g_mem, stages + 4u * KO);
+        rec = readable(cup) ? rd32(g_mem, cup + 0xa3u) : 0;
+        if (!readable(rec)) return 0;
+    }
+    int late = rec && rd8(g_mem, rec + 6u) == LATE, was = d->n, keep = 0;
+    SeasonDate of[TIE_ROUNDS];
+    long last[TIE_ROUNDS] = {0};
+    for (int i = 0; i < was; i++) {
+        SeasonDate r = d->row[i];
+        int old = r.stage == KO && r.round >= 0 && r.round < TIE_ROUNDS && rec && rd16(g_mem, rec + (uint32_t)r.round * ROUND_SIZE + 0xdu) & 0x100u;
+        if (r.stage != KO || r.round < 0 || r.round >= TIE_ROUNDS || old) d->row[keep++] = r;
+        else of[r.round] = r, last[r.round] = season_abs_day(r.year, 1, 1) + r.day;
+    }
+    if (keep == was) return 0;
+    d->n = keep;
+    if (!rec && groups_end && last[0]) late = groups_end >= last[0] + ties32[2].day;
+    for (int round = 0; round < TIE_ROUNDS; round++) {
+        int has[2 * 8] = {0};                                   /* the days from 8 before the round's own */
+        for (int tie = 0; last[round] && tie < 16 >> round; tie++) {
+            TieDay t = late ? late_tie(round, tie) : round_days[round][tie];
+            SeasonDate r = of[round];
+            int m, day;
+            if (has[8 + t.day]++ || d->n >= SEASON_DATES_MAX) continue;
+            season_from_abs_day(last[round] + t.day, &r.year, &m, &day);
+            r.day = (int)(last[round] + t.day - season_abs_day(r.year, 1, 1));
+            d->row[d->n++] = r;
+        }
+    }
+    return 1;
 }
 
 void season_wc48_tie_end(uint32_t rec)

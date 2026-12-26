@@ -16,13 +16,17 @@ was played. Rules, for every World Cup of 12 groups:
     - 2026: every round on the real days (REAL); later: the same days, moved together so that each keeps its weekday
     - the round of 32 on the days of the 16 real matches (ROUND_32), moved with the groups: each tie on the day of its place in the
       bracket, and no nation with fewer days of rest before it, or between it and the round of 16, than in 2026
-    - the matches after them on the days of 2026 too, 9 to 19 July (LATER), moved with the groups
+    - the matches after them on the days of 2026 too, 9 to 19 July (LATER), moved with the groups, the match for third place on
+      18 July and the final on 19 July (F197)
     - the awards of the World Cup are given once, after the final (not judged in the log of a program without their day)
     - every knockout match has a ground, and two matches of one day never the same (not judged in the log of a program without grounds)
+    - from the draw of the groups on the Schedule tab has the days on which each stage and round plays, and no other (not judged in the log of a
+      program without its lines)
     - no group match on or after the first day of the knockout, and all 104 matches are played by the end of July
 --old begins each career in another program, saves it after so many days (--saved) and plays the save on in this one.
 A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there. The same
-for one from the end of the groups on, which has its round of 32.
+for one from the end of the groups on, which has its round of 32: the log has no groups then, and only the Schedule tab is judged. Until its round of 16 is
+made (6 July) the tab lacks 8 July, a day to which the older program moves half of that round: FAIL is right there too.
 A start in 2023 with changing rules off fails too, for another reason: a Copa America is played in the summers of 2026 and 2030, and the nations
 that are in both have matches moved.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
@@ -56,8 +60,10 @@ REAL = {
     "K": ((17, 17), (23, 23), (27, 27)),
     "L": ((17, 17), (23, 23), (27, 27)),
 }
-MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?: (.*) v (.*)$", re.M)
+MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?(?: code (\d+))?: (.*) v (.*)$", re.M)
 AWARDS = re.compile(r"season intl: world_cup (\d+) awards on day (\d+), (\d+) of 2 given$", re.M)
+TAB = re.compile(r"screen sweep: finals tab on day (-?\d+) of (\d+):(.*)$", re.M)
+DRAWN = 100             # 10 or 11 April: the groups are drawn on 2 April and have their matches
 KNOCKOUT = 11
 # The round of 32 of 2026 (F194): the number of the match, its day in June (31 is 1 July), the groups of its two sides (a
 # third can come from five groups), and the round of 16: its day, the matches its two sides come from.
@@ -76,13 +82,14 @@ LATER = {
     97: (39, 89, 90), 98: (40, 93, 94), 99: (41, 91, 92), 100: (41, 95, 96),
     101: (44, 97, 98), 102: (45, 99, 100), 103: (48, 101, 102), 104: (49, 101, 102),
 }
+ROUND_CODE = {103: 0x8c, 104: 0x96}     # the third place and the final (F197)
 
 
 def date(year, day):
     return datetime.date(year, 1, 1) + datetime.timedelta(day)
 
 
-def judge_round_32(year, stages, late, shift):
+def judge_round_32(year, stages, late, shift, codes):
     """The round of 32 on its real days, moved with the groups, and the days of rest on both sides of it."""
     start = datetime.date(year, 5, 31) + datetime.timedelta(shift)
     group = {n: chr(ord("A") + s + 1) for s, ms in stages.items() for m in ms for n in m[1:]}
@@ -133,7 +140,7 @@ def judge_round_32(year, stages, late, shift):
     sides = {number: set(tie[1:]) for tie, number in got[1]}
     left = sorted(m for r, ms in rounds.items() if r > 2 for m in ms)
     for number, (day, one, two) in LATER.items():
-        tie = next((m for m in left if any(m[a] in sides.get(one, ()) and m[b] in sides.get(two, ()) for a, b in ((1, 2), (2, 1)))), None)
+        tie = next((m for m in left if codes[m] in (0, ROUND_CODE.get(number, codes[m])) and any(m[a] in sides.get(one, ()) and m[b] in sides.get(two, ()) for a, b in ((1, 2), (2, 1)))), None)
         if not tie:
             bad.append(f"World Cup {year}: match {number} was not played")
             continue
@@ -145,17 +152,37 @@ def judge_round_32(year, stages, late, shift):
     return bad
 
 
+def judge_tab(log, year, played, begun=False):
+    """The Schedule tab, on every turn from the draw of the groups on: the days on which each stage and round plays, and no other (C591, C592).
+    begun: the log begins after the groups, so only the knockout is looked at, from the first turn on."""
+    asked = [(int(day), {tuple(map(int, r.split(":"))) for r in rows.split() if not begun or r.startswith(f"{KNOCKOUT}:")})
+             for day, y, rows in TAB.findall(log) if int(y) == year]
+    if begun and asked:
+        asked = [(day, {x for x in tab if x[1] >= asked[0][0]}) for day, tab in asked]
+    in_force = [t for t, after in zip(asked, asked[1:] + [None]) if not after or after[0] > DRAWN]
+    bad = []
+    for day, tab in in_force:
+        away, more = played - tab, tab - played
+        if away or more:
+            text = [f"stage {s} {t}: " + ", ".join(f"{d.day}.{d.month}" for d in sorted(date(year, x) for st, x, _ in rows if st == s))
+                    for t, rows in (("lacks", away), ("has beside them", more)) for s in sorted({st for st, _, _ in rows})]
+            bad.append(f"World Cup {year}, the Schedule tab from {date(year, day)}: {'; '.join(text)}")
+    return bad[:3]
+
+
 def judge(log):
     """The faults, and the finals looked at."""
     awards = [(int(y), int(d), int(n)) for y, d, n in AWARDS.findall(log)]
     groups, late, seen, bad = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(list), [], []
+    codes = {}
     grounds = collections.defaultdict(lambda: collections.defaultdict(list))   # none in the log of an older program
-    for year, stage, day, ground, home, away in MATCH.findall(log):
+    for year, stage, day, ground, code, home, away in MATCH.findall(log):
         year, stage, on = int(year), int(stage), date(int(year), int(day))
         if stage < KNOCKOUT:
             groups[year][stage].append((on, home, away))
         else:
             late[year].append((on, home, away))
+            codes[on, home, away] = int(code or 0)
             grounds[year][on].append(ground)
     for year, stages in sorted(groups.items()):
         if len(stages) != 12:
@@ -191,7 +218,7 @@ def judge(log):
         if ko and ko[0] <= last:
             bad.append(f"World Cup {year}: a knockout match on {ko[0]}, the groups end on {last}")
         if len(moved) == 1 and len(ko) == 32:
-            bad += judge_round_32(year, stages, late[year], moved.pop())
+            bad += judge_round_32(year, stages, late[year], moved.pop(), codes)
         given = [(date(y, d), n) for y, d, n in awards if y == year]
         if awards and (len(given) != 1 or given[0][1] != 2 or not ko or given[0][0] <= ko[-1]):
             text = ", ".join(f"{n} of 2 on {d}" for d, n in given) or "none"
@@ -199,7 +226,11 @@ def judge(log):
         for on, at in sorted(grounds[year].items()):
             if "-1" in at or (at[0] and len(set(at)) < len(at)):
                 bad.append(f"World Cup {year}: {len(at)} knockout matches on {on}, at the grounds {', '.join(at)} (-1: none)")
+        bad += judge_tab(log, year, {(int(s), int(d), int(c or 0)) for y, s, d, _, c, *_ in MATCH.findall(log) if int(y) == year})
         seen.append(f"{year}: groups to {last}" + (f", knockout {ko[0]} to {ko[-1]}" if ko else ""))
+    for year in sorted(set(late) - set(groups)):
+        bad += judge_tab(log, year, {(int(s), int(d), int(c or 0)) for y, s, d, _, c, *_ in MATCH.findall(log) if int(y) == year}, True)
+        seen.append(f"{year}: only the knockout, {len(late[year])} matches")
     return bad, seen
 
 
