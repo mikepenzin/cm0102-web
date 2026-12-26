@@ -3,8 +3,8 @@
 26 December 2026 (UTC). Bases: main 2ff2b223, and the live code 2ded988b. `web/crashword.js` and its hooks in `web/loader.js` and
 `web/breadcrumb.js` are the same line for line in both. The server's side is reviewer 3's.
 
-**Verdict, both: ready once C580 is answered** and CI's workflow Web is green on each head (running and queued as this was written).
-C580 is about what the reports tell us, not about players. The live form is right to go live by itself: nothing is stored in the browser, and
+**Verdict, both: ready at ab004939 and 276c0aad** (C580 fixed), once CI's workflow Web is green on each head (queued as this was written).
+The live form is right to go live by itself: nothing is stored in the browser, and
 a page or a server of the version before ignores the words.
 
 The author's four questions:
@@ -39,6 +39,13 @@ Fixed as suggested, in both: ab004939 (main) and 276c0aad (live), the same lines
 save being read stays before all, also when a sync begins after it. Test first (`crashword.test.js`, "an upload beside the game gives way to what the game does"): it
 failed with `cloud` instead of `load`, and passes now. Whole `npm test`: main form 2085 pass, 0 fail, 7 skipped; live form 1173, 0, 7; `crashreport-check.mjs` ran on both.
 `crashWordsIn`, `CRASH_WORDS` and `stats.mjs` did not change.
+
+### Reviewer verdict (26 December 2026, ab004939 and 276c0aad): **Fixed.**
+
+The two commits are the same lines, in `tell()` and its test only. My run again: with an upload beside, the words are now `load`, `save`, `new` and `box` as the game does each, `cloud`
+only while it does nothing else, and `read` before all, also with a later sync. The unit test: 5 of 5.
+Small point: `tell()` now uses `Array.findLast` (Chrome 97, Firefox 104, Safari 15.4), the first use of it in the page, and it runs in the read of a stored save. The oldest
+browsers the site holds to, Chrome 109 and Firefox 115, have it. `filter(…).at(-1)` would do the same in older ones too.
 
 ## Small points (no answer needed)
 
