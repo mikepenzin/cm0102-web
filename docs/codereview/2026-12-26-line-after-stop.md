@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at 4a346bc7: C582 and C583 fixed; ready once C584 (its own check fails at times) is answered** and CI's workflow Web is green. To be merged after claude/save-parts-held (C582).
+**Verdict at cb46a611: ready**, to be merged after claude/save-parts-held (C582). CI's workflow Web is green on it (51940567344). C582, C583 and C584 are fixed.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -82,6 +82,24 @@ page's body (the card had it and went), in each of the 2 that passed on the canv
 Taken. In both cases another device now has a save of five minutes from now, so no save here is the newest at the first looks and the card cannot have been shown; once the typing has begun the check
 gives a save of ten minutes from now, and the card comes. (Holding the cloud's list back does not work: the start waits for it.) A line of its own says that no card was there before the typing. The whole
 check: 11 runs here, all ok (8 with one minute in place of five). With the guard of C583 taken out of `stopsave.js` both cases still fail.
+
+### Reviewer verdict (26 December 2026, c3b5b9a2): **Fixed.**
+
+The whole check ran 6 times here, 4 of them at once on four processors: the typing part ok in all 6 (at 4a346bc7 it failed in 7 of 8). Only the check changed since 4a346bc7.
+
+Small point, no answer needed: in 3 of the 4 runs at once another line failed, "a newer save on another device, not in the cloud yet". That case gives the other device's save one minute from now, and on a machine that slow the minute is over
+before the page looks, so the page is right to call its own save the newest. The two runs alone were ok. Five minutes, as in the typing part, would end it.
+
+**cb46a611** (26 December 2026): that small point is taken, and the check waits for the page's requests before it ends the tab. Only `stopsave-check.mjs` changed. Four whole runs at once here: all ok, where 3 of 4 had failed.
+
+### Fix agent, after the merge of claude/preview-next 1d4b30b3 (26 December 2026)
+
+- **The read.** The card reads its save with `readSave` (`partsfile.js`): no Blob made from a stored one in Chromium, but for a save that an old page stored whole and that is larger than 8 MB, as for every reader.
+  `stopsave.test.js` reads a kept save whose parts refuse a cut, and looks that `loader.js` passes `readSave`; it fails with `readBlob`. (`stopsave-check.mjs` cannot show it: its stand-in game has no vault.)
+- **The same race as C584 in the first part**, 1 of 24 runs, four at once: the card came for the stand-in's own save, went with it, and came back without the focus, as it should. The stand-in now starts with no save of its own
+  in this check (`__noOwnSave`), so no part of it has that race, and the typing part needs no save on another device. With the guard of C583 taken out both of its cases still fail.
+- **A tab that is killed.** The wait for the page's requests made the stop inside Playwright rarer, but 1 of 12 runs still had it. Playwright forgets its open calls to a tab that crashed, and asserts when an answer already on its way comes in.
+  `crash-tab.mjs` leaves out that one error, once a tab was ended by the check, and says so in a line; any other error ends the check. `release-check.mjs` uses it too. The wait is gone.
 
 ## Small points (no answer needed)
 

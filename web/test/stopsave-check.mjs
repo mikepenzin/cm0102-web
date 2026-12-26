@@ -29,6 +29,8 @@ async function context(who = me(), { cloud = { saves: [] }, ...o } = {}) {
   await ctx.route('**/api/saves**', (r) => (cloud ? r.fulfill({ json: { used: 0, maxSaves: 30, store: 's1', ...cloud } }) : r.abort()));
   // The reads of a save by stopsave.js: it takes the first bytes of its Blob.
   await ctx.addInitScript(() => { window.__reads = 0; const slice = Blob.prototype.slice; Blob.prototype.slice = function (...a) { if (/stopsave\.js/.test(new Error().stack)) window.__reads++; return slice.apply(this, a); }; });
+  // No save of the stand-in's own: the card could come for it before give() takes it away, and take its one focus then (review C584).
+  await ctx.addInitScript(() => { window.__noOwnSave = true; });
   await ctx.addInitScript(() => { for (const [k, v] of Object.entries({ 'cm0102-tour-seen': '1', 'cm0102-news-seen': '9999-12-31', 'cm0102-draw-seen': '1', 'cm0102-stats-consent': 'no' })) localStorage.setItem(k, v); });
   return ctx;
 }
@@ -48,7 +50,7 @@ async function crash(ctx, p) {
   await p.waitForTimeout(400);                          // the last note is in IndexedDB
   await crashTab(ctx, p);
 }
-// The saves of the folder: [name, how long ago (ms), its bytes]; the stand-in's own goes.
+// The saves of the folder: [name, how long ago (ms), its bytes].
 const give = (p, saves, autos = []) => p.evaluate(([saves, autos, good]) => {
   const { FS } = window.Module, now = Date.now(), at = {};
   for (const n of FS.readdir('/user')) if (/\.sav$/.test(n) && n !== 'temp_save_file.sav') FS.unlink(`/user/${n}`);
@@ -124,16 +126,14 @@ part('typing', async () => {
     ['the phone\'s keyboard is open', () => document.getElementById('kbd').focus(), () => document.getElementById('kbd').blur()],
     ['an entry of the game takes keys', () => { document.getElementById('canvas').focus(); window.__typingRow = 200; }, () => { window.__typingRow = -1; }],
   ]) {
-    // Another device has a save of five minutes from now, so no save here is the newest until the check gives a later one: without
-    // that the card could come at its first look, for the stand-in's own save, and take its one focus then (review C584).
-    const ctx = await context(me({}, { cloud: true }), { cloud: { saves: [], unsent: [{ name: 'New.sav', device: 'phone', deviceName: 'iPhone', saved: Date.now() + 5 * 60000 }] } });
+    const ctx = await context();
     await crash(ctx, await start(ctx));
     const p = await start(ctx);
     await p.evaluate(begin);
     await p.waitForTimeout(1500);
     const was = await id(p);
     check(`${what}: no card before the typing`, await p.locator(CARD).isHidden());
-    await give(p, [['My Career.sav', -10 * 60000]]);
+    await give(p, TWO);
     const came = await says(p, /My Career/);
     await p.waitForTimeout(1500);
     check(`${what}: the card comes and leaves the focus there`, came && ['kbd', 'canvas'].includes(was) && await id(p) === was, `${was}, then ${await id(p)}`);
