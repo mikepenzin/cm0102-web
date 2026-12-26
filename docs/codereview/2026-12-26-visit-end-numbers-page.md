@@ -137,3 +137,14 @@ The card after a stop and the count of ends read the same last visit, and neithe
 What can a player no longer see or do after it? Nothing.
 
 Small point, for whoever merges: `docs/live-readiness.md` says of the words on how visits end "approved by the owner, 26 December 2026", while C380's new words still wait. Put the words that the owner approves in the end into both files.
+
+## claude/visit-end-numbers @ 29782e9b (main 1b980b1b, the poll, merged in)
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: the page's side is ready** once CI's workflow Web (51991611651, running when this was written) is green; Vault is. No finding. C380 is Fixed (reviewer 3).
+
+Read: the merge against both parents, and 029a987c (the privacy page's words). Both conflicts keep both sides; no name of PAGE_FILES and no check of the workflow is lost. The new words say what the page's code does: one message at the next visit, no id in it, the facts named are the ones sent, and the note and the list of saves and their data sets stay in the browser until then. The small point on `live-readiness.md` is done: both files have the same words.
+Run on 29782e9b: `poll-check.mjs`, `stopsave-check.mjs` and `lastclose-check.mjs`, all ok; the unit tests of visitend, polls, cards, stopsave, lastvisit, stats and seo, 93 of 93.
+
+The poll, the card after a stop and the count of ends all look at the last visit now: each still does its part.
+
+What can a player no longer see or do after it? Nothing.
