@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict: not ready.** C582 and C583, both small. No save is lost by either.
+**Verdict at 4a346bc7: C582 and C583 fixed; ready once C584 (its own check fails at times) is answered** and CI's workflow Web is green. To be merged after claude/save-parts-held (C582).
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -30,6 +30,16 @@ The collection is forced, so in real use it is much rarer. And in the page of 09
 
 **Fix:** ask `access()` before the read, and read nothing while it is locked (`draw` on a change of account then looks again). And merge this after claude/save-parts-held, which holds the parts.
 
+### Fix agent answer
+
+Taken. `look()` asks `access()` first and reads nothing while the feature is locked or hidden; the next look, a second later at most, reads once the player has it. `stopsave-check.mjs`
+counts the reads that `stopsave.js` makes: below Club Legend, signed out and not released gave 1 to 2 before the fix, 0 now. For a player who has the feature the read stays, as the line
+may name only a save that reads; so the merge order (after claude/save-parts-held) is passed on to the orchestrator.
+
+### Reviewer verdict (26 December 2026, 4a346bc7): **Fixed.**
+
+Read, and `stopsave-check.mjs` counts no read below Club Legend, signed out and not released. For a player who has the card the read stays, so the order of the merges matters: after claude/save-parts-held.
+
 ## C583: the card takes the focus from a text field, so a phone's keyboard closes and the letters are lost
 
 **Where:** `web/stopsave.js`, `look()`: `card.focus()` when the card is first on the screen, whatever has the focus.
@@ -44,10 +54,35 @@ went back to off, and "Ca" did not reach the game.
 
 **Fix:** take the focus only when no text entry has it: not while `#kbd` has the focus, and not while the game says that an entry takes keys (`layout.typingRow >= 0`). `aria-live` still reads the card. A case in `stopsave-check.mjs`.
 
+### Fix agent answer
+
+Taken. No focus while a text field of the page has it (`#kbd`) or while the game says that an entry takes keys (`layout.typingRow >= 0`). Once neither holds, the card takes it, once, so
+Tab still reaches its buttons. Two cases in `stopsave-check.mjs` (the phone's keyboard open, an entry of the game); both failed before the fix.
+
+### Reviewer verdict (26 December 2026, 4a346bc7): **Fixed.**
+
+Read, and both cases run: the card comes, and the focus stays where the player types.
+
+## C584: the new case of the focus after the typing fails at times
+
+**Where:** `web/test/stopsave-check.mjs`, `part('typing')`, "after the typing the card has it, so Tab reaches its buttons".
+
+**What goes wrong:** the start has the stand-in's own save until `give(p, [])` takes it away. When the card's first look comes before that, the card is shown for that save and takes its one focus; later it does not take it again,
+as it should not. The check then waits for a focus that never comes. The page is right.
+
+**Run:** the whole check here, 8 runs (5 of them with a log added): 7 with one or two of these two lines failed; the part alone, 4 runs, all ok. In 3 of them I noted the focus before the typing: in each of the 4 cases that failed it was on the
+page's body (the card had it and went), in each of the 2 that passed on the canvas.
+
+**Severity:** P3, a check only: CI goes red with nothing wrong. **How sure:** sure that it fails; the cause from the focus before it, 6 cases of 6.
+
+**Fix:** let no save be there when the card first looks (as with a cloud list that is held back until the typing has begun), or start the case only where the card has not been shown.
+
 ## Small points (no answer needed)
 
 - While the card is open, a card with `data-now` (the move of the saves) waits behind it, as behind the other cards. This one stays until it is closed or a game is in play.
 - A normal quit of the browser with the game on screen has no case in `lastclose-check.mjs`. I ran it 8 times (`Browser.close`, with and without the tab closed first): never told as a stop. Worth a case, as the card now says it to players.
+
+Fix agent: the normal quit (`Browser.close`, the game on screen) is a case of `lastclose-check.mjs` now; it says nothing.
 
 ## The live site beside it, on the same store
 
