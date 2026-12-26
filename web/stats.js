@@ -65,6 +65,16 @@ const idsOf = (text) => { try { const l = JSON.parse(text ?? '[]'); return Array
 const unsentNos = () => idsOf(get(UNSENT_KEY));
 const keepUnsent = (ids) => (ids.length ? set(UNSENT_KEY, JSON.stringify(ids)) : drop(UNSENT_KEY));
 const sentNo = (id) => { if (unsentNos().includes(id)) keepUnsent(unsentNos().filter((x) => x !== id)); };
+// A No given while the server had not said yet who is signed in (EARLY in the note): the account's that it names next, or nobody's.
+const EARLY = '?';
+let early = false;
+export function saysNoEarly() { early = true; keepUnsent([...new Set([...unsentNos(), EARLY])]); }
+const dropEarly = () => { early = false; sentNo(EARLY); };
+export function accountKnown(id) {
+  if (!early && !unsentNos().includes(EARLY)) return;
+  dropEarly();
+  if (id !== null) accountSaysNo(id);
+}
 export const accountSaidNo = () => accountId !== null && (heldNo.has(accountId) || unsentNos().includes(accountId));
 export function accountSaysNo(id) {
   heldNo.add(id);
@@ -124,6 +134,7 @@ export const needsChoice = (mode) => mode === 'optin' && statsChoice() === null 
 // of answers on the admin page.
 export function setStatsAllowed(on, { tell = false } = {}) {
   visitChoice = on ? 'on' : 'off';
+  if (on) dropEarly();
   if (!on) drop(CHOICE_KEY);                           // so that the other tabs hear a No also when the answer was No before
   set(CHOICE_KEY, visitChoice);
   if (!on) drop(ANON_KEY);
@@ -178,7 +189,7 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
   answerChanged = () => { if (!statsCounted(mode)) { played = 0; uses = {}; game = false; } };
   // The answer given in another tab: the browser's, or an account's No (its note, by id; a No there holds here too, for the Yes that this tab knows is older).
   addEventListener('storage', (e) => {
-    const no = e.key === CHOICE_KEY && e.newValue === 'off' && accountId !== null ? [accountId] : e.key === UNSENT_KEY ? idsOf(e.newValue) : [];
+    const no = e.key === CHOICE_KEY && e.newValue === 'off' && accountId !== null ? [accountId] : e.key === UNSENT_KEY ? idsOf(e.newValue).filter((x) => x !== EARLY) : [];
     if (!no.length && e.key !== CHOICE_KEY) return;
     for (const x of no) heldNo.add(x);
     answerChanged();

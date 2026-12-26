@@ -8,7 +8,7 @@
 import { openModal } from './modal.js';
 import { zipOfBlobs } from './zip.js';
 import { SAVE_DIR, download as downloadSave, readBlob, whenCell, zipParts, backupsOffOnce, backupsOn, listSaves, mountSavesPanel, useLost, savesSignature, keepAsk, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
-import { accountSaidNo, accountSaysNo, createAccountTeller, forgetAccountNo, needsChoice, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
+import { accountKnown, accountSaidNo, createAccountTeller, forgetAccountNo, needsChoice, saysNoEarly, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
 import { choicePromising, engineUrl, forcedEngine, hasJspi, isFirefox, pickEngine, readsFromCache, savesInVault } from './engine.js';
@@ -287,7 +287,6 @@ function mountStatsChoice(info) {
   const mode = info.stats.mode;
   box.hidden = false;
   let answered = false;                                // the question was answered in this visit
-  let earlyNo = false;                                 // a No before the server has said who is signed in: the account's too
   const show = () => {
     input.checked = statsCounted(mode);
     if (card) card.hidden = answered || !needsChoice(mode) || !notice.hidden;
@@ -296,7 +295,7 @@ function mountStatsChoice(info) {
   // No account answers: the browser's answer.
   const answer = (on) => {
     answered = true;
-    earlyNo = !on && !account.me;
+    if (!on && !account.me) saysNoEarly();             // the account's too, once the server has said who is signed in
     setStatsAllowed(on, { tell: true });
     log(`page: statistics ${on ? 'allowed' : 'not allowed'}`);
     show();
@@ -307,7 +306,6 @@ function mountStatsChoice(info) {
   tellUnsentNo = () => tellerOf.retry().then((said) => { if (said) log(`page: statistics of the account off, sent again: ${said}`); return said; });
   const answerAccount = async (on) => {
     notice.hidden = true;
-    earlyNo = false;
     const told = tellerOf.answer(on);
     if (!on) show();
     const said = await told;
@@ -333,7 +331,7 @@ function mountStatsChoice(info) {
     notice.hidden = false;
   };
   const follow = (me) => {
-    if (me && earlyNo) { earlyNo = false; if (me.user && me.user.stats !== 'off') accountSaysNo(me.user.id ?? ''); }
+    if (me) accountKnown(me.user ? me.user.id ?? '' : null);
     setAccountStats(me?.user ? me.user.stats ?? null : undefined, me?.user?.id);
     const untold = Boolean(me?.user) && me.user.stats === null && !accountSaidNo();
     if (untold) drawNotice(); else notice.hidden = true;

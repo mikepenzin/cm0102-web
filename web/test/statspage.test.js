@@ -150,6 +150,16 @@ test('an account\'s No: at once, through a late account, a failed request and a 
     assert.equal(m.statsCounted('optout'), false); assert.equal(store.get('cm0102-stats-no'), '["A"]');
     // Another account signed in while a request waits: nothing goes for it.
     asked = []; id = 'B'; m.setAccountStats('on', 'B'); t.retry(); await flush(); assert.deepEqual(asked, []); assert.equal(m.statsCounted('optout'), true);
+    // A No before the server has said who is signed in waits for that answer, through a new visit too (review C593).
+    store.clear(); m = await load(3); s = start(m); id = null; t = teller(m); asked = [];
+    m.saysNoEarly(); m.setStatsAllowed(false); assert.equal(m.statsCounted('optout'), false); assert.equal(store.get('cm0102-stats-no'), '["?"]');
+    m = await load(4); s = start(m); t = teller(m); assert.equal(m.statsCounted('optout'), false);
+    id = 'A'; m.accountKnown('A'); m.setAccountStats('on', 'A'); assert.equal(m.statsCounted('optout'), false, 'the account that is named has it'); assert.equal(store.get('cm0102-stats-no'), '["A"]');
+    t.retry(); await flush(); assert.deepEqual(asked, [false]); answers.pop()(true); await flush(); assert.equal(store.has('cm0102-stats-no'), false);
+    m = await load(5); s = start(m); m.saysNoEarly(); m.accountKnown(null); assert.equal(store.has('cm0102-stats-no'), false, 'nobody is signed in: the browser\'s own answer');
+    m.setAccountStats('on', 'B'); assert.equal(m.statsCounted('optout'), true, 'one who signs in later has another answer');
+    m.saysNoEarly(); m.setStatsAllowed(true); assert.equal(store.has('cm0102-stats-no'), false, 'a Yes ends it');
+    m = await load(1); store.set('cm0102-stats-no', '["A"]');
     // The account is deleted: nothing of it stays.
     m.forgetAccountNo('A'); assert.equal(store.has('cm0102-stats-no'), false); m.setAccountStats('on', 'A'); assert.equal(m.statsCounted('optout'), true);
   } finally { globalThis.addEventListener = before; mock.timers.reset(); store.clear(); }
