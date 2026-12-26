@@ -36,9 +36,10 @@ the withdrawn ones.
    to change at the start is open again: the other session measured it today, then found that its test tool had
    inflated the numbers of a first visit and of cloud saves, and withdrew them (section 12). One of its proposals is
    left for now: browsers without JSPI can read the game files from the browser's cache by a server setting.
-3. New: on Android the memory number in our reports is not a measurement. Chrome rounds it and keeps an old value for
-   20 minutes. We have never seen how much memory the game takes on a phone. Two numbers that the page counts itself
-   would show it, on iPhones too.
+3. New: on Android the memory number in our reports is rounded by Chrome and up to 20 minutes old. In a short visit
+   it says nothing about the game; in a long one it is a rough reading of a part of the tab (133 to 326 MB in 18 of
+   19 such reports, counted by yesterday's session). What a phone's whole tab takes is in no report. Two numbers that
+   the page counts itself would show its own part exactly, on iPhones too.
 4. Experiment 1: leave it. What runs in the background is two short looks at a save, a third to two thirds of a
    second for each save that is new.
 5. Experiment 2: worth 36 MB and safe, but far too small to show in the stops. Emptying the cache after a load gives
@@ -97,31 +98,49 @@ Chrome on Android locks only some: sites where this user typed a password or sig
 that users tend to sign in to, and sites that send a `Cross-Origin-Opener-Policy` header (Chromium,
 `docs/process_model_and_site_isolation.md`, "Partial Site Isolation") **[R]**. This site sends no such header (the
 live page's headers, and none in `web/server.mjs`) **[M]**. So an Android player who never signed in on the site in
-that browser gets the rounded number; one who did may get the exact one.
+that browser gets the rounded number; one who did may get the exact one, and need not (player C, below).
 
 - `jsheap_steps.mjs` computes the steps. The Android values of yesterday's document, 10, 159, 179, 273 and 527 MB, are
   all steps. The Windows values, 1561, 180 and 116 MB, are not: they are exact. **[M]**
 - The same script shows the behaviour: a page locked to its site reports 315.5 MB after 300 MB were made; the same
   page not locked reports 10.0 MB at the start, after the 300 MB, 10 seconds later and after a reload. **[M]**
 
-So "the phones of A, B and D show 10 MB in the game" (yesterday, section 4) is the value of the page's start, still
-kept. It says nothing about the game. The 527 MB at "0 minutes" on player C's phone means "between 497 and 527 MB at
-some moment of the last 20 minutes in that tab", perhaps of the visit before. So that heap was really reached. What
-reached it is not known: the other session's measurement that pointed at saves coming in from the cloud was withdrawn
-by its author (section 12). "The JavaScript
+**Counted since from the reports, by yesterday's session [M, there]** (it had them; I did not read them:
+`docs/research/2026-12-25-sudden-stops-causes.md`, section 3, "The JavaScript heap of a phone, counted", added on
+26 December):
+
+- 123 of the 127 Android reports carry a step, and 95 of those the lowest, 10 MB. Four reports of two other reporters
+  carry an exact number, 55 to 110 MB.
+- Visits under 20 minutes say 10 MB in 94 of 104. Visits of 20 minutes or more say 133 to 326 MB in 18 of 19.
+- By player: A 10 MB in 47 reports and 141 to 273 MB in 9; B 10 MB in all 19; C 10 MB in 1 and 117 to 527 MB in 16;
+  D 10 MB in all 15.
+- Player C is signed in with cloud saves and gets the rounded number all the same. So signing in on this site does
+  not make the number exact; which two reporters get it exact, and why, is not known.
+
+So a short visit's number is the value of the page's start, still kept: it says nothing about the game, and it is all
+there is for B and D. A long visit's number is a real reading, rounded up by 6% at most and up to 20 minutes old. It
+is the JavaScript heap with its typed arrays, so the working files of section 6 and the read cache are inside it.
+The engine's block of 896 MB is not, by the numbers themselves: computers say 116 and 180 MB exactly with that block
+in place. For A and C such readings exist: 141 to 273 MB and 117 to 527 MB. The 527 MB at
+"0 minutes" on player C's phone means "between 497 and 527 MB at some moment of the last 20 minutes in that tab",
+perhaps of the visit before. So that heap was really reached. What reached it is not known: the other session's
+measurement that pointed at saves coming in from the cloud was withdrawn by its author (section 12). "The JavaScript
 heap is at most 37% of its limit" holds for computers only. iPhones and iPads give no such number at all.
 
 **What this changes.** Yesterday's point 5, "memory is not what ends the game on the four 8 GB phones", stood on three
 legs: the engine's memory never grew, the saves are 30 to 167 MB, and the JavaScript heap was small. The third leg is
-gone. What the page holds outside the engine's memory (the working files of section 6, the read cache, a save being
-written, a cloud save being packed) has never been visible on any phone. I still think the first reading of the fast
-group more likely (the game is left and opened again), for the reason given there: Chrome sent no crash report for any
-of the 54. But memory on phones is now "not seen", not "seen to be small".
+gone: for B and D there is no reading at all, and for A and C it is 141 to 527 MB, not 10 MB. What the page holds
+outside the engine's memory (the working files of section 6, the read cache, a save being written, a cloud save being
+packed) shows on a phone only as that one rounded sum, in a long visit; the parts of it, and the tab as a whole, are
+in no report. Run A gives the same sum in the lab with a known save, to set beside the phones'. I still think the
+first reading of the fast group more likely (the game is left and opened again), for the reason given there: Chrome
+sent no crash report for any of the 54. But memory on phones is now "not seen", not "seen to be small".
 
 **The remedy is small.** The page can count what it holds itself, exactly, in every browser: the bytes of the files in
 the engine's file system that are in memory (the working files), and the bytes in the vault's read cache. `probe.js`
 does this for the lab. Two numbers in the breadcrumb, beside the engine's own, would show on a phone what
-`performance.memory` cannot. It is new data: the owner's yes and the privacy words of "Needs the owner".
+`performance.memory` cannot: the parts, at the moment of the report, in a short visit too, and on an iPhone. It is
+new data: the owner's yes and the privacy words of "Needs the owner".
 
 Not proposed: the header that would make Chrome on Android lock the site for everyone
 (`Cross-Origin-Opener-Policy`) **[S]**. It changes how windows that open each other are tied, so the sign-in and the
@@ -314,8 +333,9 @@ here. By the code and the deploy notes such a tab holds the game files themselve
 files, and a server setting that exists moves it (`CM_ASYNCIFY_READS=all`). The other session measured 1,436 MB in such
 a tab with a save of 149 MB against 693 MB with the files read from the cache: a load on a later visit, of the kind it
 expects to stand after the fault of section 12 and is checking. The 4 GB Chromebook on Chrome 103 with six stops is in
-that class. For the four phones the working files are about 50 to 130 MB that we have never seen in a report (section
-2); their phones have 8 GB or more and none of their stops came with a crash report.
+that class. For the four phones the working files are about 50 to 130 MB **[S]**. No report shows them alone; a long
+visit's rounded heap number has them inside its sum (section 2). Their phones have 8 GB or more and none of their
+stops came with a crash report.
 
 **d) What a player would notice, and the risk.** Nothing, if it works. The risk is the highest of the six for the
 large step: every read and write of the game's own files would pass through new code, and a fault there is a broken
@@ -528,7 +548,7 @@ and the line after a stop.
 |---|---|---|---|
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
 | 2 | **The start of a visit** (yesterday's 4): first the measurement, made again | Where 5 of the 7 certain crashes are. What to change there is open again: the first-minute document's numbers for a first visit and for cloud saves are withdrawn by their author, and with them the gain of its change "store the large files without the second reading". Its other proposal is left for now: browsers without JSPI read the game files from the browser's cache (a server setting that exists); the code says such a tab holds all 467 MB of them, and its numbers for a later visit (713 to 257 MB at the start, 1,436 to 693 MB with a save of 149 MB) are being checked (section 12). With it: the year ledger's first look waits until the start is over | the measurement: the other session's, under way; the setting: none, with a look at the speed on old devices; the look: a line |
-| 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows memory on phones for the first time | small: page, server, the privacy sentence, a table for admins |
+| 3 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only) | small: page, server, the privacy sentence, a table for admins |
 | 4 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 5 | **Experiment 5:** the 115 MB of a new game | The largest saving of memory among the six: 50 to 115 MB off the heaviest thing a later visit does. Engine code, so its own change with the same-save check | small to medium |
 | 6 | **Experiment 2 in its better form, with the small step of experiment 4:** the read cache emptied after a load; room at once for the working files of a load | Up to 48 MB after a load and some tens of MB at its peak. One change of the vault's side, one review | small |
@@ -538,6 +558,14 @@ and the line after a stop.
 
 Steps 5 and 6 touch the engine and saves: the project's rule sends such changes to the preview first, and the
 orchestrator decides.
+
+**Taken out of the order until the new measurement is there** (the orchestrator's word of 26 December, after the
+withdrawal): storing the large files without the second reading, and cloud saves unpacked in a worker. Both were
+part of step 2 in an earlier version of this table, on numbers that their author has withdrawn. What is known of the
+second reading without the test tool is small: the first-minute session's own test page peaks at 127 MB and falls
+back to 25 MB, about 100 MB for a short time (as the orchestrator passed it on), and my stand-in gave 100 to 300 MB
+more on the way than a plain fetch, at a local disk's speed, all of it gone at a collection (section 12). Step 2
+itself stays where it is: 5 of the 7 certain crashes are at the start of a visit, whatever their cause.
 
 **Step 1 is not a promote (review C566; an earlier version of this table said "none: a promote").** A promote puts the
 preview's whole image on the live site (`web/deploy/README.md`, Preview, step 3), and the preview holds everything on
@@ -549,7 +577,9 @@ branch from `deploy/main`, reviewed as usual, deployed with `cloud-deploy.sh --f
 the four changes of `web/lastvisit.js` after it (b388fd6d, 82a5dd06, 9179c465, c63df3d0). It is small but not mechanical
 **[M]**: tried on a throwaway copy of `deploy/main`, the first of the five stops at a conflict in `web/lastvisit.js`
 (one block of 45 lines; an earlier change of that file, e451cbab, is not live either) and in two files of the checks. No
-live branch holds it today.
+live branch holds it today. Yesterday's session took the trial one step further (its section 9, added 26 December):
+with that one place solved by hand the other four apply, and `web/test/lastvisit.test.js` (25 of 25) and
+`web/test/lastclose-check.mjs` pass; the page's other checks were not run there.
 
 **What a player can no longer see or do after these:** nothing. Step 4 adds a line where the owner chose silence and
 changes a default of the original for new careers: both are under "Needs the owner".
@@ -638,7 +668,8 @@ One thing beside the question, as a hint only. On the way, before the collection
 while it stored the 200 MB with the second reading (460 MB with 400 MB), and by 60 to 190 MB while it only fetched
 them, at the speed of a local disk. All of it went at the collection, so it is used-up memory that the browser had
 not taken back yet, and a browser short of memory takes it back sooner. A first visit on a very fast connection may
-so still have a high point of its own without the tool; the other session's new runs will say.
+so still have a high point of its own without the tool; the other session's new runs will say. Its own first word,
+as the orchestrator passed it on: without the tool a small test page peaks at 127 MB and falls back to 25 MB.
 
 **My own scripts and this fault.** None of the numbers measured here comes from a download inside the measured time.
 `background_look.mjs` fetches its stand-in save before it takes the tab's size and reports only what each look adds
@@ -672,9 +703,10 @@ word on whether a browser without the tool gives the same.
    game's.
 3. **The 115 MB is held by something else.** The sizes fit and the merge is the only code of this project that reads
    the database at a new game beside the game's own load, but it is proved only by run C.
-4. **Chrome on Android locks this site for some players** (those who signed in there). Their heap numbers are exact.
-   The five Android values of yesterday's document are all steps, which speaks for rounding in those; a value that is
-   not a step is exact, so each report tells which kind it has.
+4. **Chrome on Android locks this site for some players**, and their heap numbers are exact. Counted since by
+   yesterday's session: 123 of the 127 Android reports are steps, four of two reporters are exact, and a player who is
+   signed in got steps all the same (section 2). A value that is not a step is exact, so each report tells which
+   kind it has; what makes Chrome lock the site for those two is not known.
 5. **A save changes the game** (section 8, point 7). Then Auto Save on by default is not "the same game" for players
    and needs Max's judgement before anything else.
 6. **The real game's numbers are another session's, and a part of them fell on the day** (section 12). I had passed
