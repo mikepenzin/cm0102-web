@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at 3fbf3b21 (claude/preview-next 1d4b30b3 merged in): ready** once CI's workflow Web (51964578435, running when this was written) is green; the workflow Vault is. C582, C583 and C584 are fixed.
+**Verdict at 3fbf3b21 (claude/preview-next 1d4b30b3 merged in): the page is ready;** CI's workflows Web (51964578435) and Vault are green on it. C582, C583 and C584 are fixed. Its own check can still fail on a busy machine, by its time limits (the last verdict below); the author is on that.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -106,6 +106,14 @@ before the page looks, so the page is right to call its own save the newest. The
 Read: the merge 56f790e3 against both its parents, and the two commits after it. Two conflicts, both solved right: the import line in `loader.js` has `readSave` from main and `madeByAuto` from here, and PAGE_FILES in `server.mjs` has every name of both sides (compared as sets: none lost). The card reads through `readSave`, so its look at the start joins no stored parts. After the merge only checks changed.
 Run on 3fbf3b21: the whole of `stopsave-check.mjs` four times at once, all ok; `release-check.mjs`, which now ends its tab with `crash-tab.mjs`, all ok; the unit tests of stopsave, partsfile, lastvisit and saves, 63 of 63.
 `crash-tab.mjs` leaves out an error only when its stack names Playwright's `CRSession._onMessage` and the check has ended a tab before; every other error still ends the check with code 1.
+
+### Reviewer, later the same day: the failure of 1 run in 24 that the author still had on 3fbf3b21
+
+The author reported "the card has the keyboard's focus" failed once in 24 runs, four at once. I ran a copy of the whole check with a recorder in the page (focus, the card's `hidden`, dialogs, all by the page's clock), 24 runs, four at once on four processors. That line did not fail here. Another did, in 2 runs: "the phone's keyboard is open: the card comes and leaves the focus there".
+
+In the second of them the record tells why: the card was on the page at 15.7 s, `says` began to ask at 19.8 s, and its `waitForFunction` gave up at 27.7 s without having seen it. So the card was there for the whole wait. In the 12 runs that were timed, at least seven other waits of `says` answered yes only after 4.2 to 7.1 s, with the card there from before the question or within half a second of it, and the check's own process stood still for up to 5 s at a time. In the 12 runs whose record of the focus I looked at, the card had it 0.6 to 1.0 s after it came, and nothing took it away.
+
+So limits of 4 s (the focus) and 6 s (`says`) are too short for this check on a machine that busy. I take the author's failure for the same, without having seen it: with a limit of 4 s it is the more likely one to pass over. Limits of 15 to 20 s would cost nothing where the check is ok, and `polling: 100` instead of a look at each frame may help too; neither was tried here.
 
 ## Small points (no answer needed)
 
