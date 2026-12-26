@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyMembership, checkCoffeeSignature, memberKey, membershipOf, settleMembers } from '../billing.mjs';
-import { coffeeFromEnv, createCloud } from '../cloud.mjs';
+import { cloudFromEnv, coffeeFromEnv, createCloud } from '../cloud.mjs';
 import { levelsFromEnv } from '../levels.mjs';
 import { createS3 } from '../s3.mjs';
 import { createStats } from '../stats.mjs';
@@ -408,4 +408,69 @@ test('a membership that starts, or moves up a level, asks for a welcome once; a 
   await hook(ev('membership.started', { created: t + 40, id: 9002 }));
   assert.deepEqual(starts.at(-1), { email: 'welcome@example.com', level: 'squad', upgrade: false }, 'back after it ended: welcome again');
   assert.equal(starts.length, 3);
+});
+
+// A server with the store of the main site and not the webhook's secret nor the membership page: the preview
+// (web/deploy/README.md, Preview). It reads the memberships the main site was told of; it sells nothing and hears nothing.
+const envOf = (bucket, extra = {}) => ({ GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', CM_SESSION_SECRET: SESSION, AWS_ENDPOINT_URL_S3: s3fake.endpoint,
+  AWS_ACCESS_KEY_ID: 'tid_test', AWS_SECRET_ACCESS_KEY: 'tsec_test', BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1', CM_DIRECT: 'off', ...extra });
+async function siteOf(env) {
+  const { cloud, missing } = cloudFromEnv(env, () => {});
+  assert.deepEqual(missing, []);
+  const app = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud, stats: createStats(), adminToken: ADMIN });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${app.address().port}`;
+  return { cloud, at, close: () => app.close(), members: async () => (await fetch(`${at}/api/admin/members`, { headers: { authorization: `Bearer ${ADMIN}` } })).json() };
+}
+const membersKept = () => [...s3fake.objects.entries()].filter(([k]) => /^(members|links|coffee)\//.test(k)).map(([k, v]) => [k, v.etag, String(v.body)]);
+
+test('a server without the webhook\'s secret reads the memberships: a paying member has their level, by their own email and by a link', async () => {
+  const s3 = createS3({ endpoint: s3fake.endpoint, bucket: s3fake.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  const json = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
+  await hook(coffeeEvent('membership.started', { email: 'both@example.com', id: 9901, level: 'Club Legend', levelId: 3 }));
+  await hook(coffeeEvent('membership.started', { email: 'pays@example.com', id: 9902 }));
+  await json('accounts/9900001.json', { sub: '9900001', email: 'both@example.com' });
+  await json('accounts/9900002.json', { sub: '9900002', email: 'other@example.com' });
+  await json('accounts/9900003.json', { sub: '9900003', email: 'nobody@example.com' });
+  await json('links/9900002.json', { sub: '9900002', member: memberKey('pays@example.com').slice('members/'.length, -'.json'.length) });
+  const before = membersKept();
+  assert.ok(before.length > 3);
+  const site = await siteOf(envOf(s3fake.bucket));
+  try {
+    const seen = async (sub) => { const p = await site.cloud.planOfSub(sub); return [p.level, p.cloud, p.from, p.readFailed]; };
+    assert.deepEqual(await seen('9900001'), ['legend', true, 'membership', false]);
+    assert.deepEqual(await seen('9900002'), ['squad', true, 'membership', false]);
+    assert.deepEqual(await seen('9900003'), ['free', false, null, false]);
+    const all = await site.cloud.plansOf(['9900001', '9900002', '9900003'], { fresh: true });      // the admin page's People
+    assert.deepEqual([...all.values()].map((p) => p.level), ['legend', 'squad', 'free']);
+    // The webhook is not here, and nothing is on sale here.
+    const raw = JSON.stringify(coffeeEvent('membership.paused', { email: 'both@example.com', id: 9901, level: 'Club Legend', levelId: 3, status: 'paused' }));
+    assert.equal((await fetch(`${site.at}/api/coffee/webhook`, { method: 'POST', body: raw, headers: { 'x-signature-sha256': signCoffee(raw, SECRET) } })).status, 404);
+    const { offer } = await (await fetch(`${site.at}/api/me`)).json();
+    assert.deepEqual([offer.url, offer.coffee, offer.free], [null, undefined, false]);
+    // The admin page's Members lists them and says that the webhook is elsewhere.
+    const list = await site.members();
+    assert.deepEqual([list.on, list.webhook, list.members.find((m) => m.email === 'both@example.com').siteLevel], [true, false, 'legend']);
+    assert.deepEqual(membersKept(), before, 'no membership, link or last notification written');
+  } finally { site.close(); }
+});
+
+test('the sweep of ended memberships runs only where the webhook is', (t) => {
+  const started = [];
+  t.mock.method(globalThis, 'setInterval', (f) => { started.push(f.name); return { unref() {} }; });
+  t.mock.method(globalThis, 'setTimeout', (f) => { started.push(f.name); return { unref() {} }; });
+  cloudFromEnv(envOf(s3fake.bucket), () => {});
+  assert.ok(!started.includes('sweepMembers'));
+  cloudFromEnv(envOf(s3fake.bucket, { BMC_WEBHOOK_SECRET: SECRET, CM_COFFEE_URL: 'https://buymeacoffee.com/someone' }), () => {});
+  assert.equal(started.filter((n) => n === 'sweepMembers').length, 2);
+});
+
+test('somebody\'s own copy, no memberships at all: Free as before, the admin page says they are not set up', async () => {
+  const own = await fakeS3();
+  const site = await siteOf(envOf(own.bucket, { AWS_ENDPOINT_URL_S3: own.endpoint }));
+  try {
+    const p = await site.cloud.planOf({ sub: '1', email: 'someone@example.com' }, true);
+    assert.deepEqual([p.level, p.cloud, p.readFailed], ['free', false, false]);
+    assert.deepEqual(await site.members(), { on: false, webhook: false, levels: null, members: [], last: null });
+  } finally { site.close(); own.close(); }
 });

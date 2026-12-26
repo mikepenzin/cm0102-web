@@ -1798,6 +1798,7 @@ function renderMembers() {
   const siteLevel = (m) => m.known === false ? `<span class="warn">not in CM_LEVELS: counted as Supporter</span>` : esc(LEVEL_NAME[m.siteLevel] ?? m.siteLevel ?? '–');
   const last = c.last
     ? `<b style="font-weight:500">${esc(c.last.type ?? 'a notification')}</b> · ${esc(ago(c.last.at))} · <span class="${/^refused/.test(c.last.result) ? 'bad' : 'muted'}">${esc(c.last.result)}</span>`
+    : c.webhook === false ? '<span class="muted">None. The webhook is another site\'s; this server only reads the memberships of the store.</span>'
     : '<span class="warn">None yet.</span> Buy Me a Coffee has sent nothing here: in Buy Me a Coffee, Integrations, Webhooks, the address is this site + /api/coffee/webhook with the membership events, and Send test event shows here.';
   // Two parts, each drawn when it changes: the last notification (its "5 min ago" moves each minute), and the table,
   // whose rows keep their elements while they say the same (an account id typed into a row's Link box stays).

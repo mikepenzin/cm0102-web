@@ -144,6 +144,9 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 
 // coffee: { secret, url, levels } to sell Cloud Saves as a Buy Me a Coffee membership, or null: the webhook's signing
 // secret, the membership page, and the names or ids of the levels that give Cloud Saves (none named: every level).
+// levels: the same names, by which the memberships in the store are read. A server without the webhook's secret or the
+// page (the preview, on the main site's store) reads them too: a paying member has their level there. Selling, the
+// webhook and the sweep of ended memberships need coffee. null: no memberships are read.
 // price: how the page names the price ("$5 a month").
 // The release of the engine a page loaded, which it names on each sync call (x-cm-game, account.js): a page of another
 // release than this server's (a tab left open across a promote of the preview, web/deploy/README.md "Preview") gets
@@ -156,7 +159,7 @@ const tabGameOf = (req) => {
 };
 
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
-  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
+  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, levels = coffee?.levels ?? null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
   christmas = null, pretendOn = false, christmasLive = true, diarySync = false }) {
@@ -393,11 +396,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const members = new Map();
   async function member(email, fresh = false) {
     const e = normalEmail(email);
-    if (!coffee || !e) return null;
+    if (!levels || !e) return null;
     return memberAt(memberKey(e), fresh);
   }
   async function memberAt(key, fresh = false) {
-    if (!coffee) return null;
+    if (!levels) return null;
     const c = members.get(key);
     if (!fresh && c && Date.now() - c.at < 60000) return settled(c.member);
     const buf = await s3.getBuffer(key);
@@ -463,7 +466,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
   // Membership (Squad Player and up).
   const running = (m) => Boolean(m?.on && (!m.until || Date.parse(m.until) > Date.now()));
-  const memberLevel = (m) => (coffee ? paidLevel(m, coffee.levels) : { level: 'supporter', known: false });
+  const memberLevel = (m) => (levels ? paidLevel(m, levels) : { level: 'supporter', known: false });
   const levelGives = (m) => atLeast(memberLevel(m).level, 'squad');
   const memberOn = (m) => running(m) && levelGives(m);
   // A record of an email's memberships as it stands now: the best running one at the top (billing.mjs, review C120).
@@ -501,7 +504,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
     let paid = null;
-    try { m = coffee && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
+    try { m = levels && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
     if (running(m)) {
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
@@ -510,7 +513,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let lm = null;
     try {
       const l = await reads.memberLink(user.sub, fresh);
-      lm = l && coffee ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
+      lm = l && levels ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
     } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
     if (running(lm)) {
       const pl = memberLevel(lm);
@@ -559,7 +562,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // back there for a minute). A record the list could not read is read from the store, as before the lists.
   async function plansOf(subs, { fresh = false } = {}) {
     const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/', fresh), snapshot('grants/', fresh), snapshot('links/', fresh), snapshot('prizes/', fresh),
-      coffee ? snapshot('members/', fresh) : null]);
+      levels ? snapshot('members/', fresh) : null]);
     const from = (snap, key, read) => (snap && !snap.failed.has(key) ? snap.records.get(key) ?? null : read());
     const reads = {
       account: (sub) => from(acc, accountKey(sub), () => account(sub, true)),
@@ -1010,15 +1013,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
   async function memberships({ fresh = false } = {}) {
-    if (!coffee) return { on: false, levels: null, members: [], last: null };
+    const none = { on: false, webhook: false, levels: null, members: [], last: null };
+    if (!levels) return none;
     // The four reads at once. Which account has each: the one an admin linked it to, and the one whose Google email
     // is the membership's.
     const [all, last, links, accountList] = await Promise.all([snapshot('members/', fresh),
       s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks(fresh).catch(() => []), allAccounts({ fresh }).catch(() => [])]);
     const list = [...all.records.values()].map((m) => (m?.email ? settled(m) : null));
+    if (!coffee && !all.records.size && !all.failed.size) return none;             // somebody's own copy that sells none
     const linkedTo = new Map(links.map((l) => [l.member, `g:${l.sub}`]));
     const byEmail = new Map(accountList.map((a) => [normalEmail(a.email), `g:${a.sub}`]));
-    return { on: true, levels: coffee.levels, last,
+    return { on: true, webhook: Boolean(coffee), levels, last,
       members: list.filter(Boolean).map((m) => ({ email: m.email, key: hashOf(memberKey(m.email)), linkedTo: linkedTo.get(hashOf(memberKey(m.email))) ?? null,
         account: byEmail.get(normalEmail(m.email)) ?? null, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
         status: m.status, cloud: memberOn(m), levelGives: levelGives(m),
@@ -2118,7 +2123,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,
     maxPacked: (Number(env.CM_CLOUD_MAX_PACKED_MB) || MAX_GZ >> 20) << 20, maxRaw: (Number(env.CM_CLOUD_MAX_RAW_MB) || MAX_RAW >> 20) << 20,
-    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
+    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), levels: levelsFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
     uploadBudget: (Number(env.CM_UPLOAD_BUDGET_MB) || 160) << 20,
     // Direct to the store (createCloud, "direct"): off with CM_DIRECT=off; on without setting the rules with CM_DIRECT=on
     // (they were set in the store's console). The bucket's CORS rules let in the site's own addresses: CM_PUBLIC_URL
@@ -2131,7 +2136,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
   return { cloud, missing };
 }
 
-// Buy Me a Coffee's settings, or null (no membership on sale): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
+// Buy Me a Coffee's settings, or null (no membership on sale; those in the store are read all the same, createCloud's levels): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
 // the membership page, BMC_MEMBERSHIP_URL or else CM_COFFEE_URL's /membership. CM_LEVELS (comma separated): the
 // level names or ids, lowest to highest, that are Supporter, Squad Player and Club Legend (levels.mjs); the older
 // BMC_CLOUD_LEVELS alone still works.
