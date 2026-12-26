@@ -111,6 +111,8 @@ async function seeded(b, played, how) {
 // [what, how the visit ends (true: the browser goes too), what the next visit says of it]
 const CASES = [
   ['a reload', async (b, t) => { await t.s('Page.reload'); await sleep(1000); return t; }, 'nothing'],
+  ['a game in play, the tab closed', async (b, t) => { await t.ev('window.__inGame = true'); await sleep(200); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
+  ['a game in play that was loaded, the tab closed', async (b, t) => { await t.ev('window.__saveLoaded = 9e6, window.__inGame = true'); await sleep(200); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the tab closed', async (b, t) => { await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the statistics are off, the tab closed', async (b, t) => { await t.ev("localStorage.setItem('cm0102-stats', 'off')"); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   ['the statistics are off: a No in another tab while the game runs, then the tab closed', async (b, t) => {
@@ -231,6 +233,7 @@ async function one([what, end, want]) {
     if (!/a cloud save was coming|told by the next visit/.test(what)) {
       const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : HOW[wants.at(-1)];
       if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, JSON.stringify(sent));
+      else if (what.startsWith('a game in play')) check(sent?.[0] === how && /"leagues":2,"season":2003/.test(sent[1]) && /"set":"3\.9\.60"/.test(sent[1]) === !what.includes('loaded'), `${what}: counted with its leagues and season, its data set only when it was made here`, JSON.stringify(sent));
       else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, JSON.stringify(sent));
     }
   } catch (e) { check(false, what, e.message); } finally {

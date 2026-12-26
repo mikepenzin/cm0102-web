@@ -221,6 +221,13 @@
   if (!window.__oldEngine) {
     M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = M._rt_web_options = M._rt_web_option = M._rt_web_option_lock = M._rt_web_rules_this_game = () => {};
     M._rt_web_in_game = () => (window.__inGame ? 1 : 0);
+    M._rt_web_save_loaded = () => window.__saveLoaded ?? 0;     // web.c: the size of the save the game loaded, 0: none
+    // The engine's memory, where the real one has it: a global of its script, no view of it on Module (visitend.js gameFacts). Two of five nations have
+    // leagues, the day is in October 2003.
+    window.wasmMemory = new WebAssembly.Memory({ initial: 177 });
+    { const v = new DataView(window.wasmMemory.buffer), table = 0xb00000;
+      v.setUint32(0xae23a8, table, true); v.setUint32(0xae2350, 5, true); v.setInt16(0xae2c90, 290, true); v.setInt16(0xae2c92, 2003, true);
+      for (const i of [0, 3]) v.setUint8(table + i * 0x122 + 0x11c, 2); }
     if (window.__savingFlag) M._rt_web_saving = () => (window.__saving ? 1 : 0);   // season.c: a save being written
     M._rt_web_progress = () => window.__progress ?? -1;          // display.c: the share done of a long job, -1: none
     M._rt_web_typing_row = () => window.__typingRow ?? -1;     // user32.c: the row of a text entry that takes keys, -1: none

@@ -54,11 +54,13 @@ export function endBody(how, f = {}) {
 
 // Of the game in play, from the engine's memory (the game's addresses are its own there, web.c rt_web_memory): the nations whose leagues run (the league byte,
 // nation +0x11c: leagues_run.c) and the season of the game's date (0xae2c90: the day of the year, the year), from 1 July. {} with no game.
+// memory: a global of the engine's script (var wasmMemory), for Module has no view of it (web.cmake CM0102_WEB_RUNTIME). Its buffer is asked for each time: a new one after
+// it has grown; null once the engine is let go (loader.js letPageGo).
 const NATIONS = 0xae23a8, NATION_COUNT = 0xae2350, NATION_SIZE = 0x122, LEAGUE_BYTE = 0x11c, TODAY = 0xae2c90, FIRST_OF_JULY = 181;
-export function gameFacts(module) {
+export function gameFacts(module, memory = globalThis.wasmMemory) {
   try {
     if (!module?._rt_web_in_game?.()) return {};
-    const m = module.HEAPU8, v = new DataView(m.buffer, m.byteOffset), table = v.getUint32(NATIONS, true), count = v.getUint32(NATION_COUNT, true);
+    const m = new Uint8Array(memory.buffer), v = new DataView(memory.buffer), table = v.getUint32(NATIONS, true), count = v.getUint32(NATION_COUNT, true);
     const day = v.getInt16(TODAY, true), year = v.getInt16(TODAY + 2, true), out = {};
     if (year >= 1990 && year < 2100 && day >= 0 && day < 366) out.season = day >= FIRST_OF_JULY ? year : year - 1;
     if (table && count > 0 && count <= 1024 && table + count * NATION_SIZE <= m.length) {
@@ -69,6 +71,8 @@ export function gameFacts(module) {
     return out;
   } catch { return {}; }
 }
+// Whether the game in play was made in this visit: no save was loaded. The log cannot tell it, for the engine writes a step of a new game only from 2 s on.
+export const madeHere = (module) => { try { return module._rt_web_in_game() === 1 && module._rt_web_save_loaded() === 0; } catch { return false; } };
 // The game's own files in memory: its working files (*.tmp) and language files (*.lng) of the user folder, in MB.
 export function workingMB(FS, dir = '/user') {
   try {

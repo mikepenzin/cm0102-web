@@ -55,7 +55,7 @@ import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepA
 import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createMidSave, engineSaves, useMidSave } from './midsave.js';
-import { createVisitEnd, endBody, endOf, gameFacts, saveSets, setOfSettings, workingMB } from './visitend.js';
+import { createVisitEnd, endBody, endOf, gameFacts, madeHere, saveSets, setOfSettings, workingMB } from './visitend.js';
 import { createCrashWord, wordOfPhase, wordOfStart, wordOfStep } from './crashword.js';
 import { createCrumbTracker, crumbLines, downloadLines, memoryCrumb, memoryStopLines, memoryNowLine, closedInBackground, lifecycleLine, deviceMemoryLine, lowMemoryDevice, activityLines, gameDayOf, loadDoneStep, tabMemory, tabMemoryHow } from './breadcrumb.js';
 import { storageCopiesFiles, sweepDisk } from './disk.js';
@@ -181,8 +181,16 @@ const aliveNow = () => {
 };
 // How this visit ends, for the next one to tell (visitend.js): kept in this browser, only where the statistics are allowed.
 const visitSets = saveSets({ storage: (() => { try { return localStorage; } catch { return null; } })() });
-let madeSet = null;                                    // the data set of a game that this visit made, until another is loaded
+let madeSet = null;                                    // the data set of the game in play, when this visit made it
+let madeSeen = false;
+function followMade() {
+  const made = madeHere(window.Module);
+  if (made && !madeSeen) noteMadeSet(); else if (!made) madeSet = null;
+  madeSeen = made;
+}
+setInterval(followMade, 5000);                         // soon after it is made: Databases can choose another set for the next game
 const visitEnd = createVisitEnd({ storage: (() => { try { return localStorage; } catch { return null; } })(), on: () => Boolean(stats?.counted), facts: () => {
+  followMade();
   const M = window.Module, path = saveInPlay(), name = path?.split('/').pop();
   if (name && madeSet) visitSets.note(name, madeSet);
   let size;
@@ -289,13 +297,12 @@ function log(text) {
   visit.batch(() => {
     const making = NEW_GAME_STEP.exec(stage[1]);
     if (making && !making[2]) { visit.newGame(); makingNew = true; }
-    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); noteMadeSet(); makingNew = false; keepAppFilesSoon(); }
+    if (making?.[1] === 'Creating Shortlists' && making[2]) { visit.newGameDone(); makingNew = false; keepAppFilesSoon(); }
     visit.step(/ took [\d.]+ s$/.test(stage[1]) ? 'in the game' : stage[1]);   // the game's long jobs: "Loading game data"…
     dlEnd();                                           // the game runs: the download breadcrumb has done its work
     // A save's load or a new game (the steps above): no snow over the picture from then on (snow.js).
     if (/^(Loading game data|Processing, Please Wait)/.test(stage[1]) || making) snowBusy();
     const loaded = loadDoneStep(stage[1]);
-    if (loaded === 'Loading game data') madeSet = null;
     if (loaded) { logLoadMemory(loaded); keepAppFilesSoon(); }
     gameDay = gameDayOf(stage[1]) ?? gameDay;
     keepLine(text);
