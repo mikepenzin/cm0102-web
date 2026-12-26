@@ -10,6 +10,8 @@
 // join (the default): Chromium ends the tab itself. heap: the tab dies by itself, its JavaScript heap full (the heap is
 // kept at 64 MB for this, so the run is light).
 //
+// ARGS="--flag ..." adds flags to Chromium, for example --disable-field-trial-config (Playwright's Chromium switches
+// Chrome's test features on by itself).
 // It needs openssl (a certificate for 127.0.0.1, made in a temporary folder and removed: Chrome sends reports to https only).
 // It prints whether window.crashReport is there, when the tab was ended, and the crash report as Chrome sent it.
 import https from 'node:https';
@@ -76,7 +78,8 @@ port = server.address().port;
 
 const errFile = join(dir, 'chromium.err');
 const browser = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--enable-logging=stderr', `--js-flags=--expose-gc${HOW === 'heap' ? ' --max-old-space-size=64' : ''}`,
-  '--ignore-certificate-errors', '--short-reporting-delay', `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`],
+  '--ignore-certificate-errors', '--short-reporting-delay', ...(process.env.ARGS ? process.env.ARGS.split(/\s+/) : []),
+  `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`],
   { stdio: ['ignore', 'ignore', openSync(errFile, 'w')] });
 let killedAt = null;
 const watch = setInterval(() => {

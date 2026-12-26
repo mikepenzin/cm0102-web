@@ -66,8 +66,8 @@ runs A to D. This version uses the corrected numbers only.
 10. Experiment 6: most of it exists (the game's Auto Save, and its own file). Missing: telling the player after a stop
     what was kept, and Auto Save on for new careers. No saves by the clock: a save is a heavy moment itself. And no
     experiment with groups of players can prove anything in under two months at our size (about one certain crash a
-    day); what we can measure within days is memory itself. And what a certain crash was, Chrome can tell us itself:
-    its crash report can carry a word from the page about what it was doing (tried today; it works).
+    day); what we can measure within days is memory itself. And what the page was doing when a tab crashed, Chrome
+    can tell us itself: its crash report can carry a word from the page (tried today; it works).
 
 ## 1. The premise, tested
 
@@ -760,7 +760,7 @@ and the line after a stop.
 | 1 | **Yesterday's 1: the fixed count on the live site** | Until then every number holds closes. Not live at 01:47 UTC today | small, and a change of its own: a branch from what the live site runs, reviewed and deployed alone. **Not a promote** (below) |
 | 2 | **New: the join of a save's parts** (section 3; the other session's first change). **On main and the preview, before the Career diary** | The one way known in which a tab ends with memory to spare. Measured with the real page at the moment the Career diary reads a save (2 of 41 loads), and with a small page on three machines. The diary is proposed for Club Legends on 2 January and must not reach players before the fix. For the live site, which has no diary: the same join is in its code, but with its readers the lab saw no kill (0 in 41 loads), and one of the week's seven crash reports fits by what was read | small in lines, but it is the vault: a test that fails first (the small page is one), the strong review, the preview. The live site gets it with the next promote; as a change of its own only when a run without the diary has shown the kill there, or if the owner wants it with this said |
 | 3 | **What is left of the start of a visit** (yesterday's 4): browsers without JSPI read the game files from the browser's cache (`CM_ASYNCIFY_READS=all`) | Measured again, a first visit is small, about 260 MB, and storing the large files without the second reading changes nothing: its author proposes it no longer. Heavy is one class only, a Chrome without JSPI (old computers and Chromebooks): 778 MB at the start and 1,577 MB with a save of 149 MB open, against 257 and 787 MB with the files read from the cache. On the live site that is every such device: main's exception for 2 GB or less, of 25 December, is not live (section 6 c). The 2 GB Chromebook that crashed with a save of 270 MB and the 4 GB one with six stops are both in it | a server setting, no code; the live site's code knows it. First a look at the speed of the game on one such device: nobody has measured it. The lab can give a first number (a pair of runs, asked for: section 12) |
-| 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded. **With it, and small enough to go first: yesterday's 5, what the page was doing, in Chrome's own crash report** | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only). The crash report's word is the one thing that says what a certain crash was: of the week's seven, four have no reason and three of those no explanation. Tried here in Chromium 159: the report of a tab that Chromium ended came with the page's words in it (section 12) | small: page, server, the privacy sentence, a table for admins. The crash report's word alone: a few lines in the page, one field on the server, one clause in the privacy page |
+| 4 | **Yesterday's 2: the numbers for every visit, with two more** (the working files in memory, the read cache) and the Android heap number marked as rounded. **With it, and small enough to go first: yesterday's 5, what the page was doing, in Chrome's own crash report** | Gives the rate, and shows what the page holds on a phone exactly and by its parts, in a short visit too (today: one rounded sum, in long visits only). The crash report's word says what the page was doing when a certain crash came (not what ended the tab): of the week's seven, four have no reason and three of those no explanation. Tried here in Chromium 159: the report of a tab that Chromium ended came with the page's words in it (section 12) | small: page, server, the privacy sentence, a table for admins. The crash report's word alone: a few lines in the page, one field on the server, one clause in the privacy page |
 | 5 | **Experiment 6 with yesterday's 3:** the line and the button after a stop; then Auto Save on for new careers | The only one that helps whatever the cause is | small to medium: page and ten languages; one engine default and its check |
 | 6 | **Experiment 5:** the 115 MB of a new game | Proved (run C). The largest saving of memory among the six: 50 to 115 MB off every visit that makes a new game. Engine code, so its own change with the same-save check | small to medium |
 | 7 | **Experiment 2 in its better form, with the small step of experiment 4:** the read cache emptied after a load; room at once for the working files of a load | 40 MB after a load; 35 to 100 MB off the peak of a load; 4 to 19 MB for the rest of the visit. One change of the vault's side, one review | small |
@@ -785,10 +785,12 @@ starting, a save being opened, saves being sent), and a new one while a stored s
 text holds a save's name today (`web/loader.js:2202` on the live site), the word leaves it out. The server keeps of a
 crash report today its reason, the page, the browser, the site's release, the time and whether the tab was on screen
 (`web/stats.mjs:628-655`); it would keep this word too, when it is one of the page's own fixed words and nothing else.
-That answers for every certain crash what the page was doing, also for players who said no to the statistics, since the
-report is Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page: "Needs the owner", 8.
-Yesterday's solution 5 proposed the visit's id in the same place; that ties a report to a visit and is for the players
-who allowed the statistics. The word alone asks less and already answers the open question of this document.
+For whoever builds it (the review's fourth look): two reads of a save can overlap, so the first to end must not clear
+the word of the second. That answers for every certain crash what the page was doing, also for players who said no to
+the statistics, since the report is Chrome's own (`web/privacy.html:77-80`). It needs one clause in the privacy page:
+"Needs the owner", 8. Yesterday's solution 5 proposed the visit's id in the same place; that ties a report to a visit
+and is for the players who allowed the statistics. The word alone asks less and already answers the open question of
+this document.
 
 **What became of "the start of a visit".** Yesterday's fourth solution, and an earlier version of this table, aimed at
 the memory of a first visit. Measured again without the test tool **[M, there]**, that memory is small: 258 and 262 MB
@@ -855,7 +857,8 @@ player sees unless the game gets slower on an old device, which is why its speed
    the larger devices in one step, without new code, once the speed has been looked at.
 8. Chrome's crash report can say what the page was doing (section 12, tried in Chromium 159). Three of the week's
    seven certain crashes have neither a reason nor an explanation; with one word from the page in each report, the
-   next ones explain themselves. It is the cheapest piece of knowledge on this list.
+   next ones say at least what the page was doing, which is not yet what ended the tab. It is the cheapest piece of
+   knowledge on this list.
 
 ## 12. Runs of the real engine
 
@@ -973,7 +976,9 @@ runs the small page's loop until Chromium ends the tab; a local server receives 
 `Reporting-Endpoints`. Chromium 159.0.8154.112, Linux, without a window; four runs of 60 to 75 s, two of them side by
 side, and one run of the second kind below.
 
-- `window.crashReport` is there, with `initialize`, `set` and `delete`.
+- `window.crashReport` is there, with `initialize`, `set` and `delete`. Playwright's Chromium switches Chrome's test
+  features on by itself; with `--disable-field-trial-config` the API is there all the same (`ARGS=...`, tried here in
+  the second kind of run, and by the reviewer in the first).
 - The tab was ended in 3 of the 4 runs, after 9,170, 570 and 13,440 reads, each time with "Bad blob references in
   BlobRegistry::Register". One run was not ended in its 75 s.
 - Each kill gave one report of type "crash", 4.6, 0.1 and 8.7 s after it. Its body, whole, in the first:
