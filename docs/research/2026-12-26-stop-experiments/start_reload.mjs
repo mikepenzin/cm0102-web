@@ -40,12 +40,15 @@
 // FRESH=1: one start in each browser's life: after it the script ends the browser and starts a new one on the same
 // stored files, so nothing of an earlier page or process is left (loads counted: the starts that were done; TRACEGC's
 // count is not complete there, because a browser that is ended does not write out what it had counted).
+// STORE=old: the storage format that Chromium's code gives by default (LevelDB: each stored Blob a file of its own).
+// Without it Playwright's Chromium 159 gives a new profile the newer format (SQLite). The last line names the store
+// that the browser really made. ERRLOG=<file>: Chromium's own log is kept there.
 // It prints how many loads were done, what Chromium said when it ended the tab, and Chrome's crash report with the step
 // the page had noted, and during the check the number of the file being checked (crash_report_note.mjs). It needs
-// openssl, as that script does.
+// openssl, as that script does. The site's own vault code through a start: vault_start.mjs.
 import https from 'node:https';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readFileSync, openSync, closeSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -222,8 +225,10 @@ port = server.address().port;
 
 const errFile = join(dir, 'chromium.err'), outFile = join(dir, 'chromium.out');
 const jsFlags = [C.GC || C.BLANK === 'gc' ? '--expose-gc' : '', TRACEGC ? '--trace-gc' : ''].filter(Boolean).join(' ');
+const OLD_STORE = process.env.STORE === 'old';
 const flags = ['--headless=new', '--no-sandbox', '--enable-logging=stderr', ...(jsFlags ? [`--js-flags=${jsFlags}`] : []),
   '--ignore-certificate-errors', '--short-reporting-delay', ...(process.env.ARGS ? process.env.ARGS.split(/\s+/) : []),
+  ...(OLD_STORE ? ['--disable-field-trial-config', '--disable-features=IdbSqliteOnDiskRollout,IdbSqliteBackingStore'] : []),
   `--user-data-dir=${join(dir, 'profile')}`, `https://127.0.0.1:${port}/`];
 let browser = null, over = false, hung = null;
 function launch() {
@@ -255,10 +260,14 @@ clearInterval(watch);
 clearTimeout(hung);
 look();
 over = true;
-const what = Object.entries(C).filter(([k, v]) => k !== 'MODE' && v).map(([k, v]) => `${k}=${v}`).join(' ');
+// Which storage format the browser really made: the older one keeps a folder that ends in .leveldb.
+let store = 'not seen';
+try { const names = readdirSync(join(dir, 'profile', 'Default', 'IndexedDB')); store = names.some((n) => n.endsWith('.leveldb')) ? 'old store (LevelDB)' : names.length ? 'new store (SQLite)' : 'not seen'; } catch { /* no folder */ }
+const what = `${Object.entries(C).filter(([k, v]) => k !== 'MODE' && v).map(([k, v]) => `${k}=${v}`).join(' ')}; ${store}`;
 if (TRACEGC) console.log(`${at()}  collections of the whole heap that V8 noted: ${(`${readFileSync(outFile, 'utf8')}\n${readFileSync(errFile, 'utf8')}`.match(/Mark-Compact/g) ?? []).length}`);
 console.log(`${at()}  ${MODE} (${what}): ${how}; the tab was ${killedAt ? `ended by Chromium at ${killedAt}` : 'not ended'}; ${MODE.startsWith('start') ? 'loads' : 'rounds'} counted: ${loads}`);
 browser.kill();
 await new Promise((ok) => setTimeout(ok, 500));
+if (process.env.ERRLOG) copyFileSync(errFile, process.env.ERRLOG);   // Chromium's own log, kept for a look
 server.close(); server.closeAllConnections();
 rmSync(dir, { recursive: true, force: true });
