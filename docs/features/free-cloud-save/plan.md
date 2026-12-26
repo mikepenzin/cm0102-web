@@ -29,9 +29,10 @@ The first part is for the owner. The rest is for the builder and the reviewer.
 
 1. **Which save stays when a Membership ends?** *My advice: the one saved last, unless the player chooses another in the two weeks.* The email names it. The
    other way, nothing stays unless the player chooses, loses the career of everybody who does not read the email.
-2. **After fetching a save when it is played, with only the protection of the main site earlier?** *My advice: yes.*
-3. **How is it released?** *My advice: first a trial on the preview by you, with a second Google account that has no level; then one day for everyone.*
-   Club Legends first makes no sense here: they have 30 already.
+2. **When and how is it released?** *My advice: after fetching a save when it is played, with only the protection of the main site earlier. Then first a trial on the preview by you, with
+   a second Google account that has no level, and then one day for everyone.* Club Legends first makes no sense here: they have 30 already.
+3. **May a save go to the cloud unasked when the browser's disk is full and the free place is empty?** *My advice: yes, and the page says so at once.* It is the only case in which a save leaves the browser without the
+   player's choice. Otherwise the card only offers it, and a player who closes the tab without reading loses that save.
 4. **The words of the terms, the privacy page and the draw's rules** (below, word for word), with 60 days and at least 14 days' notice. *My advice: yes.*
 
 Taken as given unless you say otherwise: the free save may be as large as a member's (a smaller limit would shut out long careers and save little).
@@ -71,7 +72,7 @@ Read on 26 December 2026 on the public page [buymeacoffee.com/cm0102](https://bu
 |---|---|
 | Signed out | The plans say "Sign in and keep one save in the cloud, free". Nothing else changes |
 | Just signed in, none chosen | Account: "Your free cloud save: none yet. Choose one in Saved games." Saved games has the Cloud column, with **Keep in the cloud** on each save. After the next save in the game, once per browser: "Keep {name} in the cloud too, for free?" (today's hint about Membership, `loader.js:1320`) |
-| Chosen | Marked "In the cloud". It goes up after each save in the game, by today's rules (a large one at most every 10 minutes, the bar's "Not in the cloud yet") |
+| Chosen | It is sent at once. The row says "Saving…", and "In the cloud" only when it has arrived. Then it goes up after each save in the game, by today's rules (a large one at most every 10 minutes, the bar's "Not in the cloud yet") |
 | Another save | "Only here", with **Keep this one instead**. The question: "Keep {new} in the cloud instead of {old}? {old} stays in this browser." If the old one is not on this device, it says so and offers to get it here first |
 | Saved under a new name in the game | The new name stays only here. A toast, once for each name: "{name} is only in this browser. Your free cloud save is {old}." |
 | Too large | The same limits as a member (400 MB packed, 1,024 MB as it is, `cloud.mjs:50-51`) and the same mark, "Too large". It cannot be chosen; the save chosen before keeps its place |
@@ -91,7 +92,8 @@ Read on 26 December 2026 on the public page [buymeacoffee.com/cm0102](https://bu
 - Somebody who plays signed out, or without a connection, is not seen. The email covers them.
 
 **The email** goes on day 46. The save goes at the later of day 60 and 14 days after the email was accepted. An email that is not accepted is tried again and nothing is deleted, as `cloudend.mjs`
-does today. Any signed-in visit before the day takes the date away. After the deletion the backup keeps the save 30 days, and an admin can bring it back.
+does today. Any signed-in visit before the day takes the date away. The job first writes `deleted` into the record, on the
+condition of the version it has just read, and only then deletes: a player who signs in at that moment keeps the save. After the deletion the backup keeps the save 30 days, and an admin can bring it back.
 
 **What stays the member's, from the code:** 30 saves (`cloud.mjs:159`), 5 data sets, tactics, the year ledger and the careers (`cloud.mjs:1959-1980`), the full Scout
 (`scout.js:135`), hosting (`onlinepass.mjs:100`).
@@ -104,12 +106,16 @@ does today. Any signed-in visit before the day takes the date away. After the de
 - **The record.** `freesave/<account id>.json`: `{ name, next, lastHere, told, deleteAfter, deleted }`, always written with a condition (If-Match, or only if absent; the store does
   both already, `cloud.mjs:1200`). The save itself stays under `saves/<account id>/`, so becoming a member, backups, downloads and deleting the account work unchanged.
 - **Choosing** is a call of its own, `POST /api/free-save { name }`. It writes `next`, the upload of `next` is allowed, and only its arrival makes it `name` and removes the old one (to the backup).
-  A broken upload leaves the old one in place. Two tabs choosing at once: one gets 409 and shows the other's choice.
+  A broken upload leaves the old one in place. On a first choice the save arrives before the record says `name`, so every deletion job leaves **both** `name` and `next` alone.
+- **Choosing clears the save's old mark in this browser and sends it at once.** `planSync` takes a save that was in the cloud before, and is not there now, for one removed on purpose and makes no job (`account.js:197`; review C377).
+  Three cases would otherwise show a copy that does not exist: chosen again after the 60 days, **Keep this one instead** back to an earlier save, and a former member who chooses one of the saves that went. Each is a test of step 3.
+- **Two tabs choosing at once:** one gets 409 and shows the other's choice.
 - **Why a record and not a limit of 1:** the count and the write are two steps today (`cloud.mjs:1322`, `1363`). With 30 places a race costs nothing; with one, two devices could each get a save in.
 - **The gate.** A write, a Delete or an upload link of `/api/saves` is allowed when the account has Cloud Saves (as today) or the name is the record's `name` or `next`. All other gates stay.
 - **The page.** `createCloudSync` gets `only: name`. The sync then sees no other save, so nothing "only here" goes up (`account.js:193-199`). `keepBoth` (`account.js:588`) and the "(main site)" copy leave
   the second save here. The data sets', tactics' and ledger's sync do not start.
-- **When an account's rights could not be read** (`readFailed`, `cloud.mjs:512-520`), nothing is limited, deleted or written about.
+- **When an account's rights could not be read** (`readFailed`, `cloud.mjs:512-520`), nothing is limited, deleted or written about. `christmas.mjs` and `draw.mjs` look at it;
+  `cloudend.mjs` does not today (trap 4).
 
 ## 3. The traps
 
@@ -120,7 +126,9 @@ does today. Any signed-in visit before the day takes the date away. After the de
    That setting does not stop the draw's or Christmas's own deletions, so look at their open records as well.
 3. **The preview** shares accounts and store and shows features that are not released. It runs no deletion job, so its free saves are kept by the main site's rule: trap 1 again. The day of the last visit is
    written by both.
-4. **A Membership ends.** The job waits an hour, as today, so one failed read tells nobody anything. Then it makes the save with the latest save time the free one (not one made by a newer release), writes the email with its name, and starts
+4. **A Membership ends.** The job looks twice, an hour apart. Today it does not ask whether the rights could be read (`cloudend.mjs:68`, `121`): two failed looks, and a paying member gets the goodbye (review C378).
+   That is a fault of today's code, and its rule starts on 29 December, so it deserves a small fix of its own before that day, on the live version too; in step 1 at the latest. With it, a failed read means nothing for this account now.
+   After two good looks the job makes the save with the latest save time the free one (not one made by a newer release), writes the email with its name, and starts
    its 60 days on that day, not at an older visit. In the two weeks Account lists all with Download, and **Keep this one** on each. Then `dropCloudFiles` removes everything except that save (it has
    no such exception today, `cloud.mjs:1644`). Data sets, tactics, pictures and careers go as today.
 5. **Christmas and the draw's prize** end by the same rule. Christmas's leftovers go from 16 January 2027. If the feature is released later, they go as their email said; if earlier, one stays. Somebody inside their
@@ -163,7 +171,7 @@ deletions free. Sizes from `docs/research/2026-12-07-save-size.md`, packed to 0.
 
 | # | Step | Risk | Checks |
 |---|---|---|---|
-| 1 | **The main site learns the rule.** The record is read; cloudend, Christmas and the draw leave its save alone; `dropCloudFiles` can keep one; `kept` leaves it out; account deletion and the sweep. Nothing can make a record yet. Can go live any time | High: deletion code | `cloudend`, `christmas`, `draw`, `cloudbackup`, `cloud`, `memberdelete` tests, each new case failing first |
+| 1 | **The main site learns the rule.** The record is read; cloudend, Christmas and the draw leave its `name` and `next` alone; cloudend asks for `readFailed`; `dropCloudFiles` can keep one; `kept` leaves it out; account deletion and the sweep. Nothing can make a record yet. It can go live with main at any time; before main goes live it needs a form of its own for the live version (`2ded988b`), which main's `cloud.mjs` is far ahead of | High: deletion code | `cloudend`, `christmas`, `draw`, `cloudbackup`, `cloud`, `memberdelete` tests, each new case failing first |
 | 2 | **The server's right:** the choosing, the gate, the last visit, `user.free`, the limits, the switch. Behind the key | High: rights | `cloud.test.js`; two servers choosing at once; member to free and back |
 | 3 | **The page:** the sync of one save, Saved games, Account, the disk card, the plans, the tour, Help, ten languages, admin | Medium: sync | `cloudsync`, `cloudrace` tests; `cloud-check`, `notkept-check`, `early-check`, `release-check`, `tour-check`, `i18n-check` |
 | 4 | **The ends:** the 60 days with the email, and the last save that stays after Membership, Christmas or a prize | High: deletion | the tests of step 1 with a clock; `mails.test.js` |
@@ -197,7 +205,7 @@ Lines at `2ff2b223`. "Text" also means the nine tables `web/i18n-*.js`; the lega
 | Place | New words |
 |---|---|
 | New: the free save goes | Subject: "Your free cloud save goes on {date}". "You have not been on CM 01/02 Web for a while. Your free cloud save, {name}, is deleted from the cloud on {date}. To keep it, open {site} and sign in with this Google account before that day. That is all. A copy in your browser stays where it is." |
-| `:141` goodbye, `:220` Christmas, `:121` the prize's end | Added: "One save stays in the cloud, free: {name}, the one you saved last. To keep another one, choose it in Account before {date}." The files listed as going no longer count it |
+| `:141` goodbye, `:220` Christmas, `:121` the prize's end | Added: "One save stays in the cloud, free: {name}, the one you saved last. To keep another one, choose it in Account before {date}." The files listed as going no longer count it. Christmas's "To keep them in the cloud, become a member…" (`:223`) becomes "To keep them all in the cloud…" |
 | `:200` welcome | "The game is free: it runs in your browser, with no download. Signed in, you can keep one save in the cloud, free: choose it in Saved games." |
 | `:179` Supporter's thank-you | True as it is: Squad Player adds Cloud Saves. Say "up to 30 saves in the cloud" to be clear |
 | `:50` the perks | "Cloud Saves" says up to 30 |
@@ -219,6 +227,7 @@ Lines at `2ff2b223`. "Text" also means the nine tables `web/i18n-*.js`; the lega
 | `web/app/src/leagues/leagues.ts:21`, `install/install.ts:36` | Asks `user.cloud` | The chosen save comes too |
 | `web/app/src/careers/list.ts:36` | "With Cloud Saves it is on all your devices." | Stays: the diary is the member's. Say "With Membership" |
 | `tour.js:25` | "Your saves live in this browser. Download keeps a copy…" | Added: "Signed in, you can keep one in the cloud, free." |
+| `index.html:1694`, Help | "Save in the game as usual. The saves stay in this browser." | Added: "Signed in, you can keep one in the cloud, free (Saved games)." |
 | `index.html:1712` with its heading, Help | "Cloud Saves and the Scout. Plans…" | "One free cloud save, up to {n} with Membership, and the Scout. Plans, signing in and your membership:" |
 | `index.html:1570`, the draw | "… Cloud Saves and the full Scout" | True as it is |
 | `news.js` | | What's new: "Keep one save in the cloud, free: sign in, open Saved games and choose it." |
@@ -262,13 +271,13 @@ This is a draft by the plan's author, not legal advice.
 4. **Section 5,** the second sentence. Now: "We keep them only to give you Cloud Saves (Privacy)."
    > We keep them only to give you Cloud Saves or your free cloud save (Privacy).
 5. **Section 5,** a new paragraph.
-   > An account without Membership can keep one saved game in the cloud, free: the one you choose in Saved games. If nobody opens the site signed in to your account for **60 days**, we delete it from the cloud. We email you at least 14 days before,
+   > An account without Membership can keep one saved game in the cloud, free: the one you choose in Saved games, or the one that stayed there when Membership ended (section 3), or one that your browser had no room for. If nobody opens the site signed in to your account for **60 days**, we delete it from the cloud. We email you at least 14 days before,
    > with the day; signing in on the site before that day keeps it. The saves in your browsers are not touched. If we stop offering the free cloud save, we will email you at least 30 days before we delete it.
 
 ### Privacy
 
 1. **What this site keeps in your browser,** the third sentence, after "with Cloud Saves, your saves, data sets and tactics also go to your account (below)".
-   > ; without them, only the one save you choose as your free cloud save does
+   > ; without them, one save does at most: your free cloud save (below)
 2. **Emails from the site,** the first list. After "when your Membership ends, the day your cloud saves go;" add:
    > when nobody has signed in for a while, the day your free cloud save goes;
 3. **With an account,** the row "Your email address".
@@ -276,8 +285,8 @@ This is a draft by the plan's author, not legal advice.
 4. **With an account,** after "the date you first and last signed in".
    > , with a free cloud save the day you last opened the site signed in and the name of that save
 5. **Cloud saves,** a new paragraph after the first.
-   > If your account has no Membership, only the save you choose in Saved games goes there, as your free cloud save, with its file name, its size and the time it was saved. If the browser has no room for a save and you have no free cloud save yet, that save
-   > goes there, and the page tells you. The free cloud save is deleted when nobody has opened the site signed in to your account for 60 days; we email you the day at least 14 days before.
+   > If your account has no Membership, only one save goes there, as your free cloud save: the one you choose in Saved games, or, when the browser has no room for a save and you have none yet, that save (the page tells you), or, when Cloud Saves end on
+   > your account, the one you saved last. It goes with its file name, its size and the time it was saved. It is deleted when nobody has opened the site signed in to your account for 60 days; we email you the day at least 14 days before.
 6. **Cloud saves,** the paragraph "From 29 December 2026…", after "are kept for two weeks, then deleted".
    > , except one saved game, which stays as your free cloud save
 
