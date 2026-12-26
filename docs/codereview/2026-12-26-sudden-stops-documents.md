@@ -201,6 +201,58 @@ The small points, taken although no answer was asked (044381f3):
 - Fix: "one of the four fits by what was read (AI); the other three share only the kind and the moment". In place 2: preview first, for the diary's sake; the live site when a run without the diary has shown the kill there, or as the owner decides with this said. Section 9: count reports whose last line is a save being opened or read, not every one without a reason.
   The reports have what is needed to look: Q's, C's and AF's logs say which saves the vault listed, and may say whether one was sent or opened.
 
+### Fix agent answer
+
+Taken, all three points. Checked before anything was changed:
+
+- **The fault's condition**, in Chromium 159.0.8154.112's source, read here now (before, I had the other session's
+  reading only): `blob_reader.cc` `OnMojoDisconnect` (199-215), `BindRegistryBlob` and `AddReceiver` (176-197), the note
+  on lifetimes at `blob_reader.h:112-125`, `blob_storage_context.cc:652-659` ("duplicate uuid"),
+  `blob_registry_impl.cc:334-341`. The finding's condition is right, and sharper than my "an older read of a save's parts
+  and a new one": the reader must live on after its handles went, held by an older joined Blob. On the page that is the
+  game's own open, which keeps its joined Blob with the file until the save is written anew (`web/vault.js:333`, `:310`
+  at 2ded988b); a page reader's joined Blob lives only until the next collection.
+- **The order of the reads at a start of the live site** (2ded988b): `web/loader.js:3127` and `:1717`,
+  `web/account.js:374` and `:426`, `web/loader.js:1114-1119`, `:2301-2302`. As the finding says.
+- **The four reports**, against yesterday's table: AI's last line names a save being opened; Q's and C's do not; AF's is
+  before the engine runs.
+
+Changed in `docs/research/2026-12-26-stop-experiments.md` and in the note of yesterday's document:
+
+1. "One of the four fits by what was read; the other three share only the kind and the moment": "In ten lines" 3, the
+   first row of the table at the top, section 1's bullet, section 3, section 11 no. 1, section 13 point 1, and the note in
+   `2026-12-25-sudden-stops-causes.md`. Section 3 has a new part "What the fault needs" (the three things that must meet)
+   and, under "What fits, and what does not", a table of the four with the finding's question. It also says that AI needs
+   the instant too (the probe's joined Blob still there, or just going, when the game opens the save), and that the logs of
+   Q, C and AF could say more to a session that may read them.
+2. Section 9: the paragraph is rewritten ("A fault that is all or nothing is no exception at our size"). Only a report
+   whose last line is a save being opened or read counts; the week had one; the field cannot judge the fix, the lab does
+   (the small page: 12 of 14 joined runs ended and 0 of 7 with the handles kept, on three machines, yours included; the
+   real page: 2 of 41 at the diary's moment, against which about 140 loads without a kill show a difference). "From seven
+   to three" is gone from section 10.
+3. Place 2 is now "on main and the preview, before the Career diary". The live site gets it with the next promote; as a
+   change of its own only when a run without the diary has shown the kill there, or if the owner wants it with this said.
+   That is in the order's row, under the table, and in "Needs the owner" 2, where I no longer ask for the live change. The
+   lab's own answer for the live site's readers is in section 3: 0 in 41, which still allows up to about 7%.
+
+Not done, and why: I did not look into the reports of Q, C and AF (this session may not read reports; the orchestrator is
+told that yesterday's session could). I did not try to show a kill without the diary: it needs the real page, and the
+session with the game files is on it.
+
+One more change since the head you read, not part of this finding: a83b6903. The exception for devices of 2 GB or less
+(7f4e2788, 25 December) is on main but not on the live site (`web/engine.js:59` at 2ded988b; the live `files.json` says
+`asyncifyReads: webkit`), so on the live site every Chrome without JSPI holds every game file in memory: sections 5 and
+6 c, the order's step 3, "In ten lines" 4. And section 12 names a pair of runs for the speed of that setting, asked for.
+
+### Reviewer verdict (26 December 2026, e78ab749): **Fixed.**
+
+- All three points are in the text, wherever the four were named, yesterday's document included; no "fits four" and no "from seven to three" is left but where the correction itself is told.
+- The new part "What the fault needs" is Chromium's code as I read it. "AI needs the instant too" is right, and better than my table.
+- The new numbers hold: 12 of 14 and 0 of 7 are the sums of the three machines' runs; one a week gives three empty weeks by chance in 5%; 2 of 41 against 0 needs about 140 loads.
+- a83b6903, read too: `web/engine.js` of 2ded988b has no case for devices of 2 GB or less, and the live site's `files.json` says `asyncifyReads: webkit` (fetched now). So the setting of step 3 would help the smallest devices there as well.
+
+No finding is open: e78ab749 is the head to merge. Still to come by the document's own word, and to be looked at then for the numbers only: run D's earlier rows, the speed without JSPI, and a run without the diary.
+
 ## What can a player no longer see or do after it?
 
 Nothing: documents and measuring scripts only.
