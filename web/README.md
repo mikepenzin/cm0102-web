@@ -2038,7 +2038,7 @@ on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its sub
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
 Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
-must not frighten a member), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
+must not frighten a member; rights, a record or files that could not be read in full count as no look at all: nothing is noted, told or deleted, review C378), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
 no `RESEND_API_KEY`, is tried again each hour and nothing is deleted until it goes); and two weeks on, checked once more, its files go (cloud.mjs `dropCloudFiles`: saves, data sets,
 tactics, unfinished uploads). Cloud Saves again before that (joining again, a gift) removes the note. A draw winner's

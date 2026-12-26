@@ -15,7 +15,12 @@ async function setUp() {
   const mailer = { on: true, fail: false, send: async (m) => { if (mailer.fail) return false; mails.push(m); return true; } };
   const plans = { 1: { cloud: true }, 2: { cloud: false }, 3: { cloud: false }, 4: { cloud: false }, 5: { cloud: true } };
   const accounts = ['1', '2', '3', '4', '5'].map((sub) => ({ sub, email: `${sub}@example.com`, name: `P ${sub}` }));
-  const cloud = { planOfSub: async (sub) => plans[sub] ?? null, accounts: async () => accounts, dropCloudFiles: async (sub) => { dropped.push(sub); } };
+  // planOf(sub, f): f answers for the account in place of plans. unread(re): the reads of the keys that match fail, null: none do.
+  const answers = {};
+  let unreadable = null;
+  const getBuffer = s3.getBuffer;
+  s3.getBuffer = async (key) => { if (unreadable?.test(key)) throw new Error(`get ${key}: HTTP 500`); return getBuffer.call(s3, key); };
+  const cloud = { planOfSub: async (sub) => (answers[sub] ? answers[sub]() : plans[sub] ?? null), accounts: async () => accounts, dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const end = createCloudEnd({ s3, cloud, mail: mailer, now: () => now,
     from: '2026-12-29', contact: 'hello@cm0102.app', site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x/membership', log: () => {} });
   const put = (key) => s3.put(key, Buffer.from('x'), { type: 'application/octet-stream' });
@@ -23,7 +28,7 @@ async function setUp() {
   // whose prize has its own rule; 5: a member with no cloud files.
   for (const k of ['saves/1/a.gz', 'saves/2/a.gz', 'saves/2/b.gz', 'sets/2/s.zip', 'saves/4/a.gz']) await put(k);
   await s3.put('prizes/4.json', Buffer.from(JSON.stringify({ sub: '4', deleteAfter: '2027-01-14T00:00:00Z' })), { type: 'application/json' });
-  return { fake, s3, end, mails, dropped, plans, mailer, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
+  return { fake, s3, end, mails, dropped, plans, mailer, planOf: (sub, f) => { answers[sub] = f; }, unread: (re) => { unreadable = re; }, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close() };
 }
 
 test('before the day: nothing at all (no email to anyone, nothing deleted)', async () => {
@@ -212,4 +217,127 @@ test('an empty tactics record alone: no email, deleted at the second look; one n
     assert.ok(u.mails.some((m) => m.to === '3@example.com'), 'an unreadable record: told');
     assert.ok(await u.s3.head('tactics/3.json'), 'and kept until the two weeks end');
   } finally { await u.close(); }
+});
+
+// Review C378: planOfSub does not throw when a part of the rights was not read (cloud.mjs planOf): it answers cloud: false
+// with readFailed. That is no answer, at any look: nothing is noted, told, deleted or changed for the account.
+const UNREAD = { cloud: false, readFailed: true };
+const recordOf = async (s, sub) => { const b = await s.s3.getBuffer(`cloudend/${sub}.json`); return b ? JSON.parse(b.toString()) : null; };
+
+test('C378: a paying member whose rights are not read at two looks: no note, no email', async () => {
+  const s = await setUp();
+  try {
+    s.plans[1] = UNREAD;
+    for (const t of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z', '2026-12-29T02:00:00Z']) { s.at(t); await s.end.tick(); }
+    assert.ok(!s.mails.some((m) => m.to === '1@example.com'), 'not told');
+    assert.equal(await recordOf(s, '1'), null, 'not noted');
+    assert.ok(s.mails.some((m) => m.to === '2@example.com'), 'the ended membership is told as before');
+  } finally { await s.close(); }
+});
+
+test('C378: rights that can never be read, for more than two weeks: nothing at all; the ended membership told and deleted', async () => {
+  const s = await setUp();
+  try {
+    s.plans[1] = UNREAD;
+    for (let h = 0; h <= 16 * 24; h += 6) { s.at(new Date(Date.parse('2026-12-29T00:00:00Z') + h * 3600000).toISOString()); await s.end.tick(); }
+    assert.deepEqual(s.mails.map((m) => m.to).filter((to) => to !== '4@example.com'), ['2@example.com']);
+    assert.deepEqual(s.dropped.filter((sub) => sub !== '4'), ['2']);
+    assert.equal(await recordOf(s, '1'), null);
+  } finally { await s.close(); }
+});
+
+test('C378: told, and the rights not read when the day has come: kept, the record as it was; read again, deleted', async () => {
+  const s = await setUp();
+  try {
+    for (const t of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    const rec = await recordOf(s, '2');
+    assert.ok(rec.deleteAfter);
+    s.plans[2] = UNREAD;
+    s.at('2027-01-12T01:30:00Z'); await s.end.tick();
+    assert.deepEqual([s.dropped, await recordOf(s, '2')], [[], rec]);
+    // Read in the walk and not at the look just before the deletion.
+    let looks = 0;
+    s.planOf('2', () => (++looks % 2 ? { cloud: false, readFailed: false } : UNREAD));
+    s.at('2027-01-12T02:30:00Z'); await s.end.tick();
+    assert.deepEqual([looks, s.dropped, await recordOf(s, '2')], [2, [], rec]);
+    s.planOf('2', null);
+    s.plans[2] = { cloud: false, readFailed: false };
+    s.at('2027-01-12T03:30:00Z'); await s.end.tick();
+    assert.deepEqual(s.dropped, ['2']);
+  } finally { await s.close(); }
+});
+
+test('C378: a note from before counts again only at a look that was read; Cloud Saves seen in a part that was read take the record away', async () => {
+  const s = await setUp();
+  try {
+    s.at('2026-12-29T00:00:00Z'); await s.end.tick();
+    s.plans[2] = UNREAD;
+    s.at('2026-12-29T01:00:00Z'); await s.end.tick();
+    assert.equal(s.mails.length, 0);
+    s.plans[2] = { cloud: true, readFailed: true };        // the membership read, the gift not: it has Cloud Saves for sure
+    s.at('2026-12-29T02:00:00Z'); await s.end.tick();
+    assert.equal(await recordOf(s, '2'), null);
+  } finally { await s.close(); }
+});
+
+test('C378: the account\'s own record not read is not "never told": no second email, the day stays', async () => {
+  const s = await setUp();
+  try {
+    for (const t of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    const rec = await recordOf(s, '2');
+    s.unread(/^cloudend\/2\.json$/);
+    s.at('2026-12-30T00:00:00Z'); await s.end.tick();
+    s.unread(null);
+    assert.deepEqual(await recordOf(s, '2'), rec, 'not written over');
+    s.at('2026-12-30T01:00:00Z'); await s.end.tick();
+    assert.equal(s.mails.length, 1);
+  } finally { await s.close(); }
+});
+
+test('C378: a prize not read is not "no prize": the winner is not told by this rule', async () => {
+  const s = await setUp();
+  try {
+    s.unread(/^prizes\/4\.json$/);
+    for (const t of ['2026-12-29T00:00:00Z', '2026-12-29T01:00:00Z']) { s.at(t); await s.end.tick(); }
+    s.unread(null);
+    assert.ok(!s.mails.some((m) => m.to === '4@example.com'));
+    assert.equal(await recordOf(s, '4'), null);
+  } finally { await s.close(); }
+});
+
+test('C378: tactics not read are not "no tactics": the year ledger beside them stays, and the account is told an hour on', async () => {
+  const s = await setUp();
+  try {
+    await s.s3.put('tactics/3.json', Buffer.from(JSON.stringify({ tactics: [{ name: 'a.tct' }] })), { type: 'application/json' });
+    await s.s3.put('yearledger/3.json', Buffer.from('{}'), { type: 'application/json' });
+    s.at('2026-12-29T00:00:00Z'); await s.end.tick();
+    s.unread(/^tactics\/3\.json$/);
+    s.at('2026-12-29T01:00:00Z'); await s.end.tick();
+    s.unread(null);
+    assert.ok(await s.s3.head('yearledger/3.json'), 'the ledger stays');
+    assert.ok(s.mails.some((m) => m.to === '2@example.com'), 'the others go on');
+    s.at('2026-12-29T02:00:00Z'); await s.end.tick();
+    assert.match(s.mails.find((m) => m.to === '3@example.com').text, /1 tactic\./);
+  } finally { await s.close(); }
+});
+
+test('C378: planOfSub says of every record it could not read that it was not read', async () => {
+  const s = await setUp();
+  const { createCloud } = await import('../cloud.mjs');
+  const { memberKey } = await import('../billing.mjs');
+  try {
+    const cloud = createCloud({ s3: s.s3, clientId: 'x', clientSecret: 'x', sessionSecret: 'x'.repeat(40), direct: false, log: () => {},
+      coffee: { secret: 'x', url: 'https://buymeacoffee.com/x/membership', levels: { legacyCloud: null, names: ['Supporter', 'Squad Player', 'Club Legend'] } } });
+    const json = (key, v) => s.s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
+    await json('accounts/7.json', { sub: '7', email: '7@example.com' });
+    await json('links/7.json', { sub: '7', member: 'a'.repeat(64) });
+    await json(`members/${'a'.repeat(64)}.json`, { on: false });
+    assert.deepEqual((({ cloud: c, readFailed }) => ({ cloud: c, readFailed }))(await cloud.planOfSub('7')), { cloud: false, readFailed: false });
+    for (const key of [memberKey('7@example.com'), 'links/7.json', `members/${'a'.repeat(64)}.json`, 'grants/7.json', 'prizes/7.json']) {
+      s.unread(new RegExp(`^${key.replace(/[.]/g, '\\.')}$`));
+      assert.equal((await cloud.planOfSub('7')).readFailed, true, key);
+    }
+    s.unread(/^accounts\/7\.json$/);
+    await assert.rejects(cloud.planOfSub('7'), 'the account itself: it throws');
+  } finally { s.unread(null); await s.close(); }
 });
