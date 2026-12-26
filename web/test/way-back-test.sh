@@ -34,13 +34,13 @@ back() { # back <name> <wanted exit> <wanted deploy/main> <wanted number of fly 
   else echo "FAIL $1: exit $got, deploy/main ${main:0:8} (wanted ${3:0:8}), $n deploys"; echo "$out" | tail -4; fails=1; fi
 }
 back_itself() {
-  cp "$deploy"/cloud-deploy.sh web/deploy/; mkdir -p "$t/bin" "$t/work"; echo 200 > "$t/code"
+  cp "$deploy"/cloud-deploy.sh "$deploy"/server-settings.sh web/deploy/; mkdir -p "$t/bin" "$t/work"; echo 200 > "$t/code"
   cat > "$t/bin/flyctl" <<S
 #!/usr/bin/env bash
 echo "\$*" >> "$t/said"
-case "\$1" in image) cat "$t/running";; deploy) printf '[{"Digest":"%s","Tag":"x"}]' "\${!###*@}" > "$t/running";; esac
+case "\$1" in image) cat "$t/running";; deploy) printf '[{"Digest":"%s","Tag":"x"}]' "\$(grep -o 'sha256:[0-9a-f]*' <<< "\$*")" > "$t/running";; esac
 S
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$t/bin/docker"
+  printf '#!/usr/bin/env bash\n[[ "$1" == login ]] && cat >/dev/null\nexit 0\n' > "$t/bin/docker"     # login reads its password, else the script ends on a broken pipe now and then
   cat > "$t/bin/curl" <<S
 #!/usr/bin/env bash
 if [[ "\$*" == *files.json* ]]; then echo '{"files":[],"missing":[],"engines":[{"suspend":"a"},{"suspend":"b"}],"release":"r"}'; else cat "$t/code"; fi

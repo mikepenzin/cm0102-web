@@ -158,6 +158,7 @@ web/deploy/cloud-deploy.sh --back --dry-run     # to what, whether its image is 
 web/deploy/cloud-deploy.sh --back               # does it: that image, the site check, deploy/main and deploy/engine back
 ```
 
+- **The server's settings go back too** (`server-settings.txt`, below): it prints the values of that version. A secret of the same name set by hand stays and wins; it says so.
 - Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
 - **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
   and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.
@@ -787,7 +788,12 @@ choice at the start: "the Asyncify engine's large game files: …".
 ## Settings kept in the repository (server-settings.txt)
 
 `web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.
-`cloud-deploy.sh` gives the preview its lines and the main site its own at each deploy and at `--promote` (`fly deploy --env`), and prints them,
-at a dry run too. So a promote does not take the preview's value along: change the `main` line, once the owner says so, before it. `--back`
-gives none: the site keeps the values it runs with. A line taken out of the file stays on the main site (its deploys start from the app's own
-settings): put another value in its place. A secret of the same name set by hand wins on Fly; the deploy says when there is one.
+Each deploy gives a site its own lines (`fly deploy --env`) and prints them, at a dry run too: `cloud-deploy.sh` for the preview, the main site,
+`--promote` and `--back`, and `release.sh` on the Mac.
+
+- **They come from the commit that is deployed**, never from the checkout (`server-settings.sh`). A promote deploys the preview's commit: to give everyone
+  a new value, change the `main` line on main once the owner says so, deploy the preview again, then promote; or deploy main.
+- **`--back` puts back the values of the version it goes back to.** A commit from before the file gets the server's defaults, and the script says so.
+- **A line taken out** gives the site the server's default. A new setting needs its default in `server-settings.sh` first; one that it does not know stops the deploy.
+- **By hand, at once:** `fly secrets set -a <app> NAME=value`. A secret wins on Fly over the value of the repository, also after `--back`; each deploy says when
+  there is one. `fly secrets unset -a <app> NAME` ends it.

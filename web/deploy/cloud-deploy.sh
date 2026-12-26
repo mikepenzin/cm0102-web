@@ -161,13 +161,14 @@ if [[ $stop -eq 1 ]]; then
   exit 0
 fi
 
-# The settings of a site kept in the repository (server-settings.txt), into settings. A hand-set secret of the same name wins on Fly: said here.
-site_settings() { # site_settings <main|preview> <app>
+# The settings of a site (server-settings.txt) as the commit that is deployed has them, into settings: not the checkout's, which may be behind
+# (reviews C382, C595). A hand-set secret of the same name wins on Fly: said here.
+site_settings() { # site_settings <main|preview> <app> <commit>
   local lines names n
-  lines="$("$repo/web/deploy/server-settings.sh" "$1")" || exit 1
-  settings=(); [[ -n "$lines" ]] && mapfile -t settings <<< "$lines"
-  echo "== settings ($1): $(grep -v '^--env$' <<< "$lines" | tr '\n' ' ')"
-  names="$("$fly" secrets list -a "$2" 2>/dev/null || true)"
+  lines="$("$repo/web/deploy/server-settings.sh" "$1" "$3")" || exit 1
+  mapfile -t settings <<< "$lines"
+  echo "== settings ($1) of ${3:0:12}: $(grep -v '^--env$' <<< "$lines" | tr '\n' ' ')"
+  names="$("$fly" secrets list -a "$2" 2>/dev/null)" || echo "== NOTE: the secrets of $2 are not known (fly secrets list): one of the same name would win" >&2
   for n in $(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' <<< "$lines"); do
     if grep -qw "$n" <<< "$names"; then echo "== NOTE: $2 has a secret $n set by hand: it wins over the repository's (fly secrets unset -a $2 $n)" >&2; fi
   done
@@ -203,6 +204,7 @@ if [[ $back -eq 1 ]]; then
     echo "== the main site runs that already"
     if [[ $moved -eq 1 ]]; then echo "== deploy/main and deploy/engine name it too: nothing to do"; exit 0; fi
   fi
+  site_settings main "$main_app" "$bmain"         # that version's own values, not the newer one's (reviews C383, C596)
   if [[ $dry -eq 1 ]]; then
     [[ "$running" == "$digest" ]] || echo "== dry run: would deploy it"
     echo "== dry run: would move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"
@@ -211,7 +213,7 @@ if [[ $back -eq 1 ]]; then
   if [[ "$running" != "$digest" ]]; then
     mkdir -p "$work/back" && cd "$work/back"
     "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
-    "$fly" deploy --wg=false -a "$main_app" --image "$image"
+    "$fly" deploy --wg=false -a "$main_app" --image "$image" "${settings[@]}"
   fi
   echo "== check the main site"
   again="deploy/main and deploy/engine are not moved: run --back again before any other deploy"
@@ -234,7 +236,7 @@ if [[ $promote -eq 1 ]]; then
   read -r digest tag < <("$repo/web/deploy/preview-image.sh" running "$fly" "$preview_app")
   [[ "$digest" == sha256:* ]] || { echo "what the preview runs is not known (fly image show)" >&2; exit 1; }
   echo "the preview runs $digest ($tag)"
-  site_settings main "$main_app"
+  site_settings main "$main_app" "$psha"
   [[ "$tag" == "preview-$short"* ]] || { echo "the preview runs $tag, not a build of deploy/preview ($short): deploy the preview again" >&2; exit 1; }
   # How long it has run that build: its release (fly releases) of that tag, the latest that completed.
   "$fly" releases -a "$preview_app" --json > "$work/preview-releases.json"
@@ -366,7 +368,7 @@ else
   "$fly" config save -a "$app" -y >/dev/null      # the live app's own settings
 fi
 short="$(git -C "$repo" rev-parse --short=12 "$head")"
-if [[ $preview -eq 1 ]]; then site_settings preview "$app"; else site_settings main "$app"; fi
+if [[ $preview -eq 1 ]]; then site_settings preview "$app" "$head"; else site_settings main "$app" "$head"; fi
 
 if [[ $dry -eq 1 ]]; then
   echo "== dry run: build the image only"
