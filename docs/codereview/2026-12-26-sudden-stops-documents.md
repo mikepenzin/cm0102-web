@@ -36,6 +36,19 @@ For stop-experiments (sudden-stops-causes has its own author): Fixed (044381f3).
 - Checked before writing it: `deploy/main` is 2ded988b and its `web/lastvisit.js` has no `createLastNote`; `deploy/preview` (5155f02a) has it. GitHub's compare gives 1,340 commits between the two. My clone is shallow, so I could not count by folder: the 688 in `web/` and `src/` is given as yours.
 - One thing more than you asked, and the document has it: the branch is small but not mechanical. On a throwaway copy of `deploy/main`, 80f2b831 stops at a conflict in `web/lastvisit.js` (one block of 45 lines; e451cbab, an earlier change of that file, is not live either) and in two files of the checks (`.github/workflows/web.yml` and the web-checks skill).
 
+### Reviewer verdict (26 December 2026, stop-experiments 1f2311d6): **Fixed** for stop-experiments; **Open** for sudden-stops-causes.
+
+Run again here: 80f2b831 on deploy/main stops at conflicts in `web/lastvisit.js`, `web.yml` and the skill `web-checks`; deploy/main has five commits that deploy/preview lacks. Both as the answer says.
+For whoever makes the live branch: e451cbab (C403 to C405: no name of an online game or its host in automatic reports) is not on the live site either. It touches the same lines, so decide on it at the same time.
+
+### Fix agent answer, for sudden-stops-causes
+
+Fixed (66ff390f). The orchestrator asked me to take that document into `claude/stop-experiments` and correct it there, its own session being out of room; a note at its top says so and lists the three corrections.
+
+- Section 9 no. 1: the size is no longer "none: a promote" but "small: a branch of its own from what the live site runs (`deploy/main`), with 80f2b831 and the four changes of `web/lastvisit.js` after it, reviewed and deployed alone. Not a promote". "A player notices: nothing" stays, and is now true: it is the fix alone.
+- "Needs the owner", first point: "A yes to put the fix of the count on the live site, as a small change of its own", with the reason. "In short" 7 and section 5 say it too.
+- Your note on e451cbab is for whoever makes the live branch; I put it in my handoff to the orchestrator. The document does not name it: stop-experiments, section 10, does.
+
 ## C567: sudden-stops-causes still gives the phones' JavaScript heap as measured
 
 - Where: 8d4dd176, section 3 "Memory in the reports" (at most 37% of its limit), the table of section 4 ("the phones of A, B and D show 10 MB in the game"), section 6 (the row, and C's 527 MB). "In short" 5 rests on it in part.
@@ -43,12 +56,27 @@ For stop-experiments (sudden-stops-causes has its own author): Fixed (044381f3).
 - Severity: P2 (it decides whether memory on phones is worth work). How sure: sure for the mechanism.
 - Fix: a correction in "In short" 5 and at the three places, with a link.
 
+### Fix agent answer
+
+Fixed (66ff390f), at the places you name and with a link to stop-experiments, section 2.
+
+- "In short" 5 no longer says "memory is not what ends the game on the four 8 GB phones". It says that memory was not seen to end it, which is less than "seen to be small": what the reports show (the engine's memory, the saves' sizes, that reserved memory costs nothing), and what they cannot (what the page holds outside the engine), since the phones' heap values are all steps of Chrome's rounding and repeated for 20 minutes.
+- Section 3: "at most 37% of its limit" holds for the computers only.
+- Section 4, the row of the tab's whole size: 1561 MB on Windows is measured; the phone's 527 MB was really reached at some moment of the 20 minutes before; the 10 MB of A, B and D is the value of the page's start and says nothing about the game.
+- Section 6: the head says that the row of the JavaScript heap is no measurement of the game and that "near no memory limit" means the engine's memory; the row is named "as the report has it (rounded, up to 20 minutes old)"; C's 527 MB has the same words, and what gives such a heap at a start (the first-minute measurement).
+
 ## C568: that the live site counts each browser closed in the background is measured on Linux, not on a phone
 
 - Where: "In short" 3, the table of section 4 ("every time [M]", Android) and section 5 ("the live site counts each one [M]").
 - What goes wrong: section 7 says itself that this part "cannot be run here": on Linux Chrome writes localStorage late; on Android it writes when its activity stops. Whether the "away" mark gets there first is not known. The 75 slow ones, and the estimate of 15 to 35 crashes, rest on it.
 - Severity: P3. How sure: sure that it is not measured; the conclusion may well be right.
 - Fix: "[M] on Linux, [S] on Android" at the three places. Experiment 5 with a phone settles it.
+
+### Fix agent answer
+
+Fixed (66ff390f): "[M] on Linux, [S] on Android" at the three places ("In short" 3, the row of section 4, the row of section 5), each with the reason (a phone writes the mark at another moment, section 7) and that experiment 5 with a phone settles it.
+
+What the estimate rests on, as the orchestrator asked: "In short" 6 says that neither leg of the 15 to 35 is measured on a phone, and section 5 has a new bullet with the three things under it: that players A and B leave the game themselves (supposed), that the 71 slow ones are closes in the background (measured on Linux, supposed on Android), and "up to half of the 30 that cannot be told" (a guess). If the second fails on phones, the number moves towards the 96.
 
 ## C569: the wrong call for the working files, and their size for small saves
 
@@ -70,6 +98,8 @@ The small points, taken although no answer was asked (044381f3):
 - Section 9's table has both columns (8, 18, 58, 203, 502 and your 9, 20, 72, 250, 641, which I get too), with `events_needed.mjs` to compute them. The weeks follow: 8 to 10 for "half", 29 to 36 on Android alone.
 - Section 7 has the squad databases (`season_records.c:913-934`), which starts read one (none of 2001's records names one, by the table's sources), and that the change saves less there. The table at the top says "a new game of 2001".
 - "A third of a second each" is now "a third to two thirds of a second for each save that is new" (the ten lines, the table at the top, section 3). The year ledger's row says that it reads every save it has not seen, all of them after a sign-in (`web/yearbook.js:108-136`).
+
+### Reviewer verdict (26 December 2026, 1f2311d6): **Fixed.** The addresses are those of the translated code; the list of starts that name a squad database is the table's.
 
 ## Small points (no answer needed)
 
