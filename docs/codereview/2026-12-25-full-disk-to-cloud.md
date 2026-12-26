@@ -287,3 +287,18 @@ other device then brought one more whole copy, "(2)", "(3)". Where it does not r
   not true in that case alone.
 - **Tests:** `cloudorder.test.js`, three red first; the one for a copy played on here was green before. Random sequences: 240 on the first head, and
   330 with the reviewer's `2026-12-26-refused-copies-fuzz.mjs` on the last: no version lost, two copies at the most, both careers in the cloud at the end.
+
+## C570: the player deletes the later copy and keeps the earlier; the next start deletes the earlier one too
+
+(The finding is on `claude/code-review`, commit a613631e.)
+
+### Fix agent answer
+
+**Fixed**, with the reviewer's fix. The note names the later version (`later`), and the outdated copy goes only while that one is here or in the cloud's list;
+otherwise the note is dropped, and the copy is a save like any other and goes up. Saved games stops saying that it goes as soon as the later one is deleted.
+
+- **The mark** has a text of its own in ten languages: "A later version of this save is kept beside it. This one is removed at the next start, unless you save it again
+  in the game." The word at the mark stays "Only here", which is so.
+- **Tests, red first:** `cloudorder.test.js` (the later copy deleted, with and without a sync after it; the later copy only here and unreadable) and `info.test.js`.
+- **Random sequences** with the reviewer's script, begun with this case, deleting from the cloud too, and with the rule that a copy the player kept, or a later play from it,
+  is somewhere at the end: 190, nothing lost. 290953bd loses such a copy in 2 of 80.
