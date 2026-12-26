@@ -48,6 +48,7 @@ const memStore = (files = {}) => {
     days() { const d = this.file('early/features.json'); if (d) delete d[COPY_MARK]; return d; }, record() { return this.file('early/release.json')?.features; },
     release() { const r = this.record(); return r && Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.legends])); },
     other(k, v) { const f = this.file('early/release.json'); f.features[k] = { ...f.features[k], ...v }; this.write('early/release.json', f); },
+    lose(k) { m.delete(k); },
     write(k, v) { m.set(k, { body: Buffer.from(JSON.stringify(v)), etag: `e${n++}` }); },
     async getWithEtag(k) { if (this.broken) throw new Error('store down'); return m.get(k) ?? null; },
     async put(k, body, { ifMatch = null, ifAbsent = false } = {}) {
@@ -87,6 +88,37 @@ test('the first run on the main site: what was out keeps its day, every new key 
 test('a key with a day in the store already is released, also one the live site did not have', async () => {
   const store = memStore({ 'early/features.json': { ...DAYS, diary: '2027-01-16' } }), e = make(store);
   assert.deepEqual(await e.early(), { old: '2026-12-30', diary: '2027-01-16' });
+});
+
+test('time alone releases nothing: half a year with restarts, a store that does not answer, and a record that is lost', async () => {
+  // As the live version leaves the store, on the day of the big version.
+  const DAY = 86400e3, start = Date.parse('2026-12-30T07:00:00Z'), dated = FEATURES.filter((f) => RELEASED_BEFORE.includes(f.key) && !f.everyone && !f.legends);
+  const store = memStore({ 'early/features.json': Object.fromEntries(dated.map((f, i) => [f.key, addDays('2026-12-28', i % 9)])) });
+  let t = start;
+  const server = () => createEarly({ s3: store, starts: true, now: () => t }), nothing = async (e, what) => {
+    for (const level of ['free', 'squad', 'legend']) {
+      const { hidden, ...rest } = await e.page({ level });
+      assert.deepEqual([...hidden].sort(), [...WAITING].sort(), `${what}, ${level}`);
+      for (const k of WAITING) assert.equal(JSON.stringify(rest).includes(`"${k}"`) || await e.allows(k, { level }), false, `${what}, ${level}: ${k}`);
+    }
+  };
+  const WAITING = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k));
+  let running = server();
+  await nothing(running, 'the first run');
+  const released = JSON.stringify(store.release());
+  for (let d = 0; d <= 183; d++) for (const hour of [0, 17]) {       // 00:00 UTC, when a day opens, and the evening
+    t = Date.parse('2026-12-31T00:00:00Z') + d * DAY + hour * 3600e3;
+    const what = new Date(t).toISOString();
+    store.broken = d % 10 === 3 || d % 10 === 4;                      // two days in ten without the store
+    await nothing(running, `${what}, the server that runs${store.broken ? ', no store' : ''}`);
+    if (d % 3 === 0) await nothing(running = server(), `${what}, started again${store.broken ? ', no store' : ''}`);
+  }
+  store.broken = false;
+  await nothing(server(), 'at the end');
+  assert.equal(JSON.stringify(store.release()), released, 'no day was given to any of them');
+  // The record is gone: it is made again from the copy, which has no day of a feature that waits.
+  store.lose('early/release.json');
+  await nothing(server(), 'a record that was lost');
 });
 
 test('two servers start at once: one list of releases, and the change of the owner stays', async () => {

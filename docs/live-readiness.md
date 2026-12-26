@@ -3,13 +3,16 @@
 26 December 2026. Live: `2cc642fa` (the branch deploy/main). Read and tried: main at `9df26e4e`, with claude/release-days on top. Nothing here is live, and
 the owner decides. From the code and git; what was tried and what was only read is said in parts 3 and 4.
 
+**The day (the owner, 26 December): Wednesday 30 December 2026, in the morning (UTC+2).** The final version is on the preview by the evening of 28 December. The first features go to
+players after the middle of January.
+
 ## In short
 
 1. 31 new features, and **no player sees anything of them until the owner releases them**: only admins do. The owner releases each on the admin page's Early access
    tab, to Club Legends and then to everyone (part 3, A). Tried with the real server, for every kind of player, in the Christmas week and after it.
 2. **Days planned on the preview are the exception:** they count from the main site's first minute. The steps before the deploy are in part 3, A.
 3. For everyone at once: 15 options of the game's own box also on the Settings page, safer saves with two devices, and the game's rules nearer to real life (part 1).
-4. The privacy page needs the owner's yes (part 2).
+4. The privacy texts have the owner's yes (part 2).
 5. The way back works, and going back to `2cc642fa` lost nothing in the trial (part 4).
 6. What to look at in the first hours, and when to go back: part 6.
 
@@ -91,6 +94,9 @@ words. What is different:
 
 ## 2. The privacy page: every new sentence
 
+**The owner said yes on 26 December 2026** to these texts on the main site with the big version, as they stand in main `51643436`; nothing in the page changed since. A sentence that changes
+later needs a new yes.
+
 Word for word from `git diff 2cc642fa origin/main -- web/privacy.html` (26 December). **The page is public, so it tells of Careers, shared careers and Polls while these still
 wait.** It can stay so: a text that comes before the feature does no harm, the other way round does.
 
@@ -105,7 +111,7 @@ wait.** It can stay so: a text that comes before the feature does no harm, the o
   of the IP address, in its memory only, until the day ends." *Why:* the new limit needs a count.
 - "What you wrote in a report that was not sent stays in your browser for up to a month, so that you can send it later." *Why:* the kept draft.
 
-**Usage statistics: how visits end** (approved by the owner for the preview, 26 December 2026; asked again for the main site before the big version)
+**Usage statistics: how visits end** (approved by the owner, 26 December 2026)
 - "When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it was closed in the background, or it
   stopped while on the screen), whether the game ran as a tab or as the installed app, of the saved game in play its size, its number of leagues, its season and
   its data set, and how much memory the game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made. The
@@ -182,34 +188,40 @@ it. Signed out, free, Squad Player and Club Legend, on 28 December and on 8 Janu
 An admin has them all. Releasing now, on a day, a wave to everyone and taking back were each right at the player's next load. Two small leaks were found and closed. What stays readable for
 who looks into the page's own files or the answer of `/api/me`: the keys' names. The engine and the store were stand-ins.
 
+**Time alone releases nothing**, so the features can wait for weeks. A feature that waits has no day, and only a person on the admin page gives it one. Tried in a test
+(`web/test/early.test.js`): from 30 December over half a year, at 00:00 UTC and in the evening of each day, past the 14 days, the end of the Christmas week and each new month, with the server started
+again every third day, two days in ten without an answer of the store, and once with the record of the releases lost. The same 31 stayed hidden for every level. A day that was planned is
+the exception: it comes.
+
 - Release one, or several as a wave, to Club Legends: now or on a day (00:00 UTC). The day for everyone is filled in 14 days later; change it or
   leave it empty.
 - A wave before 2 January goes to every signed-in player, for the Christmas week makes each a Club Legend (`christmas.js`, until 2 January 00:00
   UTC); those below Club Legend then lose it until its day for everyone. From 2 January on nobody loses anything.
 - An option on Settings, Patches needs Game options, and some parts of online play need Online play: the page asks before releasing half a feature.
-- **A proposal for the waves** (a suggestion, by judgement and not by any count of what players ask for; the owner changes it as they like). A week apart, each for everyone
+- **A proposal for the waves** (a suggestion, by judgement and not by any count of what players ask for; the owner changes it as they like). The first on
+  Monday 18 January 2027, as the owner wants none before the middle of January; then a week apart, each for everyone
   14 days after Club Legends. The 31 keys, each once, 30 in the waves:
 
   | Wave | Club Legends | Everyone | What | Why together |
   |---|---|---|---|---|
-  | 1. Your career | 2 January | 16 January | `career-diary`, `career-timeline`, `squad-planner`, `injuries-bans`, `install-app`, `stop-save` | The biggest new screens. The timeline is also in Careers. Injuries and bans is on the Planner tab, so the tab comes whole |
-  | 2. Know your players | 9 January | 23 January | `squad-progress`, `value-for-money`, `scout-export`, `my-reports` | Squad Hub and the Scout; Your reports is small and goes along |
-  | 3. Rules for a new game | 16 January | 30 January | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end` | All chosen when a new game starts: one reason to start one |
-  | 4. What you see in the game | 23 January | 6 February | `attribute-display`, `middle-scores`, `tactics-positions`, `clear-future-line`, `facilities-number`, `any-squad-status`, `auto-save-own-file`, `compare-without-asking` | Small options for a career that already runs |
-  | 5. Money and a harder game | 30 January | 13 February | `more-offer-amounts`, `no-price-complaints`, `restricted-tactics`, `manager-potential-200`, `marking-limit` | They change how hard the game is |
-  | 6. More leagues in a career | 6 February | 20 February | `add-leagues` | The strongest, and the only one that makes a new save out of a career: alone, so a fault is seen at once and taken back alone |
+  | 1. Your career | 18 January | 1 February | `career-diary`, `career-timeline`, `squad-planner`, `injuries-bans`, `install-app`, `stop-save` | The biggest new screens. The timeline is also in Careers. Injuries and bans is on the Planner tab, so the tab comes whole |
+  | 2. Know your players | 25 January | 8 February | `squad-progress`, `value-for-money`, `scout-export`, `my-reports` | Squad Hub and the Scout; Your reports is small and goes along |
+  | 3. Rules for a new game | 1 February | 15 February | `substitutes`, `european-squad-30`, `national-squads`, `basque-any-player`, `foreign-limits-in`, `loans-end` | All chosen when a new game starts: one reason to start one |
+  | 4. What you see in the game | 8 February | 22 February | `attribute-display`, `middle-scores`, `tactics-positions`, `clear-future-line`, `facilities-number`, `any-squad-status`, `auto-save-own-file`, `compare-without-asking` | Small options for a career that already runs |
+  | 5. Money and a harder game | 15 February | 1 March | `more-offer-amounts`, `no-price-complaints`, `restricted-tactics`, `manager-potential-200`, `marking-limit` | They change how hard the game is |
+  | 6. More leagues in a career | 22 February | 8 March | `add-leagues` | The strongest, and the only one that makes a new save out of a career: alone, so a fault is seen at once and taken back alone |
 
-  `poll-online-worlds` has one day, for every player at once, and is in no wave: on whichever day the owner wants to ask.
+  `poll-online-worlds` has one day, for every player at once, and is in no wave: on whichever day the owner wants to ask, from 18 January on.
 
   Wave 6 stands last so that the dates of the other five stay; it needs none of them, so the owner can move it to any earlier day.
 
-  All the options need `game-options`, which the site has already. If the version goes live later than 2 January, every day moves with it.
+  All the options need `game-options`, which the site has already. The waves can be planned on the preview before the deploy or given on the main site's admin page after it; after it is simpler, for then nothing is planned on the day.
 - **The days can be planned before the deploy**, on the preview's admin page, Early access: for the 31 new features only, one or a wave. A plan does nothing until the big
   version is on the main site; a day that has passed by then means that the feature comes out with it, and to all
   players at once if the day for everyone has passed too. **Before the big version goes live, look at the plan and ask the owner about every planned day that has passed or falls
   within the next days.** The version that goes
   live must have this in it (`withPlans` in `web/early.mjs`; `--promote` of the preview has): one from before takes the file with the plan for unreadable.
-**B. The privacy text** of part 2: a yes.
+**B. The privacy text** of part 2: done, a yes on 26 December.
 
 **C. The mail service.** `RESEND_API_KEY`, `CM_PUBLIC_URL`, `CM_SESSION_SECRET` and `CM_CONTACT` are set on the main app (their names seen, no value). So answers by email
 work there from the first minute, each only when an admin presses Save answer with "Also send it by email" ticked. That box is ticked by itself for a
@@ -354,14 +366,14 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 
 ### For the owner
 
-- **Deploy in the morning of a quiet day**, so that somebody looks during the hours after it, not at night.
+- **The deploy is on 30 December in the morning**, so that somebody looks during the hours after it, not at night.
 - **Three things mean: go back at once.** The page does not open, or the game does not start, for everybody. A player lost a save because of the new version. Players
   can't sign in.
 - **Going back takes a few minutes and lost no save in the trial** (part 4). Players then don't see the new features until they come again.
 - **Everything else can wait for a fix**: a wrong text, a new screen that does not open, one browser with a fault. The older version is not needed for that.
 - **Where you look**: Admin, Overview, the panel Versions. Compare "Error reports per 100 visits" of the newest line with the last line, the week before. Up to twice as many is
   no reason to worry: players try new things, and the new version may report more. On a phone the table moves sideways.
-- **Say before the day**: may the orchestrator go back by itself in the three cases above, when you do not answer within 30 minutes? Otherwise it waits for you.
+- **You said yes on 26 December:** in these three cases only, the orchestrator goes back by itself (`cloud-deploy.sh --back`) when you do not answer within 30 minutes. In every other case it waits for you.
 
 ### For the orchestrator, in this order
 
@@ -407,6 +419,6 @@ an hour apart (Admin has no visits by hour).
 
 ### If you go back
 
-1. The word of the owner, or their yes given before the day (above). 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back`, then the checks of "At once" again.
+1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. `cloud-deploy.sh --back`, then the checks of "At once" again.
 4. Tell the players only if they saw something break. 5. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
 they were (`early/release.json`): change the days on the admin page if the time away was long. Who saw the What's new note already does not get it again.
