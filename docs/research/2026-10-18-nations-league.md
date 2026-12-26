@@ -161,10 +161,10 @@ Legs moved, changing rules on, a career begun in 2025 (3.9.68 data, 26 December 
 | Edition | Before | Now |
 |---|---|---|
 | March 2027 | 12 a day earlier, 10 three days later | the same: these are the nearest free days |
-| March 2029 | 1 seven days later | 2 four days earlier |
+| March 2029 | 1 four days later, 1 seven days later | 2 four days earlier |
 | March 2031 | 11 three days earlier, 11 seven days later, 1 six days earlier (its legs in the other order) | 12 two days earlier, 11 two days later |
 
-The two careers differ after the first match that is played on another day, so the ties of 2029 and 2031 are not the same ones. The rule holds for the ties of the qualifying of the Gold Cup, Africa and Asia too: eight matches of the Cup of Nations' qualifying in March 2028 went 8 and 11 days later and now go two days earlier or later. F193, the Gold Cup's qualifying beside the World Cup's in March 2033, is the same clash.
+The two careers differ after the first match that is played on another day, so the ties of 2029 and 2031 are not the same ones. The rule holds for the ties of the qualifying of the Gold Cup, Africa and Asia too: in the Cup of Nations' qualifying of March 2028 the old career moved 11 legs by 7 to 11 days, the new one 8 legs by two days. F193, the Gold Cup's qualifying beside the World Cup's in March 2033, is the same clash.
 
 In real life a nation with a March tie went to a group of four, which begins in September, or rested on both March days of a group of five. The game cannot do so: it draws Europe's groups before the Nations League has begun. The World Cup's qualifying is drawn on 25 March of the year before (0x9191fc..0x919216), the Euro's on 10 March (0x57e90c..0x57e926), the Nations League itself in February (season_nl_table.c) or, when the edition before it ends later, on the day after that (31 March 2026), and its groups end in mid November. The real draws were on 13 December 2024 and 6 December 2026.
 
