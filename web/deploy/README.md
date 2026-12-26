@@ -298,7 +298,8 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app. `CM_REPORT_WEBHOOK` as on
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app, and the preview reads the
+   memberships it kept (keep `CM_LEVELS` the same on both). `CM_REPORT_WEBHOOK` as on
    the main app gives the notices of the preview's reports, and of a fixed error that came back, there too.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
