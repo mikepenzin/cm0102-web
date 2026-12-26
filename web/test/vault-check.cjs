@@ -71,6 +71,12 @@ const WEB = path.resolve(__dirname, '..');
       const reads = [];
       const realBuffer = Blob.prototype.arrayBuffer;
       Blob.prototype.arrayBuffer = function () { reads.push(this.size); return realBuffer.call(this); };
+      const realStream = Blob.prototype.stream;                  // the first bytes of a part come from its stream (partsfile.js)
+      Blob.prototype.stream = function () {
+        const s = realStream.call(this), reader = s.getReader.bind(s);
+        s.getReader = () => { const r = reader(), next = r.read.bind(r); r.read = async () => { const x = await next(); reads.push(x.value?.length ?? 0); return x; }; return r; };
+        return s;
+      };
       const out = { stored: node.vault };
       const read = async (position, length, salt = 0) => {
         const wait = vault.readForGame(node, position, length);
@@ -409,7 +415,7 @@ const WEB = path.resolve(__dirname, '..');
         out.plainWhy = await storeSave(FS, 'Plain.sav', new Blob([save(1000, 1)]));
         out.plain = { inMemory: nodes.get('/user/Plain.sav')?.contents.length, state: nodes.get('/user/Plain.sav')?.vault ?? null };
       } catch (e) { out.error = e.stack ?? String(e); }
-      Blob.prototype.arrayBuffer = realBuffer;
+      Blob.prototype.arrayBuffer = realBuffer; Blob.prototype.stream = realStream;
       return out;
     });
     // A record the browser can no longer read (7 December 2026: "Legia 2001-06-16.sav", NotReadableError at every read,
@@ -518,9 +524,9 @@ const WEB = path.resolve(__dirname, '..');
     // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).
     check('stores: a save is in the vault, not its newer version until the round stored it, nor a file that is not there',
       JSON.stringify(r.stores) === '[true,false,true,false]', JSON.stringify(r.stores));
-    check('a save opened to be read: nothing is loaded from the storage but one byte', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && JSON.stringify(r.opened.storageReads) === '[1]', JSON.stringify(r.opened));
+    check('a save opened to be read: nothing is loaded from the storage but its first bytes (one read of the stream, at most 2 MB by the browser)', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && r.opened.storageReads.length === 1 && r.opened.storageReads[0] <= 2 * MB, JSON.stringify(r.opened));
     check('its header (270 KB) comes with one piece of at most 4 MB, not the whole 18 MB',
-      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + 1, JSON.stringify([r.header, r.afterHeader]));
+      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + r.opened.storageReads[0], JSON.stringify([r.header, r.afterHeader]));
     check('a read across two pieces, and one at the end of the file', r.acrossPieces?.n === 200 && r.acrossPieces.same && r.atEnd?.n === 10 && r.atEnd.same, JSON.stringify([r.acrossPieces, r.atEnd]));
     check('a read whose pieces were not asked for fails, it gives no wrong bytes', /^error/.test(r.unasked ?? ''), r.unasked);
     check('closed, it is a placeholder again; opened again, nothing new is read from the storage',
