@@ -13,12 +13,15 @@
 //   NOJSPI=1 (a browser without JSPI: the page picks the Asyncify engine by itself)   STALL=<ms of each 2 s> (a slow disk)
 //   PHONE=1 (an Android phone's emulation)   JSFLAGS, ARGS (Chromium's flags)   RATE=<MB a second> (the connection)   PATCH=notrial,conn1,noclone,pieces<n> (page-side experiments, below)
 //   GC=1 (at the end a forced collection and a signal of low memory)   CACHE=1 (what the cache holds at the end)
-//   PROBE=<probe.js of docs/research/2026-12-26-stop-experiments>   GAMEENV=NAME=value,... (the engine's ENV)   THEN=<steps after the stage>
+//   BARE=1: Chromium without Playwright. Playwright turns on the network inspector, which keeps copies of the bodies that a
+//   page downloads (hundreds of MB in the tab), so every run that DOWNLOADS must be bare (26 December 2026). The page then
+//   gets the steps from a script of this server, and presses Start by itself. CLOUD: signed in first. Not with seed, GC, DUMP, FILES, CACHE.
+//   PROBE=<probe.js of docs/research/2026-12-26-stop-experiments>   GAMEENV=NAME=value,... (the engine's ENV)   THEN=<steps after the stage>   RULES=on|off (changing_rules)
 //   FILES=1 (the files that the engine's file system holds in the page's memory at the end)
 //   DUMP=1 (Chromium's own memory dump, by allocator, at the stage and at the end; it adds memory itself)
 // Own test games only. The log is kept in the out file; no save, no picture.
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 const REPO = process.env.REPO ?? new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
 const { createApp } = await import(`${REPO}/web/server.mjs`), { createStats } = await import(`${REPO}/web/stats.mjs`);
@@ -41,7 +44,7 @@ if (E.CLOUD) {
 }
 const server = createApp({ ...(cloud ? { cloud } : {}), gameDir: game, buildDir: join(builds, 'build-web'), asyncifyDir: join(builds, 'build-web-asyncify'), asyncifyReads: E.READS ?? 'webkit',
   manifestPath: join(REPO, 'tools/clean_files/manifest.tsv'), stats: createStats({ log: () => {} }), statsMode: 'optout', yearInvite: false });
-await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
+await new Promise((r) => server.listen(PORT + (E.BARE ? 1000 : 0), '127.0.0.1', r));
 
 const FIRST = 'wait screen:0x823950 600000; 8200 click 835 362; 8500 click 1059 698; wait setup; ';
 const NEW = `${FIRST}2500 click 443 236; wait leagues; 2500 click 1128 762; wait typing 3600000; 1000 type Test; 3000 click 896 413; 4000 type Smoke; `
@@ -52,7 +55,7 @@ const HOLIDAY = '; ' + (E.THEN ?? '');                                          
 const STEPS = ({ new: NEW, load: LOAD }[DO] ?? 'wait screen:0x823950 600000') + (E.THEN ? HOLIDAY : '');
 
 const flags = [E.JSFLAGS].filter(Boolean).join(' ');
-const ctx = await chromium.launchPersistentContext(profile, { args: ['--enable-precise-memory-info', ...(E.ARGS ? E.ARGS.split(/\s+/) : []), ...(flags ? [`--js-flags=${flags}`] : [])],
+const ctx = E.BARE ? null : await chromium.launchPersistentContext(profile, { args: ['--enable-precise-memory-info', ...(E.ARGS ? E.ARGS.split(/\s+/) : []), ...(flags ? [`--js-flags=${flags}`] : [])],
   ...(E.PHONE ? { ...devices['Pixel 7 landscape'], deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 860 } }) });
 const t0 = Date.now(), at = () => Date.now() - t0;
 
@@ -63,8 +66,9 @@ function look() {
   for (const pid of readdirSync('/proc').filter((d) => /^\d+$/.test(d) && !known.has(d))) {
     let cmd = ''; try { cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8'); } catch { continue; }
     if (!cmd) continue;
+    if (/--type=zygote/.test(cmd)) continue;             // a tab's process begins as a copy of this one: looked at again
     const type = /--type=([\w-]+)/.exec(cmd)?.[1] ?? 'browser';
-    known.set(pid, /chrom|headless/i.test(cmd) && mine(pid) && type !== 'zygote' && !/crashpad/.test(cmd) ? (type === 'utility' ? `utility:${/--utility-sub-type=(\w+)/.exec(cmd)?.[1]}` : type) : null);
+    known.set(pid, /chrom|headless/i.test(cmd) && mine(pid) && type !== 'zygote' && !/crashpad_handler/.test(cmd.split("\0")[0]) ? (type === 'utility' ? `utility:${/--utility-sub-type=(\w+)/.exec(cmd)?.[1]}` : type) : null);
   }
 }
 const samples = [], maps = [], lines = [], phases = [];
@@ -100,23 +104,20 @@ const sampler = (async () => {
   }
 })();
 
-const staged0 = () => lines.some((l) => /page: \d+ files in/.test(l.line));
-let died = null;
-const dumps = [];
-try {
-  await ctx.route('**/api/report', (r) => r.fulfill({ status: 204, body: '' }));
-  const PATCHES = { notrial: [['trialCompile: !appleMobile()', 'trialCompile: false']], conn1: [[/const CONNECTIONS = \d+/, 'const CONNECTIONS = 1']], conn2: [[/const CONNECTIONS = \d+/, 'const CONNECTIONS = 2']],
-    // the large files straight into the cache, not read a second time in the page (the bar then moves file by file)
-    noclone: [['cache.put(url, r.clone()).then(() => null', 'cache.put(url, r).then(() => null'], [/const reader = r\.body\.getReader\(\);\n( +)for \(;;\) \{\n( +)const \{ done, value \} = await reader\.read\(\);\n +if \(done\) break;\n +got \+= value\.length;/, 'got = f.size; onBytes(f.size, false, f); for (;;) { const value = [], done = true; if (done) break;']] };
-  const wanted = (E.PATCH ?? '').split(',').filter(Boolean).flatMap((k) => PATCHES[k] ?? []);
-  if (wanted.length) await ctx.route('**/loader.js*', async (r) => { const a = await r.fetch(); let b = await a.text(); for (const [from, to] of wanted) { const c = b.replace(from, to); if (c === b) console.log('PATCH did not take:', String(from).slice(0, 60)); b = c; } await r.fulfill({ response: a, body: b }); });
-  const pieces = /pieces(\d+)/.exec(E.PATCH ?? '')?.[1];
-  if (pieces) await ctx.route('**/vault.js*', async (r) => { const a = await r.fetch(), b = await a.text(), c = b.replace('KEEP_PIECES = 12', `KEEP_PIECES = ${pieces}`); if (b === c) console.log('PATCH did not take: pieces'); await r.fulfill({ response: a, body: c }); });
-  await ctx.exposeBinding('__fm', (_, kind, x) => { (kind === 'log' ? lines : phases).push({ t: at(), ...x }); });
-  await ctx.addInitScript(({ steps, more }) => {
+// What runs in the page before its own scripts. bare: it sends its lines to /__fm and presses Start by itself.
+const pageSide = ({ steps, more, rules, nojspi, cloud }) => {
+    if (!window.__fm) {
+      if (nojspi) { delete WebAssembly.Suspending; delete WebAssembly.promising; }
+      window.__fm = (kind, x) => { fetch('/__fm', { method: 'POST', body: JSON.stringify({ kind, ...x }) }).catch(() => {}); };
+      const say = console.log; console.log = (...a) => { if (typeof a[0] === 'string' && a[0].startsWith('PROBE')) window.__fm('probe', { probe: a[0] }); say(...a); };
+      if (cloud && !sessionStorage.getItem('signed')) { sessionStorage.setItem('signed', '1'); window.stop(); location.replace('/auth/google/start?mode=page'); return; }
+      if (cloud) setInterval(() => { if (document.querySelector('#whatsnew[open]')) document.getElementById('whatsnew-ok')?.click(); }, 200);
+      let gone = false; setInterval(() => { const g = document.getElementById('go'); if (!gone && g && g.offsetParent) { gone = true; window.__fm('phase', { go: true, js: 0, phase: null }); g.click(); } }, 300);
+    }
     localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); localStorage.setItem('cm0102-stats', 'off');
     let m;
     Object.defineProperty(window, 'Module', { configurable: true, get: () => m, set: (v) => { m = v;
+      if (rules && v) { const was = v.onRuntimeInitialized; v.onRuntimeInitialized = () => { was?.(); let t = ''; try { t = v.FS.readFile('/user/settings.txt', { encoding: 'utf8' }); } catch { /* none yet */ } v.FS.writeFile('/user/settings.txt', `${t.replace(/^\s*changing_rules\s*=.*$/m, '')}\nchanging_rules = ${rules}\n`); }; }
       if (Array.isArray(v?.preRun)) v.preRun.push(() => Object.assign(v.ENV, { RECOMP_SCRIPT: steps, RECOMP_NO_BOX: '1', ...more })); } });
     // The page's log line by line, and once in 250 ms its JavaScript heap (with the buffers) and the download's phase.
     let said = 0;
@@ -127,7 +128,55 @@ try {
     let last = '';
     setInterval(() => { let d = null; try { const v = JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null'); d = v?.download?.phase ?? v?.step; } catch { /* none */ }
       window.__fm('phase', { js: heap(), phase: d ?? null }); last = d; }, 250);
-  }, { steps: STEPS, more: Object.fromEntries((E.GAMEENV ?? '').split(',').filter(Boolean).map((x) => x.split('='))) });
+  };
+const staged0 = () => lines.some((l) => /page: \d+ files in/.test(l.line));
+let died = null, staged = null, went = 0;
+const dumps = [];
+try {
+  const PATCHES = { notrial: [['trialCompile: !appleMobile()', 'trialCompile: false']], conn1: [[/const CONNECTIONS = \d+/, 'const CONNECTIONS = 1']], conn2: [[/const CONNECTIONS = \d+/, 'const CONNECTIONS = 2']],
+    // the large files straight into the cache, not read a second time in the page (the bar then moves file by file)
+    noclone: [['cache.put(url, r.clone()).then(() => null', 'cache.put(url, r).then(() => null'], [/const reader = r\.body\.getReader\(\);\n( +)for \(;;\) \{\n( +)const \{ done, value \} = await reader\.read\(\);\n +if \(done\) break;\n +got \+= value\.length;/, 'got = f.size; onBytes(f.size, false, f); for (;;) { const value = [], done = true; if (done) break;']] };
+  const wanted = (E.PATCH ?? '').split(',').filter(Boolean).flatMap((k) => PATCHES[k] ?? []);
+  if (E.BARE) {
+    const http = await import('node:http'), net = await import('node:net'), { spawn } = await import('node:child_process');
+    const inner = `http://127.0.0.1:${PORT + 1000}`, pieces = /pieces(\d+)/.exec(E.PATCH ?? '')?.[1];
+    const inject = `(${pageSide})(${JSON.stringify({ steps: STEPS, rules: E.RULES ?? null, nojspi: Boolean(E.NOJSPI), cloud: Boolean(E.CLOUD), more: Object.fromEntries((E.GAMEENV ?? '').split(',').filter(Boolean).map((x) => x.split('='))) })});\n${E.PROBE ? readFileSync(E.PROBE, 'utf8') : ''}`;
+    const front = http.createServer(async (q, a) => {
+      const path = new URL(q.url, inner).pathname;
+      if (path === '/__fm') { let t = ''; for await (const c of q) t += c; a.end(); const x = JSON.parse(t); if (x.probe) console.log(Math.round(at() / 100) / 10, x.probe); else (x.kind === 'log' ? lines : phases).push({ t: at(), ...x }); return; }
+      if (path === '/__inject.js') { a.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); a.end(inject); return; }
+      if (path === '/' || (path === '/loader.js' && wanted.length) || (path === '/vault.js' && pieces)) {
+        const g = await fetch(inner + q.url, { headers: { host: q.headers.host } }); let t = await g.text();
+        const to = path === '/' ? [['<head>', '<head><script src="/__inject.js"></script>']] : path === '/loader.js' ? wanted : [['KEEP_PIECES = 12', `KEEP_PIECES = ${pieces}`]];
+        for (const [from, by] of to) { const c = t.replace(from, by); if (c === t) console.log('PATCH did not take:', String(from).slice(0, 60)); t = c; }
+        const h = Object.fromEntries([...g.headers].filter(([k]) => !/^(content-length|content-encoding|transfer-encoding|connection|etag|keep-alive)$/.test(k))); h['cache-control'] = 'no-store';
+        a.writeHead(g.status, h); a.end(t); return;
+      }
+      if (path === '/api/report') { q.resume(); a.writeHead(204); a.end(); return; }
+      server.emit('request', q, a);
+    });
+    await new Promise((ok) => front.listen(PORT + 2000, '127.0.0.1', ok));
+    // The connection: one speed for all connections together.
+    let owed = Date.now(); const rate = Number(E.RATE ?? 0) * MB;
+    const wire = net.createServer({ allowHalfOpen: true }, (c) => { const s = net.connect({ port: PORT + 2000, host: '127.0.0.1', allowHalfOpen: true }); c.pipe(s); c.on('error', () => s.destroy()); s.on('error', () => c.destroy()); s.on('end', () => c.end());
+      s.on('data', async (d) => { s.pause(); if (rate) { owed = Math.max(owed, Date.now() - 50) + (d.length / rate) * 1000; const w = owed - Date.now(); if (w > 4) await sleep(w); } if (c.destroyed) return; if (c.write(d)) s.resume(); else c.once('drain', () => s.resume()); }); });
+    await new Promise((ok) => wire.listen(PORT, '127.0.0.1', ok));
+    var child = spawn(E.EXE ?? chromium.executablePath(), ['--headless=new', '--no-sandbox', '--no-first-run', '--enable-precise-memory-info', '--window-size=1280,950', '--autoplay-policy=no-user-gesture-required', `--user-data-dir=${profile}`,
+      ...(E.ARGS ? E.ARGS.split(/\s+/) : []), ...(flags ? [`--js-flags=${flags}`] : []), `http://127.0.0.1:${PORT}/${E.NOJSPI ? '' : `?engine=${ENGINE}`}`], { stdio: ['ignore', 'ignore', E.ERR ? openSync(E.ERR, 'w') : 'ignore'] });
+    const stage = { load: /recomp: the save is a game of/, new: /script reached first-news/ }[DO] ?? /recomp: rules table|script reached screen:0x823950/;
+    // The tab is gone when nothing has come from the page for 15 s after it spoke.
+    const gone = () => { const last = phases.at(-1)?.t; return last !== undefined && at() - last > (samples.at(-1)?.renderer < 100 && last > 5000 ? 2000 : 15000); };
+    const until = Date.now() + Number(E.LIMIT ?? 900) * 1000;
+    while (!died && Date.now() < until && !lines.some((l) => stage.test(l.line))) { if (gone()) died = phases.at(-1).t; await sleep(200); }
+    staged = lines.find((l) => stage.test(l.line))?.t ?? null; went = phases.find((x) => x.go)?.t ?? 0;
+    for (const end = Date.now() + AFTER * 1000; !died && Date.now() < end;) { if (gone()) died = phases.at(-1).t; await sleep(200); }
+  } else {
+  await ctx.route('**/api/report', (r) => r.fulfill({ status: 204, body: '' }));
+  if (wanted.length) await ctx.route('**/loader.js*', async (r) => { const a = await r.fetch(); let b = await a.text(); for (const [from, to] of wanted) { const c = b.replace(from, to); if (c === b) console.log('PATCH did not take:', String(from).slice(0, 60)); b = c; } await r.fulfill({ response: a, body: b }); });
+  const pieces = /pieces(\d+)/.exec(E.PATCH ?? '')?.[1];
+  if (pieces) await ctx.route('**/vault.js*', async (r) => { const a = await r.fetch(), b = await a.text(), c = b.replace('KEEP_PIECES = 12', `KEEP_PIECES = ${pieces}`); if (b === c) console.log('PATCH did not take: pieces'); await r.fulfill({ response: a, body: c }); });
+  await ctx.exposeBinding('__fm', (_, kind, x) => { (kind === 'log' ? lines : phases).push({ t: at(), ...x }); });
+  await ctx.addInitScript(pageSide, { steps: STEPS, rules: E.RULES ?? null, more: Object.fromEntries((E.GAMEENV ?? '').split(',').filter(Boolean).map((x) => x.split('='))) });
   if (E.PROBE) await ctx.addInitScript({ path: E.PROBE });
   const p = ctx.pages()[0] ?? await ctx.newPage();
   if (E.PROBE) p.on('console', (m) => { const t = m.text(); if (t.startsWith('PROBE')) console.log(Math.round(at() / 100) / 10, t); });
@@ -155,7 +204,7 @@ try {
   const stage = { load: /recomp: the save is a game of/, new: /script reached first-news/ }[DO] ?? /recomp: rules table|script reached screen:0x823950/;
   const until = Date.now() + Number(E.LIMIT ?? 900) * 1000;
   while (!died && Date.now() < until && !lines.some((l) => l.t >= clicked && stage.test(l.line))) await sleep(200);
-  var staged = lines.find((l) => l.t >= clicked && stage.test(l.line))?.t ?? null, went = clicked;
+  staged = lines.find((l) => l.t >= clicked && stage.test(l.line))?.t ?? null; went = clicked;
   if (DO === 'seed' && !died) {
     const b = readFileSync(E.SAVE), N = 8 << 20;
     await sleep(3000);
@@ -194,7 +243,8 @@ try {
   }
   if (E.SHOT) await p.screenshot({ path: E.SHOT }).catch(() => {});
   if (E.DUMP && !E.GC && !died) await allocators('end');
-} catch (e) { console.log('stopped:', e.message.split('\n')[0]); } finally { on = false; await sampler; await ctx.close().catch(() => {}); server.closeAllConnections?.(); server.close(); }
+  }
+} catch (e) { console.log('stopped:', e.message.split('\n')[0]); } finally { on = false; await sampler; await ctx?.close().catch(() => {}); child?.kill(); await sleep(E.BARE ? 1500 : 0); server.closeAllConnections?.(); server.close(); }
 
 const from = went ?? 0, during = samples.filter((s) => s.t >= from), top = (k) => during.reduce((a, s) => ((s[k] ?? 0) > (a[k] ?? 0) ? s : a), {});
 const pk = top('renderer'), all = top('all'), phaseAt = (t) => phases.filter((p) => p.t <= t).at(-1), lineAt = (t) => lines.filter((l) => l.t <= t).at(-1)?.line;
