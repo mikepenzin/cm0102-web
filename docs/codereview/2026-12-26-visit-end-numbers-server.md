@@ -2,7 +2,7 @@
 
 26 December 2026, 10:31 (UTC), by the second reviewer. Base: main 2ff2b223. For the preview. The page's side (the note, how an end is known, Admin's look) is Reviewer 2's.
 
-**Verdict: the code of the server side is ready. Not to be merged before C380 (the privacy page's words) is answered and CI has run:** both runs on this head (Web 51934590262, Firefox and WebKit 51934591424) were **cancelled**, not green.
+**Now: READY @ 29782e9b once CI is green (the third look, at the end).** At f3553fe0: **Verdict: the code of the server side is ready. Not to be merged before C380 (the privacy page's words) is answered and CI has run:** both runs on this head (Web 51934590262, Firefox and WebKit 51934591424) were **cancelled**, not green.
 
 **Read:** `/api/stats/end`, `ended`, `mergeStats`, `endCounts`, `endBody`, `statsCounted` and `post`'s callers in stats.js, `addressKey`, the library's list, the new part of admin.html, the privacy page's section; `mergeStats` of the live code 2ded988b.
 
