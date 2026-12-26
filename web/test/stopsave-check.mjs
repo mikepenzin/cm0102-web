@@ -46,8 +46,9 @@ async function start(ctx, path = '') {
   await p.waitForFunction(() => window.__fake && window.Module?.FS && JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.game);
   return p;
 }
-async function crash(ctx, p) {
-  await p.waitForTimeout(400);                          // the last note is in IndexedDB
+async function crash(ctx, p, how = 'here') {
+  // Its last note is in the browser's storage: without it the next start is not sure, and says nothing.
+  await p.waitForFunction((how) => new Promise((done) => { const o = indexedDB.open('cm0102-lastnote'); o.onsuccess = () => { const r = o.result.transaction('s').objectStore('s').get('last'); r.onsuccess = () => { o.result.close(); done(r.result?.how === how && r.result.id === JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null')?.id); }; }; }), how, { polling: 100 });
   await crashTab(ctx, p);
 }
 // The saves of the folder: [name, how long ago (ms), its bytes].
@@ -57,7 +58,14 @@ const give = (p, saves, autos = []) => p.evaluate(([saves, autos, good]) => {
   for (const [n, ago, bytes] of saves) { FS.writeFile(`/user/${n}`, new Uint8Array(bytes ?? good)); at[n] = now - ago; FS.utime(`/user/${n}`, at[n], at[n]); }
   FS.writeFile('/user/auto_saves.txt', autos.map((n) => `${good.length} ${Math.floor(at[n] / 1000)} ${n}\n`).join(''));
 }, [saves, autos, SAVE]);
-const says = (p, re, ms = 6000) => p.waitForFunction(([c, s]) => { const e = document.querySelector(c); return e.getClientRects().length > 0 && new RegExp(s).test(e.innerText); }, [CARD, re.source], { timeout: ms }).then(() => true, () => false);
+// Does it come to be so? Looked at in the page, every 100 ms, ms / 100 times. Not with waitForFunction and a short limit: on a busy
+// machine this process stood still for seconds, and gave up with the card there and its focus on it (review C584).
+const comes = (p, f, arg, ms) => p.evaluate(([f, arg, n]) => new Promise((done) => {
+  const is = (0, eval)(`(${f})`), look = () => { if (is(arg)) done(true); else if (n-- <= 0) done(false); else setTimeout(look, 100); };
+  look();
+}), [String(f), arg, ms / 100]);
+const says = (p, re, ms = 6000) => comes(p, ([c, s]) => { const e = document.querySelector(c); return e.getClientRects().length > 0 && new RegExp(s).test(e.innerText); }, [CARD, re.source], ms);
+const hasFocus = (p) => comes(p, () => document.activeElement?.id === 'stop-save', null, 4000);
 const silent = async (p) => { await p.waitForTimeout(2600); return p.locator(CARD).isHidden(); };
 const text = (p) => p.locator(CARD).innerText();
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHOTS, `${name}.png`) }); };
@@ -74,7 +82,7 @@ part('a stop', async () => {
   check('Club Legend: after a stop on screen the newest save and when, with the badge', await says(p, /The game stopped last time\. Your newest save is My Career\.sav, from (today|yesterday) .*Early access/), await text(p));
   check('it read a save for that (the count works)', await p.evaluate(() => window.__reads) > 0);
   check('the start box said nothing of it', !/stopped/.test(p.box), p.box);
-  check('the card has the keyboard\'s focus, not a button of it', await p.waitForFunction(() => document.activeElement?.id === 'stop-save', null, { timeout: 4000 }).then(() => true, () => false));
+  check('the card has the keyboard\'s focus, not a button of it', await hasFocus(p));
   await shot(p, 'card');
   await p.keyboard.press('Tab');
   const first = await p.evaluate(() => document.activeElement?.textContent);
@@ -110,7 +118,7 @@ part('no stop', async () => {
   for (const [what, end] of [
     ['a close', async (ctx, p) => { await p.close({ runBeforeUnload: true }); await ctx.waitForEvent('close', { timeout: 800 }).catch(() => {}); }],
     ['a reload', async (ctx, p) => { await p.reload(); await p.waitForTimeout(500); await p.close(); }],
-    ['a stop in the background', async (ctx, p) => { await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); await crash(ctx, p); }],
+    ['a stop in the background', async (ctx, p) => { await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true }); Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); }); await crash(ctx, p, 'away'); }],
     ['a stop with no last note', async (ctx, p) => { await crash(ctx, p); const q = await ctx.newPage(); await q.goto(`${site.BASE}/privacy`); await q.evaluate(() => new Promise((r) => { const o = indexedDB.open('cm0102-lastnote', 1); o.onsuccess = () => { const x = o.result.transaction('s', 'readwrite'); x.objectStore('s').clear(); x.oncomplete = () => { o.result.close(); r(); }; }; })); await q.close(); }],
   ]) {
     const ctx = await context(), p = await after(ctx, TWO, { end });
@@ -138,7 +146,7 @@ part('typing', async () => {
     await p.waitForTimeout(1500);
     check(`${what}: the card comes and leaves the focus there`, came && ['kbd', 'canvas'].includes(was) && await id(p) === was, `${was}, then ${await id(p)}`);
     await p.evaluate(end);
-    check(`${what}: after the typing the card has it, so Tab reaches its buttons`, await p.waitForFunction(() => document.activeElement?.id === 'stop-save', null, { timeout: 4000 }).then(() => true, () => false), await id(p));
+    check(`${what}: after the typing the card has it, so Tab reaches its buttons`, await hasFocus(p), await id(p));
     await ctx.close();
   }
 });

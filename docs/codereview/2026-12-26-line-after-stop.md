@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at cb46a611: ready**, to be merged after claude/save-parts-held (C582). CI's workflow Web is green on it (51940567344). C582, C583 and C584 are fixed.
+**Verdict at 3fbf3b21 (claude/preview-next 1d4b30b3 merged in): the page is ready;** CI's workflows Web (51964578435) and Vault are green on it. C582, C583 and C584 are fixed. Its own check can still fail on a busy machine, by its time limits (the last verdict below); the author is on that.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -96,10 +96,35 @@ before the page looks, so the page is right to call its own save the newest. The
 
 - **The read.** The card reads its save with `readSave` (`partsfile.js`): no Blob made from a stored one in Chromium, but for a save that an old page stored whole and that is larger than 8 MB, as for every reader.
   `stopsave.test.js` reads a kept save whose parts refuse a cut, and looks that `loader.js` passes `readSave`; it fails with `readBlob`. (`stopsave-check.mjs` cannot show it: its stand-in game has no vault.)
-- **The same race as C584 in the first part**, 1 of 24 runs, four at once: the card came for the stand-in's own save, went with it, and came back without the focus, as it should. The stand-in now starts with no save of its own
+- **The same race as C584 in the first part** (corrected below: this was not the cause of the 1 failure in 24 runs, four at once, but a race that can be): the card came for the stand-in's own save, went with it, and came back without the focus, as it should. The stand-in now starts with no save of its own
   in this check (`__noOwnSave`), so no part of it has that race, and the typing part needs no save on another device. With the guard of C583 taken out both of its cases still fail.
 - **A tab that is killed.** The wait for the page's requests made the stop inside Playwright rarer, but 1 of 12 runs still had it. Playwright forgets its open calls to a tab that crashed, and asserts when an answer already on its way comes in.
   `crash-tab.mjs` leaves out that one error, once a tab was ended by the check, and says so in a line; any other error ends the check. `release-check.mjs` uses it too. The wait is gone.
+
+### Reviewer verdict (26 December 2026, 3fbf3b21): **the merge is right.**
+
+Read: the merge 56f790e3 against both its parents, and the two commits after it. Two conflicts, both solved right: the import line in `loader.js` has `readSave` from main and `madeByAuto` from here, and PAGE_FILES in `server.mjs` has every name of both sides (compared as sets: none lost). The card reads through `readSave`, so its look at the start joins no stored parts. After the merge only checks changed.
+Run on 3fbf3b21: the whole of `stopsave-check.mjs` four times at once, all ok; `release-check.mjs`, which now ends its tab with `crash-tab.mjs`, all ok; the unit tests of stopsave, partsfile, lastvisit and saves, 63 of 63.
+`crash-tab.mjs` leaves out an error only when its stack names Playwright's `CRSession._onMessage` and the check has ended a tab before; every other error still ends the check with code 1.
+
+### Reviewer, later the same day: the failure of 1 run in 24 that the author still had on 3fbf3b21
+
+The author reported "the card has the keyboard's focus" failed once in 24 runs, four at once. I ran a copy of the whole check with a recorder in the page (focus, the card's `hidden`, dialogs, all by the page's clock), 24 runs, four at once on four processors. That line did not fail here. Another did, in 2 runs: "the phone's keyboard is open: the card comes and leaves the focus there".
+
+In the second of them the record tells why: the card was on the page at 15.7 s, `says` began to ask at 19.8 s, and its `waitForFunction` gave up at 27.7 s without having seen it. So the card was there for the whole wait. In the 12 runs that were timed, at least seven other waits of `says` answered yes only after 4.2 to 7.1 s, with the card there from before the question or within half a second of it, and the check's own process stood still for up to 5 s at a time. In the 12 runs whose record of the focus I looked at, the card had it 0.6 to 1.0 s after it came, and nothing took it away.
+
+So limits of 4 s (the focus) and 6 s (`says`) are too short for this check on a machine that busy. I take the author's failure for the same, without having seen it: with a limit of 4 s it is the more likely one to pass over. Limits of 15 to 20 s would cost nothing where the check is ok, and `polling: 100` instead of a look at each frame may help too; neither was tried here.
+
+### Fix agent: the cause of those failures, recorded (26 December 2026)
+
+**The check, not the page.** The reviewer's reading is right, and the cause given in my section above was wrong. The whole check, six at a time on four processors, with the old wait (`waitForFunction`, 4 s) and the new one side by side
+and a recorder in the page: the old one gave up 13 times. In 11 of them the card had the focus before the question was asked (4 to 33 s before, by the page's clock), in 1 it had it 0.1 s after, and it was never taken away again; the
+new wait said yes in all 12. In the 13th the card never came, and both said no, as they should.
+
+- **The wait** (`comes`): the looks are made and counted in the page, every 100 ms, 40 for the focus and 60 for the card. A process of the check that stands still no longer uses up the time. The limits are the same.
+- **The 13th:** the check killed the tab 400 ms after the start, whether the page's last note was stored or not; without the note the next start says nothing, as it should. Not recorded for that run, so likely, not proven.
+  The check now waits until the note of this visit is in the browser's storage.
+- That experiment ran beside a leftover run of mine, so the machine was busier than four at once makes it.
 
 ## Small points (no answer needed)
 
