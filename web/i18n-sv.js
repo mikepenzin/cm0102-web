@@ -1856,4 +1856,5 @@ export default {
   "In Cloud Saves: it comes back at the next start.": "I Molnsparning: den kommer tillbaka vid nästa start.",
   "Not in Cloud Saves yet.": "Inte i Molnsparning än.",
   "Make room": "Frigör utrymme",
+  "Built on the <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Byggt på <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> av Max Evans, som har väckt originalspelet till liv igen på dagens datorer. Tack, Max!",
 };

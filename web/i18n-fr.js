@@ -1856,4 +1856,5 @@ export default {
   "In Cloud Saves: it comes back at the next start.": "Dans Sauvegardes Cloud : elle revient au prochain démarrage.",
   "Not in Cloud Saves yet.": "Pas encore dans Sauvegardes Cloud.",
   "Make room": "Libérer de la place",
+  "Built on the <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Basé sur la <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> de Max Evans, qui a redonné vie au jeu original sur les ordinateurs d'aujourd'hui. Merci, Max !",
 };

@@ -1856,4 +1856,5 @@ export default {
   "In Cloud Saves: it comes back at the next start.": "I Skylagring: den kommer tilbake ved neste start.",
   "Not in Cloud Saves yet.": "Ikke i Skylagring ennå.",
   "Make room": "Frigjør plass",
+  "Built on the <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Bygget på <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> av Max Evans, som har vekket det originale spillet til live igjen på dagens datamaskiner. Takk, Max!",
 };
