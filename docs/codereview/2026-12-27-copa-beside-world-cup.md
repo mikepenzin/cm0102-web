@@ -22,14 +22,22 @@ The two weeks in `season_intl_copa_beside_gold`: right for every start that I pl
 
 ### C617. A career begun in 2019 with changing rules off stops for good in August 2024 (in main too)
 
-`season_intl_copa.c`, `copa16` and `zones_edition`. Played twice, start 2019 with its season database, in main `cb4b09b2` and in this head: both end on day 226 of 2024 with "call to 0, which is not a recompiled function (from 0x689bd3)". A save from before that day comes to the same place, so the career is over.
+`season_intl_copa.c`, `copa16` and `zones_edition`. Played twice, start 2019 with its season database, in main `cb4b09b2` and in this head: both end on day 226 of 2024 with "call to 0, which is not a recompiled function (from 0x689bd3)". What a save from before that day does stands below (corrected on 27 December).
 
 The cause: with changing rules off this career keeps the shape of its first Copa America, 2020: two zones of six, and two stages in the object. `zones_edition` asks for the edition by the rules of the start (`season_intl_rule_edition`), and says yes in 2024. `copa16` asks for
 the edition of the year itself (`season_intl_edition`), and says yes too, as the real cup of 2024 had 16 teams. The groups are played as zones, and then the knockout is made as that of 16 teams, at stage 3 of an object with two: "goldcup 2024: 2 stages, no room for the knockout". The cup never ends, and the season change
 calls a stage that is not there.
 
-Only the start of 2019 has the zones, and only with changing rules off can they meet a year of 16 teams. 2020 and 2022 are played right. `season_intl_copa.c` is the same file in `2cc642fa`, the live version that I was last told of, so I expect it there (not played). A way: `copa16` says no when `zones_edition` says yes. A career whose groups of 2024 are
-over already has no knockout, and needs a look of its own.
+Only the start of 2019 has the zones, and only with changing rules off can they meet a year of 16 teams. 2020 and 2022 are played right. A way: `copa16` says no when `zones_edition` says yes.
+
+Played after that in the live version `2cc642fa`: four saves of such a career, each loaded and played on for 300 days.
+
+| The save | Result |
+|---|---|
+| February 2024, before the draw; April, after it; 25 June, in the groups | all three stop on day 181 of 2024 (30 June), "call to 0" from 0x6848fb, as soon as the groups end. That is earlier than the career that was never loaded: there the place of the missing stage held an old address, here it holds 0 |
+| July 2024, the groups over | goes on for the 300 days, and the Copa America of 2026 is set up. That of 2024 has no knockout and no winner |
+
+So the live version has the fault, and every save from before the end of the groups that I played leads into it.
 
 ## Head `348c3725`
 
