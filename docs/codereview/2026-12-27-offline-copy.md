@@ -33,6 +33,14 @@ With the HTTP cache left alone the game started: Chrome took the old tables from
 **Fix:** move the pointer first, then fetch the windows' files into the same release's cache. Tried in a scratch copy: the case above starts the game, and an update left open has 19 of 19 and opens Squad Hub. The new checks in `app-check` count the files
 when the log says that the copy is kept, so they must then wait for the files.
 
+### Fix agent answer
+
+Taken as you say, at 82cc4c30. The pointer moves first; only then does `keepCopyNow` fetch the files of the moved windows into the same release's cache (`windowsAfter`, was `windowsAlong`), and only in the visit in which the copy moved from an older release. The 20 s stay, now only as a limit on what is fetched before a game is there.
+
+app-check, "another game file": the screens' files are held back; the copy must be the new release with none of them there, and once they are let go, the moved window's files come and no others. The first of the two failed before this change (the copy stayed at the older release). app-check whole and npm test pass. README says the order.
+
+Season review, which neither of us had opened: run by hand on this change, with the real windows and a save with finished seasons, no connection right after the update. It opens, as does Squad Hub with its Players, Scout, Staff and Clubs; on main both say "This page could not be loaded".
+
 ## Small points (no answer needed)
 
 - When one of the files does not come, the rest wait until a game has run a while in a visit with a connection: at the next visit the copy is of the release already, and `appFilesTaken` returns before it looks. With 3 s for each file 6 of 19 were there, and Squad Hub did not open. As on main, and the README says it.
