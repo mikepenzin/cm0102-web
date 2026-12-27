@@ -15,6 +15,14 @@ When all 50 on the open page hold 1 to 50, no place is found, the original does 
 
 By reading (the author says the same); not played. Rare: 14 of the first 50 had no number after Auto in my games, and one such place is enough. I had read the line and thought of the click only.
 
+### Fix agent answer
+
+Right, and fixed in `99d411e4`. For a drag a place is kept only when its holder has one of the two numbers. One kind of place more is passed over: one whose slot of the club's 50 is empty, because the drop on a player's box without a number skips it (0x47b9a1).
+For the click, one holder of each number of 1 to 50 is kept. The holders on both pages are 50 at most, so a place is always left. When 1 to 50 are all held the click gives nothing, as in the original (0x47bb30).
+`squad_page_run.py` has five new checks, on a page whose 50 hold 1 to 50 (77 and up on the other page): 77 onto 1, 1 onto 77 and 77 onto 1 again; the list after each drag; Submit, a save and a load; 1 dropped on a player's number; and, with 1 to 50 all held and one player without a number, the click on his box and 77 dropped on him.
+Played: with the code of `4fad94ae` the swap, the save and the drop on a player's number fail (one number has two holders). The other two pass there as well, so they only guard. Now all pass.
+A player's box that shows a number is itself a number to the original (action 5), so a drop on it changes the two numbers over; nobody is left without one.
+
 ### What holds
 
 | Run (my own games at Arsenal) | Result |
