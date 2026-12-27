@@ -191,6 +191,6 @@ test('About is hidden only while loading, and stays in the served HTML', () => {
 test('the Bosman Edition and Max Evans are credited, with a link, in About and in Help (the owner, 27 December 2026)', () => {
   const part = (from, to) => index.slice(index.indexOf(from), index.indexOf(to, index.indexOf(from)));
   for (const [name, html] of [['About', part('<section id="about"', '</section>')], ['Help', part('<dialog id="help"', '</dialog>')]]) {
-    assert.match(html, /<p[^>]* data-credit data-t-html>[^\n]*href="https:\/\/github\.com\/maxevans60\/cm0102-bosman-edition"[^\n]*Bosman Edition<\/a> by Max Evans/, name);
+    assert.match(html, /<p[^>]* data-credit data-t-html>[^\n]*href="https:\/\/maxevans60\.github\.io\/cm0102-bosman-edition\/"[^\n]*Bosman Edition<\/a> by Max Evans/, name);
   }
 });

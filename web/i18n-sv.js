@@ -2704,5 +2704,5 @@ export default {
   "The game stopped last time. Your newest save is the Auto Save {name}, from {when}.": "Spelet stannade förra gången. Din nyaste sparfil är Auto Save-filen {name} ({when}).",
   "Open it": "Öppna den",
   "You are a tester: you have everything a Club Legend has, and new features before their release. Thank you for testing.": "Du är testare: du har allt som en Club Legend har, och nya funktioner innan de släpps. Tack för att du testar.",
-  "Built on the <a href=\"https://github.com/maxevans60/cm0102-bosman-edition\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Byggt på <a href=\"https://github.com/maxevans60/cm0102-bosman-edition\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> av Max Evans, som har väckt originalspelet till liv igen på dagens datorer. Tack, Max!",
+  "Built on the <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Byggt på <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> av Max Evans, som har väckt originalspelet till liv igen på dagens datorer. Tack, Max!",
 };
