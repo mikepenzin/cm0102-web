@@ -41,6 +41,7 @@ import { mountSettings } from './settings.js';
 import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
+import { fetchModes } from './onecopy.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
@@ -1605,6 +1606,14 @@ const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Editor\/.
 // for the download breadcrumb. onBytes(n, fromCache, f): the bytes as they come, and the file they are of.
 async function download(files, cache, onBytes, counts, signal, { lazy = false, conns = CONNECTIONS, alone = () => false, onFile = () => {} } = {}) {
   const out = new Map();
+  // Without a second copy in the browser's HTTP cache, where the page's cache is going to keep the file (onecopy.js): asked at the first
+  // file that is not here.
+  let modes = null;
+  const modeOf = async (f) => (await (modes ??= (async () => {
+    const missing = [];
+    for (const x of files) if (!(await cache?.match(fileUrl(x)))) missing.push(x);
+    return fetchModes(cache, missing);
+  })()))(f);
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {
     // An empty file: the browser's cache gives its copy with no body at all (the stand-in game's empty .dat files made a
@@ -1643,7 +1652,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetch(url, { signal });
+            const r = await fetch(url, { signal, cache: await modeOf(f) });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
             // an unhandled rejection, nor one left behind when the reading fails first.
@@ -1685,7 +1694,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetch(url, { signal });
+            const r = await fetch(url, { signal, cache: refused ? 'default' : await modeOf(f) });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });

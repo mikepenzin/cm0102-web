@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fetchModes } from '../onecopy.js';
+
+const small = { size: 5 << 20 }, large = { size: 38 << 20 }, both = [small, large];
+const room = (free) => ({ estimate: async () => ({ quota: 1e9 + free, usage: 1e9 }) });
+const cacheOf = (max = Infinity) => {
+  const there = new Set(), log = [];
+  return { there, log, async put(url, r) { const n = (await r.arrayBuffer()).byteLength; log.push(n); if (n > max) throw new TypeError('Cache.put() encountered a network error'); there.add(url); }, async delete(url) { return there.delete(url); } };
+};
+const modes = async (...a) => { const m = await fetchModes(...a); return [m(small), m(large)]; };
+
+test('the page\'s cache keeps every size: no second copy of any file, and the piece that asked is gone', async () => {
+  const c = cacheOf();
+  assert.deepEqual(await modes(c, both, room(1e9)), ['no-store', 'no-store']);
+  assert.equal(c.there.size, 0);
+});
+test('Chrome with little free disk refuses large files: these come as before, the others without a second copy', async () => {
+  const c = cacheOf(10 << 20);
+  assert.deepEqual(await modes(c, both, room(1e9)), ['no-store', 'default']);
+  assert.equal(c.there.size, 0);
+});
+test('no large file to download: nothing is written to ask', async () => {
+  const c = cacheOf();
+  assert.equal((await fetchModes(c, [small], room(1e9)))(small), 'no-store');
+  assert.deepEqual(c.log, []);
+});
+test('no cache, no room, or a browser that does not say: as before', async () => {
+  assert.deepEqual(await modes(null, both, room(1e9)), ['default', 'default']);
+  assert.deepEqual(await modes(cacheOf(), both, room(40 << 20)), ['default', 'default']);
+  for (const estimate of [async () => undefined, async () => ({}), () => undefined, () => { throw new Error('no'); }]) assert.deepEqual(await modes(cacheOf(), both, { estimate }), ['default', 'default']);
+});

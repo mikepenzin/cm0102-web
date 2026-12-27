@@ -323,6 +323,14 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
 - Safari, iPhones, Android and Firefox.
 - The real store and its conditions, and a real mail.
 
+### Known points, accepted for 30 December
+
+- **A returning player's browser has both engines for a while:** about 50 MB more (59 with the Asyncify engine) from the first start of the new version until a game has run, then the old one goes. The live version lets it go soon after
+  the start. It matters only for a browser that promised nothing on a disk just above 2 GB free, where Chromium deletes a site's storage. A fresh install takes about 5 MB more (1,048 and 1,052 MB in all). Accepted by the
+  orchestrator, 27 December (`docs/research/2026-12-27-one-copy-on-disk.md`, part 4, with a way to let it go earlier).
+- **Open fault, live too: a connection that goes between the page and its scripts leaves the bare page**, with the words of `index.html` and no error, though the browser may have a whole copy: the worker gives a page from the server no
+  file of the copy before the page has said its release (`web/sw.js` file). Loading the page again helps. It may be what one red page check showed on 26 December; not proved.
+
 ### How to go back
 
 **First, the testers.** `2cc642fa` does not know the tester's role: about an hour after the way back it would write a tester with no Cloud Saves of their own the goodbye email, and delete, with no email and no backup, the year ledger

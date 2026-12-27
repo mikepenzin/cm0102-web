@@ -25,6 +25,7 @@ lines and the last line ("… check: all ok").
 | info-check.mjs `[folder] [code]` | ~1 min | info.js (the ⓘ), what Saved games explains behind it (saves.js savesInfo, savesRisk, markInfo); in a folder: its pictures, in a language |
 | lowdisk-check.cjs | ~7 min | notkept.js keepAsk and gonesaves.js against Chromium's own clean-up on a low disk (root or sudo; mounts its own; not in CI). Only the whole Chromium (`channel: 'chromium'`) keeps its promise; the headless shell does not |
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
+| onecopy-check.cjs | ~1 min | onecopy.js, the download in loader.js (Linux, root or sudo: a disk of its own) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |
