@@ -285,6 +285,7 @@ int season_gold_cup_in_game(void);               /* 1 when the game has a Gold C
 /* 1 when the game has one and day doy of year y lies in its days
  * (season_intl_gold_busy). */
 int season_gold_cup_busy(int y, int doy);
+int season_gold_cup_repair(uint32_t self);       /* F199, a load: 1 when start_new_season has to make its next edition */
 uint32_t season_gold_cup_entrants(uint32_t self);            /* the entrants into +0xee; 1, or 0 */
 int season_gold_cup_record(uint32_t rec);
 int season_finalissima_object(uint32_t obj);     /* 1 for the Finalissima object in a season game */
