@@ -2,6 +2,12 @@
 
 Branch `claude/euro-squad-second-page`, on `claude/squad-count-over-50` 24780905 (F202, READY).
 
+## Head `99d411e4`
+
+**READY.** C621 is Fixed. The one change to the game is `lend_holders`. Native CI is green, and it merges with main without a conflict.
+
+What can a player no longer see or do? Nothing.
+
 ## Head `4fad94ae`
 
 **NOT READY: C621**, found by the owner's outside reviewer; the author is fixing it. Nothing else found. Native CI is green.
@@ -22,6 +28,16 @@ For the click, one holder of each number of 1 to 50 is kept. The holders on both
 `squad_page_run.py` has five new checks, on a page whose 50 hold 1 to 50 (77 and up on the other page): 77 onto 1, 1 onto 77 and 77 onto 1 again; the list after each drag; Submit, a save and a load; 1 dropped on a player's number; and, with 1 to 50 all held and one player without a number, the click on his box and 77 dropped on him.
 Played: with the code of `4fad94ae` the swap, the save and the drop on a player's number fail (one number has two holders). The other two pass there as well, so they only guard. Now all pass.
 A player's box that shows a number is itself a number to the original (action 5), so a drop on it changes the two numbers over; nobody is left without one.
+
+**Fixed.** Read beside the original: the drag's loops (0x47b78f, 0x47b9a1) and the click's (0x47bad0). A place is always left for the holders of the other page, and the list is put back after the call.
+`squad_page_run.py` is all ok. My own games, 74 players, one of the first page without a number, 1 to 49 held there and 50 on the other page; never a number with two holders:
+
+| Clicks | Result |
+|---|---|
+| 76 (free) onto 5, then a click on the player without a number | he gets 5, the only free one |
+| 76 onto 50 of the other page, then the same click | he gets 50 |
+| 50 of the other page dropped on him, 76 onto 5, page two, a click on the player who had 50 | he gets 5 |
+| then on page two 3 onto 78, back, and again; page one; Submit | 3 and 78 change places each time, all 74 submitted |
 
 ### What holds
 
