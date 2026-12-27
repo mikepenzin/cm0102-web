@@ -1117,6 +1117,11 @@ file's upload take 2 hours as long as something comes, and lets it go after 2 mi
 of 5 minutes for every request cut a save of 90 MB below 2.4 Mbit/s, each time from nothing). After a restart the last step (`?direct=done`)
 waits for the check of the store, and answers 503, never 200, for an upload that it did not put in its place. An upload that was cut still begins again from its start.
 
+*The tab's memory while a save goes up* (`disk.js` `steady`, `sha256.js`; `test/memorypace.test.js`). WebKit's `blob.stream()` reads a file ahead of its
+reader, and the save is read twice, to pack it and for its fingerprint: 870 MB more in the tab for a save of 210 MB, 2,100 MB for one of 600 (WebKitGTK
+2.52, which packs in memory; an iPhone packs on its disk, not measured). Both now read pieces of 4 MB: 610 and 1,270 MB. Chromium keeps the file's own
+stream, for a stored file must not be cut there. A fingerprint that does not come within 5 minutes is left out, and the save goes up without it.
+
 **Who has cloud saves.** The accounts in `CM_CLOUD_USERS`, every account with `CM_CLOUD_FOR=everyone`, and the
 Google emails with a running Buy Me a Coffee membership of a level that gives them (`members/<sha256 of the
 email>.json`, Payments, below), the accounts whose record in the store (`accounts/<id>.json`) says `"plan": "cloud"`

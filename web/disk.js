@@ -9,6 +9,8 @@
 // elsewhere (the vault copies them into IndexedDB, an upload has sent them). A browser without a writable OPFS gets the
 // Blob in memory, as before.
 
+import { isChromium } from './partsfile.js';
+
 const DIR = 'cm0102-tmp';
 let dirOf = null;
 
@@ -136,6 +138,10 @@ export function pieceStream(blob, piece = 4 << 20) {
     },
   }, { highWaterMark: 0 });
 }
+
+// A save as a stream to pack: in pieces, for blob.stream() above took 870 MB more in WebKit's tab for a save of 210 MB packed and fingerprinted at
+// once (27 December 2026; in pieces 600). Chromium takes the file's own stream: a stored file cut there can close the tab (partsfile.js).
+export const steady = (blob) => (isChromium(globalThis.navigator?.userAgent) ? blob.stream() : pieceStream(blob));
 
 // Files left by a visit that ended in the middle (a closed tab): those older than an hour go (a younger one may be
 // another tab's work in progress).

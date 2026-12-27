@@ -19,7 +19,7 @@ import { downDirect, request, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
-import { packed } from './disk.js';
+import { packed, steady } from './disk.js';
 import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
@@ -49,7 +49,7 @@ const PAUSES = [3000, 10000];   // the pauses before a request of the cloud save
 const ROOM_PAUSES = [2000, 5000, 8000];            // downInstead
 // A save packed for the cloud, and a cloud save unpacked: through a file on the browser's disk (disk.js), not whole in the
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
-const gzip = (blob) => packed(() => blob.stream().pipeThrough(new CompressionStream('gzip')));
+const gzip = (blob) => packed(() => steady(blob).pipeThrough(new CompressionStream('gzip')));
 
 // Cloud saves that this device does not bring down by itself: the tab closed during the last try (an iPhone, 18 November 2026:
 // iOS closed it while a 446 MB save came at the start, and again at each start after). The next start leaves such a
