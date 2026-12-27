@@ -196,6 +196,8 @@ The gift Club Legend prevents both, for every version reads it. So:
    So for a way back without the owner, step 1 must have been done.
 5. **When the way back is a version that knows testers:** the gift is not needed any more. **Take back** on the line takes only the gift; the role stays.
 
+**The monthly draw** on the older version does not leave testers out, though its rules page there does not say so either: one who joined can win if it runs on the 1st of a month.
+
 The same holds while only the preview knows testers, for both sites share the store: make testers after the main site has this version.
 
 

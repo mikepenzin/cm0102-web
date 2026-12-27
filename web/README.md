@@ -1405,7 +1405,8 @@ badge Not released, and have everything of a Club Legend, free and with no end d
 - **Taken back**: the own level at the next load, what is not released gone, and the cloud saves under "When Cloud Saves end" (the email, two weeks). A gift stays until it is taken back too.
 - **A version that does not know testers** (`--back`, or a main site older than the preview): see `web/deploy/README.md`, "Testers and going back": until the version to go back to
   knows them, a tester gets the gift Club Legend too.
-- **The draw**: `draw.mjs` `TESTERS_OUT` leaves testers out of it (not drawn, not invited, no news). It is off until the draw's rules say so.
+- **The draw**: `draw.mjs` `TESTERS_OUT` leaves testers out of it (not drawn, not invited, no news), as the draw's rules say (`draw-rules.html`, "Who can join"; the owner's yes of 27 December 2026).
+  An entry stays, and counts again once the player is no tester. The rules and the switch change together only.
 - Tests: `test/tester.test.js`, `test/tester-check.mjs`.
 
 ## The preview of an update
