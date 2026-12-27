@@ -1,5 +1,34 @@
 # F191 and F193, claude/nations-league-march-ties: rows for two known faults
 
+## Head `29ec4c41` of `claude/national-ties-near-day` (it replaces `claude/nations-league-march-ties`)
+
+**READY.** C590 is Fixed. No new finding. Native CI is green, and it merges with main `cb4b09b2` without a conflict.
+
+What can a player no longer see or do? Nothing found. Ties of nations in March come nearer to their days. Ties that a save already holds keep theirs.
+
+Read: `near_leg` and `near_leg_day`, and the original's `0x5aa860..0x5aaa5c` in `add_fixture`. At `0x5aaa25` the new match is in the store already (`0x5aa98b`), and the match that moves is a copy whose own record is gone
+(`0x5aaa15`), so the clash check sees the right matches at both places. When no day is found, the date and the time of the original's move are put back, and the rules after it go on as before.
+
+Careers of my own, season databases, main `cb4b09b2` beside this head, `RECOMP_GUARD=1`; a print of every match of nations on the day it was played:
+
+| Career | Main: legs moved by more than four days | This head |
+|---|---|---|
+| 2025, rules on, to 2032 | Nations League March 2029: 3 by 7; 2031: 11 by 7; 2033: 15 by 5 or 6. Cup of Nations' qualifying 2028: 17 and 2032: 16 by 7 to 11. Gold Cup's 2033: 12 by 5 or 8 | none |
+| 2026, rules on, to 2034 (and March 2035) | the same kind, and Nations League March 2035: 11 by 7, 1 by 6 | none |
+| 2023, rules on, to 2030 (and March 2031) | Nations League 2029: 5 by 7; 2031: 12 by 7. Cup of Nations' qualifying 2028: 17 by 7 to 11. Asian Cup's 2024: 3 by 8 | none |
+| 2025, rules off, to 2030 (and March 2031) | not run | none |
+
+In all of them: no box, no fault, every tie has two legs, the second after the first, no nation plays on two days running in these competitions, and no leg went past its competition's update day.
+
+In main two nations (Sao Tome & Principe, Chad) had two matches on one day in March 2028 and 2032, one of them a tie of the Cup of Nations' qualifying. This head has none.
+
+Running careers: a save of main from day 590 (February 2027, the ties of March are made) played on 200 days in both programs gives the same save, byte for byte. A save of main from day 400 (before that draw), played on 330 days here:
+24 legs of March 2027 go to their nearest free day, 27 ties, all in order.
+
+What is still moved by five days in Europe is a single semi-final of the Nations League in June 2031. It is no leg, and main does the same.
+
+The rule holds for the UEFA Nations League, not for CONCACAF's (`season_nl_record`). In these careers no match of CONCACAF's was ever moved, so nothing is lost by it.
+
 ## Head `03a8cb03`
 
 **NOT READY: one finding, C590, in the text only.** Two commits on main `2ff2b223`, `docs/faults/faults.tsv` and `docs/research/2026-10-18-nations-league.md`. No code. A light pass, and careers for one number.
@@ -34,6 +63,8 @@ for the Nations Leagues and for the ties of the qualifying of the Gold Cup, Afri
 days early and 11 two days late, and every tie has its order. F193, March 2033: the seven first legs a day late, the second legs on their day.
 
 The rows of F191 and F193 and the table in `docs/research/2026-10-18-nations-league.md` have the new numbers. `gold_cup_qualifying_run.py` judges the days and the order of the legs, and fails on the program before.
+
+**Fixed**, on `claude/national-ties-near-day` `29ec4c41`.
 
 ### What holds
 
