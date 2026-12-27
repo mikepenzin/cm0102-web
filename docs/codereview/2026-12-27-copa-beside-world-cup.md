@@ -34,7 +34,7 @@ Played after that in the live version `2cc642fa`: four saves of such a career, e
 
 | The save | Result |
 |---|---|
-| February 2024, before the draw; April, after it; 25 June, in the groups | all three stop on day 181 of 2024 (30 June), "call to 0" from 0x6848fb, as soon as the groups end. That is earlier than the career that was never loaded: there the place of the missing stage held an old address, here it holds 0 |
+| February 2024, before the draw; April, after it; 21 June, in the groups | all three stop on day 181 of 2024 (30 June), "call to 0" from 0x6848fb, as soon as the groups end. That is earlier than the career that was never loaded: there the place of the missing stage held an old address, here it holds 0 |
 | July 2024, the groups over | goes on for the 300 days, and the Copa America of 2026 is set up. That of 2024 has no knockout and no winner |
 
 So the live version has the fault, and every save from before the end of the groups that I played leads into it.
