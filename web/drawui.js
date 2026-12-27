@@ -32,7 +32,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
     if (!st || !card) return;
     // The winner: once for each prize.
     if (st.prize && get(PRIZE_KEY) !== st.prize.month) {
-      card.innerHTML = `<p><b>${esc(t('You won the draw!'))}</b> ${esc(t('Your account has Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout.', { date: dayText(st.prize.until) }))}</p>
+      card.innerHTML = `<p><b>${esc(t('You won the draw!'))}</b> ${esc(t('Your account has Club Legend until {date}: early access to new features, Cloud Saves and the full Scout.', { date: dayText(st.prize.until) }))}</p>
         <div class="row"><button class="primary" id="draw-ok">${esc(t('OK'))}</button></div>`;
       card.hidden = false;
       card.querySelector('#draw-ok').onclick = () => { set(PRIZE_KEY, st.prize.month); card.hidden = true; };
@@ -59,7 +59,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
     }
     // The draw, once a month in this browser, until the player joins.
     if (!st.on || st.joined || paysLegend() || get(SEEN_KEY) === st.month) { card.hidden = true; return; }
-    card.innerHTML = `<p><b>${esc(t('Win a month of Club Legend'))}</b> ${esc(t('One player each month, drawn on the 1st: early access to new seasons and features, Cloud Saves and the full Scout. Free to join.'))}
+    card.innerHTML = `<p><b>${esc(t('Win a month of Club Legend'))}</b> ${esc(t('One player each month, drawn on the 1st: early access to new features, Cloud Saves and the full Scout. Free to join.'))}
       ${st.last ? esc(t('Last winner ({month}): {name}', { month: monthText(heldIn(st.last.month)), name: st.last.shown })) : ''}</p>
       <div class="row"><button class="primary" id="draw-go">${esc(signedIn() ? t('Join the draw') : t('Sign in to join'))}</button>
         <button id="draw-later">${esc(t('Not now'))}</button><a href="/draw-rules" target="_blank" rel="noopener">${esc(t('The rules'))}</a> <span class="legal-en">${esc(t('(English)'))}</span></div>`;

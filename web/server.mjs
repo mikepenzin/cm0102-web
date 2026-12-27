@@ -1378,9 +1378,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (stats) console.log(notify.on ? 'report notices: on (CM_REPORT_WEBHOOK)' : 'report notices: off (CM_REPORT_WEBHOOK, web/deploy/README.md)');
   // The database library: in the same bucket; its links name the address the pages reach (cloud.mjs presign).
   const library = store ? createLibrary({ s3: store, presign: (m, k, o) => (cloud?.presign ?? store.presign)(m, k, o),
-    isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t),
-    // The asker's level: a database still early is for Club Legends (early.mjs, levels.mjs).
-    levelOf: async (req) => { const u = cloud?.userOf(req); return u ? (await cloud.planOf(u)).level : 'free'; } }) : null;
+    isDirect: () => Boolean(cloud?.isDirect?.()), log: (t) => console.log(t) }) : null;
   // The background pictures: in the same bucket, as the library. The admin is an account of CM_ADMIN_EMAILS or the token.
   const adminToken = process.env.CM_ADMIN_TOKEN && process.env.CM_ADMIN_TOKEN.length >= 16 ? process.env.CM_ADMIN_TOKEN : null;
   const backgrounds = store ? createBackgrounds({ s3: store, presign: (m, k, o) => (cloud?.presign ?? store.presign)(m, k, o),

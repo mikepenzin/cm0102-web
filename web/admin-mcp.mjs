@@ -328,7 +328,7 @@ export function createAdminMcp({
           return html('Cancelled.');
         }
         requireThat(form.decision === 'approve' && form.confirm === 'CONFIRM', 403);
-        const action = actions(api(v.grant), uploads(v.grant), (p) => record('executing', p), now)[v.name];
+        const action = actions(api(v.grant), uploads(v.grant), (p) => record('executing', p))[v.name];
         const unchanged = async () => {
           const current = await action.current(v.args);
           requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
@@ -535,7 +535,7 @@ export function createAdminMcp({
             },
             true,
           );
-          const service = actions(api(grant), uploads(grant), undefined, now);
+          const service = actions(api(grant), uploads(grant));
           for (const [name, action] of Object.entries(service)) {
             register(
               name,

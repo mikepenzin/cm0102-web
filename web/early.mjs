@@ -1,5 +1,5 @@
 // Early access (web/README.md, "Levels and early access"): a feature of the page (features.js) is released by the owner in
-// two steps, to Club Legends and then to everyone; a new database of the library (library.mjs) has its one day.
+// two steps, to Club Legends and then to everyone; a new database of the library is everyone's at once.
 //
 // A day is a calendar day, YYYY-MM-DD, and opens at its 00:00 UTC. The store has two files:
 //   early/release.json    the record: { features: { <key>: { legends: day | null, everyone: day | null } } }

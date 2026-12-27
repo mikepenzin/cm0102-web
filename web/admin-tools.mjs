@@ -1,4 +1,3 @@
-import { addDays, todayUTC, EARLY_DAYS } from './early.mjs';
 import { SITTING_OUT_DAYS } from './draw.mjs';
 import { z } from 'zod';
 import { Readable } from 'node:stream';
@@ -352,15 +351,9 @@ export function reads(register, api, cloud, now) {
       };
     },
   );
-  register('databases', 'List database metadata, missing cards, ZIP limits and availability.', {}, async () => ({
-    ...(await api('library')),
-    defaultEarly: addDays(todayUTC(now()), EARLY_DAYS),
-  }));
+  register('databases', 'List database metadata, missing cards, ZIP limits and availability.', {}, () => api('library'));
   register('backgrounds', 'List background sets, publication and picture metadata.', {}, () => api('backgrounds'));
-  register('early', 'Each feature: state (hidden: not released, legends, open), its UTC day for Club Legends and for everyone (null: none yet).', {}, async () => {
-    const r = await api('early');
-    return { ...r, databases: (await api('library')).entries.filter((e) => e.early) };
-  });
+  register('early', 'Each feature: state (hidden: not released, legends, open), its UTC day for Club Legends and for everyone (null: none yet).', {}, () => api('early'));
   register('polls', 'Each poll of the site: its questions, state and counts (by answer, language, level, device, day, two answers together). test: the preview\'s and an admin\'s before the release, apart.', {}, () => api('polls'));
   register(
     'draw',

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { todayUTC } from './early.mjs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { randomBytes } from 'node:crypto';
 import { MAX_LIBRARY_ZIP, entryFields, FIRST_SEASON, LAST_SEASON, CARDS_AT_ONCE } from './library.mjs';
@@ -46,7 +45,7 @@ const day = z.iso.date().nullable(),
 function restrict(a, allowed) {
   requireValue(Object.keys(a).every((k) => k === 'action' || allowed.includes(k)));
 }
-export function contentActions(api, upload, progress, now = Date.now) {
+export function contentActions(api, upload, progress) {
   const db = async (id) =>
     requireValue(
       (await api('library')).entries.find((e) => e.id === id),
@@ -63,7 +62,6 @@ export function contentActions(api, upload, progress, now = Date.now) {
         name: name.optional(),
         season: z.int().min(FIRST_SEASON).max(LAST_SEASON).optional(),
         note: z.string().max(500).optional(),
-        early: day.optional(),
         upload: file.optional(),
       },
       async current({ action, id, upload: slot, ...fields }) {
@@ -71,8 +69,8 @@ export function contentActions(api, upload, progress, now = Date.now) {
         restrict(
           params,
           {
-            add: ['name', 'note', 'early', 'season', 'upload'],
-            edit: ['id', 'name', 'note', 'season', 'early'],
+            add: ['name', 'note', 'season', 'upload'],
+            edit: ['id', 'name', 'note', 'season'],
             remove: ['id'],
             cards: [],
           }[action],
@@ -82,7 +80,6 @@ export function contentActions(api, upload, progress, now = Date.now) {
         const old = action === 'add' ? null : await db(id);
         if (action !== 'remove') requireValue(!entryFields({ ...old, ...fields }).why);
         if (action === 'add') {
-          requireValue('early' in fields);
           const source = await upload(slot, 'zip', false);
           requireValue(!source.used, 409);
           return { existing: null, source };
@@ -214,23 +211,19 @@ export function contentActions(api, upload, progress, now = Date.now) {
       },
     },
     opening: {
-      target: (a) => [a.kind === 'database' ? 'library' : 'early'],
+      target: () => ['early'],
       effect: 'Set a UTC opening day. Null opens access now (today, as the panel\'s Open now). Permanent Club Legend restrictions cannot change; a feature not released to Club Legends yet is released on the admin page (Early access) first.',
-      schema: { kind: z.enum(['feature', 'database']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
+      schema: { kind: z.enum(['feature']), key: z.string().regex(/^[\w.-]{1,100}$/), day },
       async current(a) {
-        if (a.kind === 'database') return db(id.parse(a.key));
         return requireValue(
           (await api('early')).features.find((f) => f.key === a.key && !f.only),
           403,
         );
       },
-      // Null is the panel's Open now: today's UTC day for a database (admin.html setDay), null for a feature (the
-      // server writes today). Both open now and stay listed as opened.
+      // Null is the panel's Open now: the server writes today. A database has no day: it is everyone's when it is added.
       // seen: what current() said when the change was asked for, so a change meanwhile is refused.
       apply: (a, seen) =>
-        a.kind === 'database'
-          ? api('library/' + a.key, 'PATCH', { early: a.day ?? todayUTC(now()) })
-          : api('early', 'PUT', { key: a.key, day: a.day, was: { legends: seen.legends ?? null, everyone: seen.everyone ?? null } }),
+        api('early', 'PUT', { key: a.key, day: a.day, was: { legends: seen.legends ?? null, everyone: seen.everyone ?? null } }),
     },
   };
 }

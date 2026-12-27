@@ -9,7 +9,7 @@ function found(value) {
 }
 // target: what an approval of the action changes, held while it runs (admin-mcp.mjs hold). Two actions that write the
 // same record name the same target.
-export function actions(api, upload, progress, now) {
+export function actions(api, upload, progress) {
   const reportKey = z.string().regex(/^reports\/\d{4}-\d{2}-\d{2}\/\d+-[a-z0-9]+\.json$/);
   const reports = async (keys) => {
     const rows = (await api('errors')).reports;
@@ -20,7 +20,7 @@ export function actions(api, upload, progress, now) {
     return { id: p.id, email: p.email, plan: p.plan };
   }
   return {
-    ...contentActions(api, upload, progress, now),
+    ...contentActions(api, upload, progress),
     gift: {
       target: (a) => ['account ' + a.id],
       schema: { id: accountId, level: z.enum(['squad', 'legend']).nullable() },

@@ -984,7 +984,6 @@ try {
     const named = await adminPage.inputValue('#lib-name');
     await adminPage.selectOption('#lib-season', '2011');
     await adminPage.fill('#lib-note', 'Squads of December 2011');
-    await adminPage.fill('#lib-early', '');                          // for everyone at once (early-check covers the day)
     await adminPage.click('#lib-add');
     await waitFor('the library entry', async () => /Update 2011/.test(await adminPage.textContent('#library table').catch(() => '')), 20000);
     const adminRow = (await adminPage.textContent('#library table').catch(() => '')).replace(/\s+/g, ' ');

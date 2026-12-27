@@ -237,7 +237,7 @@ test('databases, backgrounds, early and draw: preserve metadata and restrictions
     t,
     async (p) =>
       ({
-        library: { entries: [{ early: '2027-01-01' }] },
+        library: { entries: [{}] },
         backgrounds: { sets: [{ pictures: [1] }] },
         early: { features: [{ legends: true }], today: '2026-12-01' },
         draw: { entries: [{ sub: '11' }], draws: [], newAccounts: { dec: 2 } },
@@ -255,7 +255,7 @@ test('databases, backgrounds, early and draw: preserve metadata and restrictions
   assert.equal((await call('backgrounds')).sets[0].pictures[0], 1);
   const early = await call('early');
   assert.ok(early.features[0].legends);
-  assert.equal(early.databases.length, 1);
+  assert.equal(early.databases, undefined, 'a database has no day');
   const d = await call('draw');
   assert.equal(d.entries[0].eligible, false);
   assert.equal(d.newAccounts.dec, 2);
@@ -388,7 +388,6 @@ test('upload, database, background, opening: validate bytes, thumbnails and perm
     name: 'Demo',
     season: 2001,
     upload: await upload('zip', zip),
-    early: null,
   });
   assert.ok(calls.some(([p]) => p.endsWith('/done')));
   const img = (await import('@napi-rs/canvas')).createCanvas(40, 30).toBuffer('image/jpeg');
@@ -410,7 +409,8 @@ test('upload, database, background, opening: validate bytes, thumbnails and perm
   for (const a of [{ action: 'edit', id, note: 'note' }, { action: 'cards' }, { action: 'remove', id }])
     await apply(f, 'database', a);
   await apply(f, 'opening', { kind: 'feature', key: 'x', day: null });
-  await apply(f, 'opening', { kind: 'database', key: id, day: '2027-01-01' });
+  // A database has no day: it is everyone's when it is added.
+  assert.ok((await f.client.callTool({ name: 'opening', arguments: { kind: 'database', key: id, day: '2027-01-01' } })).isError);
   assert.ok(
     (await f.client.callTool({ name: 'opening', arguments: { kind: 'feature', key: 'preview', day: null } })).isError,
   );
@@ -500,15 +500,13 @@ test('production createApp with panel handlers, membership, real statistics and 
   assert.equal((await go()).status, 200);
   assert.equal(gift, 'squad');
 });
-test('panel thumbnails, WebP and default early date', async (t) => {
+test('panel thumbnails and WebP', async (t) => {
   const id = 'b'.repeat(16);
   const f = await tools(
     t,
     async (p) => (p === 'library' ? { entries: [{ id, card: true }] } : { sets: [{ id, pictures: [{ id }] }] }),
     write,
   );
-  const d = await f.call('databases');
-  assert.match(d.defaultEarly, /^20/);
   f.opts.store.getBuffer = async function (original, k) {
     return k.startsWith('backgrounds/') || k.startsWith('library/') ? Buffer.from('image') : original(k);
   }.bind(null, f.opts.store.getBuffer);
@@ -818,7 +816,6 @@ test('SDK integration through real panel services and fake S3: content, reports,
     name: 'Test',
     season: 2001,
     upload: await put('zip', zip),
-    early: null,
   });
   assert.equal((await f.call('databases')).entries[0].id, entry.id);
   const set = await apply(f, 'background', { action: 'create', name: 'Stadium' });
@@ -1045,7 +1042,7 @@ test('G07 interrupted picture batches and ZIP staging leave an accurate receipt 
     { fakeDataSet } = await import('./fakes.mjs');
   const zip = await writeZip(Object.entries(fakeDataSet()).map(([name, data]) => ({ name: 'Test/' + name, data })));
   const z1 = await send('zip', zip);
-  const e = await run('database', { action: 'add', name: 'Demo', season: 2001, upload: z1, early: null });
+  const e = await run('database', { action: 'add', name: 'Demo', season: 2001, upload: z1 });
   assert.equal(e.op.status, 'verify_before_retry');
   assert.deepEqual(e.op.result, {
     status: 502,
@@ -1057,7 +1054,7 @@ test('G07 interrupted picture batches and ZIP staging leave an accurate receipt 
   });
   fail = () => false;
   assert.ok(
-    (await f.client.callTool({ name: 'database', arguments: { action: 'add', name: 'Demo', season: 2001, upload: z1, early: null } }))
+    (await f.client.callTool({ name: 'database', arguments: { action: 'add', name: 'Demo', season: 2001, upload: z1 } }))
       .isError,
   );
   assert.equal(entries.length, 0);
@@ -1420,9 +1417,9 @@ test('G11 row assertions: library metadata and changes, background set changes, 
     calls = [];
   const library = {
     entries: [
-      { id, name: 'Test', season: 2001, note: 'n', size: 1000, rawSize: 3000, added: '2026-01-01T00:00:00Z', early: '2027-01-01', card: true },
+      { id, name: 'Test', season: 2001, note: 'n', size: 1000, rawSize: 3000, added: '2026-01-01T00:00:00Z', card: true },
       { id: id2, name: 'Old', season: 2002, note: '', size: 10, added: '2025-01-01T00:00:00Z', early: null, card: false },
-      { id: id3, name: 'Older', season: 2003, note: '', size: 10, added: '2024-01-01T00:00:00Z', early: null },
+      { id: id3, name: 'Older', season: 2003, note: '', size: 10, added: '2024-01-01T00:00:00Z' },
     ],
     cardTargets: 1,
   };
@@ -1445,7 +1442,6 @@ test('G11 row assertions: library metadata and changes, background set changes, 
   const d = await f.call('databases');
   assert.deepEqual(d.entries[0], library.entries[0]);
   assert.deepEqual(d.entries.map((e) => e.card), [true, false, undefined]);
-  assert.deepEqual(d.entries.map((e) => e.early), ['2027-01-01', null, null]);
   // C125 title card and C129 thumbnail: read from the keys library.mjs and backgrounds.mjs write; no card, no image.
   const read = [],
     own = f.opts.store.getBuffer;
@@ -1481,17 +1477,11 @@ test('G11 row assertions: library metadata and changes, background set changes, 
   }
   // A picture that is not in the set is refused before any preview.
   assert.ok((await f.client.callTool({ name: 'background', arguments: { action: 'remove_picture', id: set, picture: id } })).isError);
-  // C105 change date (a database), C106 open now (a feature).
-  await apply(f, 'opening', { kind: 'database', key: id, day: '2027-02-01' });
-  assert.deepEqual(last(), ['library/' + id, 'PATCH', { early: '2027-02-01' }]);
+  // C106 open now (a feature).
   await apply(f, 'opening', { kind: 'feature', key: 'x', day: null });
   assert.deepEqual(last(), ['early', 'PUT', { key: 'x', day: null, was: { legends: null, everyone: null } }], 'with the days that were seen');
-  // Open now on a database writes today's UTC date, as the panel's Open now does (admin.html setDay), so it stays in
-  // the Early tab's "Open to everyone" list.
-  await apply(f, 'opening', { kind: 'database', key: id, day: null });
-  assert.deepEqual(last(), ['library/' + id, 'PATCH', { early: new Date(f.opts.now()).toISOString().slice(0, 10) }]);
 });
-test('G11 row assertions: draw eligibility, history, prize use, paying winners and the default UTC opening', async (t) => {
+test('G11 row assertions: draw eligibility, history, prize use and paying winners', async (t) => {
   const fixed = Date.parse('2026-03-30T23:59:00Z'),
     user = { sub: '11', email: 'admin@example.org' };
   const draw = {
@@ -1536,8 +1526,6 @@ test('G11 row assertions: draw eligibility, history, prize use, paying winners a
   assert.equal(d.payingWinners, 1);
   // C107 status: the switches and the next draw day.
   assert.deepEqual([d.paused, d.mailOn, d.drawOn, d.month], [false, true, '2026-05-01', '2026-04']);
-  // C126 default UTC opening: 14 days after today, in UTC.
-  assert.equal((await call('databases')).defaultEarly, '2026-04-13');
 });
 test('C217 the address limit counts each client address, and a signed-in admin has a budget of its own', async (t) => {
   const f = await fixture(t);
@@ -1964,7 +1952,6 @@ test('every write tool names what it holds; tools and requests that write one re
   assert.notDeepEqual(of('gift', { id: 'g:1' }), of('gift', { id: 'g:2' }));
   assert.deepEqual(of('draw_action', { action: 'draw' }), of('draw_action', { action: 'pause' }));
   assert.deepEqual(of('set_states', { keys: ['a'] }), of('set_states', { keys: ['a', 'b'] }));
-  assert.deepEqual(of('opening', { kind: 'database', key: 'x' }), of('database', { action: 'edit', id: 'x' }));
   assert.deepEqual(of('background', { action: 'upload', id: 's' }), of('background', { action: 'publish', id: 's' }));
 });
 test('a replaced save in the backups: its name, which a player writes, is under untrusted, in the list and in the preview', async (t) => {

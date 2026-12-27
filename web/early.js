@@ -1,6 +1,5 @@
-// Early access on the page (web/README.md, "Levels and early access"): a feature of features.js, or a library
-// database, that is for Club Legends until its day. The server says what is early (/api/me's early, /api/library's
-// early and locked); this turns that into one of three states and draws the two shared pieces: the badge a Club Legend
+// Early access on the page (web/README.md, "Levels and early access"): a feature of features.js that
+// is for Club Legends until its day. The server says what is early (/api/me's early); this turns that into one of three states and draws the two shared pieces: the badge a Club Legend
 // sees, and the line everyone else sees with the day it opens to them.
 // A feature not released yet (early.hidden) is locked with no line: whoever asks earlyState keeps it off, and what is
 // around it (its tab, its heading, its line in Help) has data-gate="<key>", which applyGates takes off the page. An admin, or a tester, has it
@@ -75,8 +74,6 @@ export function earlyState(me, key) {
 // A feature that is the Club Legends' for good (features.js legends: true, the preview): 'early' for a Club Legend (and
 // an admin), else 'locked'. It never opens.
 export const legendState = (me, key = 'preview') => (me?.early?.legend && !isHidden(me, key) ? 'early' : 'locked');
-// The same for a library database (its entry from /api/library).
-export const entryState = (e) => (e?.locked ? 'locked' : e?.early ? 'early' : 'open');
 
 // The day in the player's language (a day is UTC: read as such, so it is the same day everywhere).
 export const earlyDate = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(language() === 'en' ? undefined : language(),

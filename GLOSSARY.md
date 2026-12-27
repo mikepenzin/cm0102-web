@@ -423,7 +423,7 @@ A player to whom an admin gave the role of trying what is new: everything of a C
 _Avoid_: beta user, moderator
 
 **Early access**:
-A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
+A new feature that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview
 
 **Cloud Saves**:

@@ -1,6 +1,6 @@
 ---
 name: early-access
-description: Every new feature of CM01/02 Web goes to Club Legends first, for a set period, and only then to every player. Use when building or planning any new feature, page control, Squad Hub tab, game option, Library database or setting players will see; for "new feature", "add a button", "add a tab", "early access", "Club Legends first", "features.js", "locked line", "Early access badge", "when does everyone get it", "open it now", or a spec or plan that adds something players can use.
+description: Every new feature of CM01/02 Web goes to Club Legends first, for a set period, and only then to every player. Use when building or planning any new feature, page control, Squad Hub tab, game option or setting players will see; for "new feature", "add a button", "add a tab", "early access", "Club Legends first", "features.js", "locked line", "Early access badge", "when does everyone get it", "open it now", or a spec or plan that adds something players can use.
 ---
 
 # Club Legends first
@@ -15,7 +15,7 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 ## What counts as a new feature
 
 - **Yes:** anything a player can newly use or see: a button, a tab, a filter, a Squad Hub editor field, a page option, a
-  game option shown on the page, a new kind of Scout or Cloud Saves ability, a new Library database.
+  game option shown on the page, a new kind of Scout or Cloud Saves ability.
 - **No:** a bug fix, a wording or translation change, a speed-up, a layout change, moving existing controls to a new
   place (the Settings screen moved Language, Colours and Statistics: not early), the legal pages, the server's own
   admin tools, the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which
@@ -35,7 +35,7 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 - A day opens at **00:00 UTC**. Everyone's day is never before the Club Legends'.
 - Never write `early/release.json` or `early/features.json` by hand, never change `EARLY_DAYS` for one feature, and never add a key to `RELEASED_BEFORE`
   (features.js): that is the list of what the live site had when this began.
-- **Library databases:** the admin page's library form, "Club Legends only until": 14 days ahead by default.
+- **Library databases** have no early access: every player gets a new one the day it is added.
 
 ## Building a feature: the steps
 

@@ -4,7 +4,7 @@
 // The server keeps the rules (early.mjs change); this file asks before it takes something away, or releases half a feature.
 // On the preview the list is the main site's (data.readOnly). A feature that is not there yet (away) can be planned: its two days, one or several
 // at once, never "now"; the others have no controls.
-// The library's databases have their one day under them, as before. Everything here is English: the admin page's language.
+// Everything here is English: the admin page's language.
 const DAYS_BETWEEN = 14;                             // the day for everyone is filled in this many days after Club Legends'
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
@@ -103,15 +103,15 @@ const STYLE = `
     #view-early .ef > label.pick { min-height: 44px; padding: 10px 0; margin-top: -8px; }
   }`;
 
-// el: #view-early; count: the tab's number; send(url, method, body): { ok, status, body }; setDatabase(id, day): its one day.
-export function mountEarly({ el, count, send, setDatabase, doc = document }) {
+// el: #view-early; count: the tab's number; send(url, method, body): { ok, status, body }.
+export function mountEarly({ el, count, send, doc = document }) {
   const style = doc.createElement('style');
   style.textContent = STYLE;
   doc.head.append(style);
   const box = doc.createElement('dialog');
   box.id = 'early-ask';
   doc.body.append(box);
-  let data = null, databases = [], said = { text: '', bad: false }, busy = false;
+  let data = null, said = { text: '', bad: false }, busy = false;
   const picked = new Set(), typed = new Map(), open = new Set();   // typed: the days typed and not saved, kept over a refresh
   const wave = { legends: '', everyone: '', touched: false };
   const today = () => data.today;
@@ -196,11 +196,6 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
         ${f.state === 'legends' && !f.only ? '<button type="button" class="small" data-open>Open to everyone now</button>' : ''}
         ${f.state !== 'hidden' || planned ? `<button type="button" class="small bad" data-back>${f.away ? 'Clear the days' : planned ? 'Do not release' : 'Take back'}</button>` : ''}</div>`}</div>`;
   }
-  function dbRow(e, isOpen) {
-    return `<div class="ef" data-early-row="db:${esc(e.id)}"${isOpen ? ' data-open-list' : ''}><span></span><div class="what"><b>${esc(e.name)}</b>${isOpen ? `<div class="small muted">Open since ${esc(dayText(e.early))}</div>` : ''}</div>
-      ${isOpen ? '' : `<div class="days"><label class="day">Club Legends only until<input type="date" class="early-day" value="${esc(e.early)}" min="${esc(addDays(today(), 1))}"></label></div>
-      <div class="acts"><button type="button" class="small" data-save-day>Save</button><button type="button" class="small" data-open-now>Open now</button></div>`}</div>`;
-  }
 
   function draw() {
     if (!data) return;
@@ -218,7 +213,6 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
       return `<div class="panel" data-group="${id}">${folded ? `<details data-fold="${id}"${open.has(id) ? ' open' : ''}><summary>${head}</summary>${body}</details>`
         : `<h2>${head}<span class="spacer"></span>${features.length && features.every(edits) ? `<button type="button" class="small" data-all="${id}">${features.every((f) => picked.has(f.key)) ? 'Select none' : 'Select all'}</button>` : ''}</h2>${body}`}</div>`;
     };
-    const dbs = databases.filter((e) => e.early), early = dbs.filter((e) => e.early > today()), opened = dbs.filter((e) => e.early <= today());
     const focus = doc.activeElement && el.contains(doc.activeElement) ? focusOf(doc.activeElement) : null;
     el.innerHTML = `${data.readOnly ? `<div class="panel" id="early-readonly"><p style="margin:0 0 6px"><b>This list is about the main site, not about this preview.</b> Whoever plays on the preview has every feature already, whatever stands here.</p>
         <p style="margin:0">${away ? `The main site does not have the new version yet. The ${away} features marked "not on the main site yet" come with it. You can plan their days here: a plan does nothing until the new version is on the main site, and counts from then on.
@@ -235,8 +229,6 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
       ${group('hidden', 'Not released', of('hidden'), away ? 'Plan a day for one, or select several for one wave. With no day a feature stays hidden there, but for admins, until you release it.' : ro ? 'Not released on the main site. The newest may not be there yet: they come to its admin page with its next version.' : 'Admins only: no player sees anything of these. A new feature starts here and waits for you.', 'Everything is released.')}
       ${group('legends', 'Club Legends now', of('legends'), `${ro ? 'On the main site ' : ''}Club Legends have these. Everyone else sees them locked, with the day they open.`, 'Nothing is with Club Legends alone.')}
       ${group('open', 'Open to everyone', of('open'), ro ? 'On the main site every player has these.' : 'Every player has these.', 'Nothing yet.', true)}
-      ${dbs.length ? `<div class="panel" data-group="databases"><h2>Library databases <span class="count">${early.length}</span></h2><p class="small muted" style="margin:0 0 6px">A database has one day, also in the library form: Club Legends only until.</p>
-        ${early.map((e) => dbRow(e, false)).join('')}${opened.map((e) => dbRow(e, true)).join('')}</div>` : ''}
       <div id="early-wave" role="group" aria-label="The features selected"${picked.size ? '' : ' hidden'}></div>`;
     drawWave();
     wire();
@@ -277,11 +269,6 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
     };
     for (const r of el.querySelectorAll('[data-early-row]')) {
       const id = r.dataset.earlyRow, key = id.slice(id.indexOf(':') + 1), on = (sel, fn) => { const x = r.querySelector(sel); if (x) x.onclick = fn; };
-      if (id.startsWith('db:')) {
-        on('[data-save-day]', () => { const v = r.querySelector('input').value; if (v) setDatabase(key, v); });
-        on('[data-open-now]', () => { if (confirm(`Open ${r.querySelector('b').textContent} to everyone now?`)) setDatabase(key, null); });
-        continue;
-      }
       const f = feature(key);
       const pick = r.querySelector('[data-pick]');
       if (pick) pick.onchange = () => { if (pick.checked) picked.add(key); else picked.delete(key); firstWave(); draw(); };
@@ -304,14 +291,13 @@ export function mountEarly({ el, count, send, setDatabase, doc = document }) {
   function firstWave() { if (picked.size && !wave.legends && !data.readOnly) { wave.legends = today(); if (!wave.touched) wave.everyone = addDays(today(), DAYS_BETWEEN); } }
 
   return {
-    // body: the answer of /api/admin/early; library: the databases of the library.
+    // body: the answer of /api/admin/early.
     // Each minute's refresh leaves a day that is being typed, a question and a change on their way alone: the next one draws.
-    show(body, library) {
+    show(body) {
       if (busy || box.open || (doc.activeElement?.type === 'date' && el.contains(doc.activeElement))) return;
-      const had = JSON.stringify([data, databases]);
+      const had = JSON.stringify(data);
       if (body) data = body;
-      databases = library ?? databases;
-      if (JSON.stringify([data, databases]) !== had) draw();
+      if (JSON.stringify(data) !== had) draw();
     },
   };
 }

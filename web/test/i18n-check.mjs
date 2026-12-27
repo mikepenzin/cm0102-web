@@ -20,13 +20,7 @@ let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
 if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
-const site = await startDemoSite({ appDir, polls: true });
-// A database in early access (early.js): the sweep reads its locked line, its day and its links on the Databases tab.
-{
-  const ix = JSON.parse((await site.s3.getBuffer('library/index.json')).toString());
-  ix.entries[0].early = new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 10);
-  await site.s3.put('library/index.json', Buffer.from(JSON.stringify(ix)), { type: 'application/json' });
-}
+const site = await startDemoSite({ appDir, polls: true, features: [{ key: 'game-colours', name: 'Game colours' }] });
 const browser = await chromium.launch();
 const errors = [];
 const GERMAN = { 'How to play here': 'So spielst du hier', 'Saved games': 'Gespeicherte Spiele' };
@@ -154,13 +148,13 @@ try {
     const saves = await english();
     for (const tab of ['tactics', 'sets']) { await p.locator(`#saves .tabs [data-tab="${tab}"]`).click(); await p.waitForTimeout(300); }
     const tabs = await english();
-    const lockedSeen = await p.locator('#sets-lib .early-locked').count();
     await p.locator('#saves-close').click();
     await p.locator('#account-open').click();
     const account = await english();
     await p.locator('#account-close').click();
     await p.locator('#settings-open').click();
     await p.waitForSelector('#settings-game select', { timeout: 10000 }).catch(() => {});
+    const lockedSeen = await p.locator('#help-colours-locked .early-locked').count();
     const settings = await english();
     const optionRows = await p.locator('#settings-game select').count();
     await p.locator('#account-close').click();
@@ -316,7 +310,7 @@ try {
     check('Clubs was swept with a club\'s finances', clubBoxes === 21, String(clubBoxes));
     check('the Scout was swept as a free player (its invitation showed)', invited);
     check('Season review was swept with its facts', facts >= 6, String(facts));
-    check('an early database was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
+    check('an early feature (Settings, Colours) was swept locked (its day and links)', lockedSeen === 1, String(lockedSeen));
     check('the engine log stays English', !/DE:/.test(log));
     await ctx.close();
   }

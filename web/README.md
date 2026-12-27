@@ -1378,9 +1378,8 @@ main site a feature is in one of three states:
   about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
 - **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
   changes nothing: its Early access tab only shows the days, says so, and links to the main site's.
-- **A Library database** has its own single day: the library form's "Club Legends only until", 14 days ahead by default, empty
-  for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
-  `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
+- **A Library database** has no early access: it is every player's from the day it is added (the owner, 27 December
+  2026). A day kept in the store by an older version is dropped when the list is read (`library.mjs`).
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
   does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not
   know is hidden, also a single feature that a build with releases does not have yet: `/api/me`'s `early.knows` names those it has; reviews C385, C387). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
@@ -4171,9 +4170,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   and a phone upright and on its side: release, days, a wave, half a feature, take back, two admins at once, the preview's page.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
-  levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
-  player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
-  badge, Get), and the account dialog's level.
+  levels and an unknown one, the Early access tab, the library form (no day), the Overview split; then every library
+  database open to a free player, a feature's locked line (its day), unlocked without a reload when the player becomes a
+  Club Legend (the badge), and the account dialog's level.
 - `NODE_PATH=$(npm root -g) node web/test/previewplayers-check.mjs [screenshot folder]`: the preview for every signed-in
   player: signed out, a player and an admin; the box, signing in at it, the notice once and in Help and on a phone in ten
   languages, nothing of an admin's for the player, and shut again for admins only.
