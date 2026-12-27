@@ -2342,8 +2342,8 @@ Angular is fetched before the game runs.
   - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
     the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
     file (a new season table is enough): a start removes the older one, and the older copy could no longer start the game. Then the
-    pointer moves at once, and the files of `appMoved` come along with it, as when those windows were page files: 20 s at most, and
-    it moves without those that do not come. The other screens' files come once a game has run a while.
+    pointer moves at once, and right after it, never before, the files of `appMoved` come, as when those windows were page files:
+    for 20 s at most. The rest, and the other screens' files, come once a game has run a while.
   - A screen the player opens goes into the copy at once. With data saving on, only the files of windows that the page had
     before as plain ones are fetched in the background (`appMoved` in files.json, from `MOVED` in `appfiles.mjs`): a plain
     window was in the copy from the first start, so the pointer waits for these too. It moves without the other files, and a

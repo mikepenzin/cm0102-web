@@ -500,11 +500,18 @@ async function newRelease() {
     await isCopy(p, 'another game file');
     await p.close();
     at.release = 'r2'; at.changed = true; at.gameFile = true; at.asked.length = 0;
-    let q = await onlyMenu(at, ctx);
-    const c = await copies(q);
-    // With the files of the windows the page had before (sample), as when they were page files; the new screens' files come later.
+    // The start removed the older game file already: the copy waits for none of the screens' files (review C604).
+    let come;
+    at.held = new Promise((r) => { come = r; });
+    let q = await onlyMenu(at, ctx), c = await copies(q);
+    check('with another game file the copy moves at once, before any file of a screen is there', c.copy === 'r2' && c.r2 === 0, JSON.stringify(c));
+    come();
+    // Then the files of the windows the page had before (sample), as when they were page files; the new screens' files come later.
     const its = filesFor('sample');
-    check('with another game file the copy moves at once, with the files of the windows the page had before and no others', c.copy === 'r2' && c.r2 === its.size && at.asked.length === its.size, JSON.stringify([c, at.asked.length]));
+    for (let i = 0; i < 50 && c.r2 < its.size; i++) { await q.waitForTimeout(100); c = await copies(q); }
+    await q.waitForTimeout(500);
+    c = await copies(q);
+    check('then the files of the windows the page had before come, and no others', c.copy === 'r2' && c.r2 === its.size && at.asked.length === its.size, JSON.stringify([c, at.asked.length]));
     const withoutConnection = async () => {
       await emptyBrowserCache(ctx, q);
       await q.close();
