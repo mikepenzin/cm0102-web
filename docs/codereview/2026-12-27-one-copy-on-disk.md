@@ -28,7 +28,9 @@ WebKit 1, once (it kept no plain download in its cache there, so the line is pri
 
 Of the small points: a failed `cache.match` in `modeOf` now gives `'default'` for that download, and the README says that a player who starts with this version downloads all 484 MB again after Chrome deleted the storage.
 
-Run: npm test 2,206 pass, onecopy-check all ok here; CI on the head: Vault 52049106653, Web 52049105077.
+Web 52049105077 was then red: page-check's cut of `staff.dat` met the look for a copy, not the download, so nothing was asked for again. The cut now comes at the download (three requests), with the same demand on the log.
+
+Run on the head, 4cc188e98: npm test 2,206 pass (before that change of page-check alone), page-check 218 ok, onecopy-check all ok here; CI: Web 52053218342 green. Vault 52049106653 was green on 686f8ea5d; after it only page-check changed.
 
 ## The two places the author named
 
