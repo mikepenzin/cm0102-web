@@ -158,6 +158,8 @@ static uint32_t vcall(uint32_t self, uint32_t slot, int nargs, const uint32_t *a
 
 static int year_of(uint32_t self) { return (int16_t)rd16(g_mem, self + 0x40u); }
 
+static int zones_edition(uint32_t self);
+
 /* The index into editions[] when the object is a Copa America of 16 teams in a season game, else -1. */
 static int copa16(uint32_t self)
 {
@@ -165,6 +167,9 @@ static int copa16(uint32_t self)
      * shape of the 2024 edition, with its own bracket (bracket_of). */
     if (season_gold_cup_of(self)) return season_gold_cup_groups(self) == GROUPS ? EDITIONS - 1 : -1;
     if (!season_intl_on() || !readable(self) || rd32(g_mem, self) != COPA_VTABLE) return -1;
+    /* F201: a career begun in 2019 with changing rules off keeps the two zones of 2020, also in 2024, 2028 and later, when
+     * the real cup has 16 teams. Its object has no place for the knockout of 16. */
+    if (zones_edition(self)) return -1;
     const SeasonIntlEdition *e = season_intl_edition("goldcup", year_of(self));
     if (!e || e->teams != TEAMS) return -1;
     for (int i = 0; i < EDITIONS; i++)
