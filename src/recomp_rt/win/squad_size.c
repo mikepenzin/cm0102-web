@@ -259,6 +259,43 @@ uint32_t rt_squad_list_all(uint32_t club, uint32_t table)
     return SQUAD_SLOTS + SQUAD_EXTRA;
 }
 
+/* The marks of the next match's missing players (0x45eb59, 0x45f2b2; F203): slots 0 to 49 the original's bytes at marks,
+ * the extra slots 25 bytes of their own. The clear comes at each club. */
+static uint32_t extra_marks;
+
+void rt_squad_marks_clear(void)
+{
+    if (extra_marks) memset(g_mem + extra_marks, 0, SQUAD_EXTRA);
+}
+
+uint32_t rt_squad_mark(uint32_t marks, uint32_t i)
+{
+    if (i < SQUAD_SLOTS) return marks + i;
+    if (!extra_marks) {
+        extra_marks = win_static_alloc(SQUAD_EXTRA);
+        rt_squad_marks_clear();
+    }
+    return extra_marks + (i - SQUAD_SLOTS);
+}
+
+/* How many players of the club's extra slots are registered for Europe, by the test of 0x85b07f..0x85b088 (F204). One who
+ * is in the list at table too (the B team's players in it, a loan between the two) is counted there. */
+#define STAFF_EURO 0x6du
+uint32_t rt_squad_registered(uint32_t club, uint32_t table)
+{
+    uint32_t n = 0;
+    for (uint32_t i = SQUAD_SLOTS; i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        uint8_t state = g_mem[staff + STAFF_EURO];
+        if (!state || (state & 0x18u)) continue;
+        int listed = 0;
+        for (uint32_t k = 0; k < SQUAD_SLOTS && !listed; k++) listed = rd32(g_mem, table + 4u * k) == staff;
+        n += !listed;
+    }
+    return n;
+}
+
 /* The staff leaves the extra slots of the club (any club for 0). */
 void rt_squad_drop(uint32_t club, uint32_t staff)
 {
@@ -946,6 +983,7 @@ static int paged_screen_open(void)
  * (0x8b968c..0x8b96a9) and never reach its leave 0x8b97a0, so the poll is where the screen's end is seen. */
 void squad_size_poll(void)
 {
+    squad_seen_poll();
     if (!arranged_two || !sides || paged_screen_open()) return;
     Cpu saved = cpu;
     first_page_back();
@@ -1531,4 +1569,5 @@ void squad_size_turn(void)
     test_fill();
     for (int i = 0; i < sides && !rt_unwinding; i++) give_numbers(&side[i]);
     page_test_turn();
+    if (!rt_unwinding) squad_seen_turn();
 }

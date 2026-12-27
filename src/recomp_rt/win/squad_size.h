@@ -14,6 +14,8 @@ int squad_size_extra_count(uint32_t club);   /* the players in its extra slots *
 void squad_size_tidy(void);                  /* empties extra slots that hold a player of another club */
 void squad_size_turn(void);
 void squad_size_poll(void);                  /* the input poll: the first page back once its screen is left */
+void squad_seen_turn(void);                  /* the test switch RECOMP_TEST_SQUAD_SEEN (squad_seen_test.c) */
+void squad_seen_poll(void);
 void squad_size_pick_before(uint32_t club);  /* the team pick of a match: the 50 slots get the selected and best */
 void squad_size_pick_after(uint32_t club, uint32_t players);   /* the test switch's log */                  /* the human turn: the tidy, and the test switch */
 
