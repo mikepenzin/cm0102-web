@@ -99,6 +99,8 @@ int main(void)
     g_mem = calloc(1, 0x1000000);
     if (!g_mem) return 2;
     for (int year = 2020; year <= 2032; year += 2) check(2019, 0, year, 2);
+    check(2019, 0, 2024, 4);            /* C618: a save of 0.7.3, which had no zones and made four groups */
+    check(2019, 0, 2028, 4);
     check(2019, 1, 2020, 2);
     check(2019, 1, 2024, 4);
     check(2015, 0, 2016, 4);
