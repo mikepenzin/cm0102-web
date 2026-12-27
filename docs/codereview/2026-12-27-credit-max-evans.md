@@ -15,6 +15,11 @@ Run: `seo.test.js` and `i18n.test.js`, 31 pass, 0 fail.
 - "Built on" is "Based on" in Spanish, French, Italian, Dutch and Portuguese. That is the usual way to say it there.
 - German must choose a gender in "Max Evans, der ...", the other eight do not. If that is not known, "Danke an Max Evans" with a sentence of its own avoids it.
 
+## 2e9e96d1: the German line without a gender (27 December 2026)
+
+One line of `web/i18n-de.js`, nothing else. The new sentence is right German, says that the original game runs on today's computers again, and keeps the link and the thanks. `seo.test.js` and `i18n.test.js` 31 pass.
+**Ready at 2e9e96d1 once CI is green** (Web 52095554686 and Vault 52095557050 were waiting to start). It merges into main 4a8082c0 without a conflict.
+
 ## What can a player no longer see or do after it?
 
 Nothing. One line more in Help, under What's new, and one in About.
