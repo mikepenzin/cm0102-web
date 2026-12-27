@@ -189,7 +189,7 @@ player of the extra slots there. A page turn now calls the leave, and the build 
   his slot (`squad_size_euro_before`, `squad_size_euro_after`).
 - **Numbers.** The strips show a number of the other page's player as held (`squad_size_number_holder`). A drag (action 5)
   or the first free number (9) looks for holders in the list only, so for the call those of the other page stand in it
-  (`lend_holders`).
+  (`lend_holders`; which places they may take is said there: a page whose 50 hold 1 to 50 has room for them too).
 - **Online.** The screen and its input run on the host, in the guest's channel. The club comes from slot 0 of the screen
   (0x47aa26), and the chosen page is kept for each club, so one manager's page turn does not turn another's.
   The filter against a held button counted the host's own mouse presses, so a guest could turn the page once only, here
@@ -267,7 +267,7 @@ table: they never reach the extra slots.
   slots), a player search with Include Squad on and the lists of Compare players, and a list with a B team linked.
 - `tests/smoke/squad_page_run.py` (F204, F208): a player's clicks on the European squad and Squad Numbers of a club of 70:
   the page turn, choosing and taking out on both pages, the limits of 25, 30 and two out, Submit with a save and a load,
-  Back, Clear, Auto, a number that the other page's player holds.
+  Back, Clear, Auto, a number that the other page's player holds, and the same when 1 to 50 are all held.
 - `tests/smoke/smoke_run.py --same-save` (a new game, and `--save start.sav`), with `--ref-build` the build of main:
   `squad-limit-off` and `locks` equal `normal`, and `normal` equals main's build. `squad-limit-75` differs only by
   `bosman_rules.dat` in a new game (no squad passes 50 in those 14 days), and is equal from a saved game (it keeps its

@@ -16,7 +16,12 @@ on the screen, the club's registrations and its numbers). The clicks are a playe
     auto     Auto on the second page, then clicks on more players than the 25 allow
     thirty   Auto with the rule european_squad_30
     numbers  Auto, the second page, a number that a player of the first page holds, Clear, Auto, Submit
---saves keeps the saved game of the club and takes it from there the next time. About four minutes.
+    full     the 50 players of the first page hold 1 to 50, 77 is held on the other page: 77 dragged onto 1, 1 onto 77 and
+             77 onto 1 again, Submit, a game day, the save, a load
+    onto     the same page: after the first drag, 1 is dropped on the number of a player of the page
+    none     the first player has no number and 1 to 50 are held, 50 on the other page: a click on his box, then 77 dropped
+             on him
+--saves keeps the saved game of the club and takes it from there the next time. About six minutes.
 """
 import os
 import re
@@ -65,8 +70,23 @@ RUNS = {
                                                          "up 128 274", 1500, "dump {d}/dropped.bmp", CLEAR, 1500, AUTO, 1500]
                 + TURN + [SUBMIT, 1500, YES, 2000], {}, None),
 }
+ONE, HIGH, BOX, NEXT_BOX = (124, 220), (151, 526), (128, 274), (128, 297)     # numbers 1 and 77, the first players' boxes
+
+
+def drag(a, b):
+    return [f"move {a[0]} {a[1]}", f"down {a[0]} {a[1]}", f"move {a[0] + 6} {a[1] + 4}", f"move {b[0]} {b[1]}",
+            f"up {b[0]} {b[1]}", 1500]
+
+
+FULL = OPEN + TURN + TURN                                  # the test sets the numbers at the first look, then a new build
+RUNS.update({
+    "full": ("numbers,full", FULL + drag(HIGH, ONE) + drag(ONE, HIGH) + drag(HIGH, ONE) + ["dump {d}/dragged.bmp", SUBMIT,
+                                                                                          1500, YES] + DAY, {}, 1),
+    "onto": ("numbers,full", FULL + drag(HIGH, ONE) + drag(ONE, NEXT_BOX), {}, None),
+    "none": ("numbers,none-free", FULL + [f"click {BOX[0]} {BOX[1]}", 1500] + drag(HIGH, BOX), {}, None),
+})
 CLUB = re.compile(r"squad seen: club: chosen (\d+), registered (\d+) \((\d+) in extra slots, sum (\w+)\), taken out (\d+); "
-                  r"numbers: (\d+) open, (\d+) submitted, (\d+) without, (\d+) twice")
+                  r"numbers: (\d+) open, (\d+) submitted, (\d+) without, (\d+) twice; 1 has staff (-?\d+), 77 staff (-?\d+)")
 LIST = re.compile(r"squad seen: list: (\d+) players, (\d+) not on the first list, (\d+) of the club not on this one; "
                   r"chosen (\d+), registered (\d+), taken out (\d+) in it")
 SHOWN = re.compile(r"\b(No|\d+) Players? Selected")
@@ -88,7 +108,7 @@ def play(program, game, work, save, name, what, steps, options, days=None, ready
 
 
 def clubs(log):
-    return [dict(zip(("chosen", "in", "extra", "who", "out", "open", "submitted", "without", "twice"),
+    return [dict(zip(("chosen", "in", "extra", "who", "out", "open", "submitted", "without", "twice", "one", "high"),
                      (x if i == 3 else int(x) for i, x in enumerate(m)))) for m in CLUB.findall(log)]
 
 
@@ -176,6 +196,30 @@ def main(argv):
               f"{min((s['open'] for s in states[1:-1]), default='no')} left")
         check("Squad Numbers: Submit submits the numbers of both pages", states[-1]["submitted"] > 50 and not states[-1]["open"],
               f"{states[-1]['submitted']} submitted, {states[-1]['open']} not")
+        states = clubs(got["full"][0])
+        start = next((i for i, s in enumerate(states) if s["high"] >= 0 and s["open"] > 60), None)
+        moves = [(s["one"], s["high"]) for s in states[start:]] if start is not None else []
+        a, b = moves[0] if moves else (0, 0)
+        check("Squad Numbers, a full page: 77 of the other page and 1 change places, both ways, each time",
+              moves[1:4] == [(b, a), (a, b), (b, a)] and not any(s["twice"] for s in states[start:]),
+              f"{len(moves) - 1} changes, {max((s['twice'] for s in states[start or 0:]), default='no')} numbers twice")
+        turns = len(lists(got["full"][0]))
+        check("Squad Numbers, a full page: the list is as it was after each drag", turns == 3, f"{turns} lists for 3 pages")
+        end = states[-1]
+        again = clubs(play(program, game, work, got["full"][1], "full-loaded", "watch", timed([4000]), {},
+                           ready="wait loaded")[0]) if os.path.exists(got["full"][1]) else []
+        check("Squad Numbers, a full page: Submit, a save and a load keep it",
+              again and not end["open"] and (end["one"], end["high"]) == (b, a) == (again[0]["one"], again[0]["high"]) and
+              not again[0]["twice"] and not again[0]["open"], f"{end['submitted']} submitted")
+        states = clubs(got["onto"][0])
+        end = states[-1]
+        check("Squad Numbers, a full page: a number of the other page dropped on a player's number changes place with it",
+              end["one"] not in (a, b) and end["high"] == a and not end["without"] and not end["twice"],
+              f"{end['without']} without a number, {end['twice']} numbers twice")
+        states = [s for s in clubs(got["none"][0]) if s["high"] >= 0 and s["open"] > 60]
+        check("Squad Numbers, 1 to 50 all held: a click gives no number, and 77 dropped on the player leaves its holder",
+              len(states) == 2 and [s["without"] for s in states] == [1, 1] and states[0]["high"] != states[1]["high"] and
+              not any(s["twice"] for s in states), f"{len(states) - 1} changes")
         if keep:
             os.makedirs(keep, exist_ok=True)
             for name, (log, path) in got.items():
