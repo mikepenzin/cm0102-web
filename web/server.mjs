@@ -84,7 +84,7 @@ function commitIn(dir) {
 // CM_PRICE), as {{SELLER}}, {{CONTACT}} and {{PRICE}} in them; {{MADE_BY}} is " by <seller>" in the footer, or nothing.
 const TEMPLATED = new Set(['privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html', 'source.html']);
 // What the page keeps for a start without a connection (web/sw.js): itself, without the service worker's own file.
-const NOT_SHELL = new Set(['source.html', 'third-party-licences.txt', ...INSTALL_PICTURES, 'fonts/LICENSE-Inter.txt', 'index.html', 'sw.js', 'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png', 'f5629c1e572cdacc7d65b4e47184948b.txt']);   // a crawler's files, not the page's
+const NOT_SHELL = new Set([...INSTALL_PICTURES, 'source.html', 'third-party-licences.txt', 'fonts/LICENSE-Inter.txt', 'index.html', 'sw.js', 'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png', 'f5629c1e572cdacc7d65b4e47184948b.txt']);   // a crawler's files, not the page's
 const SHELL = ['/', ...PAGE_FILES.filter((f) => !NOT_SHELL.has(f)).map((f) => `/${f}`)];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf',
