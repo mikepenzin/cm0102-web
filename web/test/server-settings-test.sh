@@ -29,9 +29,10 @@ out=""; for ((i = 1; i <= \$#; i++)); do [[ "\${!i}" == -o ]] && { n=\$((i + 1))
 if [[ "\$*" == *preview*files.json* ]]; then echo '{"preview":true}' > "\$out"; printf 403
 elif [[ "\$*" == *files.json* ]]; then j='{"files":[],"missing":[],"engines":[{"base":"/engine/","version":"a","suspend":"jspi","bytes":0},{"base":"/engine-asyncify/","version":"a","suspend":"asyncify","bytes":0}],"release":"r","game":"0.8.1"}'; if [[ -n "\$out" ]]; then echo "\$j" > "\$out"; else echo "\$j"; fi
 elif [[ "\$*" == */engine* ]]; then : > "\$out"
+elif [[ "\$*" == */source ]]; then echo "<a href=\"https://x/tree/\$(cat "$t/names" 2>/dev/null || cat "$t/staged")\">"
 else printf 200; fi
 S
-printf '#!/usr/bin/env bash\ncase "$1" in *stage.mjs) mkdir -p web/deploy/stage; echo "app = \\"x\\"" > web/deploy/stage/fly.toml;; esac\n' > "$t/bin/node"
+printf '#!/usr/bin/env bash\ncase "$1" in *stage.mjs) mkdir -p web/deploy/stage/web; git rev-parse HEAD | tee "$CM_CLOUD_WORK/../staged" > web/deploy/stage/web/commit.txt; echo "app = \\"x\\"" > web/deploy/stage/fly.toml;; esac\n' > "$t/bin/node"
 chmod +x "$t/bin"/*; : > "$t/secrets"; echo 0 > "$t/secrets-exit"
 fails=0
 # run <name> <wanted exit> <a value fly deploy must get, or - for no deploy> <words it must say> <options...>
@@ -53,6 +54,10 @@ at "$old"; values all memory
 run 'a line changed in the folder and not committed is not taken' 0 all 'settings (main)'
 at "$old"; run '--from a commit: its own value' 0 webkit "settings (main) of ${old:0:12}" --from "$old"
 git checkout -q $file
+# The source code a version names (/source): the commit that runs, and one that GitHub has.
+at "$old"; echo 0000 > "$t/names"; run 'the site names another commit as its source code: the site check fails' 1 all "/source does not link to $new"
+if [[ "$(git ls-remote origin refs/heads/deploy/main | cut -f1)" != "$old" ]]; then echo 'FAIL the branches moved'; fails=1; fi; rm "$t/names"
+git commit -q --allow-empty -m local; run 'a commit that GitHub does not have: nothing is deployed' 1 - 'GitHub' --from "$(git rev-parse HEAD)"; git reset -q --hard "$old"
 at "$old"; git push -q -f origin "$new:refs/heads/deploy/preview"; running "$D2" "preview-${new:0:12}-1"
 run 'a promote: the main line of the preview'"'"'s commit' 0 - "settings (main) of ${new:0:12}: CM_ASYNCIFY_READS=all" --promote --dry-run
 echo 'CM_ASYNCIFY_READS abc' > "$t/secrets"
