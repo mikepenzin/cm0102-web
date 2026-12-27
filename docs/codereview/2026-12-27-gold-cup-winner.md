@@ -35,6 +35,22 @@ So the knockout is made whenever the groups are over, and "those days are gone" 
 
 A way: compare with a day that is known after a load, the edition's own first day (`gold_edition`), and give the cup up only when its final would come too late. Where that line lies is the author's choice: up to about 18 June it costs nobody anything, and from about 24 June on the Copa America of the same summer is moved.
 
+### Fix agent answer
+
+Taken. The repair no longer reads `+0xc9`; it counts from the edition's own first day (`gold_edition`). A cup whose groups are over goes on when the save is no more than 16 days after that day, 22 June in 2007. After that it stays without a winner and the next one comes.
+
+Main's saves, start 2004 on, played with your proposal first (no limit) and then on the new head:
+
+| Save | Final | Copa America of 2007 |
+|---|---|---|
+| 20 June | 7 July | as planned |
+| 21, 22 and 24 June | 7 July | its last matches up to a week later (18 July) |
+| 23 June | 4 July | as planned |
+
+On the new head the saves of 15, 17, 19 and 22 June have a winner, that of 23 June goes to 2009. Why 16 days and not 12: a cup lost in the middle of the summer is worse for a player than up to three matches of another cup a week later, and all of those are played.
+
+The row F199 names the start of 2015 with changing rules off, and that of 2012 on, with the group closed too early.
+
 ### What holds
 
 | Run, `RECOMP_GUARD=1` | Result |
