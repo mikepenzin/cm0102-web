@@ -52,7 +52,7 @@
 #define CUP_STAGE_NEW 0x00522e00u
 #define TABLE_SORT 0x006827d0u
 #define CUP_START 0x0051c800u           /* 0x92da17 */
-#define DATE_MAKE 0x00549f70u           /* Date::Date, thiscall (day, month from 0, year, flag), ret 0x10 */
+#define DATE_MAKE 0x00549f70u           /* Date::Date, thiscall (day, month from 0, year, weekday; -1 the date), ret 0x10 */
 #define ROUND_FIRST_DATE 0x00521e60u
 #define ROUND_LAST_DATE 0x00521eb0u
 #define ROUND_SLOT 0x00521f10u
@@ -341,16 +341,18 @@ uint32_t season_wc48_template(void (*original)(void))
  * of 48 seeds on 1 April and draws on 2 April of its year (decision Q561), as slice 28 moved the Euro 2020 and
  * 2024 draws after their path finals. update_for_date 0x92f1a0 compares the day word and +0x40 plus the offset
  * (0x92f1b4..0x92f1ce, 0x92f1e2). */
-static uint16_t day_word(int day, int month0, int year)
+static uint16_t weekday_near(int day, int month0, int year, uint32_t weekday)
 {
     uint32_t date = game_malloc(8);
     if (rt_unwinding || !date) return 0;
-    uint32_t a[4] = {(uint32_t)day, (uint32_t)month0, (uint32_t)year, 0xffffffffu};
+    uint32_t a[4] = {(uint32_t)day, (uint32_t)month0, (uint32_t)year, weekday};
     call_this(DATE_MAKE, date, 4, a);
     uint16_t w = rt_unwinding ? 0 : rd16(g_mem, date);
     game_free(date);
     return w;
 }
+
+static uint16_t day_word(int day, int month0, int year) { return weekday_near(day, month0, year, 0xffffffffu); }
 
 void season_wc48_after_stages(uint32_t self)
 {
@@ -899,12 +901,12 @@ RT_WRAP(0092d770, wc_knockout)
 /* ---- The awards ---- */
 
 #define COMP_OBJECTS 0xadadfcu          /* the competition objects by key id (0x7690ca) */
-#define AWARD_DAY 13                    /* July: 0x92fe21 */
+#define AWARD_DAY 13                    /* July, the Monday next to it: 0x92fe1c..0x92fe21 */
 
 void o_0092fdf0(void);
 
 /* The day of the final when the awards wait for it, else 0. The original's final is on 9 to 12 July (0x92cb83, 0x92cb9b). A
- * knockout that an older program made (its quarter-finals have the slot bit) keeps 13 July: a save of such a career after that
+ * knockout that an older program made (its quarter-finals have the slot bit) keeps the original's day: a save of such a career after that
  * day has the awards, and would get them twice. */
 static int awards_final(int year)
 {
@@ -917,17 +919,18 @@ static int awards_final(int year)
     return (int16_t)rd16(g_mem, rec + 4u * ROUND_SIZE + 3u);
 }
 
-/* F196. WorldCupAwards::daily_update 0x92fdf0, thiscall (date), every evening after the matches (0x5cd9e2): on 13 July of a
- * World Cup year the best three players (0x7690c0) and the team (0x769af0) of the tournament, from the statistics of the
- * competition, which go to the archive with its next edition on 25 July (0x92d3e2). The final of 48 teams comes later, so the
- * awards are given on the day after it: the original's own code runs then, with a date of 13 July. It takes only the year
- * from that date (0x76926b). */
+/* F196. WorldCupAwards::daily_update 0x92fdf0, thiscall (date), every evening after the matches (0x5cd9e2): on the Monday
+ * next to 13 July of a World Cup year the best three players (0x7690c0) and the team (0x769af0) of the tournament, from the
+ * statistics of the competition, which go to the archive with its next edition on 25 July (0x92d3e2). That Monday is 13 July
+ * in 2026, 15 July in 2030 and 10 July in 2034. The final of 48 teams comes later in 2026 and 2034, so the awards are given
+ * on the day after it: the original's own code runs then, with the date of that Monday. It takes only the year from that date
+ * (0x76926b). */
 RT_WRAP(0092fdf0, wc_awards)
 {
     uint32_t self = cpu.ecx, date = rt_arg(0);
     int today = (int16_t)rd16(g_mem, date), year = (int16_t)rd16(g_mem, date + 2u);
     int award_day = 0, final = awards_final(year);
-    if (final) award_day = (int16_t)day_word(AWARD_DAY, 6, year);
+    if (final) award_day = (int16_t)weekday_near(AWARD_DAY, 6, year, 0);
     if (rt_unwinding) return;
     uint32_t copy = 0;
     if (final >= award_day && final && today == final + 1) {
@@ -950,5 +953,6 @@ RT_WRAP(0092fdf0, wc_awards)
     if (copy) game_free(copy);
     if (rt_unwinding || !logging()) return;
     int given = (rd32(g_mem, player) != before[0]) + (rd32(g_mem, team) != before[1]);
-    if (given) fprintf(stderr, "recomp: season intl: world_cup %d awards on day %d, %d of 2 given\n", year, today, given);
+    if (given || copy || (final && final < award_day && today == award_day))     /* 0 given is a fault */
+        fprintf(stderr, "recomp: season intl: world_cup %d awards on day %d, %d of 2 given\n", year, today, given);
 }

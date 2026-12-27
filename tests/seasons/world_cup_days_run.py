@@ -18,7 +18,7 @@ was played. Rules, for every World Cup of 12 groups:
       bracket, and no nation with fewer days of rest before it, or between it and the round of 16, than in 2026
     - the matches after them on the days of 2026 too, 9 to 19 July (LATER), moved with the groups, the match for third place on
       18 July and the final on 19 July (F197)
-    - the awards of the World Cup are given once, after the final (not judged in the log of a program without their day)
+    - the awards of the World Cup are given once, after the final (judged where the log has the lines of season intl)
     - every knockout match has a ground, and two matches of one day never the same (not judged in the log of a program without grounds)
     - from the draw of the groups on the Schedule tab has the days on which each stage and round plays, and no other (not judged in the log of a
       program without its lines)
@@ -220,7 +220,7 @@ def judge(log):
         if len(moved) == 1 and len(ko) == 32:
             bad += judge_round_32(year, stages, late[year], moved.pop(), codes)
         given = [(date(y, d), n) for y, d, n in awards if y == year]
-        if awards and (len(given) != 1 or given[0][1] != 2 or not ko or given[0][0] <= ko[-1]):
+        if "season intl:" in log and (len(given) != 1 or given[0][1] != 2 or not ko or given[0][0] <= ko[-1]):
             text = ", ".join(f"{n} of 2 on {d}" for d, n in given) or "none"
             bad.append(f"World Cup {year}: the awards: {text}, the final on {ko[-1] if ko else '-'}")
         for on, at in sorted(grounds[year].items()):
@@ -245,6 +245,7 @@ def main(argv):
     runs = [(int(y), r) for y in arg("--years", "2025").split(",") for r in arg("--rules", "on,off").split(",")]
     more, old = int(arg("--more", "0")), arg("--old", "")
     qualifier_tabs_run.SWEEP["RECOMP_SCREEN_SWEEP"] = "finals"
+    qualifier_tabs_run.SWEEP["RECOMP_SEASON_INTL_LOG"] = "1"      # the line of the awards
     qualifier_tabs_run.SAVED = int(arg("--saved", "200"))
 
     def one(run):
