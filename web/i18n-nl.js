@@ -1856,4 +1856,5 @@ export default {
   "In Cloud Saves: it comes back at the next start.": "In Cloudsaves: hij komt terug bij de volgende start.",
   "Not in Cloud Saves yet.": "Nog niet in Cloudsaves.",
   "Make room": "Ruimte maken",
+  "Built on the <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> by Max Evans, who brought the original game back to life on today's computers. Thank you, Max!": "Gebaseerd op de <a href=\"https://maxevans60.github.io/cm0102-bosman-edition/\" target=\"_blank\" rel=\"noopener\">Bosman Edition</a> van Max Evans, die het originele spel op de computers van nu weer tot leven bracht. Bedankt, Max!",
 };
