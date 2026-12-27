@@ -27,6 +27,36 @@ even year (2020, 2024, 2024), so both rules apply. Sure for 2022, by the code fo
 
 A way: both rules only when the career's World Cup is in the summer (the first edition of `world_cup` from the start season).
 
+### Fix agent answer (C615)
+
+Right, and fixed in `0fc070f5`. `world_cups_in_summer` (`season_intl_rules.c`) reads the career's first World Cup; both rules ask it. A start of 2018 needed it too, for the OFC Nations Cup only. The checks in `test_season_intl.c` (2019 to 2022) failed first.
+
+Played, rules off, 3.9.68 data: starts 2021 and 2022 to 2027. Copa America 17 June to 5 July 2026, OFC Nations Cup 12 to 21 June 2026, World Cup from 18 November 2026, all as in main. Start 2023 again to 2031: World Cups to 18 July 2026 and 20 July 2030.
+
+Also changed here: the OFC Nations Cup of 6 teams (start 2003) has its own days, so the rule leaves it alone. It was played on them before too, but the friendly days looked at November.
+
+What every start year gets, rules off, main beside this head. It comes from the functions of both programs; "played" says which were also played.
+
+| Start | Copa America | Its guests | OFC Nations Cup of a World Cup year | Editions to 2100 | Played |
+|---|---|---|---|---|---|
+| 2002 | 2004, 2007, 2009..., not 2004, 2006, 2008... | as before | July, as before | 48, not 49 | yes |
+| 2003 | the same | Japan and Australia from 2007 | own days, as before | 48, not 49 | yes |
+| 2004 | the same | as before | November, as before | 48, not 49 | no |
+| 2005 to 2008 | as before | as before | November, as before | as before | no |
+| 2009 to 2014 | as before | as before | November, not summer | as before | 2010 |
+| 2015 | 2016, 2019, 2021..., not 2016, 2018, 2020... | as before | November, not summer | 42, not 43 | yes |
+| 2016 | as before | as before | November, not summer | as before | no |
+| 2017 | as before | Japan and Australia from 2021 | November, not summer | as before | to 2022 |
+| 2018 | as before | Japan and Australia from 2021 | summer, as before | as before | yes |
+| 2019 to 2022 | as before | as before | summer, as before | as before | 2021, 2022 |
+| 2023 | 2024, 2027, 2029..., not 2024, 2026, 2028... | as before | November, not summer | 38, not 39 | yes |
+| 2024, 2026 | 2028, 2031, 2033..., not 2028, 2030, 2032... | Japan and Australia from 2031 | November, not summer | 36, not 37 | yes |
+| 2025, 2027 | the same | as before | November, not summer | 36, not 37 | 2025 |
+
+What a player no longer sees, more than I said before: in the careers whose Copa America moves, main's editions of 2016, 2024, 2028, 2032 and so on have 16 teams and a host country. In the odd years they have 12 teams, and no host after 2019. That goes to the owner with the question.
+
+Known limit, new with the odd years: in a 2015 career the Copa America meets the Confederations Cup. Argentina played both in 2019, two matches on 16 June. Main has the same overlap in starts of 2012, 2013, 2014 and 2016. It is in the row F195.
+
 ### C616. Starts of 2022 and 2024: the Copa America of the odd years meets the Gold Cup
 
 `season_intl_rules.c`, `step_year`. With changing rules off a career has a Gold Cup when one was held in its start season. It is played in the odd years, in June and July. After 2024 the Copa America of 12 takes Mexico and Canada as guests, and both are in the Gold Cup too.
@@ -38,6 +68,20 @@ A way: both rules only when the career's World Cup is in the summer (the first e
 
 It is smaller than the fault that it takes away: every match was played and both cups had a winner. Main has it as well where the first Copa America is of an odd year (start 2018: 2021 and 2023, 8 and 9 matches moved). `season_intl_copa.c:575` tells of
 the same clash in 2019, where both cups once stalled, and of its answer: guests from outside CONCACAF. With C615 fixed as above, only the start of 2024 is left of the two. To fix it for the start of 2024, or to write it down as known and tell the owner with the question, is enough.
+
+### Fix agent answer (C616)
+
+Fixed in `0fc070f5`, and it is wider than the start of 2024: by the days of both cups the starts of 2003 and 2026 get it with the odd years, and 2017 and 2018 have it in main (F198, in this branch as the orchestrator asked).
+
+`season_intl_copa_beside_gold`: rules off, the game has a Gold Cup, and the two cups start within two weeks of each other. Then the two guests are Japan and Australia. Not Qatar: it is itself a guest of the Gold Cups of 2021 and 2023, and in my first try (start 2018) it played both cups of 2021. The Copa America of 2019 keeps Japan and Qatar.
+
+New check, `tests/seasons/summer_cups_check.py <save>`: no nation plays two of the World Cup, Copa America, Gold Cup and OFC Nations Cup at once. It fails on main's saves of starts 2002 and 2023 and on that try with Qatar. It passes on saves of starts 2003, 2010, 2015, 2017, 2018, 2021, 2022, 2024 and 2026. The saves of 2021 and 2022 are of the build before the guests changed, which does not touch them.
+
+Still there: in the 2024 career one semi-final of the Gold Cup of 2031 goes from 2 to 5 July and its final to 9 July, because a semi-final of the Copa America is on the same ground that day. No nation is in both, and both cups have a winner.
+
+Found on the way, in main too, F199 (open, its own branch later): in a 2003 career the Gold Cup of 2007 has 11 teams and ends after its groups with no winner.
+
+Same save 2008 and 2021 (rules on): equal. ctest: only the 9 that always fail here.
 
 ### What holds
 
