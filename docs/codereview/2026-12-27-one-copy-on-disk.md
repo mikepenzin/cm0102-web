@@ -1,0 +1,36 @@
+# claude/one-copy-on-disk @ 8ccf28b2: a game file is kept once on the disk
+
+27 December 2026 (UTC). Reviewer 2. Four commits on main 6430bdcb. **Verdict: one finding, C603 (P3), to answer before the merge.** Nothing found that loses a save or stops a start.
+
+Read: the whole diff, `onecopy.js`, `download` in `loader.js`, the research note, the new check and its unit tests.
+Run: `onecopy-check.cjs` (Chromium, all ok), `onecopy.test.js` 5/5, and the cases below: main 6430bdcb and this head behind one address, so that both use the same browser profile, with files of the real sizes and the stand-in engine, one run each.
+CI on the head is green: Web 52046151564, Vault 52046152968. Not tried here: Firefox, WebKit, the real engine.
+
+## C603: a returning player's second copy lies there and is not used
+
+**Where:** `web/loader.js` `download`, both fetches with `cache: await modeOf(f)`.
+**What goes wrong:** `no-store` does not only leave the second copy out, it also does not look for one. Every player of today has that copy, and it stays on the disk until the browser drops it. When the page's own cache lacks a file, main takes it from there; this branch downloads it. That happens when Chrome deleted the site's storage on a full disk (its HTTP cache is not part of that), and to a player whose browser refused `language.ldb` for want of room and has room now.
+**Run:** a profile that main filled, then:
+
+| Missing in the page's cache | main sends | this branch sends |
+|---|---|---|
+| `staff.dat` | 0 MB | 38 MB |
+| everything | 205 MB (`language.ldb`, too large for the HTTP cache of Playwright's browser) | **484 MB** |
+
+**Severity:** P3: a longer start and mobile data, once; nothing is lost. **How sure:** sure in Chromium.
+**Fix:** where the mode is `no-store`, ask first with `{ cache: 'only-if-cached', mode: 'same-origin' }`, and download only when that gives nothing (`r.ok` false, or an error). Tried in a scratch copy: the two rows above become 0 and 205 MB, a new player still gets each file once, and the HTTP cache of a new player holds 2 MB. Not tried in Firefox or WebKit, which `onecopy-check` can say.
+
+## The two places the author named
+
+- **The test piece that answers late:** its write held back by 6 s, past the 3 s: the start went on, every file was sent once, the piece was gone afterwards, and the next visit asked for nothing. One that comes later still goes at the next start (`pruneCache`).
+- **Two tabs at once:** only the tab that has the turn downloads (`myTurn` stands before `download`), so two do not download side by side, and `/__room` is never shared.
+- Also run: the connection cut once in the middle of `language.ldb`: asked for again, kept, and nothing sent at the next visit.
+
+## Small points (no answer needed)
+
+- For a player who starts with this version, the second copy is not there to help after Chrome deleted the storage: 484 MB come again where main sends less. That is the price of the change, and 470 MB less on the disk makes that deletion rarer. The README could say it in one sentence.
+- `modeOf` keeps a failure: when one `cache.match` of its round fails (Safari's "Internal error"), every later file and every retry gets the same error. A `.catch` that gives `'default'` would be safer. Read, not run.
+
+## What can a player no longer see or do after it?
+
+Nothing on the screen. A download that the second copy saved comes again in the cases above.
