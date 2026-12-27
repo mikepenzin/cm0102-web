@@ -232,6 +232,33 @@ uint32_t rt_squad_find(uint32_t club, uint32_t staff)
     return 0;
 }
 
+/* Entry i of a list that database_collect_club_squad 0x541f90 made at table, for a reader that goes on over the extra
+ * slots: 0 to 49 the list's own, 50 to 74 the extra slots. The list holds the club's 50 slots and, when a B team is
+ * linked, its players after them (0x54206a..0x542099), and its readers take the first 50: the B team's fill what the
+ * club's own leave free. The players of the extra slots are the club's own, so they come before the B team's, and
+ * one who is in the 50 too, or in the B team (a loan between the two), is given once. With no player in an extra slot
+ * it is the list as it is. */
+uint32_t rt_squad_listed(uint32_t club, uint32_t table, uint32_t i)
+{
+    uint32_t extra = (uint32_t)squad_size_extra_count(club), staff;
+    if (i >= SQUAD_SLOTS && !extra) return 0;
+    staff = rd32(g_mem, i < SQUAD_SLOTS ? table + 4u * i : rt_squad_slot(club, i));
+    if (!extra || !staff) return staff;
+    int own = 0;
+    for (uint32_t k = 0; k < SQUAD_SLOTS && !own; k++) own = rd32(g_mem, club + CLUB_SQUAD + 4u * k) == staff;
+    uint32_t at = rt_squad_find(club, staff);
+    if (i >= SQUAD_SLOTS) return !own && at == i ? staff : 0;
+    return own || (!at && i + extra < SQUAD_SLOTS) ? staff : 0;
+}
+
+/* The same list of 100 words, with the players of the extra slots in it: how many of its words to read, 50 or 75. */
+uint32_t rt_squad_list_all(uint32_t club, uint32_t table)
+{
+    if (!squad_size_extra_count(club)) return SQUAD_SLOTS;
+    for (uint32_t i = 0; i < SQUAD_SLOTS + SQUAD_EXTRA; i++) wr32(g_mem, table + 4u * i, rt_squad_listed(club, table, i));
+    return SQUAD_SLOTS + SQUAD_EXTRA;
+}
+
 /* The staff leaves the extra slots of the club (any club for 0). */
 void rt_squad_drop(uint32_t club, uint32_t staff)
 {
@@ -720,6 +747,8 @@ static uint32_t own_contract_club(uint32_t staff)
 #define CHANNEL 0xb77c7au           /* s16 */
 #define WIDGETS 0xba95eu            /* Display + this: widget 0, 0x18c bytes each; its id at +8 */
 #define WIDGET_SIZE 0x18cu
+#define WIDGET_COUNT 0x12e9a0u      /* s16 */
+#define WIDGET_TEXT 0x80u
 #define BUTTON_COLOUR 0xae317eu
 #define BUTTON_TEXT 0xae3184u
 #define TEXT_BUFFER 0xde1f64u       /* the original's text buffer: a create copies the text */
@@ -1158,6 +1187,75 @@ static void page_test_turn(void)
 
 /* ---- The human turn (testrun.c) ---- */
 
+/* ---- The test's log of the figures of a club (F202) ---- */
+
+/* The players of the club's slots, those of the extra slots too, each once: their count, and the sums of their ages
+ * (+0x18) and caps (+0x22), read here and not through the original's loops. */
+static void whole_squad(uint32_t club, int *n, int *ages, int *caps)
+{
+    uint32_t seen[SQUAD_SLOTS + SQUAD_EXTRA];
+    *n = *ages = *caps = 0;
+    for (uint32_t i = 0; i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        int twice = 0;
+        for (int k = 0; k < *n; k++) twice |= seen[k] == staff;
+        if (!staff || twice) continue;
+        seen[(*n)++] = staff;
+        *ages += (int8_t)g_mem[staff + STAFF_AGE];
+        *caps += g_mem[staff + 0x22u];
+    }
+}
+
+/* club_screen_collect_squad_stats 0x487840, cdecl (club, reserves, stats): the figures of the club screen's Finances
+ * & Info, View: Stats (stats: +0 the count, +6 the average age, +0x32 the caps). Only the log changes. */
+void o_00487840(void);
+RT_WRAP(00487840, squad_stats)
+{
+    uint32_t club = rt_arg(0), stats = rt_arg(2);
+    o_00487840();
+    if (rt_unwinding || !log_on() || !club || !stats) return;
+    int n, ages, caps;
+    whole_squad(club, &n, &ages, &caps);
+    float age;
+    memcpy(&age, g_mem + stats + 6u, 4);
+    fprintf(stderr, "recomp: squad size: stats view of club %u: %d players, average age %.2f, caps %d; its slots hold "
+            "%d, %.2f, %d\n", rd32(g_mem, club), (int8_t)g_mem[stats], (double)age, (int16_t)rd16(g_mem, stats + 0x32u),
+            n, n ? (double)ages / n : 0.0, caps);
+}
+
+/* club_screen_draw_info_tab 0x460590, cdecl (top, bottom): the text of the widget after "Number Of Players", which is its
+ * number (0x461a7a, 0x461abb). Only the log changes. */
+void o_00460590(void);
+RT_WRAP(00460590, info_tab)
+{
+    o_00460590();
+    if (rt_unwinding || !log_on()) return;
+    uint32_t d = display();
+    int count = (int16_t)rd16(g_mem, d + WIDGET_COUNT);
+    for (int i = 0; i + 1 < count && i < 0x4b0; i++) {
+        uint32_t w = d + WIDGETS + (uint32_t)i * WIDGET_SIZE;
+        if (!strcmp((const char *)(g_mem + w + WIDGET_TEXT), "  Number Of Players"))
+            fprintf(stderr, "recomp: squad size: the screen shows Number Of Players %.20s\n",
+                    (const char *)(g_mem + w + WIDGET_SIZE + WIDGET_TEXT));
+    }
+}
+
+/* PLAYER_SEARCH::add_own_squad 0x7b0e40, thiscall: the players of the manager's own club go into the results of a
+ * player search (+0x1f6 their count; he is staff row +0). Only the log changes. */
+void o_007b0e40(void);
+RT_WRAP(007b0e40, search_own_squad)
+{
+    uint32_t search = cpu.ecx, before = rd32(g_mem, search + 0x1f6u);
+    o_007b0e40();
+    if (rt_unwinding || !log_on()) return;
+    uint32_t club = rd32(g_mem, rd32(g_mem, STAFF_TABLE) + rd32(g_mem, search) * STAFF_SIZE + STAFF_CLUB);
+    if (!club) return;
+    int n, ages, caps;
+    whole_squad(club, &n, &ages, &caps);
+    fprintf(stderr, "recomp: squad size: player search adds %u players of club %u; its slots hold %d\n",
+            rd32(g_mem, search + 0x1f6u) - before, rd32(g_mem, club), n);
+}
+
 #define REGEN_SIGN 0x007a6f10u      /* player_regen_sign_for_club, stdcall (staff, club), ret 8: a slot, a contract */
 #define ADD_STAFF 0x0053bd10u       /* database_add_staff_to_club, cdecl */
 #define REMOVE_STAFF 0x0053c190u    /* database_remove_staff_from_club, cdecl */
@@ -1291,6 +1389,47 @@ static void loan_in_test(uint32_t club)
             rd32(g_mem, p + STAFF_CLUB) == club, squad_count(club));
 }
 
+/* rt_squad_list_all with a B team linked, which the test's club has not: the list 0x541f90 would make when two of the
+ * club's 50 slots are free, a B player in entry 48 and the player of the first full extra slot, on loan to the B team, in
+ * entry 49. With all the extra slots the B team's stay out (48 and the extra players are 50 or more). With that one
+ * player alone the B player fills the place left. Nobody is given twice. The slots are put back, and the list is below the stack, so the game stays as it is. */
+static void list_test(uint32_t club)
+{
+    Side *s = find(club);
+    uint32_t slots = club + CLUB_SQUAD, table = cpu.esp - 0x800u, b = 0, lent = 0, keep50[SQUAD_SLOTS], keep25[SQUAD_EXTRA];
+    if (!s) return;
+    memcpy(keep50, g_mem + slots, sizeof keep50);
+    memcpy(keep25, g_mem + s->slots, sizeof keep25);
+    uint32_t staff_table = rd32(g_mem, STAFF_TABLE);
+    for (uint32_t i = 0; !b; i++)
+        if (rd32(g_mem, staff_table + i * STAFF_SIZE + STAFF_CLUB) != club) b = staff_table + i * STAFF_SIZE;
+    for (uint32_t k = 0; k < SQUAD_EXTRA && !lent; k++) lent = keep25[k];
+    memset(g_mem + slots + 4u * 48u, 0, 8);
+    int full = squad_size_extra_count(club), got[2], twice = 0, has_b[2];
+    for (int run = 0; run < 2; run++) {
+        if (run) {
+            memset(g_mem + s->slots, 0, sizeof keep25);
+            wr32(g_mem, s->slots, lent);
+        }
+        memset(g_mem + table, 0, 400);
+        memcpy(g_mem + table, g_mem + slots, 4u * 48u);
+        wr32(g_mem, table + 4u * 48u, b);
+        wr32(g_mem, table + 4u * 49u, lent);
+        uint32_t n = rt_squad_list_all(club, table);
+        got[run] = has_b[run] = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t p = rd32(g_mem, table + 4u * i);
+            got[run] += p != 0;
+            has_b[run] |= p == b;
+            for (uint32_t j = 0; p && j < i; j++) twice += rd32(g_mem, table + 4u * j) == p;
+        }
+    }
+    memcpy(g_mem + slots, keep50, sizeof keep50);
+    memcpy(g_mem + s->slots, keep25, sizeof keep25);
+    fprintf(stderr, "recomp: squad size test: a list with a B team: 48 and %d extra give %d (B player %d), 48 and 1 extra "
+            "give %d (B player %d), %d twice\n", full, got[0], has_b[0], got[1], has_b[1], twice);
+}
+
 /* RECOMP_TEST_SQUAD_SIZE=n: the human's club signs free players (no club, not a human manager) through
  * player_regen_sign_for_club 0x7a6f10, which takes a slot through the patches of squad_size.py, until it holds n or
  * the club's limit stops it. Once, at the first human turn of the game. */
@@ -1370,6 +1509,7 @@ static void test_fill(void)
                 rt_squad_find(club, staff) ? 1u : 0u, rd32(g_mem, staff + STAFF_CLUB) ? 1u : 0u);
         break;
     }
+    list_test(club);
     loan_test(club);
     if (rt_unwinding) return;
     loan_in_test(club);

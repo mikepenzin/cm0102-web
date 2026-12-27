@@ -392,6 +392,8 @@ uint32_t rt_squad_limit(uint32_t club);
 uint32_t rt_squad_find(uint32_t club, uint32_t staff);
 uint32_t rt_squad_has_extra(uint32_t club);
 uint32_t rt_squad_room(uint32_t club, uint32_t staff);
+uint32_t rt_squad_listed(uint32_t club, uint32_t table, uint32_t i);
+uint32_t rt_squad_list_all(uint32_t club, uint32_t table);
 void rt_squad_drop(uint32_t club, uint32_t staff);
 uint32_t rt_squad_screen_strips(uint32_t club, uint32_t list);
 uint32_t rt_squad_screen_list_top(void);

@@ -218,3 +218,14 @@ PATCHES.update({
 # stops at 127, above any limit. The flags of inc are not read: the add at 0x8cd7bb and 0x8cd7e0 sets them again.
 for a in (0x8CD7B9, 0x8CD7DE):
     put(a, "inc bl", "if ((ebx & 0xffu) != 0x7fu) ebx = (ebx & 0xffffff00u) | ((ebx + 1u) & 0xffu);")
+
+# ---- Lists of database_collect_club_squad 0x541f90 that a player sees (F202) ----
+# club_screen_collect_squad_stats 0x487840 (every figure of the club screen's Finances & Info, View: Stats) takes 100
+# words at [esp + 0x48] (0x4878d2, with 1 for the wide list) and reads the first 50 (0x487932). The players of the extra
+# slots go into the 100 words before the loop, which then reads 75. The club is [esp + 0x1e8]. Its counts are signed
+# bytes (0x48798e, 0x4879a1, 0x487b4c..0x487ba1): at most 75.
+PATCHES[0x487932] = (0x32, "rt_squad_list_all(R32(esp + 0x1e8u), esp + 0x48u)")
+# PLAYER_SEARCH::add_own_squad 0x7b0e40 (the manager's own players in the results of a player search) has room for 50
+# words at [esp + 0x68] and reads them by a byte index: its reads from 50 on come from the extra slots. ebp is the club.
+put(0x7B0EE4, "mov esi, dword ptr [esp + edx*4 + 0x68]", "esi = rt_squad_listed(ebp, esp + 0x68u, edx);")
+PATCHES[0x7B110B] = (0x32, "rt_squad_slots(ebp)")

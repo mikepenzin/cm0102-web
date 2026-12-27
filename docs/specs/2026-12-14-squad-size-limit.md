@@ -168,15 +168,35 @@ the game's screens are; the strips themselves are numbers.
   50 before each team pick, and the day's swap does too. The swap of the human turn runs once a game day, so a page
   stays while the human works on it.
 
+## The figures and lists a player sees (F202, 27 December 2026)
+
+A player with 53 players read "Number Of Players 50". Two readers of a list of `database_collect_club_squad` 0x541f90
+and one list of this fork now go on over the extra slots:
+
+- **Finances & Info, View: Stats** (`club_screen_draw_info_tab` 0x460590, which prints the count at 0x461a7f). All its
+  figures come from `club_screen_collect_squad_stats` 0x487840: players, injured, ages, wages, highest value,
+  internationals, foreign players. Its table at [esp + 0x48] has 100 words (0x541f90 with 1 as its last argument,
+  0x4878d2), and its loop reads the first 50 (0x487932). `rt_squad_list_all` puts the players of the extra slots into the
+  table, and the loop then reads 75. The counts are signed bytes, at most 75 here.
+- **The player search with Include Squad on** (`PLAYER_SEARCH::add_own_squad` 0x7b0e40). Its table at [esp + 0x68] has
+  50 words, so its reads from 50 on come from the extra slots (0x7b0ee4, 0x7b110b, `rt_squad_listed`).
+- **The two lists of Compare players** (Team views, `compare.c`).
+
+With a B team linked, 0x541f90 puts the club's own players first and the B team's after them (0x54206a), and both loops
+read 50: the B team's players only fill what the club's own leave free. The players of the extra slots are the club's
+own, so they come before the B team's: a club of 50 or more shows its own players, and no one else. A player out on loan
+stays in his own club's squad, as in the 50. One who is in both sides (a loan between them) is given once. With no player
+in an extra slot both loops read what they read before (Q152).
+
 ## What still reads the 50 only
 
 Each of these sees the 50 slots, which after the swap hold the selected and the best players. None can write past a
 table: they never reach the extra slots.
 
 - The callers of `database_collect_club_squad` 0x541f90 (tables of 50 or 100): the squad numbers screen 0x475520 and
-  0x47a9e0 (its second page, above), `comp_util_get_club_strength_score` 0x4c0720 (and 0x487840),
+  0x47a9e0 (its second page, above), `comp_util_get_club_strength_score` 0x4c0720,
   `database_trim_senior_and_b_team_squads` 0x541e60, `FinanceTable::process_club_finance_events` 0x59ed70,
-  `match_events_format_player_name` 0x6db2d0, `Media::apply_squad_reaction_to_player_story` 0x755340, 0x7b0e40,
+  `match_events_format_player_name` 0x6db2d0, `Media::apply_squad_reaction_to_player_story` 0x755340,
   `Shortlist_Manager::assess_club_squad` 0x83cb40, `assign_league_squad_numbers` 0x859e20,
   `allocate_squad_number` 0x85a470, `select_euro_registered_players` 0x85aae0, 0x85b020, `reassign_squad_schedules`
   0x8b2470 (a manager's arrival), the Training screen's list 0x8b3410 (its second page, above), `update_appearance_clauses_after_match` 0x8c39f0, 0x8c4950 and 0x8c8860.
@@ -184,6 +204,19 @@ table: they never reach the extra slots.
 - `CONTRACT_MANAGER::update_after_match` 0x4ca6d0, `RulingBody::process_match` 0x7e7ff0, the opponent line-up of the
   tactics screen 0x8abe30, and media and records (0x758010, 0x6b79a0, 0x868c50..0x86a800): all about players who
   play, and those are in the 50.
+- What a player can see of it, for a player in an extra slot (left as it is, F202):
+  - Next match names each side's missing players (0x45ccf0, the loop 0x45eb31..0x45f2d1, with a mark per slot in 50
+    bytes at [esp + 0xfc]): an injured or banned one of the extra slots is not named there.
+  - The news of the European registration (0x85b020, the count at 0x85b070) does not count a registered one, and the
+    registration screen lists him on its second page only.
+  - The foreign player limits of Japan (0x666d40, 0x666e20) and Portugal (0x7d3ef0, 0x7d4040) do not count him, so a
+    deal can pass that those rules refuse.
+  - When the manager leaves, the open offers for him are not cancelled (0x8c4950). When the club goes into receivership, his
+    value does not fall (0x59ed70).
+  - In a match and on the tactics screen (0x6db2d0, 0x8aa550) a team mate with the same short name gets no longer one
+    because of him.
+  - Squad Hub's edits of a player's club (`web/dataset.js` `joinClub`) stop at "has 50 players already", at 60 and 75 too.
+    Its lists go by each player's club, not by the slots, so they are whole.
 - Not needed: the database load and save (0x528540, 0x52dad0, 0x5315a0, 0x533710; the extra slots have their own
   part), national sides (0x76c060..0x7798c0), and the virtual players of a squad below 15 (0x90d2f0..0x90e9a0).
 
@@ -200,6 +233,8 @@ table: they never reach the extra slots.
   The test also checks the numbers: each of the 20 gets a free number from 51 to 99, and none is held twice. In the
   14 days, after the first match the switch moves the best player of the club's side into extra slot 0. The next
   match picks him again (the log of `MATCH_MAN::init`: his staff pointer in the side's player table).
+  For F202 the test reads the Stats view (the number drawn on the screen, and the average age and caps against the
+  slots), a player search with Include Squad on and the lists of Compare players, and a list with a B team linked.
 - `tests/smoke/smoke_run.py --same-save` (a new game, and `--save start.sav`), with `--ref-build` the build of main:
   `squad-limit-off` and `locks` equal `normal`, and `normal` equals main's build. `squad-limit-75` differs only by
   `bosman_rules.dat` in a new game (no squad passes 50 in those 14 days), and is equal from a saved game (it keeps its
