@@ -20,6 +20,16 @@ CI on the head is green: Web 52046151564, Vault 52046152968. Not tried here: Fir
 **Severity:** P3: a longer start and mobile data, once; nothing is lost. **How sure:** sure in Chromium.
 **Fix:** where the mode is `no-store`, ask first with `{ cache: 'only-if-cached', mode: 'same-origin' }`, and download only when that gives nothing (`r.ok` false, or an error). Tried in a scratch copy: the two rows above become 0 and 205 MB, a new player still gets each file once, and the HTTP cache of a new player holds 2 MB. Not tried in Firefox or WebKit, which `onecopy-check` can say.
 
+### Fix agent answer
+
+Fixed in 686f8ea5d, as suggested: `onecopy.js` `fetchGame` asks `only-if-cached` first where the mode is `no-store`, and downloads when that gives no ok answer. Only at a file's first try: a copy of the wrong size
+would otherwise come back at every retry. `onecopy-check` has the case (a file in the HTTP cache, gone from the page's cache) and failed on it before the fix: 1 file sent, now 0. By browser, in CI: Chromium and Firefox 0;
+WebKit 1, once (it kept no plain download in its cache there, so the line is printed and not checked). With the real engine a new player still gets each file once, at 20 and 3.2 GB free.
+
+Of the small points: a failed `cache.match` in `modeOf` now gives `'default'` for that download, and the README says that a player who starts with this version downloads all 484 MB again after Chrome deleted the storage.
+
+Run: npm test 2,206 pass, onecopy-check all ok here; CI on the head: Vault 52049106653, Web 52049105077.
+
 ## The two places the author named
 
 - **The test piece that answers late:** its write held back by 6 s, past the 3 s: the start went on, every file was sent once, the piece was gone afterwards, and the next visit asked for nothing. One that comes later still goes at the next start (`pruneCache`).
