@@ -2,6 +2,35 @@
 
 Branch `claude/copa-beside-world-cup`, reviewed against main `cb4b09b2`.
 
+## Head `0fc070f5`
+
+**READY as code. It waits for the owner's word** (the Copa America of a World Cup year a year later, and what the author's answer to C615 adds). C615 and C616 are Fixed. C617 is a crash that main has too: it is not against this branch, but it is urgent. Native CI is green.
+
+It merges with main `6430bdcb` without a conflict. With `claude/world-cup-48-last-rounds` it has two, in the row F195 of `faults.tsv` and in the text of `world_cup_days_run.py`: the one that goes in second has to join them.
+
+Runs of my own, rules off, `RECOMP_GUARD=1`:
+
+| Run | Result |
+|---|---|
+| Start 2022 to 2031 | as main again: Copa America in 2026, 2028 and 2030, OFC Nations Cup in June, World Cup in November. No match of the two moved, none of the Gold Cup after 2023 |
+| Starts 2024 to 2034, 2026 to 2036, 2017 to 2021, 2003 to 2010 | Japan and Australia are the guests in every year in which the two cups meet (2031, 2033, 2035; 2021; 2007, 2009). No nation in both, no match of the Copa America moved, and no other match of a team of it on its days. In 2021 Japan and Australia have a qualifier the day before the cup begins, not moved |
+| Start 2018 in main, saved on days 700, 900, 980, 1040 and 1070, played on here | days 700 and 900: Japan and Australia in 2021, nothing moved. From day 980 on the teams are chosen already: Mexico and Canada stay, both cups are played to the end, as in main. No box |
+| Start 2019, here and in main | C617 |
+| Same save, 2010 database, 720 days | equal to main, byte for byte |
+
+The two weeks in `season_intl_copa_beside_gold`: right for every start that I played.
+
+### C617. A career begun in 2019 with changing rules off stops for good in August 2024 (in main too)
+
+`season_intl_copa.c`, `copa16` and `zones_edition`. Played twice, start 2019 with its season database, in main `cb4b09b2` and in this head: both end on day 226 of 2024 with "call to 0, which is not a recompiled function (from 0x689bd3)". A save from before that day comes to the same place, so the career is over.
+
+The cause: with changing rules off this career keeps the shape of its first Copa America, 2020: two zones of six, and two stages in the object. `zones_edition` asks for the edition by the rules of the start (`season_intl_rule_edition`), and says yes in 2024. `copa16` asks for
+the edition of the year itself (`season_intl_edition`), and says yes too, as the real cup of 2024 had 16 teams. The groups are played as zones, and then the knockout is made as that of 16 teams, at stage 3 of an object with two: "goldcup 2024: 2 stages, no room for the knockout". The cup never ends, and the season change
+calls a stage that is not there.
+
+Only the start of 2019 has the zones, and only with changing rules off can they meet a year of 16 teams. 2020 and 2022 are played right. `season_intl_copa.c` is the same file in `2cc642fa`, the live version that I was last told of, so I expect it there (not played). A way: `copa16` says no when `zones_edition` says yes. A career whose groups of 2024 are
+over already has no knockout, and needs a look of its own.
+
 ## Head `348c3725`
 
 **NOT READY: C615 and C616.** For most starts the change does what it says. For the starts of 2019 to 2022 it makes a career worse than main. Native CI is green on `f6c06048` (the head adds text only), and it merges with main `6430bdcb` without a conflict.
@@ -57,6 +86,8 @@ What a player no longer sees, more than I said before: in the careers whose Copa
 
 Known limit, new with the odd years: in a 2015 career the Copa America meets the Confederations Cup. Argentina played both in 2019, two matches on 16 June. Main has the same overlap in starts of 2012, 2013, 2014 and 2016. It is in the row F195.
 
+**Fixed**, on `0fc070f5`.
+
 ### C616. Starts of 2022 and 2024: the Copa America of the odd years meets the Gold Cup
 
 `season_intl_rules.c`, `step_year`. With changing rules off a career has a Gold Cup when one was held in its start season. It is played in the odd years, in June and July. After 2024 the Copa America of 12 takes Mexico and Canada as guests, and both are in the Gold Cup too.
@@ -82,6 +113,8 @@ Still there: in the 2024 career one semi-final of the Gold Cup of 2031 goes from
 Found on the way, in main too, F199 (open, its own branch later): in a 2003 career the Gold Cup of 2007 has 11 teams and ends after its groups with no winner.
 
 Same save 2008 and 2021 (rules on): equal. ctest: only the 9 that always fail here.
+
+**Fixed**, on `0fc070f5`.
 
 ### What holds
 
