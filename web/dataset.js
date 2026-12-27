@@ -574,6 +574,8 @@ export class DataSet {
     set32(g, 0x44, Math.max(i32(g, 0x44), capacity));
     this.touch(STADIUM);
     if (keepSquad) { this.touch(0); return { released: [], stadium: st }; }
+    // A new club: whoever left the old one before has not been at this one, so put into it he is placed by hand (code review C605).
+    for (const [sid, from] of this.placed) if (from === id) this.placed.set(sid, -1);
     // The old squad: released.
     const stay = c.squad.filter((sid) => keep.includes(sid)), released = c.squad.filter((sid) => !keep.includes(sid));
     for (const sid of released) {

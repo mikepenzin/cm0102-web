@@ -55,6 +55,37 @@ test('a club\'s own player who left it and came back, as Undo changes does, is n
   assert.deepEqual([ds.handPlaced(MILAN), ds.handPlaced(JUVENTUS)], [[], []]);
 });
 
+for (const [format, to, where] of [['1', -1, 'no club'], ['1', JUVENTUS, 'another club'], ['2', -1, 'no club'], ['2', JUVENTUS, 'another club']]) {
+  test(`a player of the old club moved out to ${where}, and put into the new one once it is made, is one put there by hand (code review C605, format ${format})`, async () => {
+    const FS = Object.assign(memFS(), { mkdir() {} }), data = clubData(format);
+    for (const f of DATA_SET_FILES) FS.writeFile(`/user/Databases/Mine/${f}`, data[f]);
+    const visit = async () => {
+      const hub = createHub({ FS, dir: '/user', sync() {}, log() {}, storage: null, onShowPlayer() {}, onClosePlayer() {} });
+      assert.equal(await hub.openSet('Mine'), true);
+      return { hub, move: (r, club) => { hub.model.write(r, { ...hub.model.read(r), club }); hub.change(r); } };
+    };
+    // The stand-in's Milan has nobody: a visit before gives it one.
+    const first = await visit(), [his] = first.hub.model.club(JUVENTUS).squad;
+    first.move(his, MILAN);
+    await first.hub.save();
+    const { hub, move } = await visit();
+    assert.deepEqual([hub.model.club(MILAN).squad, hub.model.handPlaced(MILAN)], [[his], []]);
+    move(his, to);
+    make(hub.model);
+    move(his, MILAN);
+    assert.deepEqual(hub.model.handPlaced(MILAN), [his]);
+    await hub.save();
+    assert.equal(make(hub.model).kept, 1);
+    assert.equal(hub.model.read(his).club, MILAN);
+    // The details applied again are not a new club: a made player who left and came back is still the page's.
+    const { rows } = make(hub.model), d = { ...firstDetails(hub.model, MILAN, 'pro'), name: 'Harbour', stadium: 'Quay' };
+    move(rows[0], JUVENTUS);
+    applyDetails(hub.model, MILAN, d, KEYS);
+    move(rows[0], MILAN);
+    assert.deepEqual(hub.model.handPlaced(MILAN), [his]);
+  });
+}
+
 test('more of his own than the 50 places leave room for: refused, and nothing is written', () => {
   const ds = new DataSet(clubData());
   for (let k = 0; k < 35; k++) ds.add(mine({ second: `Hand${k}` }));
