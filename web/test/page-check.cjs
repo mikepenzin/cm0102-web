@@ -969,8 +969,8 @@ const NO_CARD = { timeout: 300 };
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-start.png') });
     // The connection drops once during the first download: that file is asked for again, and the start goes on. The first request only looks for
     // a copy that the browser may have already (onecopy.js fetchGame); the second is the download.
-    let asked = 0;
-    await p.route('**/game/Data/staff.dat*', (route) => (asked++ === 1 ? route.abort('connectionreset') : route.continue()));
+    let cutAsked = 0;
+    await p.route('**/game/Data/staff.dat*', (route) => (cutAsked++ === 1 ? route.abort('connectionreset') : route.continue()));
     const t0 = Date.now();
     await p.click('#go');
     await p.waitForFunction(() => /MB of 461 MB/.test(document.getElementById('bytes')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
@@ -993,7 +993,7 @@ const NO_CARD = { timeout: 300 };
     check('every file reached the engine', f.files === rows.length + 4, `${f.files} files`);
     check('every byte reached the engine', f.bytes === total + 4 * 2, `${(f.bytes / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     check('a file whose download was cut is asked for again, and the start goes on',
-      asked === 3 && /staff\.dat: .*asked for again in 2 s/.test(await p.textContent('#log')), `${asked} requests of staff.dat`);
+      cutAsked === 3 && /staff\.dat: .*asked for again in 2 s/.test(await p.textContent('#log')), `${cutAsked} requests of staff.dat`);
     await p.unroute('**/game/Data/staff.dat*');
     check('the file system owns the arrays (no copy)', f.owned);
     check('the exe and the season tables are in /game', f.exe && f.rules);
