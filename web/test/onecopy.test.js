@@ -30,3 +30,10 @@ test('no cache, no room, or a browser that does not say: as before', async () =>
   assert.deepEqual(await modes(cacheOf(), both, room(40 << 20)), ['default', 'default']);
   for (const estimate of [async () => undefined, async () => ({}), () => undefined, () => { throw new Error('no'); }]) assert.deepEqual(await modes(cacheOf(), both, { estimate }), ['default', 'default']);
 });
+test('a browser that never answers does not hold the start: as before after ms', async () => {
+  const never = () => new Promise(() => {}), t = Date.now();
+  assert.deepEqual(await modes(cacheOf(), both, { estimate: never, ms: 30 }), ['default', 'default']);
+  assert.deepEqual(await modes({ ...cacheOf(), put: never }, both, { ...room(1e9), ms: 30 }), ['no-store', 'default']);
+  assert.deepEqual(await modes({ ...cacheOf(), delete: never }, both, { ...room(1e9), ms: 30 }), ['no-store', 'no-store']);
+  assert.ok(Date.now() - t < 2000);
+});

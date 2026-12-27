@@ -10,16 +10,17 @@ const piece = () => {
 };
 
 // files: the ones to download now. Gives (file) => the cache mode of its fetch. A piece of 16 MB says whether large files are kept, the
-// browser's estimate whether there is room for all of them; anything unclear is 'default', as before.
-export async function fetchModes(cache, files, { estimate = () => globalThis.navigator?.storage?.estimate?.() } = {}) {
+// browser's estimate whether there is room for all of them; anything unclear, or no answer in ms, is 'default', as before.
+export async function fetchModes(cache, files, { estimate = () => globalThis.navigator?.storage?.estimate?.(), ms = 3000 } = {}) {
   const usual = () => 'default';
   if (!cache || !files.length) return usual;
-  const wanted = files.reduce((n, f) => n + f.size, 0), est = await Promise.resolve().then(estimate).catch(() => null);
+  const within = (p) => Promise.race([p, new Promise((_, no) => { setTimeout(() => no(new Error('no answer')), ms); })]);
+  const wanted = files.reduce((n, f) => n + f.size, 0), est = await within(Promise.resolve().then(estimate)).catch(() => null);
   if (!(est?.quota - est?.usage > wanted + TRY)) return usual;
   let large = false;
   if (files.some((f) => f.size > BIG)) {
-    try { await cache.put(TRY_URL, piece()); large = true; } catch { /* refused */ }
-    await cache.delete(TRY_URL).catch(() => {});
+    try { await within(cache.put(TRY_URL, piece())); large = true; } catch { /* refused */ }
+    await within(cache.delete(TRY_URL)).catch(() => {});
   }
   return (f) => (f.size <= BIG || large ? 'no-store' : 'default');
 }

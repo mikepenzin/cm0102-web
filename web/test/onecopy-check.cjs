@@ -33,6 +33,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
   const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); ok &&= Boolean(cond); };
   let all = 0, total = 0;                                // the files the page asks for (files.json)
   let sent = [];
+  const open = new Set();
   const serve = async () => {
     server = spawn(process.execPath, [path.join(ROOT, 'web/server.mjs')], { stdio: ['ignore', 'pipe', 'inherit'],
       env: { ...process.env, CM_GAME_DIR: game, CM_WEB_BUILD: builds[0], CM_WEB_BUILD_ASYNCIFY: builds[1], PORT: String(PORT + 1), CM_WEB_SKIP_VERIFY: '1' } });
@@ -40,6 +41,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     front = http.createServer((q, a) => {
       const to = http.request({ port: PORT + 1, host: '127.0.0.1', path: q.url, method: q.method, headers: q.headers }, (r) => { a.writeHead(r.statusCode, r.headers); r.pipe(a); });
       to.on('error', () => a.destroy()); q.pipe(to);
+      open.add(q.url); a.on('close', () => open.delete(q.url));
       const file = decodeURIComponent(new URL(q.url, 'http://x').pathname);
       if (file.startsWith('/game/')) sent.push(file.slice(6));
     });
@@ -55,12 +57,13 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     ctx = await playwright[WHICH].launchPersistentContext(path.join(disk, profile), { viewport: { width: 1100, height: 760 } });
     const p = ctx.pages()[0] ?? await ctx.newPage(), errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    await p.goto(`http://127.0.0.1:${PORT}/`);
-    await p.waitForFunction(() => window.__fake || document.getElementById('go'), null, { timeout: 60000 });
+    await p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'commit' });
+    await p.waitForFunction(() => window.__fake || document.getElementById('go'), null, { timeout: 60000 })
+      .catch(async (e) => { console.log(`     no start: ${JSON.stringify(await p.evaluate(() => ({ state: document.readyState, words: document.getElementById('overlay')?.textContent.slice(0, 80), log: document.getElementById('log')?.textContent.slice(-600) })).catch(String))}; asked of the server and not answered: ${[...open].join(' ')}`); throw e; });
     if (await p.locator('#go').count()) await p.click('#go');
     await p.waitForFunction(() => window.__fake, null, { timeout: 180000 });
     if (copy) for (let i = 0; i < 90 && !await p.evaluate(async () => Boolean(await (await caches.open('cm0102-shell')).match('/__copy/current'))); i++) await p.waitForTimeout(500);
-    if (control) await p.evaluate(async () => { await (await fetch('/game/Data/staff.dat?control')).arrayBuffer(); });
+    if (control) await p.evaluate(async () => { await (await fetch('/game/Data/second_names.dat?control')).arrayBuffer(); });
     await p.waitForTimeout(2000);
     const kept = await p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).map((q) => decodeURIComponent(new URL(q.url).pathname)));
     await ctx.close(); ctx = null;
@@ -88,7 +91,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     check(`the browser's HTTP cache has no second copy (the files: ${Math.round(total / MB)} MB)`, (one.http ?? 0) < 40, `${one.http} MB`);
     check('the next visit asks for no game file', two.sent === 0 && !two.errors.length, two);
     const plain = await visit('room', { control: true });
-    check('and that is where the browser keeps a plain download (38 MB)', plain.http - two.http > 30, `${two.http} MB, then ${plain.http} MB`);
+    check('and that is where the browser keeps a plain download (6 MB)', plain.http - two.http >= 5, `${two.http} MB, then ${plain.http} MB`);
     front.closeAllConnections?.(); await new Promise((r) => front.close(r));
     const gone = await visit('room').catch((e) => ({ errors: [e.message.slice(0, 200)] }));
     if (WHICH === 'chromium') check('the server gone: the game starts from the browser', gone.kept === all && !gone.errors.length, gone); else console.log(`     the server gone (not checked in ${WHICH}): ${JSON.stringify(gone).slice(0, 200)}`);
