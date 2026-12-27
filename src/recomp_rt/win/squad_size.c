@@ -41,6 +41,7 @@
 #include "squad_size.h"
 #include "../rt.h"
 
+#include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +59,9 @@
 #define SQUAD_END (CLUB_SQUAD + 4u * SQUAD_SLOTS)    /* 0x19f */
 #define STAFF_CLUB 0x39u
 #define STAFF_PLAYER 0x61u          /* the player record of a staff, 0 for a non-player */
+#define STAFF_EURO 0x6du            /* the European registration (european_squad.c) */
+
+#define GUEST_DISPLAY 0xca72f5u     /* the Display of a manager on another computer (0x7ff6d3) */
 
 #define RECORDS 64                  /* clubs with extra slots in one game: human clubs, and those they left */
 
@@ -69,6 +73,8 @@
 typedef struct {
     uint32_t club;                  /* the club record's address */
     uint32_t slots;                 /* the guest address of SQUAD_EXTRA u32 */
+    int page_two;                   /* its human chose "Players 51-75" on a paged screen (below) */
+    int arranged_two;               /* the 50 slots hold that second page */
 } Side;
 
 static Side side[RECORDS];
@@ -144,6 +150,7 @@ static Side *make(uint32_t club)
             for (uint32_t k = 0; k < SQUAD_EXTRA; k++) used |= rd32(g_mem, side[i].slots + 4u * k) != 0;
             if (!used) {
                 side[i].club = club;
+                side[i].page_two = side[i].arranged_two = 0;
                 return &side[i];
             }
         }
@@ -152,6 +159,7 @@ static Side *make(uint32_t club)
     if (!pool) pool = win_static_alloc(RECORDS * SQUAD_EXTRA * 4u);
     s = &side[sides];
     s->club = club;
+    s->page_two = s->arranged_two = 0;
     s->slots = pool + (uint32_t)sides * SQUAD_EXTRA * 4u;
     memset(g_mem + s->slots, 0, SQUAD_EXTRA * 4u);
     sides++;
@@ -232,26 +240,57 @@ uint32_t rt_squad_find(uint32_t club, uint32_t staff)
     return 0;
 }
 
+static int in_fifty(uint32_t club, uint32_t staff)
+{
+    for (uint32_t k = 0; k < SQUAD_SLOTS; k++)
+        if (rd32(g_mem, club + CLUB_SQUAD + 4u * k) == staff) return 1;
+    return 0;
+}
+
+/* The club's own players, each once: those of the 50 slots, and those of the extra slots who are not among them. */
+static uint32_t own_players(uint32_t club)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < SQUAD_SLOTS + SQUAD_EXTRA; i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i)), k = 0;
+        if (!staff) continue;
+        while (k < i && rd32(g_mem, rt_squad_slot(club, k)) != staff) k++;
+        n += k == i;
+    }
+    return n;
+}
+
 /* Entry i of a list that database_collect_club_squad 0x541f90 made at table, for a reader that goes on over the extra
  * slots: 0 to 49 the list's own, 50 to 74 the extra slots. The list holds the club's 50 slots and, when a B team is
  * linked, its players after them (0x54206a..0x542099), and its readers take the first 50: the B team's fill what the
  * club's own leave free. The players of the extra slots are the club's own, so they come before the B team's, and
- * one who is in the 50 too, or in the B team (a loan between the two), is given once. With no player in an extra slot
- * it is the list as it is. */
+ * one who is in the 50 too, or in the B team (a loan between the two), is given once. A player of the B team is given
+ * while the club's own and the B players before him are below 50: players count, not entries, so an entry left out before
+ * him costs him nothing (review C620). With no player in an extra slot it is the list as it is. */
 uint32_t rt_squad_listed(uint32_t club, uint32_t table, uint32_t i)
 {
     uint32_t extra = (uint32_t)squad_size_extra_count(club), staff;
     if (i >= SQUAD_SLOTS && !extra) return 0;
     staff = rd32(g_mem, i < SQUAD_SLOTS ? table + 4u * i : rt_squad_slot(club, i));
     if (!extra || !staff) return staff;
-    int own = 0;
-    for (uint32_t k = 0; k < SQUAD_SLOTS && !own; k++) own = rd32(g_mem, club + CLUB_SQUAD + 4u * k) == staff;
-    uint32_t at = rt_squad_find(club, staff);
-    if (i >= SQUAD_SLOTS) return !own && at == i ? staff : 0;
-    return own || (!at && i + extra < SQUAD_SLOTS) ? staff : 0;
+    if (i >= SQUAD_SLOTS) return !in_fifty(club, staff) && rt_squad_find(club, staff) == i ? staff : 0;
+    for (uint32_t k = 0; k < i; k++)
+        if (rd32(g_mem, table + 4u * k) == staff) return 0;
+    if (in_fifty(club, staff)) return staff;
+    if (rt_squad_find(club, staff)) return 0;
+    uint32_t given = own_players(club);
+    for (uint32_t k = 0; k < i; k++) {                      /* the B players before him, each once */
+        uint32_t other = rd32(g_mem, table + 4u * k), j = 0;
+        if (!other || in_fifty(club, other) || rt_squad_find(club, other)) continue;
+        while (j < k && rd32(g_mem, table + 4u * j) != other) j++;
+        given += j == k;
+    }
+    return given < SQUAD_SLOTS ? staff : 0;
 }
 
-/* The same list of 100 words, with the players of the extra slots in it: how many of its words to read, 50 or 75. */
+/* The same list of 100 words, with the players of the extra slots in it: how many of its words to read, 50 or 75. It is
+ * written over itself: an entry is then the player who was given there, or 0 for one who was left out. One left out for no
+ * room leaves no room for those after him either, so the words before an entry give the same answer as at first. */
 uint32_t rt_squad_list_all(uint32_t club, uint32_t table)
 {
     if (!squad_size_extra_count(club)) return SQUAD_SLOTS;
@@ -276,24 +315,6 @@ uint32_t rt_squad_mark(uint32_t marks, uint32_t i)
         rt_squad_marks_clear();
     }
     return extra_marks + (i - SQUAD_SLOTS);
-}
-
-/* How many players of the club's extra slots are registered for Europe, by the test of 0x85b07f..0x85b088 (F204). One who
- * is in the list at table too (the B team's players in it, a loan between the two) is counted there. */
-#define STAFF_EURO 0x6du
-uint32_t rt_squad_registered(uint32_t club, uint32_t table)
-{
-    uint32_t n = 0;
-    for (uint32_t i = SQUAD_SLOTS; i < rt_squad_slots(club); i++) {
-        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
-        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
-        uint8_t state = g_mem[staff + STAFF_EURO];
-        if (!state || (state & 0x18u)) continue;
-        int listed = 0;
-        for (uint32_t k = 0; k < SQUAD_SLOTS && !listed; k++) listed = rd32(g_mem, table + 4u * k) == staff;
-        n += !listed;
-    }
-    return n;
 }
 
 /* The staff leaves the extra slots of the club (any club for 0). */
@@ -558,14 +579,11 @@ static int32_t weight_of(uint32_t club, uint32_t staff)
  * (docs/specs/2026-12-14-squad-size-limit.md, "Not yet reached") then see the players selected for a match and the
  * best: the team pick of a match (MATCH_MAN::init 0x6db500, pick_team 0x6dbc50, whose table at [esp + 0x278] holds
  * 50), training, squad numbers, injuries. Returns the count of swaps. Never inside a loop of the original. */
-static int arranged_two;            /* the 50 slots hold the second page of the screens (below) */
-
-static int rebalance(Side *s)
+static int best_into_fifty(Side *s, int32_t (*weight)(uint32_t club, uint32_t staff))
 {
-    arranged_two = 0;
     int32_t main_w[SQUAD_SLOTS], extra_w[SQUAD_EXTRA];
-    for (uint32_t i = 0; i < SQUAD_SLOTS; i++) main_w[i] = weight_of(s->club, rd32(g_mem, s->club + CLUB_SQUAD + 4u * i));
-    for (uint32_t k = 0; k < SQUAD_EXTRA; k++) extra_w[k] = weight_of(s->club, rd32(g_mem, s->slots + 4u * k));
+    for (uint32_t i = 0; i < SQUAD_SLOTS; i++) main_w[i] = weight(s->club, rd32(g_mem, s->club + CLUB_SQUAD + 4u * i));
+    for (uint32_t k = 0; k < SQUAD_EXTRA; k++) extra_w[k] = weight(s->club, rd32(g_mem, s->slots + 4u * k));
     if (rt_unwinding) return 0;
     int swaps = 0;
     for (;;) {
@@ -582,6 +600,59 @@ static int rebalance(Side *s)
         swaps++;
     }
     return swaps;
+}
+
+static int rebalance(Side *s)
+{
+    s->arranged_two = 0;
+    return best_into_fifty(s, weight_of);
+}
+
+/* ---- The registration of a European squad (F208) ----
+ *
+ * The original's choice of the players (select_euro_registered_players 0x85aae0, for a computer's club and for the
+ * human's Auto) reads the 50 slots. Around it (the wrap in european_squad.c) they hold the players who are registered,
+ * so it counts them all, then those who may be, the best first; after it every player is back in his slot. */
+static int32_t euro_weight(uint32_t club, uint32_t staff)
+{
+    (void)club;
+    if (!staff || !rt_readable(staff)) return -1;
+    uint8_t state = g_mem[staff + STAFF_EURO];
+    uint32_t data = rd32(g_mem, staff + STAFF_PLAYER);
+    int32_t w = data && rt_readable(data) ? 1000 + (int16_t)rd16(g_mem, data + PLAYER_ABILITY) : 0;
+    if (state && !(state & 0x18u)) return 200000 + w;
+    return european_squad_can_register(staff) ? 100000 + w : w;
+}
+
+int squad_size_euro_before(uint32_t club, uint32_t keep[SQUAD_SLOTS + SQUAD_EXTRA])
+{
+    Side *s = sides ? find(club) : NULL;
+    if (!s || !squad_size_extra_count(club)) return 0;
+    for (uint32_t i = 0; i < SQUAD_SLOTS + SQUAD_EXTRA; i++) keep[i] = rd32(g_mem, rt_squad_slot(club, i));
+    best_into_fifty(s, euro_weight);
+    return 1;
+}
+
+void squad_size_euro_after(uint32_t club, const uint32_t keep[SQUAD_SLOTS + SQUAD_EXTRA])
+{
+    for (uint32_t i = 0; i < SQUAD_SLOTS + SQUAD_EXTRA; i++) wr32(g_mem, rt_squad_slot(club, i), keep[i]);
+}
+
+/* How many players of the club's extra slots are registered for Europe, by the test of 0x85b07f..0x85b088 (F204). One who
+ * is in the list at table too (the B team's players in it, a loan between the two) is counted there. */
+uint32_t rt_squad_registered(uint32_t club, uint32_t table)
+{
+    uint32_t n = 0;
+    for (uint32_t i = SQUAD_SLOTS; i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        uint8_t state = g_mem[staff + STAFF_EURO];
+        if (!state || (state & 0x18u)) continue;
+        int listed = 0;
+        for (uint32_t k = 0; k < SQUAD_SLOTS && !listed; k++) listed = rd32(g_mem, table + 4u * k) == staff;
+        n += !listed;
+    }
+    return n;
 }
 
 static uint32_t test_star;          /* the player the test switch put into an extra slot (squad_size_pick_after) */
@@ -710,6 +781,19 @@ static int32_t number_contract(uint32_t club, uint32_t staff, uint32_t rows, uin
     return -1;
 }
 
+/* The numbers from 1 to 99 on a contract with the club, main or loan. */
+static void numbers_taken(uint32_t club, uint32_t rows, uint32_t table, uint8_t taken[100])
+{
+    memset(taken, 0, 100);
+    for (uint32_t st = 0, count = rd32(g_mem, STAFF_COUNT); st < count; st++)
+        for (uint32_t k = 0; k < 2; k++) {
+            int32_t c = (int32_t)rd32(g_mem, rows + st * 79u + k * 4u);
+            if (c < 0 || rd32(g_mem, table + (uint32_t)c * 0x50u + 4u) != rd32(g_mem, club)) continue;
+            int n = abs((int8_t)g_mem[table + (uint32_t)c * 0x50u + 0x3au]);
+            if (n < 100) taken[n] = 1;
+        }
+}
+
 static void give_numbers(Side *s)
 {
     uint32_t manager = rd32(g_mem, SQUAD_MANAGER), rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, CONTRACTS);
@@ -724,15 +808,8 @@ static void give_numbers(Side *s)
     if (!missing) return;
     uint32_t q[2] = {s->club, 0};
     if (!thiscall(manager, USES_NUMBERS, 2, q) || rt_unwinding) return;
-    uint8_t taken[100] = {0};
-    int32_t id = (int32_t)rd32(g_mem, s->club);
-    for (uint32_t st = 0, count = rd32(g_mem, STAFF_COUNT); st < count; st++)
-        for (uint32_t k = 0; k < 2; k++) {
-            int32_t c = (int32_t)rd32(g_mem, rows + st * 79u + k * 4u);
-            if (c < 0 || (int32_t)rd32(g_mem, table + (uint32_t)c * 0x50u + 4u) != id) continue;
-            int n = abs((int8_t)g_mem[table + (uint32_t)c * 0x50u + 0x3au]);
-            if (n < 100) taken[n] = 1;
-        }
+    uint8_t taken[100];
+    numbers_taken(s->club, rows, table, taken);
     int sign = is_human_club(s->club) ? 1 : -1;
     for (uint32_t k = 0; k < SQUAD_EXTRA && !rt_unwinding; k++) {
         uint32_t staff = rd32(g_mem, s->slots + 4u * k);
@@ -798,7 +875,6 @@ static uint32_t own_contract_club(uint32_t staff)
 static uint32_t human_club(void);
 static int last_day = -1;           /* the game day of the human turn's last tidy and swap */
 static int c148_watch;              /* the test: the day's processing looks at the 50 (0x59b9c0) */
-static int page_two;                /* the human chose "Players 51-75" */
 static uint32_t second_page[SQUAD_EXTRA];   /* the players of the extra slots when the second page was made */
 
 static uint32_t node_slot(int n)
@@ -837,18 +913,24 @@ static void arrange_two(Side *s)
 static void arrange_page(uint32_t club)
 {
     Side *s = sides ? find(club) : NULL;
-    if (!s) return;
-    if (page_two) arrange_two(s);
+    if (!s || (s->page_two && s->arranged_two)) return;     /* a second build must not swap them out again */
+    if (s->page_two) arrange_two(s);
     else rebalance(s);
-    arranged_two = page_two;
+    s->arranged_two = s->page_two;
 }
 
-static void page_button(int x1, int y1, int x2, int y2)
+static int on_page_two(uint32_t club)
+{
+    Side *s = sides ? find(club) : NULL;
+    return s && s->page_two;
+}
+
+static void page_button(uint32_t club, int x1, int y1, int x2, int y2)
 {
     uint32_t a[11] = {(uint32_t)x1, (uint32_t)y1, (uint32_t)x2, (uint32_t)y2, 1, 0, 1, 0, 1, 0, 0xffffffffu};
     uint32_t area = (uint32_t)(int32_t)(int16_t)thiscall(display(), AREA_CREATE, 11, a);
     if (rt_unwinding) return;
-    win_put_str(TEXT_BUFFER, page_two ? "Players 1-50" : "Players 51-75", 0x40);
+    win_put_str(TEXT_BUFFER, on_page_two(club) ? "Players 1-50" : "Players 51-75", 0x40);
     uint32_t b[11] = {area, 0, 0, 0x30, rd16(g_mem, BUTTON_COLOUR), 0xc, 3, rd16(g_mem, BUTTON_TEXT), TEXT_BUFFER,
                       PAGE_ID, 0};
     thiscall(SCREENS, CELL_BUTTON, 11, b);
@@ -861,12 +943,27 @@ static int is_page_button(int16_t w)
 
 static uint32_t page_presses = 0xffffffffu;
 
-/* A held button repeats: one press, one change of page. */
+/* A held button repeats: one press, one change of page. The host counts its own mouse only. A guest's press (its screen
+ * is in Display 1, display.c) comes as one packet (docs/research/2026-10-27-network-code-reading.md, slice 2b); the PC
+ * game can send a second one at once, for the new screen under a button still held. */
 static int new_press(void)
 {
+    if (display() == GUEST_DISPLAY) {
+        static uint64_t last[16];                       /* for each manager */
+        uint32_t slot = rd16(g_mem, CHANNEL) & 15u;
+        uint64_t now = SDL_GetTicks64(), since = now - last[slot];
+        last[slot] = now;
+        return since > 250;
+    }
     if (win_press_count() == page_presses) return 0;
     page_presses = win_press_count();
     return 1;
+}
+
+static void turn_page(uint32_t club)
+{
+    Side *s = sides ? find(club) : NULL;
+    if (s) s->page_two = !s->page_two;
 }
 
 static int shows_button(uint32_t club)
@@ -885,12 +982,12 @@ RT_WRAP(008b3410, collect_squad_schedules)
     Side *s = sides ? find(club) : NULL;
     if (rt_unwinding || !s || !log_on()) return;
     int extra = 0;                                      /* players of the second page now in the 50 */
-    for (uint32_t i = 0; page_two && i < SQUAD_SLOTS; i++) {
+    for (uint32_t i = 0; s->page_two && i < SQUAD_SLOTS; i++) {
         uint32_t staff = rd32(g_mem, club + CLUB_SQUAD + 4u * i);
         for (uint32_t k = 0; staff && k < SQUAD_EXTRA; k++) extra += staff == second_page[k];
     }
     fprintf(stderr, "recomp: squad size: training list of club %u, page %d: %d players of the second page\n",
-            rd32(g_mem, club), page_two + 1, extra);
+            rd32(g_mem, club), s->page_two + 1, extra);
 }
 
 static uint32_t training_club(void)
@@ -932,9 +1029,10 @@ static void show_pending(uint32_t session)
 void o_008b0a00(void);
 RT_WRAP(008b0a00, training_session_make)
 {
+    uint32_t club = rt_arg(0);
     pending_count = 0;
     o_008b0a00();
-    if (!rt_unwinding && page_two && log_on()) c148_watch = 1;     /* the test: the day after this screen */
+    if (!rt_unwinding && on_page_two(club) && log_on()) c148_watch = 1;     /* the test: the day after this screen */
 }
 
 /* apply_changes 0x8b0b40, thiscall: Ok (0x8b968c) and leaving the screen another way (0x8b97b5) store the session's
@@ -958,15 +1056,18 @@ RT_WRAP(008b0b40, training_session_apply)
     if (!rt_unwinding) cpu.eax = result;
 }
 
+static int any_arranged(void)
+{
+    for (int i = 0; i < sides; i++) if (side[i].arranged_two) return 1;
+    return 0;
+}
+
 /* Once a paged screen is left, the first page comes back (review C148): the day's processing reads the 50 slots. */
 static void first_page_back(void)
 {
-    if (!arranged_two) return;
+    if (!any_arranged()) return;
     if (log_on()) fprintf(stderr, "recomp: squad size: the first page comes back\n");
-    uint32_t club = human_club();
-    Side *s = club ? find(club) : NULL;
-    if (s) rebalance(s);
-    arranged_two = 0;
+    for (int i = 0; i < sides && !rt_unwinding; i++) if (side[i].arranged_two) rebalance(&side[i]);
 }
 
 /* 1 while Training or Squad Numbers is the screen on top: the current node of the channel (0xb74c26 + 0xc, as
@@ -984,7 +1085,7 @@ static int paged_screen_open(void)
 void squad_size_poll(void)
 {
     squad_seen_poll();
-    if (!arranged_two || !sides || paged_screen_open()) return;
+    if (!any_arranged() || paged_screen_open()) return;
     Cpu saved = cpu;
     first_page_back();
     if (!rt_unwinding) cpu = saved;
@@ -993,8 +1094,7 @@ void squad_size_poll(void)
 static void pages_reset(void)
 {
     last_day = -1;
-    page_two = 0;
-    arranged_two = 0;
+    for (int i = 0; i < sides; i++) side[i].page_two = side[i].arranged_two = 0;
     pending_count = 0;
 }
 
@@ -1004,7 +1104,7 @@ RT_WRAP(008b5a10, training_build)
     o_008b5a10();
     if (rt_unwinding || !sides) return;
     Cpu saved = cpu;
-    if (shows_button(training_club())) page_button(365, 125, 525, 145);     /* between View and Coaches */
+    if (shows_button(training_club())) page_button(training_club(), 365, 125, 525, 145);     /* between View and Coaches */
     if (!rt_unwinding) cpu = saved;
 }
 
@@ -1022,63 +1122,252 @@ RT_WRAP(008b83f0, training_input)
         /* The schedules set on this page wait (pending) until Ok applies the session, and Cancel drops them with it;
          * the list is made again for the other page and shows what waits for its players. */
         hold_pending(session);
-        page_two = !page_two;
+        turn_page(club);
         uint32_t a[2] = {club, session};
         thiscall(rd32(g_mem, TRAINING), COLLECT_SCHEDULES, 2, a);
         if (rt_unwinding) return;
         show_pending(session);
         cpu = saved;
         if (log_on()) fprintf(stderr, "recomp: squad size: training screen of club %u shows page %d\n",
-                              rd32(g_mem, club), page_two + 1);
+                              rd32(g_mem, club), on_page_two(club) + 1);
     }
     rt_ret_cdecl(REBUILD);
 }
 
-/* Squad numbers: the build 0x475520 reads the human's club through 0x541f90, and so does its input. */
+/* Squad numbers and the European squad: one screen, build 0x475520, input 0x47a9e0, slot 2 of the screen 1 for the
+ * numbers and 2 for Europe. The build makes the list of the club's players (0x541f90) once and keeps it in slot 0x11
+ * (0x47581f..0x4758bd) until the screen's leave 0x47c070 frees it, so a new page needs a new list (F208). The choices
+ * themselves are the players' own (the state at staff +0x6d, the number on the contract) and the counts of a European
+ * squad stand in slots 0xe and 0xf, so a page turn keeps them. What the input does to every player goes over the list or
+ * over the 50 slots; the hooks below do the same for the club's other players. The club is that of the staff in slot 0
+ * (0x47aa26): in an online game each manager has a screen of their own. */
+#define SCREEN_LEAVE 0x47c070u
+#define SET_SLOT 0x7ff270u          /* thiscall on S (slot, value, 0) */
+#define SLOT_LIST 0x11
+#define GET_NUMBER 0x0085a760u      /* SQUAD_MANAGER, thiscall (person, club): below 0 once submitted (0x47acd5) */
+
+static uint32_t screen_club(void)
+{
+    uint32_t staff = node_slot(0);
+    return staff && rt_readable(staff) ? rd32(g_mem, staff + STAFF_CLUB) : 0;
+}
+
 void o_00475520(void);
 RT_WRAP(00475520, squad_numbers_build)
 {
-    uint32_t club = sides ? human_club() : 0;
+    uint32_t club = sides ? screen_club() : 0;
     if (club) arrange_page(club);
     if (rt_unwinding) return;
     o_00475520();
     if (rt_unwinding || !club) return;
     Cpu saved = cpu;
-    if (shows_button(club)) page_button(365, 145, 525, 165);                /* between Sort By and Auto */
+    if (shows_button(club)) page_button(club, 365, 145, 525, 165);          /* between Sort By and Auto */
     if (!rt_unwinding) cpu = saved;
+}
+
+/* Submit, Clear, Auto and Cancel of a European squad, for each player of the club: what 1 Submit (0x47ae1c..0x47ae2f:
+ * chosen is registered, taken out is not), 0 Clear and Cancel (0x47b2ed..0x47b300, 0x47bcb3..0x47bcc6: as before the
+ * screen), 2 Auto before its choice (0x47b18f..0x47b195: nobody is chosen). */
+void rt_squad_euro(uint32_t club, uint32_t what)
+{
+    for (uint32_t i = 0; rt_squad_has_extra(club) && i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        uint8_t *state = &g_mem[staff + STAFF_EURO];
+        if (*state == 1) *state = what == 1 ? 2 : 0;
+        else if (*state == 4 && what != 2) *state = what == 1 ? 0 : 2;
+    }
+}
+
+/* After Auto: the counts of the screen (0x47b1ba..0x47b22e count the list's players). */
+void rt_squad_euro_count(uint32_t club)
+{
+    if (!rt_squad_has_extra(club)) return;
+    uint32_t in = 0, out = 0;
+    for (uint32_t i = 0; i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        in += g_mem[staff + STAFF_EURO] == 1;
+        out += g_mem[staff + STAFF_EURO] == 4;
+    }
+    uint32_t a[3] = {0xe, in, 0}, b[3] = {0xf, out, 0};
+    thiscall(SCREENS, SET_SLOT, 3, a);
+    if (!rt_unwinding) thiscall(SCREENS, SET_SLOT, 3, b);
+}
+
+static int number_of(uint32_t club, uint32_t staff)
+{
+    uint32_t a[2] = {staff, club};
+    return (int8_t)thiscall(rd32(g_mem, SQUAD_MANAGER), GET_NUMBER, 2, a);
+}
+
+static void set_number(uint32_t club, uint32_t staff, int n)
+{
+    uint32_t a[3] = {staff, club, (uint32_t)n};
+    thiscall(rd32(g_mem, SQUAD_MANAGER), SET_NUMBER, 3, a);
+}
+
+/* Submit (1, 0x47acb1..0x47ace6: a number that is not submitted yet is now) and Clear (0, 0x47b28e..0x47b2bf: it goes)
+ * of the squad numbers, for each player of the club. */
+void rt_squad_numbers(uint32_t club, uint32_t submit)
+{
+    for (uint32_t i = 0; rt_squad_has_extra(club) && i < rt_squad_slots(club) && !rt_unwinding; i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        int n = number_of(club, staff);
+        if (!rt_unwinding && n > 0) set_number(club, staff, submit ? -n : 0);
+    }
+}
+
+/* The player of the club who holds the number and is not in the screen's list, 0 for none: the strips show it as held
+ * (squad_numbers.c). */
+uint32_t squad_size_number_holder(uint32_t club, uint32_t list, int number)
+{
+    for (uint32_t i = 0; rt_squad_has_extra(club) && i < rt_squad_slots(club); i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i)), in = 0;
+        if (!staff || rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT)) continue;
+        for (uint32_t k = 0; k < SQUAD_SLOTS && !in; k++) in = rd32(g_mem, list + 4u * k) == staff;
+        if (!in && abs(number_of(club, staff)) == number) return staff;
+        if (rt_unwinding) return 0;
+    }
+    return 0;
+}
+
+#define WIDGET_ACTION 8u            /* a widget's action and its data (0x47b61b, 0x47b395) */
+#define WIDGET_DATA 0x48u
+#define WIDGET_DROP 0x7eu           /* s16: the widget it was dropped on, -1 for none (0x47b653) */
+#define DRAG_NUMBER 5u
+#define FIRST_FREE 9u
+
+/* A number that is dragged (action 5) or given by a click (9, the first free one of 1 to 50, 0x47bad0): the input looks
+ * for the holders in the list. For the call, players of the other page who hold one of these numbers stand in the list
+ * for players who hold none of them, so a number is not given twice. */
+static int lend_holders(uint32_t club, uint32_t list, uint32_t w, uint32_t keep[SQUAD_SLOTS])
+{
+    uint32_t at = display() + WIDGETS + w * WIDGET_SIZE, action = rd16(g_mem, at + WIDGET_ACTION);
+    if (action != DRAG_NUMBER && action != FIRST_FREE) return 0;
+    int want[2] = {0, 0};
+    if (action == DRAG_NUMBER) {
+        int16_t drop = (int16_t)rd16(g_mem, at + WIDGET_DROP);
+        want[0] = (int)rd32(g_mem, at + WIDGET_DATA);
+        if (drop >= 0) at = display() + WIDGETS + (uint32_t)drop * WIDGET_SIZE;
+        if (drop >= 0 && rd16(g_mem, at + WIDGET_ACTION) == DRAG_NUMBER) want[1] = (int)rd32(g_mem, at + WIDGET_DATA);
+    }
+    int held[SQUAD_SLOTS];
+    for (uint32_t i = 0; i < SQUAD_SLOTS; i++) {
+        keep[i] = rd32(g_mem, list + 4u * i);
+        int real = keep[i] && rd32(g_mem, keep[i]) < rd32(g_mem, STAFF_COUNT);
+        held[i] = real ? abs(number_of(club, keep[i])) : 0;
+        if (rt_unwinding) return 0;
+    }
+    uint32_t to = 0;
+    for (int n = 1; n < 100; n++) {
+        if (n != want[0] && n != want[1] && (action != FIRST_FREE || n > 50)) continue;
+        uint32_t staff = squad_size_number_holder(club, list, n);
+        if (rt_unwinding) return 1;
+        while (to < SQUAD_SLOTS && held[to] && (held[to] <= 50 || held[to] == want[0] || held[to] == want[1])) to++;
+        if (staff && to < SQUAD_SLOTS) wr32(g_mem, list + 4u * to++, staff);
+    }
+    return 1;
 }
 
 void o_0047a9e0(void);
 RT_WRAP(0047a9e0, squad_numbers_input)
 {
     int16_t w = (int16_t)rt_arg(0);
-    if (!sides || !is_page_button(w)) {
+    uint32_t club = sides && w >= 0 && w < 1200 ? screen_club() : 0;
+    if (!club || !rt_squad_has_extra(club)) {
         o_0047a9e0();
         return;
     }
-    if (new_press()) {
-        page_two = !page_two;
-        if (log_on()) fprintf(stderr, "recomp: squad size: squad numbers screen shows page %d\n", page_two + 1);
+    if (is_page_button(w)) {
+        if (new_press()) {
+            Cpu saved = cpu;
+            turn_page(club);
+            rt_callback(SCREEN_LEAVE, 0, NULL);     /* the build makes the list of the other page */
+            if (rt_unwinding) return;
+            cpu = saved;
+            if (log_on()) fprintf(stderr, "recomp: squad size: squad numbers screen shows page %d\n", on_page_two(club) + 1);
+        }
+        rt_ret_cdecl(REBUILD);
+        return;
     }
-    rt_ret_cdecl(REBUILD);
+    uint32_t list = node_slot(SLOT_LIST), keep[SQUAD_SLOTS];
+    int lent = list && (node_slot(2) & 0xffu) == 1 && lend_holders(club, list, (uint32_t)w, keep);
+    if (rt_unwinding) return;
+    o_0047a9e0();
+    for (uint32_t i = 0; lent && !rt_unwinding && i < SQUAD_SLOTS; i++) wr32(g_mem, list + 4u * i, keep[i]);
 }
 
 /* assign_club_squad_numbers 0x859fe0, thiscall (club, keep) ret 8 (the screen's Auto, and the original's own
  * numbering): it numbers the 50 slots. On the second page it numbers the first page's 50 instead, so a player of the
- * other page never gets a number that one of this page holds; the second page comes back after it. */
+ * other page never gets a number that one of this page holds; the second page comes back after it. It does not see the
+ * numbers of the extra slots, so a number may now have two holders (F208): a submitted one (below 0) keeps it and the
+ * other gets the first free one, else the player of the extra slot gets a new one (give_numbers). */
+static void one_holder(Side *s)
+{
+    uint32_t rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, CONTRACTS), holder[100] = {0};
+    table = table ? rd32(g_mem, table) : 0;
+    if (!rows || !table) return;
+    for (uint32_t i = 0; i < SQUAD_SLOTS && !rt_unwinding; i++) {
+        uint32_t staff = rd32(g_mem, s->club + CLUB_SQUAD + 4u * i);
+        if (staff && rd32(g_mem, staff) < rd32(g_mem, STAFF_COUNT)) holder[abs(number_of(s->club, staff)) % 100] = staff;
+    }
+    for (uint32_t k = 0; k < SQUAD_EXTRA && !rt_unwinding; k++) {
+        uint32_t staff = rd32(g_mem, s->slots + 4u * k);
+        int n = staff && rd32(g_mem, staff) < rd32(g_mem, STAFF_COUNT) ? number_of(s->club, staff) : 0;
+        uint32_t other = n ? holder[abs(n) % 100] : 0;
+        if (rt_unwinding || !other || other == staff) continue;
+        int o = number_of(s->club, other);
+        if (n < 0 && o > 0) {
+            uint8_t taken[100];
+            numbers_taken(s->club, rows, table, taken);
+            int f = 1;
+            while (f < 100 && taken[f]) f++;
+            set_number(s->club, other, f < 100 ? f : 0);
+        } else {
+            set_number(s->club, staff, 0);
+        }
+    }
+    if (!rt_unwinding) give_numbers(s);
+}
+
+static int assigning;               /* 0x859fe0 numbers one player after the other, and one_holder comes at its end */
+
+/* allocate_squad_number 0x85a470, thiscall (club, player) ret 8: a player who signs or comes on loan gets the first number
+ * that nobody of the 50 slots holds (0x85a4c8..0x85a515), so it could be that of a player in an extra slot (F209). */
+void o_0085a470(void);
+RT_WRAP(0085a470, allocate_squad_number)
+{
+    uint32_t club = rt_arg(0);
+    o_0085a470();
+    Side *s = sides && !rt_unwinding && !assigning ? find(club) : NULL;
+    if (!s || !squad_size_extra_count(club)) return;
+    Cpu saved = cpu;
+    one_holder(s);
+    if (!rt_unwinding) cpu = saved;
+}
+
 void o_00859fe0(void);
 RT_WRAP(00859fe0, assign_club_squad_numbers)
 {
     uint32_t club = rt_arg(0);
     Side *s = sides ? find(club) : NULL;
-    int two = s && arranged_two;
+    int two = s && s->arranged_two;
     if (two) rebalance(s);
     if (rt_unwinding) return;
+    assigning = 1;
     o_00859fe0();
+    assigning = 0;
+    if (!rt_unwinding && s && squad_size_extra_count(club)) {
+        Cpu saved = cpu;
+        one_holder(s);
+        if (!rt_unwinding) cpu = saved;
+    }
     if (!rt_unwinding && two) {
         Cpu saved = cpu;
         arrange_two(s);
-        arranged_two = 1;
+        s->arranged_two = 1;
         if (!rt_unwinding) cpu = saved;
     }
 }
@@ -1117,7 +1406,7 @@ RT_WRAP(0059b9c0, finance_daily_update)
 {
     /* The day's processing starts (the daily finance pass, once a day from the day loop): the first page in the 50,
      * even when Continue was pressed with a paged screen on top (the reviewer's note on C148). Before the test's look. */
-    if (arranged_two && sides) {
+    if (any_arranged()) {
         Cpu saved = cpu;
         if (log_on()) fprintf(stderr, "recomp: squad size: the day's processing starts: the first page back\n");
         first_page_back();
@@ -1166,12 +1455,12 @@ static void page_test_turn(void)
     if (!young) return;
     Cpu saved = cpu;
     uint32_t make[1] = {club};
-    page_two = 0;
+    s->page_two = 0;
     uint32_t first = rt_alloc(SESSION_SIZE);
     thiscall(first, SESSION_MAKE, 1, make);
     if (rt_unwinding) return;
     int on_first = session_schedule(first, young) >= 0;
-    page_two = 1;
+    s->page_two = 1;
     uint32_t second = rt_alloc(SESSION_SIZE);
     thiscall(second, SESSION_MAKE, 1, make);
     if (rt_unwinding) return;
@@ -1182,10 +1471,10 @@ static void page_test_turn(void)
     uint32_t number[3] = {young, club, 77};
     if (!rt_unwinding) thiscall(rd32(g_mem, SQUAD_MANAGER), SET_NUMBER, 3, number);
     if (rt_unwinding) return;
-    page_two = 0;
+    s->page_two = 0;
     rebalance(s);                                       /* the first page, as the next game day makes it */
     if (rt_unwinding) return;
-    page_two = 1;                                       /* left chosen, as a human may leave it */
+    s->page_two = 1;                                       /* left chosen, as a human may leave it */
     cpu = saved;
     uint32_t rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, rd32(g_mem, CONTRACTS));
     int32_t c = number_contract(club, young, rows, table);
@@ -1198,13 +1487,13 @@ static void page_test_turn(void)
     int results[2];
     for (int ok = 0; ok < 2 && !rt_unwinding; ok++) {
         int before = own_schedule(young), next = before == 4 ? 5 : 4;
-        page_two = 1;
+        s->page_two = 1;
         uint32_t session = rt_alloc(SESSION_SIZE);
         thiscall(session, SESSION_MAKE, 1, make);
         for (uint32_t i = 0; !rt_unwinding && i < SQUAD_SLOTS; i++)
             if (rd32(g_mem, session + 5u * i) == young) g_mem[session + 5u * i + 4u] = (uint8_t)next;
         hold_pending(session);                          /* the page turn, as training_input does it */
-        page_two = 0;
+        s->page_two = 0;
         uint32_t refill[2] = {club, session};
         if (!rt_unwinding) thiscall(rd32(g_mem, TRAINING), COLLECT_SCHEDULES, 2, refill);
         if (rt_unwinding) return;
@@ -1215,7 +1504,7 @@ static void page_test_turn(void)
         results[ok] = own_schedule(young) == (ok ? next : before);
     }
     if (rt_unwinding) return;
-    page_two = 1;
+    s->page_two = 1;
     fprintf(stderr, "recomp: squad size test: pages: Cancel across a page turn stores nothing %d, Ok stores it %d\n",
             results[0], results[1]);
     arrange_page(club);                                 /* the second page left in the 50, as an open screen has it */
@@ -1427,45 +1716,72 @@ static void loan_in_test(uint32_t club)
             rd32(g_mem, p + STAFF_CLUB) == club, squad_count(club));
 }
 
-/* rt_squad_list_all with a B team linked, which the test's club has not: the list 0x541f90 would make when two of the
- * club's 50 slots are free, a B player in entry 48 and the player of the first full extra slot, on loan to the B team, in
- * entry 49. With all the extra slots the B team's stay out (48 and the extra players are 50 or more). With that one
- * player alone the B player fills the place left. Nobody is given twice. The slots are put back, and the list is below the stack, so the game stays as it is. */
+/* The test of the lists with a linked B team (F202, review C620): the list of database_collect_club_squad 0x541f90 as the
+ * original makes it, the club's own players first and then the B team's, in several orders. Each case says how many of the
+ * 50 slots are filled, how many players stand in extra slots, and the B team's entries: b and c are players of the B team
+ * only, l one on loan who is in the first extra slot too, o one who is in the 50 too, - an empty entry. It gives the number
+ * of players that the list must hold and which of b and c. */
+static const struct {
+    int own, extra;                 /* extra 0: all of the club's */
+    const char *tail;
+    int players;                    /* without those of the extra slots when extra is 0 */
+    const char *in;
+} list_cases[] = {
+    {48, 0, "bl", 48, ""},          /* the extra slots hold 2 players or more: no place left for the B team */
+    {48, 1, "bl", 50, "b"},
+    {48, 1, "lb", 50, "b"},
+    {48, 1, "bc", 50, "b"},
+    {46, 1, "ol-b", 48, "b"},
+    {46, 1, "olbc", 49, "bc"},
+    {46, 1, "bblc", 49, "bc"},
+    {47, 1, "obl", 49, "b"},
+    {47, 1, "lbc", 50, "bc"},
+};
+
 static void list_test(uint32_t club)
 {
     Side *s = find(club);
-    uint32_t slots = club + CLUB_SQUAD, table = cpu.esp - 0x800u, b = 0, lent = 0, keep50[SQUAD_SLOTS], keep25[SQUAD_EXTRA];
+    uint32_t slots = club + CLUB_SQUAD, table = cpu.esp - 0x800u, b[2], keep50[SQUAD_SLOTS], keep25[SQUAD_EXTRA], lent = 0;
     if (!s) return;
     memcpy(keep50, g_mem + slots, sizeof keep50);
     memcpy(keep25, g_mem + s->slots, sizeof keep25);
     uint32_t staff_table = rd32(g_mem, STAFF_TABLE);
-    for (uint32_t i = 0; !b; i++)
-        if (rd32(g_mem, staff_table + i * STAFF_SIZE + STAFF_CLUB) != club) b = staff_table + i * STAFF_SIZE;
+    int n = 0, wrong = 0, cases = (int)(sizeof list_cases / sizeof list_cases[0]);
+    for (uint32_t i = 0; n < 2; i++)
+        if (rd32(g_mem, staff_table + i * STAFF_SIZE + STAFF_CLUB) != club) b[n++] = staff_table + i * STAFF_SIZE;
     for (uint32_t k = 0; k < SQUAD_EXTRA && !lent; k++) lent = keep25[k];
-    memset(g_mem + slots + 4u * 48u, 0, 8);
-    int full = squad_size_extra_count(club), got[2], twice = 0, has_b[2];
-    for (int run = 0; run < 2; run++) {
-        if (run) {
+    for (int c = 0; c < cases; c++) {
+        int own = list_cases[c].own, want = list_cases[c].players, got = 0, twice = 0, has[2] = {0, 0};
+        const char *tail = list_cases[c].tail, *in = list_cases[c].in;
+        memcpy(g_mem + slots, keep50, sizeof keep50);
+        memcpy(g_mem + s->slots, keep25, sizeof keep25);
+        memset(g_mem + slots + 4u * (uint32_t)own, 0, 4u * (SQUAD_SLOTS - (uint32_t)own));
+        if (list_cases[c].extra) {
             memset(g_mem + s->slots, 0, sizeof keep25);
             wr32(g_mem, s->slots, lent);
-        }
+        } else want += squad_size_extra_count(club);
         memset(g_mem + table, 0, 400);
-        memcpy(g_mem + table, g_mem + slots, 4u * 48u);
-        wr32(g_mem, table + 4u * 48u, b);
-        wr32(g_mem, table + 4u * 49u, lent);
-        uint32_t n = rt_squad_list_all(club, table);
-        got[run] = has_b[run] = 0;
-        for (uint32_t i = 0; i < n; i++) {
+        memcpy(g_mem + table, g_mem + slots, 4u * (size_t)own);
+        for (uint32_t i = 0; tail[i]; i++)
+            wr32(g_mem, table + 4u * ((uint32_t)own + i), tail[i] == 'b' ? b[0] : tail[i] == 'c' ? b[1] :
+                 tail[i] == 'l' ? lent : tail[i] == 'o' ? keep50[0] : 0);
+        uint32_t words = rt_squad_list_all(club, table);
+        for (uint32_t i = 0; i < words; i++) {
             uint32_t p = rd32(g_mem, table + 4u * i);
-            got[run] += p != 0;
-            has_b[run] |= p == b;
+            got += p != 0;
+            for (int k = 0; k < 2; k++) has[k] |= p == b[k];
             for (uint32_t j = 0; p && j < i; j++) twice += rd32(g_mem, table + 4u * j) == p;
         }
+        int good = got == want && !twice && has[0] == (strchr(in, 'b') != NULL) && has[1] == (strchr(in, 'c') != NULL);
+        wrong += !good;
+        if (!good)
+            fprintf(stderr, "recomp: squad size test: a list with a B team: %d of the 50, %d extra, then %s: %d players "
+                    "(%d expected), %d twice, the B team's %d %d\n", own, squad_size_extra_count(club), tail, got, want, twice,
+                    has[0], has[1]);
     }
     memcpy(g_mem + slots, keep50, sizeof keep50);
     memcpy(g_mem + s->slots, keep25, sizeof keep25);
-    fprintf(stderr, "recomp: squad size test: a list with a B team: 48 and %d extra give %d (B player %d), 48 and 1 extra "
-            "give %d (B player %d), %d twice\n", full, got[0], has_b[0], got[1], has_b[1], twice);
+    fprintf(stderr, "recomp: squad size test: lists with a B team: %d cases, %d wrong\n", cases, wrong);
 }
 
 /* RECOMP_TEST_SQUAD_SIZE=n: the human's club signs free players (no club, not a human manager) through
@@ -1565,7 +1881,7 @@ void squad_size_turn(void)
     }
     /* The day's processing runs inside the human turn (a holiday's days, Continue): the second page stays only while
      * its screen is on top (review C148). */
-    if (arranged_two && !paged_screen_open()) first_page_back();
+    if (any_arranged() && !paged_screen_open()) first_page_back();
     test_fill();
     for (int i = 0; i < sides && !rt_unwinding; i++) give_numbers(&side[i]);
     page_test_turn();

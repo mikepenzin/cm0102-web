@@ -1,7 +1,10 @@
-/* Test switch RECOMP_TEST_SQUAD_SEEN (tests/smoke/squad_seen_run.py, faults F203 to F207): what the player sees of a
- * player in an extra slot of the squad (squad_size.c). Off by default, and then nothing here runs. A comma list of:
+/* Test switch RECOMP_TEST_SQUAD_SEEN (tests/smoke/squad_page_run.py, faults F204 and F208; tests/smoke/squad_seen_run.py,
+ * F203 to F207): what the player sees and does with the players in the extra slots of the squad (squad_size.c). Off by
+ * default, and then nothing here runs. A comma list of:
  *   euro     three players of the extra slots and five of the 50 are registered for Europe, the others are not, and
  *            the club's registration news for the group stage comes (0x85b020)
+ *   last-stage  the same with the news of the last stage, in which two registered players may be taken out (0x478ef8)
+ *   numbers  the club's news that asks for the squad numbers comes (0x85aec0)
  *   missing  once the club's screen is open, an injured player of the 50 changes places with a fit one of the extra
  *            slots; the Next Match tab must list him (the log has the texts of the screens). "stay" as well: he stays,
  *            and the game is the same up to there
@@ -9,8 +12,10 @@
  *   offers   a player with an open offer in an extra slot and one in the 50, when the manager leaves (0x8c4950)
  *   budget   the transfer budget with the transfer listed players counted, for a listed player in the 50 and the same
  *            one in an extra slot
- * With the switch set, the texts of each new screen go into the log ("screen text"). The first human turn of a run whose
- * club holds players in extra slots runs the list, once. */
+ *   watch    nothing is set up
+ * With the switch set, the texts of each new screen go into the log ("screen text"), and each change of the squad numbers
+ * or European squad screen: its list, the registrations and the numbers. The first human turn of a run whose club holds
+ * players in extra slots starts it. */
 #include "win.h"
 #include "squad_size.h"
 
@@ -77,48 +82,85 @@ static void put_text(const char *s)
 
 /* ---- euro ---- */
 
-static void euro_test(uint32_t club)
+static void euro_test(uint32_t club, uint32_t stage)
 {
     uint32_t extra = squad_size_extra_slots(club), table = rd32(g_mem, STAFF_TABLE), count = rd32(g_mem, STAFF_COUNT);
     for (uint32_t s = 0; s < count; s++) g_mem[table + s * STAFF_SIZE + STAFF_EURO] = 0;
     int in = 0, out = 0;
     for (uint32_t i = 0; i < 50u && in < 5; i++) {
         uint32_t p = rd32(g_mem, club + CLUB_SQUAD + 4u * i);
-        if (p) g_mem[p + STAFF_EURO] = 2, in++;
+        if (p && european_squad_can_register(p)) g_mem[p + STAFF_EURO] = 2, in++;
     }
     for (uint32_t k = 0; k < 25u && out < 3; k++) {
         uint32_t p = rd32(g_mem, extra + 4u * k);
-        if (p) g_mem[p + STAFF_EURO] = 2, out++;
+        if (p && european_squad_can_register(p)) g_mem[p + STAFF_EURO] = 2, out++;
     }
-    uint32_t a[3] = {club, rd32(g_mem, 0x9cf6e8u), 2};
+    uint32_t a[3] = {club, rd32(g_mem, 0x9cf6e8u), stage};
     call_this(rd32(g_mem, SQUAD_MANAGER), 0x85b020u, 3, a);
     fprintf(stderr, "recomp: squad seen: %d of the 50 and %d of the extra slots are registered for Europe\n", in, out);
 }
 
-/* The squad numbers and European squad screen (build 0x475520): its list in screen slot 0x11, with the players that the
- * squad holds in extra slots now or, on the second page, held when the page was turned. */
-static uint32_t list_sum;
+/* ---- The squad numbers and European squad screen ---- */
 
-static void list_line(void)
+#define PLAYERS 75u
+
+static uint32_t player_at(uint32_t club, uint32_t i)
 {
-    uint32_t node = rd32(g_mem, 0xb74c32u + (uint32_t)(int32_t)(int16_t)rd16(g_mem, 0xb77c7au) * 0x300u);
+    return rd32(g_mem, i < 50u ? club + CLUB_SQUAD + 4u * i : squad_size_extra_slots(club) + 4u * (i - 50u));
+}
+
+/* The club's registrations (staff +0x6d) and squad numbers (0x85a760: below 0 once submitted), at each change. */
+static void club_line(uint32_t club)
+{
+    static uint32_t last;
+    int euro[5] = {0}, extra = 0, open = 0, fixed = 0, none = 0, twice = 0, held[128] = {0};
+    uint32_t sum = 7, who_in = 0;
+    for (uint32_t i = 0; i < PLAYERS; i++) {
+        uint32_t p = player_at(club, i);
+        if (!p) continue;
+        uint32_t who[2] = {p, club};
+        int k = (int8_t)call_this(rd32(g_mem, SQUAD_MANAGER), 0x85a760u, 2, who), state = g_mem[p + STAFF_EURO] % 5u;
+        if (rt_unwinding) return;
+        euro[state]++;
+        extra += i >= 50u && state == 2;
+        if (state == 2) who_in += (rd32(g_mem, p) + 1u) * 2654435761u;      /* the same players, the same sum */
+        open += k > 0, fixed += k < 0, none += !k;
+        if (k && held[abs(k) & 127]++) twice++;
+        sum += (rd32(g_mem, p) * 31u + 1u) * (uint32_t)((k + 200) * 8 + state);
+    }
+    if (sum == last) return;
+    last = sum;
+    fprintf(stderr, "recomp: squad seen: club: chosen %d, registered %d (%d in extra slots, sum %08x), taken out %d; numbers: %d open, "
+            "%d submitted, %d without, %d twice\n", euro[1], euro[2], extra, who_in, euro[4], open, fixed, none, twice);
+}
+
+/* The screen (build 0x475520): its list in screen slot 0x11. */
+static void list_line(uint32_t club)
+{
+    static uint32_t last, first[50];
+    uint32_t channel = (uint32_t)(int32_t)(int16_t)rd16(g_mem, 0xb77c7au) * 0x300u, node = rd32(g_mem, 0xb74c32u + channel);
     if (!node || !rt_readable(node) || rd32(g_mem, node) != 0x475520u) return;
-    uint32_t a[1] = {0x11}, list = call_this(0xb74450u, 0x7ff010u, 1, a), sum = 0, club = human_club();
-    if (rt_unwinding || !list || !club || !rt_readable(list)) return;
-    int n = 0, shown[5] = {0}, all[5] = {0};
+    uint32_t a[1] = {0x11}, list = call_this(0xb74450u, 0x7ff010u, 1, a), sum = 7;
+    if (rt_unwinding || !list || !rt_readable(list)) return;
+    int n = 0, euro[5] = {0}, outside = 0, fresh = 0;
     for (uint32_t i = 0; i < 50u; i++) {
-        uint32_t p = rd32(g_mem, list + 4u * i);
-        if (p && rt_readable(p)) n++, sum = sum * 31u + rd32(g_mem, p), shown[g_mem[p + STAFF_EURO] & 7u ? g_mem[p + STAFF_EURO] % 5u : 0]++;
+        uint32_t p = rd32(g_mem, list + 4u * i), known = 0;
+        if (!last) first[i] = p;
+        if (!p) continue;
+        for (uint32_t j = 0; j < 50u; j++) known |= first[j] == p;
+        fresh += !known;
+        n++, euro[g_mem[p + STAFF_EURO] % 5u]++;
+        sum = sum * 31u + rd32(g_mem, p) * 8u + g_mem[p + STAFF_EURO] % 5u;
     }
-    for (uint32_t i = 0; i < 75u; i++) {
-        uint32_t at = i < 50u ? club + CLUB_SQUAD + 4u * i : squad_size_extra_slots(club) + 4u * (i - 50u), p = rd32(g_mem, at);
-        if (p) all[g_mem[p + STAFF_EURO] % 5u]++;
+    if (sum == last) return;
+    last = sum;
+    for (uint32_t i = 0; i < PLAYERS; i++) {
+        uint32_t p = player_at(club, i), in = !p;
+        for (uint32_t j = 0; j < 50u && !in; j++) in = rd32(g_mem, list + 4u * j) == p;
+        outside += !in;
     }
-    uint32_t state = sum ^ (uint32_t)(all[1] << 8 ^ all[2] << 16 ^ all[4] << 24);
-    if (state == list_sum) return;
-    list_sum = state;
-    fprintf(stderr, "recomp: squad seen: the screen lists %d players (list %08x); chosen %d, registered %d, taken out %d in it; "
-            "chosen %d, registered %d, taken out %d in the club\n", n, sum, shown[1], shown[2], shown[4], all[1], all[2], all[4]);
+    fprintf(stderr, "recomp: squad seen: list: %d players, %d not on the first list, %d of the club not on this one; chosen %d, "
+            "registered %d, taken out %d in it\n", n, fresh, outside, euro[1], euro[2], euro[4]);
 }
 
 /* ---- limits ---- */
@@ -325,7 +367,12 @@ void squad_seen_turn(void)
     }
     if (asked("budget") && !rt_unwinding) budget_test(club);
     if (asked("offers") && !rt_unwinding) offers_test(club);
-    if (asked("euro") && !rt_unwinding) euro_test(club);
+    if (asked("euro") && !rt_unwinding) euro_test(club, 2);
+    if (asked("last-stage") && !rt_unwinding) euro_test(club, 3);
+    if (asked("numbers") && !rt_unwinding) {
+        uint32_t a[1] = {club};
+        call_this(rd32(g_mem, SQUAD_MANAGER), 0x85aec0u, 1, a);
+    }
 }
 
 /* The input poll: the texts of each new screen, once. */
@@ -350,14 +397,16 @@ void squad_seen_poll(void)
             club_screen |= !strcmp(s, "Next Match");
         }
         fputc('\n', stderr);
-        if (club_screen && !moved && asked("missing")) {
-            uint32_t club = human_club();
-            Cpu saved = cpu;
-            moved = 1;
-            if (club) missing_test(club);
-            if (rt_unwinding) return;
-            cpu = saved;
-        }
     }
-    list_line();
+    uint32_t club = human_club();
+    if (!club) return;
+    if (club_screen && !moved && asked("missing")) {
+        Cpu saved = cpu;
+        moved = 1;
+        missing_test(club);
+        if (rt_unwinding) return;
+        cpu = saved;
+    }
+    club_line(club);
+    if (!rt_unwinding) list_line(club);
 }

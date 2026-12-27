@@ -16,6 +16,11 @@ void squad_size_turn(void);
 void squad_size_poll(void);                  /* the input poll: the first page back once its screen is left */
 void squad_seen_turn(void);                  /* the test switch RECOMP_TEST_SQUAD_SEEN (squad_seen_test.c) */
 void squad_seen_poll(void);
+/* Around the original's choice of a European squad (european_squad.c): 1 when the 50 slots were changed for it. */
+int squad_size_euro_before(uint32_t club, uint32_t keep[SQUAD_SLOTS + SQUAD_EXTRA]);
+void squad_size_euro_after(uint32_t club, const uint32_t keep[SQUAD_SLOTS + SQUAD_EXTRA]);
+int european_squad_can_register(uint32_t staff);     /* european_squad.c */
+uint32_t squad_size_number_holder(uint32_t club, uint32_t list, int number);
 void squad_size_pick_before(uint32_t club);  /* the team pick of a match: the 50 slots get the selected and best */
 void squad_size_pick_after(uint32_t club, uint32_t players);   /* the test switch's log */                  /* the human turn: the tidy, and the test switch */
 

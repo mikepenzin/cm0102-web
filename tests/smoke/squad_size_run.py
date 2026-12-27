@@ -62,10 +62,10 @@ COMPARE = ["1000 click 45 165", "wait popup", "1000 click 148 156",   # manager'
            "14500 dump {d}/compare.bmp", "15000 quit"]
 
 
-def new_game(program, game, work, limit):
+def new_game(program, game, work, limit, more=()):
     user = os.path.join(work, f"new-{limit}", "user")
     os.makedirs(user)
-    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit)])
+    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit), *more])
     steps = [s for s in smoke_run.STEPS if "dump" not in s]
     steps = steps[:steps.index("wait first-news") + 1] + ["600000 quit"]
     r, _ = fixtures.run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
@@ -229,10 +229,10 @@ def main(argv):
             ("75: Cancel on Training stores nothing set across a page turn, and Ok stores it (review C148)",
              "Cancel across a page turn stores nothing 1, Ok stores it 1" in r75.stderr,
              (re.findall(r"squad size test: pages: Cancel.*", r75.stderr) or ["no line"])[0]),
-            ("75: a list of the squad with a B team linked: the extra slots before the B team's, nobody twice (F202)",
-             bool(re.search(r"48 and 20 extra give 68 \(B player 0\), 48 and 1 extra give 50 \(B player 1\), 0 twice",
-                            r75.stderr)),
-             (re.findall(r"squad size test: a list with a B team.*", r75.stderr) or ["no line"])[0]),
+            ("75: a list of the squad with a B team linked: the club's own before the B team's, nobody twice, in any order "
+             "of its entries (F202, review C620)",
+             bool(re.search(r"lists with a B team: [1-9]\d* cases, 0 wrong", r75.stderr)),
+             "; ".join(re.findall(r"squad size test: (a list with a B team.*|lists with a B team.*)", r75.stderr)) or "no line"),
             ("50: the save has no such part",
              bool(save50) and "bosman_squads.dat" not in smoke_run.save_parts(save50), ""),
         ]

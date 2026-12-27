@@ -243,6 +243,7 @@ put(0x45F2D1, "jl 0x45eb43",
     "if (eax == 50u) { uint32_t s_ = rt_squad_more(edx); if (s_) { W32(esp + 0x7cu, s_); goto L_45eb43; } } "
     "else if (eax < 75u) goto L_45eb43;")
 
+# ---- The European squad and the squad numbers (F204, F208) ----
 # F204. SQUAD_MANAGER 0x85b020, the news of a European registration: it counts the registered players of the list of
 # 0x541f90 at [esp + 0xf0] (0x85b070..0x85b090), 50 words; the club is in edi. Those of the extra slots count too.
 put(0x85B090, "jne 0x85b075", "if (!cc_e(F)) goto L_85b075; "
@@ -275,3 +276,18 @@ put(0x8C4DDB, "jne 0x8c4bf0",
     "if (!cc_e(F)) goto L_8c4bf0; "
     "if (ecx == esp + 0xf4u) { uint32_t s_ = rt_squad_more(R32(esp + 0x104u) + 0x19fu); "
     "if (s_) { W32(esp + 0x20u, s_); W32(esp + 0x28u, 25u); goto L_8c4bf0; } }")
+
+# F208. The input 0x47a9e0 of the squad numbers and the European squad screen: what its buttons do goes over the club's
+# 50 slots (Submit, 0x47aca2 and 0x47adfb) or the list on the screen (Clear, Auto, Cancel). After or before the original's
+# own loop, the same for the club's other players (squad_size.c). The club is at [esp + 0x10].
+_CLUB = "R32(esp + 0x10u)"
+# Submit: the numbers, the European squad
+put(0x47ACFB, "add esp, 4", f"esp += 4; SYNC(); rt_squad_numbers({_CLUB}, 1u); RT_AFTER_CALL();")
+put(0x47AE3F, "add esp, 4", f"esp += 4; rt_squad_euro({_CLUB}, 1u);")
+# Auto of the European squad: before its choice, and the counts after it
+put(0x47B19F, "mov eax, dword ptr [esp + 0x24]", f"rt_squad_euro({_CLUB}, 2u); eax = R32(esp + 0x24u);")
+put(0x47B230, "mov eax, 0xfffffff5", f"SYNC(); rt_squad_euro_count({_CLUB}); RT_AFTER_CALL(); eax = 0xfffffff5u;")
+# Clear: the numbers, the European squad; Cancel of the European squad
+put(0x47B2CA, "mov eax, 0xfffffff5", f"SYNC(); rt_squad_numbers({_CLUB}, 0u); RT_AFTER_CALL(); eax = 0xfffffff5u;")
+put(0x47B32A, "mov eax, 0xfffffff5", f"rt_squad_euro({_CLUB}, 0u); eax = 0xfffffff5u;")
+put(0x47BC9C, "mov esi, 0x32", f"rt_squad_euro({_CLUB}, 0u); esi = 0x32u;")
