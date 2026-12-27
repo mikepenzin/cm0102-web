@@ -2137,13 +2137,16 @@ const NO_CARD = { timeout: 300 };
         copyLoader && serverLoader, `copy page ran the copy's loader: ${copyLoader}; server page ran the server's: ${serverLoader}`);
       await ctx.setOffline(true);
       pg = await ctx.newPage();
-      const errs = [];
+      const errs = [], lost = [];
       pg.on('pageerror', (e) => errs.push(e.message));
+      pg.on('requestfailed', (r) => { const u = new URL(r.url()).pathname; if (!u.startsWith('/api/')) lost.push(u); });
       await pg.goto(`http://127.0.0.1:${PORT}/`).catch((e) => errs.push(e.message));
       const startedOffline = await pg.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
       const fromBrowser = startedOffline ? ((await pg.textContent('#log')).match(/page: \d+ files in .*/)?.[0] ?? '') : (await pg.textContent('#overlay').catch(() => '')).replace(/\s+/g, ' ');
       check('without a connection (a flight), after one start with one: the game starts from the browser, every file from it',
         startedOffline && /0\.0 MB downloaded/.test(fromBrowser) && /Harbour City/.test(await pg.evaluate(() => window.Module.FS.readdir('/user').join(','))), `${fromBrowser.slice(0, 140)} ${errs.join('; ')}`);
+      // Red once in CI (26 December 2026), the page's own scripts never ran: where each tab's page came from (sw.js) and which files did not come.
+      if (!startedOffline) console.log(`     the tabs: ${await pg.evaluate(async () => { const c = await caches.open('cm0102-shell'), out = []; for (const k of await c.keys()) if (k.url.includes('/__copy/')) out.push(`${new URL(k.url).pathname} ${(await (await c.match(k)).text()).slice(0, 60)}`); return out.join(' | '); }).catch(String)}; did not come: ${lost.length} ${lost.slice(0, 5).join(' ')}`);
       await ctx.close();
     }
 
