@@ -27,8 +27,8 @@ was played. Rules, for every World Cup of 12 groups:
 A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there. The same
 for one from the end of the groups on, which has its round of 32: the log has no groups then, and only the Schedule tab is judged. Until its round of 16 is
 made (6 July) the tab lacks 8 July, a day to which the older program moves half of that round: FAIL is right there too.
-A start in 2023 with changing rules off fails too, for another reason: a Copa America is played in the summers of 2026 and 2030, and the nations
-that are in both have matches moved.
+With changing rules off a save of a program before F195 can hold a Copa America and an OFC Nations Cup in the summer of a World Cup:
+matches of the nations in both are moved, and FAIL is right there too.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
 """
 import collections

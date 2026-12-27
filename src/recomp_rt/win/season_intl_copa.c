@@ -587,6 +587,18 @@ static uint32_t entrants_zones(uint32_t self)
 static const struct { int year; const char *guests[2]; } guests12[] = {
     {2019, {"Japan", "Qatar"}},
 };
+/* The guests of a Copa America on the days of a Gold Cup with changing rules off (C616, F198), where the CONCACAF guests would play
+ * in both cups again: those of 2019 and 2020 from outside CONCACAF, but not Qatar, which is itself a guest of the Gold Cups of 2021
+ * and 2023 (season_gold_cup.c, editions). */
+static const char *const guests_beside_gold[2] = {"Japan", "Australia"};
+
+/* The guests of an edition from outside CONCACAF, NULL for the original's. */
+static const char *const *guests_from_outside(int year)
+{
+    for (int i = 0; i < (int)(sizeof guests12 / sizeof guests12[0]); i++)
+        if (guests12[i].year == year) return guests12[i].guests;
+    return season_gold_cup_in_game() && season_intl_copa_beside_gold(year) ? guests_beside_gold : NULL;
+}
 
 /* After the original's entrants (12 at +0xee, sorted by strength at 0x5e20fe): the guests of guests12 replace the
  * teams that are not from CONMEBOL (a host outside CONMEBOL would be replaced too; no such edition is in guests12:
@@ -594,12 +606,10 @@ static const struct { int year; const char *guests[2]; } guests12[] = {
  * neither guest the original's teams stay. */
 static void guests_of_year(uint32_t self)
 {
-    int g = -1;
-    for (int i = 0; i < (int)(sizeof guests12 / sizeof guests12[0]); i++)
-        if (guests12[i].year == year_of(self)) g = i;
+    const char *const *guests = guests_from_outside(year_of(self));
     uint32_t list = rd32(g_mem, self + TEAMS_OF);
     int n = (int)rd32(g_mem, self + TEAM_COUNT), next = 0, changed = 0;
-    if (g < 0 || !season_intl_on() || !readable(list) || n <= 0 || n > TEAMS) return;
+    if (!guests || !season_intl_on() || !readable(list) || n <= 0 || n > TEAMS) return;
     uint32_t south = rd32(g_mem, CONTINENT_SOUTH_AMERICA);
     for (int k = 0; k < n && next < 2; k++) {
         uint32_t club = rd32(g_mem, list + 4u * (uint32_t)k), nation = team_nation(club);
@@ -607,7 +617,7 @@ static void guests_of_year(uint32_t self)
         uint32_t guest = 0;
         while (next < 2 && !guest) {
             for (int id = 0; id < nation_count() && !guest; id++)
-                if (season_lng_nation_is(id, guests12[g].guests[next])) guest = team_of(nation_at(id));
+                if (season_lng_nation_is(id, guests[next])) guest = team_of(nation_at(id));
             if (rt_unwinding) return;
             next++;
         }

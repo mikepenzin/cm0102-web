@@ -281,7 +281,8 @@ int season_gold_cup_teams(uint32_t self);        /* its teams in the edition it 
 int season_gold_cup_groups(uint32_t self);       /* its groups: 4 in 2002, 2003 and with 16 teams, else 3 */
 int season_gold_cup_third(uint32_t self);        /* 1 when its edition has a third place match */
 int season_gold_cup_date_shift(uint32_t self, int *shift);   /* 1 for the Gold Cup: *shift in days */
-/* 1 when the game has a Gold Cup object (or makes it now) and day doy of year y lies in its days
+int season_gold_cup_in_game(void);               /* 1 when the game has a Gold Cup object (or makes it now) */
+/* 1 when the game has one and day doy of year y lies in its days
  * (season_intl_gold_busy). */
 int season_gold_cup_busy(int y, int doy);
 uint32_t season_gold_cup_entrants(uint32_t self);            /* the entrants into +0xee; 1, or 0 */

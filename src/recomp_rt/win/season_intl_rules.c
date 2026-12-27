@@ -287,6 +287,27 @@ uint32_t rt_intl_first_year(uint32_t cls, uint32_t year)
     return now;
 }
 
+/* C615. With changing rules off the first World Cup of a career gives the time of year of all of them. From a start of 2019 to
+ * 2022 it is the one of November 2022, and the summer stays free for the Copa America and the OFC Nations Cup. */
+static int world_cups_in_summer(void)
+{
+    const SeasonIntlEdition *e = season_intl_first(class_file(INTL_WORLD_CUP), season_start_year());
+    return !e || e->month < 9;
+}
+
+/* F195. The year after an edition with changing rules off. The original plays its Copa America every two years from 2001
+ * (0x5e1530 adds 2), so never in the summer of a World Cup. The first edition of a later start can be one of an even year
+ * (2004, 2016, 2024, 2028): two years on is a World Cup, whose matches of the nations in both then moved by weeks. Those
+ * careers have it every four years, as the real one since 2016 (the owner's choice of 27 December 2026). A save of an older
+ * program can hold a year between two of them: its next one is of that line again. */
+static uint32_t step_year(uint32_t cls, uint32_t year, uint32_t step)
+{
+    if (cls != INTL_COPA || !world_cups_in_summer()) return year + step;
+    const SeasonIntlEdition *first = season_intl_first(class_file(cls), season_start_year());
+    if (!first || first->year % 2 || year < (uint32_t)first->year) return year + step;
+    return year + 4u - (year - (uint32_t)first->year) % 4u;
+}
+
 /* start_new_season of a class: the original adds its step. With changing rules on, the next edition of the
  * table, and after the table the next edition on the class's last cycle (0.6.2 decision A). With changing rules
  * off, the rules of the start season stay: the original's step from the first edition. An ended class waits for
@@ -294,7 +315,14 @@ uint32_t rt_intl_first_year(uint32_t cls, uint32_t year)
 uint32_t rt_intl_next_year(uint32_t cls, uint32_t year, uint32_t step)
 {
     uint32_t old = year & 0xffffu;
-    if (!season_intl_on() || !season_changing_rules()) return old + step;
+    if (!season_intl_on()) return old + step;
+    if (!season_changing_rules()) {
+        uint32_t next = step_year(cls, old, step);
+        if (logging() && next != old + step)
+            fprintf(stderr, "recomp: season intl: %s next edition %u after %u (the original %u)\n", class_file(cls), next, old,
+                    old + step);
+        return next;
+    }
     const SeasonIntlEdition *e = season_intl_next(class_file(cls), (int)(int16_t)old);
     uint32_t now = e ? (uint32_t)e->year : (old >= NEVER_YEAR ? old : NEVER_YEAR);
     if (logging())
@@ -438,6 +466,10 @@ static int confed_june_shift(int year)
     return (int)(to - back - from);
 }
 
+static int (*june_set)(int year);
+
+void season_intl_set_june(int (*june)(int year)) { june_set = june; }
+
 int season_intl_date_shift(uint32_t cls, int year)
 {
     if (cls >= INTL_CLASSES) return 0;
@@ -449,6 +481,14 @@ int season_intl_date_shift(uint32_t cls, int year)
      * Cup 2002, the African Cup of Nations 2002, Euro 2004 and the others of a 2001 game with changing rules on play
      * as in the base game). The Confederations Cup 2003 plays as in the base game too: in June with group confed. */
     if (start_edition_2001(cls, year)) return confed ? confed_june_shift(year) : 0;
+    /* F195. The original plays the OFC Nations Cup in November in the year of a World Cup, else in June. With changing rules
+     * off the edition of the start season gives the time of year, June or a month next to it, and that took the November one
+     * into the World Cup, whose matches of the nations in both then moved. It stays in November. The edition of 2002 was
+     * in July itself, that of 6 teams has its own days before the World Cup and in October (season_intl_ofc.c), and a career
+     * of an older program that is set up for June plays it there (its draw is a year before). */
+    if (cls == INTL_OFC && !season_changing_rules() && year % 4 == 2 && e->year % 4 != 2 && e->teams != 6 && world_cups_in_summer() &&
+        !(june_set && june_set(year)))
+        return 0;
     int day = class_first[cls].day, month0 = class_first[cls].month0, code = class_first[cls].code;
     if (cls == INTL_OFC && year % 4 != 2) {
         day = 19;
@@ -506,9 +546,14 @@ static int finals_span(uint32_t cls, int teams)
     return teams <= 16 ? 30 : teams <= 24 ? 37 : teams <= 32 ? 38 : 45;
 }
 
+static int (*held_year)(uint32_t cls);
+
+void season_intl_set_held(int (*held)(uint32_t cls)) { held_year = held; }
+
 /* The first and last day (days from 1 January 1970) of the finals of class cls in edition year `year`, when the
  * class plays one in this game: with changing rules on, an edition of the table from the start season; with it
- * off, the first edition from the start season and every step after it (rt_intl_next_year). */
+ * off, the first edition from the start season and every step after it (rt_intl_next_year). A career of a program before
+ * F195 can hold a Copa America of 2026 and plays it, so from the year that the class holds the steps go from there. */
 static int finals_days(uint32_t cls, int year, long *from, long *to)
 {
     const char *file = class_files[cls];
@@ -516,8 +561,11 @@ static int finals_days(uint32_t cls, int year, long *from, long *to)
     if (!rule) return 0;
     if (season_changing_rules()) {
         if (rule->season < season_start_year()) return 0;
-    } else if (year < rule->year || (year - rule->year) % class_step[cls]) {
-        return 0;
+    } else {
+        int held = cls == INTL_COPA && held_year ? held_year(cls) : 0;
+        uint32_t y = (uint32_t)(held > rule->year && held <= year ? held : rule->year);
+        while ((int)y < year) y = step_year(cls, y, (uint32_t)class_step[cls]);
+        if ((int)y != year) return 0;
     }
     int day = class_first[cls].day, month0 = class_first[cls].month0;
     if (cls == INTL_OFC && year % 4 != 2) {
@@ -569,6 +617,19 @@ const SeasonNlGoldCup *season_intl_gold_edition(int year)
     repeat = *base;
     repeat.year = year;
     return &repeat;
+}
+
+/* C616, F198. With changing rules off the Gold Cup is played in every odd year at the time of its first edition, and so is a
+ * Copa America of an odd year: from starts of 2017 and 2018 on the same days. The next nearest first days
+ * are 17 days apart (a start of 2006), where one cup ends as the other begins. */
+int season_intl_copa_beside_gold(int year)
+{
+    if (!season_intl_on() || season_changing_rules()) return 0;
+    const SeasonNlGoldCup *g = season_intl_gold_edition(year);
+    long copa;
+    if (!g || g->start.month < 1 || !season_intl_finals_first_day(INTL_COPA, year, &copa)) return 0;
+    long apart = copa - days_from_civil(year + g->start.year, g->start.month, g->start.day > 0 ? g->start.day : 1);
+    return apart >= -14 && apart <= 14;
 }
 
 /* The Gold Cup's first day is the edition's (season_gold_cup_date_shift moves the class's first group day, 6 July,
