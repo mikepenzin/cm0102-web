@@ -1835,6 +1835,7 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
   }
   await shell.delete(COPY_NEXT);
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
+  if (was && was !== release) await windowsAfter(info);
 }
 // ---- The Angular screens' files in the copy (the owner, 22 December 2026), so that a screen opens without a connection too,
 // also one the player never opened: in the background once a game has run a while, never while the game loads or saves. On a
@@ -1863,6 +1864,21 @@ async function appFilesTaken(info, was) {
   if (list.appFiles?.length && await has(list.appFiles)) return false;
   // A window of the page's own: the older copy opens it, as a plain one or with its files, and the new one would not yet.
   return !(missing.some((url) => info.appMoved?.includes(url)) && await has(list.appMoved));
+}
+// The copy moved before a game was there (another game file): the files of the windows the page had before as plain ones follow at
+// once, as they came when they were page files, or those windows would be gone without a connection until a game has run a while.
+// After the pointer, never before it: the start removed the older game files, so until it moves no copy starts the game (review
+// C604). One that does not come, or 20 s in all: the rest come with keepAppFiles.
+async function windowsAfter(info) {
+  const files = hasAppScreens(info) ? await openCache(`${SHELL}-r-${info.release}`) : null, signal = timeoutSignal(20000);
+  for (const url of files ? info.appMoved ?? [] : []) {
+    if (await files.match(url)) continue;
+    try {
+      const r = await fetch(url, { priority: 'low', signal });
+      if (!r.ok) throw new Error(`it gave ${r.status}`);
+      await files.put(url, r);
+    } catch (e) { log(`page: the windows' files did not all follow the copy: ${url}: ${e?.message ?? e}`); return; }
+  }
 }
 // A file of a screen the player opens: from the server, and into the release's copy beside it.
 async function getAppFile(url) {
