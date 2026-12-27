@@ -328,8 +328,8 @@ try {
     await p.selectOption('#oc-league', { label: 'Italian Serie B' });
     await p.click('#editor-ownclub [data-oc-club]:has-text("Harbour Rovers")');
     await p.waitForSelector('#oc-stay');
-    check(`${label}: the club again: the page says that his own players stay`, /Its 16 players become free agents/.test(await p.textContent('#editor-form'))
-      && /The 2 players you put there stay in your club\./.test(await p.textContent('#oc-stay')), await p.textContent('#editor-form'));
+    check(`${label}: the club again: the page says that the players he created stay`, /Its 16 players become free agents/.test(await p.textContent('#editor-form'))
+      && /The 2 players you created stay in your club\./.test(await p.textContent('#oc-stay')), await p.textContent('#editor-form'));
     await shot(p, `own-club-7-stay-${label}`);
     await p.click('#oc-next');
     await p.click('#oc-next');

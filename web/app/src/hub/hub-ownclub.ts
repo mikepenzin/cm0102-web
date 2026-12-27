@@ -88,7 +88,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
                   <h4 data-raw>{{ c.name }}</h4>
                   <p class="small"><span data-raw>{{ c.league }}</span> · {{ t('Reputation {reputation} · {n} players', { reputation: big(c.reputation), n: c.squad.length }) }}@if (c.stadium) { · <span data-raw>{{ c.stadium.name }}</span> ({{ big(c.stadium.capacity) }}) }</p>
                   <p class="small">@if (own.made(); as made) {{{ t('{club} takes the place of {old} in this data set, with {n} new players.', { club: c.name, old: made.replaced, n: made.rows.length }) }}}
-                    @else {{{ t("Its {n} players become free agents: other clubs can sign them. The game's own data stays as it is; only this data set changes.", { n: c.squad.length - staying() }) }} @if (staying(); as n) { <b id="oc-stay">{{ tn(n, { one: 'The {n} player you put there stays in your club.', other: 'The {n} players you put there stay in your club.' }) }}</b> }}</p>
+                    @else {{{ t("Its {n} players become free agents: other clubs can sign them. The game's own data stays as it is; only this data set changes.", { n: c.squad.length - staying() }) }} @if (staying(); as n) { <b id="oc-stay">{{ tn(n, { one: 'The {n} player you created stays in your club.', other: 'The {n} players you created stay in your club.' }) }}</b> }}</p>
                   @if (mixed()) { <p class="small bad">{{ mixed() }}</p> }
                 } @else { <p class="small">{{ t('Pick a club in the list.') }}</p> }
                 <p class="small">{{ t('Some clubs cannot be replaced: the game looks for them by name.') }}</p></section>
@@ -183,8 +183,8 @@ export class HubOwnClub {
     const own = new Set(rows), by = new Map(this.model.players().map((p) => [p.row, p]));
     return club.squad.filter((r) => !own.has(r)).map((r) => by.get(r)).filter((p): p is ListedPlayer => Boolean(p)).map((p) => ({ p, age: ageAt(this.model, p.row) ?? '' }));
   });
-  // How many of the picked club's players stay when it is made new.
-  protected readonly staying = computed(() => { this.hub.changes(); const id = this.own.club(); return id === null ? 0 : this.model.handPlaced(id).length; });
+  // How many of the picked club's players stay when it is made new: those the person created.
+  protected readonly staying = computed(() => { this.hub.changes(); const id = this.own.club(); return id === null ? 0 : this.model.createdAt(id).length; });
 
   constructor() {
     this.own.shown();

@@ -144,7 +144,7 @@ export class DataSet {
     this.nameIndex = {};
     this.list = null;
     this.made = new Set();              // the staff rows that addMade wrote in this session
-    this.placed = new Map();            // staff row -> the club it had, for a player put into another one (handPlaced)
+    this.created = new Set();           // the staff rows of players the person created: add and addMade, a made squad's taken out (createdAt)
     this.layout = undefined;            // layoutProblem's answer, once
   }
 
@@ -394,9 +394,9 @@ export class DataSet {
       { key: '{club} has {count} players already: the game takes no more', vars: { club: this.clubName(club), count: SQUAD_SLOTS } });
   }
 
-  // The players of a club that were put into it since the data set was opened: made for it, or moved there. A made squad's are
-  // taken out of placed by its maker (ownclub.js makeClub), and Save hands placed on (hub.js writeSet).
-  handPlaced(club) { return this.club(club)?.squad.filter((r) => this.placed.has(r)) ?? []; }
+  // The players of a club whom the person created since the data set was opened (Create player, Add a player), wherever they have
+  // been since. A made squad's are taken out of created by its maker (ownclub.js makeClub), and Save hands created on (hub.js writeSet).
+  createdAt(club) { return this.club(club)?.squad.filter((r) => this.created.has(r)) ?? []; }
 
   // Writes the fields of a player (as read gives them, changed).
   write(row, f) {
@@ -409,8 +409,6 @@ export class DataSet {
     if (club !== old) {
       this.joinClub(club, row);
       this.leaveClub(old, row);
-      if (!this.placed.has(row)) this.placed.set(row, old);
-      if (this.placed.get(row) === club) this.placed.delete(row);          // back where he was
       set32(s, 0x39, club);
       s[0x3d] = club >= 0 ? PLAYER_JOB : 0;
       writeDate(s, 0x3e, GAME_START);
@@ -486,6 +484,7 @@ export class DataSet {
       this.list = null;
       throw err;
     }
+    this.created.add(id);
     return id;
   }
 
@@ -574,12 +573,9 @@ export class DataSet {
     set32(g, 0x44, Math.max(i32(g, 0x44), capacity));
     this.touch(STADIUM);
     if (keepSquad) { this.touch(0); return { released: [], stadium: st }; }
-    // A new club: whoever left the old one before has not been at this one, so put into it he is placed by hand (code review C605).
-    for (const [sid, from] of this.placed) if (from === id) this.placed.set(sid, -1);
     // The old squad: released.
     const stay = c.squad.filter((sid) => keep.includes(sid)), released = c.squad.filter((sid) => !keep.includes(sid));
     for (const sid of released) {
-      this.placed.delete(sid);
       if (sid >= this.count(6)) continue;
       const s = this.row(6, sid);
       if (i32(s, 0x39) === id) { set32(s, 0x39, -1); s[0x3d] = 0; }
@@ -637,7 +633,7 @@ export class DataSet {
       this.leaveClub(i32(s, 0x39), r);
       this.dropRows(this.format === 2 ? [6, 10, PREFS] : [6, 10]);
       this.made.delete(r);
-      this.placed.delete(r);
+      this.created.delete(r);
     }
     this.touch(6);
   }

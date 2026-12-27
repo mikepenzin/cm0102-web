@@ -283,7 +283,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     sync();
     log(`page: data set ${set}: ${changed} player(s) changed, ${Object.keys(out).length} files (${MB(bytes)}) written`);
     await reopen(set);
-    if (model !== m && name === set && model?.club) model.placed = new Map(m.placed);     // the same rows: whom the player put where (dataset.js handPlaced)
+    if (model !== m && name === set && model?.club) model.created = new Set(m.created);     // the same rows: whom the person created (dataset.js createdAt)
     onSetChange(set, 'saved');
     say(() => tn(changed, {
       one: 'Saved: {n} player changed in {name}. To play with it: Saved games, Databases, Use, then start a new game.',

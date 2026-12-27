@@ -2032,10 +2032,11 @@ short name, ground and capacity, six kit colours, reputation, cash with the game
 status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
 makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
 CA and Make him again. Over them **the players you put there**: whoever else is at the club, made with Create player or Add
-a player or moved there (a player's report, 19 December 2026: he was in the club, and the list did not show him). A player put
-into a club by hand stays when that club is made new, before or after the squad and after a Save; the club's others are released
-(`dataset.js` `handPlaced` and `placed`, handed on by `hub.js` `writeSet`; not known any more once the data set is closed), and
-the Club step says how many stay. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
+a player or moved there (a player's report, 19 December 2026: he was in the club, and the list did not show him). A player whom
+the person created (Create player, Add a player) stays when that club is made new, before or after the squad, moved out and back, and after a Save;
+the club's others are released, a player of the data set who was moved there by hand too (the owner, 27 December 2026)
+(`dataset.js` `createdAt` and `created`, handed on by `hub.js` `writeSet`; not known any more once the data set is closed), and
+the Club step says how many stay and how many leave. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
 no nation with half of its clubs) is listed under each of its nations with a warning that a club made there plays in no
 league fixtures, and its squad is fitted to the clubs of the made club's own nation in it (`clubgen.js`
 `mixedDivision`; the owner, 8 December 2026); when they have no players, to that nation's clubs anywhere, and when it

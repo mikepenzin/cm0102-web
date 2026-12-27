@@ -53,18 +53,18 @@ export function firstDetails(ds, id, style) {
 const trimmed = (d) => { const name = d.name.trim(); return { ...d, name, short: d.short.trim() || name, stadium: d.stadium.trim() }; };
 
 // The squad is made (nothing is written by that), then the club taken over, which refuses before it writes, and the players added.
-// The players put into the club by hand stay in it (dataset.js handPlaced; a player's report, 19 December 2026).
+// The players of it whom the person created stay (dataset.js createdAt; a player's report, 19 December 2026); those only moved there leave.
 // Gives { rows, squad, replaced, released, kept }: the players' rows and what they were made of, the old club's name, how many left
 // it and how many stayed.
 export function makeClub(ds, id, { style, size, details, keys }) {
-  const keep = ds.handPlaced(id);
+  const keep = ds.createdAt(id);
   if (keep.length + size > PLACES) {
-    throw Object.assign(new Error('the squad has no room for them'), { key: 'a club has {count} places: {kept} players you put there and {size} new ones are too many', vars: { count: PLACES, kept: keep.length, size } });
+    throw Object.assign(new Error('the squad has no room for them'), { key: 'a club has {count} places: {kept} players you created and {size} new ones are too many', vars: { count: PLACES, kept: keep.length, size } });
   }
   const squad = makeSquad(ds, id, { style, size, seed: seedNow(), attrs: ATTRIBUTES }), replaced = ds.clubName(id);
   const { released } = ds.takeOver(id, trimmed(details), keys, { keep });
   const rows = squad.map((p) => ds.addMade(p));
-  for (const r of rows) ds.placed.delete(r);
+  for (const r of rows) ds.created.delete(r);
   return { rows, squad, replaced, released: released.length, kept: keep.length };
 }
 
