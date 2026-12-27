@@ -1109,6 +1109,14 @@ store does not answer a page
 (the page's log says `did not answer this page directly`), the files go through the server as before. Uploads left in
 `incoming/` go after a day.
 
+*An upload that stands still* (27 December 2026, a tester's iPhone: "Saving…" for ten minutes; `test/cloudstuck.test.js`). Every sync waits for the
+one before it, and a browser may never end a request whose connection died. So no request of the cloud waits for ever (`direct.js` `request`,
+`sendFile`, `PATIENCE`): an upload is given up when nothing more of it has gone for 2 minutes, an answer after 3, counted in the page's own ticks, so
+the time a phone slept does not count. It is then a lost connection, and tried again as one; an upload that is slow but moves goes on. The server lets a
+file's upload take 2 hours as long as something comes, and lets it go after 2 minutes of nothing (`server.mjs` `timeBody`; Node's own limit
+of 5 minutes for every request cut a save of 90 MB below 2.4 Mbit/s, each time from nothing). After a restart the last step (`?direct=done`)
+waits for the check of the store, and answers 503, never 200, for an upload that it did not put in its place. An upload that was cut still begins again from its start.
+
 **Who has cloud saves.** The accounts in `CM_CLOUD_USERS`, every account with `CM_CLOUD_FOR=everyone`, and the
 Google emails with a running Buy Me a Coffee membership of a level that gives them (`members/<sha256 of the
 email>.json`, Payments, below), the accounts whose record in the store (`accounts/<id>.json`) says `"plan": "cloud"`

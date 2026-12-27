@@ -6,7 +6,7 @@ import { DATA_SET_FILES, DataSet } from './dataset.js';
 import { planSync } from './account.js';
 import { writeZip, zipBlobEntries, zipBlobEntry, zipEntries, zipRead } from './zip.js';
 import { isOtherDeviceName, isStored, otherDeviceName, readView, storedFirst } from './saves.js';
-import { downDirect, upDirect } from './direct.js';
+import { downDirect, request, upDirect } from './direct.js';
 import { t } from './i18n.js';
 
 export const FIRST_SEASON = 2001, LAST_SEASON = 2025;          // the seasons the game has (seasons_db.h)
@@ -246,7 +246,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     const body = await dataSetZip(FS, root, name);
     // Straight to the store (direct.js), or through the server when that is off.
     const r = (await upDirect({ url: at(name), body, base, log, fields: { saved: l.mtime } }))
-      ?? await fetch(at(name), { method: 'PUT', body, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(l.mtime) } });
+      ?? await request(at(name), { method: 'PUT', body, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(l.mtime) } });
     if (r.status === 409) return { conflict: true };
     if (r.status === 507 || r.status === 413) { if (!full) toast((await r.json()).error, { kind: 'bad', ms: 8000 }); full = true; return {}; }
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }

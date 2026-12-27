@@ -7,6 +7,56 @@
 // When the store does not answer the page (no CORS rules for this site, a network that blocks the store) or refuses a
 // link, the page goes through the server for the rest of the visit.
 
+// How long a request may stand still, in ticks of the page's own clock: a phone that sleeps has none meanwhile, so an upload is not given up
+// for the time it was asleep. still: an upload of which nothing more goes; answer: the answer, once all is sent, or to a request without a file;
+// unseen: an upload that tells nothing of its progress. A browser may never end a request whose connection died (Chromium and WebKit both stood
+// for 20 minutes), and every sync waits for the one before it: "Saving…" stood until the page was loaded again (27 December 2026).
+export const PATIENCE = { tick: 5000, still: 24, answer: 36, unseen: 360 };
+// Given up: as a lost connection (a TypeError, as fetch says it), so it is tried again.
+const stoodStill = () => new TypeError('the connection stood still');
+function patience(ticks, giveUp) {
+  let left = ticks;
+  const t = setInterval(() => { if (--left <= 0) { clearInterval(t); giveUp(); } }, PATIENCE.tick);
+  return { more: (n) => { left = n; }, end: () => clearInterval(t) };
+}
+
+// A file sent (PUT) with XMLHttpRequest, which tells how it goes (fetch does not): a slow upload goes on as long as something goes. Resolves to a
+// Response, as fetch does.
+export function sendFile(url, { body, headers = {}, signal } = {}) {
+  return new Promise((ok, no) => {
+    if (signal?.aborted) { no(signal.reason); return; }
+    const x = new XMLHttpRequest();
+    const over = (f, v) => { wait.end(); signal?.removeEventListener('abort', stop); f(v); };
+    const stop = () => { over(no, signal.reason); x.abort(); };
+    const wait = patience(PATIENCE.unseen, () => { over(no, stoodStill()); x.abort(); });
+    signal?.addEventListener('abort', stop);
+    let sent = 0;
+    x.open('PUT', url);
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.responseType = 'arraybuffer';
+    x.upload.onprogress = (e) => { if (e.loaded > sent) { sent = e.loaded; wait.more(e.loaded >= e.total ? PATIENCE.answer : PATIENCE.still); } };
+    x.onload = () => {
+      const h = new Headers();
+      for (const l of x.getAllResponseHeaders().trim().split(/[\r\n]+/)) { const i = l.indexOf(':'); if (i > 0) h.append(l.slice(0, i), l.slice(i + 1).trim()); }
+      over(ok, new Response([204, 205, 304].includes(x.status) ? null : x.response, { status: x.status, headers: h }));
+    };
+    x.onerror = () => over(no, new TypeError('the connection was lost'));
+    x.send(body);
+  });
+}
+
+// fetch for the cloud's requests, none of which waits for ever: a file goes with sendFile, and the headers of any other answer have their time (the
+// body of a download is not timed).
+export async function request(url, opts = {}) {
+  if (opts.method === 'PUT' && opts.body && typeof opts.body !== 'string' && typeof XMLHttpRequest === 'function') return sendFile(url, opts);
+  const c = new AbortController(), { signal } = opts, stop = () => c.abort(signal.reason);
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop, { once: true });        // stays for the body
+  let late = false;
+  const wait = patience(PATIENCE.answer, () => { late = true; c.abort(); });
+  try { return await fetch(url, { ...opts, signal: c.signal }); } catch (err) { throw late ? stoodStill() : err; } finally { wait.end(); }
+}
+
 let off = false;
 const JSON_CHANGE = { 'content-type': 'application/json', 'x-cm': '1' };
 
@@ -19,7 +69,7 @@ function turnOff(log, why) {
 // (rawSize, saved); base: the ETag the change is made on, or 'none'; over: it goes over a version of another device. Resolves to null (send it through the server
 // instead), or to the answer the caller reads as the server's own: the last step's, or the first's when the server
 // refused the upload (409 changed, 507 full, 413, 401...). A store that failed (500 and up) gives its answer: try again.
-export async function upDirect({ url, body, fields = {}, base, over = false, signal, log = () => {}, send = fetch }) {
+export async function upDirect({ url, body, fields = {}, base, over = false, signal, log = () => {}, send = request }) {
   if (off) return null;
   const ask = await send(`${url}?direct=put`, { method: 'POST', signal, headers: JSON_CHANGE,
     body: JSON.stringify({ ...fields, size: body.size ?? body.byteLength, base }) });
@@ -47,7 +97,7 @@ export async function upDirect({ url, body, fields = {}, base, over = false, sig
 // then the error has again (account.js retrying() tries later). The server's own way gives the ETag and fingerprint of
 // the very object it streams (cloud.mjs getSave: one GET).
 export const PINNED_TRIES = 3;
-export async function downDirect({ url, signal, log = () => {}, send = fetch }) {
+export async function downDirect({ url, signal, log = () => {}, send = request }) {
   for (let i = 0; i < PINNED_TRIES; i++) {
     if (off) return null;
     const ask = await send(`${url}?direct=get`, { cache: 'no-store', signal });

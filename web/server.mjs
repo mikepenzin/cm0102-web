@@ -825,7 +825,27 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   return { store, clients };
 }
 
-export function createApp({ commit = commitIn(HERE), answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+// How long a request's body may take. Node cuts every request after 5 minutes: a large save from a phone (90 MB at 2 Mbit/s: 6 minutes) never
+// arrived when it went through this server, and began again from nothing each time (27 December 2026). A file has SLOWEST (the largest save, 400 MB,
+// at 1 Mbit/s takes 56 minutes) as long as something comes: one that stands still for idle ms is let go, with its room on the disk. Any other
+// request has limit ms in all, as before.
+const SLOWEST = 2 * 3600e3;
+const sendsFile = (req) => (req.method === 'PUT' && /^\/api\/(saves|datasets)\//.test(req.url)) || /^\/api\/report\/save-body\b/.test(req.url);
+function timeBody(req, { idle = 120e3, limit = 300e3 } = {}) {
+  if (!(Number(req.headers['content-length']) > 0) && !req.headers['transfer-encoding']) return;
+  const file = sendsFile(req), { socket } = req;
+  let had = socket.bytesRead;
+  const t = setInterval(() => {
+    if (req.complete) { clearInterval(t); return; }
+    if (file && socket.bytesRead !== had) { had = socket.bytesRead; return; }
+    clearInterval(t);
+    socket.destroy();
+  }, file ? idle : limit);
+  t.unref();
+  req.once('close', () => clearInterval(t));
+}
+
+export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, polls = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
@@ -847,7 +867,8 @@ export function createApp({ commit = commitIn(HERE), answerMail = null, adminMcp
       // answers 503, logged once here; the rest of the site is not affected.
       .catch((e) => { log(`admin MCP: not started (${e.message}): check CM_ADMIN_MCP_CLIENTS and CM_PUBLIC_URL`); throw e; });
   }
-  return http.createServer((req, res) => {
+  return http.createServer({ requestTimeout: SLOWEST, headersTimeout: 60e3 }, (req, res) => {
+    timeBody(req, bodyTimes);
     try {
       // The preview is no page to find: its address is given by hand. A header, not robots.txt: a crawler kept off a page
       // never reads that it is not to be listed.

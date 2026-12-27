@@ -76,7 +76,7 @@ async function world() {
   w.page = createCloudSync({ FS, sync: () => {}, log: (l) => w.lines.push(l), toast: (x) => w.toasts.push(x), account: 'player@example.com', device: { id: 'phone', name: 'phone' } });
   w.save = (name, bytes, at) => { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, at, at); };
   w.status = (name) => { const f = FS.stat(`/user/${name}`); return w.page.status(name, { size: f.size, mtime: +new Date(f.mtime) }); };
-  w.inCloud = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('saves/')).map((k) => decodeURIComponent(k.split('/').at(-1)).replace(/\.gz$/, '')).sort();
+  w.inCloud = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('saves/')).map((k) => Buffer.from(k.split('/').at(-1).replace(/\.gz$/, ''), 'base64url').toString()).sort();
   return w;
 }
 const soon = (p, ms = 4000) => Promise.race([p, wait(ms).then(() => 'still waiting')]);

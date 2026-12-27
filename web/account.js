@@ -15,7 +15,7 @@
 import { PartsFile } from './partsfile.js';
 import { openModal } from './modal.js';
 import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
-import { downDirect, upDirect } from './direct.js';
+import { downDirect, request, upDirect } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
@@ -322,7 +322,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const call = async (url, opts = {}) => {
     if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
     const own = typeof url === 'string' && url.startsWith('/');
-    const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
+    const r = await request(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
     if (own && r.status === 409) {
       const j = await r.clone().json().catch(() => null);
       if (j?.error === 'reload') {
@@ -499,6 +499,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw fail(`${name} up`, r);
     const j = await r.json();
+    if (!j.etag) throw Object.assign(new Error(`${name} up: the answer does not say that it is in the cloud`), { again: true });
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
     settled(j.etag, j.replaced);
     return { up: true };

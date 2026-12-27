@@ -1399,13 +1399,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return true;
   }
 
+  // Not direct (or not yet: the check of the store after a start takes a moment). The page then sends the file through this server. But not at the
+  // last step, after a restart while the file was on its way: a 200 there was read as "in the cloud", with the file still in incoming/ (27 December
+  // 2026). It waits for the check, and then says 503: the page tries again from its first step.
+  async function notDirect(res, how) {
+    if (how === 'done') await directReady;
+    if (direct) return false;
+    send(res, how === 'done' ? 503 : 200, { direct: false });
+    return true;
+  }
   // The body of a direct step, read before the step (inTurn).
   const directBody = (req, method) => (method === 'POST' ? readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null) : null);
   // The direct steps of a save (direct above). ?direct=put (POST { size, rawSize, saved, base }): the checks of an
   // upload before it goes, and a link to send it with. ?direct=done (POST { key, base }): the upload is checked and takes
   // its place. ?direct=get (GET): a link to get it with. With direct off each answers { direct: false }.
   async function directSave(req, res, user, name, how, method, body) {
-    if (!direct) { send(res, 200, { direct: false }); return; }
+    if (!direct && await notDirect(res, how)) return;
     const key = saveKey(user.sub, name);
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
@@ -1493,7 +1502,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The direct steps of a data set, as directSave: put ({ size, saved, base }), done ({ key, base }: the zip is read
   // here for its check, at most MAX_SET_ZIP) and get.
   async function directSet(req, res, user, name, key, how, method, body) {
-    if (!direct) { send(res, 200, { direct: false }); return; }
+    if (!direct && await notDirect(res, how)) return;
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
       if (!h) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
