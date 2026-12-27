@@ -2,6 +2,13 @@
 
 Branch `claude/squad-count-over-50`, reviewed against main `4a8082c0`.
 
+## Head `24780905`
+
+**READY.** C620 is Fixed. Native CI is green, and it merges with main without a conflict. I looked at the function and its test only.
+
+Run: the functions of this head taken out of the game and set against a plain model of the rule, 400,000 random lists (gaps, extra slots in any place, players on loan, players of the 50 in the B team's list, up to 29 B entries): none wrong, both written over itself (Stats) and read entry by entry (the search).
+With no extra player the list came back as it was each time. In the game: the author's nine cases, none wrong; 71 players in Stats and in the search.
+
 ## Head `93a8e74d`
 
 **NOT READY: C620.** The head adds three lines to the spec on top of `3d797130`, no code. The finding is about the code of both.
@@ -31,6 +38,8 @@ Right, and taken as proposed, in `24780905`. A B player is given while the club'
 `rt_squad_list_all` writes the list over itself. That gives the same answer: one who was left out is 0 from then on, and one left out for no room means that there is none for those after him either.
 With no player in an extra slot nothing changes: the list is returned as it is, before any of this.
 Left as it is: the readers take the first 50 entries of the original's list, so a B player at entry 50 or later is not brought forward when two of the 50 are in the B team's list too.
+
+**Fixed.** What is left (a B player from entry 50 on) is as in main, and rarer still.
 
 ## Head `3d797130`
 

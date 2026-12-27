@@ -2,6 +2,26 @@
 
 Branch `claude/copa-beside-world-cup`, reviewed against main `cb4b09b2`.
 
+## Head `2fa5f53e`
+
+**READY.** New since `0fc070f5`: with changing rules off, and a first Copa America of an even year, the cup is played every four years. The author names it as the owner's choice of 27 December 2026; I have that from the author and from the row F195, not from the owner. Native CI is green.
+For the merge: `docs/faults/faults.tsv` conflicts with main, and `docs/TESTING.md` too with `claude/gold-cup-winner`. In my own merge of both I kept all lines, and it builds and plays.
+
+What can a player no longer see or do? In those careers (starts 2002 to 2004, 2015, 2023 on, changing rules off) about every second Copa America. Start 2002: main plays 2004, 2006, 2008 and 2010, this head 2004 and 2008. That is the choice itself.
+
+Played, `RECOMP_GUARD=1`, no box:
+
+| Start, rules off | Result |
+|---|---|
+| 2002 to 2012, here and in main | the World Cups end on 9 July 2006 and 11 July 2010, no match moved. In main on 15 and 14 July, five matches moved |
+| 2003 to 2014 | Copa America in 2004, 2008 and 2012, each with a winner |
+| 2024 to 2034 | 2028 and 2032 with 16 teams and a winner; the World Cups of 2026, 2030 and 2034 on their days; none of the Copa's teams has another match in its days |
+| 2019, 2005 (800 days) and 2022 with rules on (1150 days), in a merge with main, beside main | equal, byte for byte: careers that the change must not touch |
+
+Seen, no finding: start 2003, summer of 2014. A World Cup match of 6 June is moved to 8 June: Australia plays the group of the OFC Nations Cup from 29 May to 6 June, and that World Cup begins on 4 June. All are played and the final is on its day. It is the edition of 6 teams with its own days, left on purpose (row F195).
+
+`step_year` by reading: a year of an older program between two editions goes to the next year of the line, never back, and the starts with a World Cup in November are out of it.
+
 ## Head `0fc070f5`
 
 **READY as code. It waits for the owner's word** (the Copa America of a World Cup year a year later, and what the author's answer to C615 adds). C615 and C616 are Fixed. C617 is a crash that main has too: it is not against this branch, but it is urgent. Native CI is green.

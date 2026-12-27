@@ -2,6 +2,27 @@
 
 Branch `claude/gold-cup-winner`, reviewed against main `6430bdcb`.
 
+## Head `f66b0b68`
+
+**READY.** C619 is Fixed. Native CI is green. For the merge: `docs/faults/faults.tsv` conflicts with main, and with `claude/copa-beside-world-cup` `docs/TESTING.md` does too. Keep all rows and lines.
+
+What can a player no longer see or do? Nothing.
+
+Played on, `RECOMP_GUARD=1`, no box in any:
+
+| Main's save | Result |
+|---|---|
+| Start 2004, rules on: 16 June 2007 | final on 24 June, as planned |
+| 18 June | final on 27 June |
+| 20 June | final on 7 July |
+| 22 June, the last day that counts | final on 7 July |
+| 23 and 24 June | no winner, the next cup is 2009, as the text says |
+| Start 2003, rules off (the cup of July 2007): soon after the groups | final on 1 August |
+| the same, one and two weeks later | no winner, the next cup is 2009 |
+
+In the six of June the Copa America of 2007 is played to its winner, 26 matches from 27 June to 15 July. The matches a week late that the answer names for 21, 22 and 24 June did not come up in my run of 22 June.
+The three of start 2003 were played in a local merge with main and `claude/copa-beside-world-cup` (not pushed). The same merge beside main: start 2022 on, 1150 days; start 2005 off, 800 days; start 2019 off, 800 days: equal, byte for byte.
+
 ## Head `f3fec302`
 
 **NOT READY: C619**, a small one, in the repair of saves only. The fix itself holds: new careers and coming cups are right. Native CI is green.
@@ -50,6 +71,8 @@ Main's saves, start 2004 on, played with your proposal first (no limit) and then
 On the new head the saves of 15, 17, 19 and 22 June have a winner, that of 23 June goes to 2009. Why 16 days and not 12: a cup lost in the middle of the summer is worse for a player than up to three matches of another cup a week later, and all of those are played.
 
 The row F199 names the start of 2015 with changing rules off, and that of 2012 on, with the group closed too early.
+
+**Fixed.** The line of 16 days is a fair one: the cup of the summer that the player is in is worth more than a late final.
 
 ### What holds
 
