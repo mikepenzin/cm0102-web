@@ -175,6 +175,12 @@ test('statistics of an account: a new one is counted from its sign-in, even afte
   assert.equal(record('1000303').created, '2026-10-01T00:00:00.000Z', 'the rest of the record stays');
   assert.deepEqual(await (await answer(old, { on: false })).json(), { stats: 'off' });
   assert.equal(await cloudApi.statsOf('1000303'), 'off', 'turned off: at once, not after a minute');
+  // A page that still knows another account than the cookie's (a sign-in in another tab): refused, nothing written (review C381).
+  const meant = (id, on) => old.send('POST', '/api/account/stats', JSON.stringify({ on }), { 'content-type': 'application/json', 'x-cm-account': id });
+  assert.equal((await meant('0123456789abcdef', true)).status, 403);
+  assert.equal(await cloudApi.statsOf('1000303'), 'off');
+  assert.equal((await meant((await (await old.get('/api/me')).json()).user.id, true)).status, 200);
+  assert.equal(await cloudApi.statsOf('1000303'), 'on');
 });
 
 test('the game options of an account: kept with it, only the kept options and their words, signed in only', async () => {
