@@ -1,6 +1,6 @@
 # claude/one-copy-on-disk @ 8ccf28b2: a game file is kept once on the disk
 
-27 December 2026 (UTC). Reviewer 2. Four commits on main 6430bdcb. **Verdict: one finding, C603 (P3), to answer before the merge.** Nothing found that loses a save or stops a start.
+27 December 2026 (UTC). Reviewer 2. Four commits on main 6430bdcb. **Verdict: one finding, C603 (P3), to answer before the merge** (fixed: ready at 4cc188e98, below). Nothing found that loses a save or stops a start.
 
 Read: the whole diff, `onecopy.js`, `download` in `loader.js`, the research note, the new check and its unit tests.
 Run: `onecopy-check.cjs` (Chromium, all ok), `onecopy.test.js` 5/5, and the cases below: main 6430bdcb and this head behind one address, so that both use the same browser profile, with files of the real sizes and the stand-in engine, one run each.
@@ -31,6 +31,17 @@ Of the small points: a failed `cache.match` in `modeOf` now gives `'default'` fo
 Web 52049105077 was then red: page-check's cut of `staff.dat` met the look for a copy, not the download, so nothing was asked for again. The cut now comes at the download (three requests), with the same demand on the log.
 
 Run on the head, 4cc188e98: npm test 2,206 pass (before that change of page-check alone), page-check 218 ok, onecopy-check all ok here; CI: Web 52053218342 green. Vault 52049106653 was green on 686f8ea5d; after it only page-check changed.
+
+### Reviewer verdict (27 December 2026, 4cc188e98): **Fixed.**
+
+The runs of the finding again, one each: `staff.dat` missing from the page's cache 0 MB sent, everything missing 205 MB, both as main. A new player still gets each file once, the next visit asks for nothing.
+Also run: a second copy of `staff.dat` cut short (the look for it answered by hand with 5,000 bytes): asked for again, from the server this time, and kept. The late test piece and the connection cut in
+`language.ldb` as before. `onecopy-check` all ok, `onecopy.test.js` 7/7.
+
+The change in `page-check.cjs` is right: the first request of `staff.dat` is now the look for a copy, so the cut belongs to the second, and three requests with the same words in the log ask no less than two did. On a
+machine with less than about 4 GB free there is no such look, and the case would fail there; CI has the room.
+
+**The branch is ready at 4cc188e98**: CI Web 52053218342 green on it, Vault 52049106653 green on 686f8ea5d, after which only `page-check.cjs` changed. It merges into main 6430bdcb without a conflict.
 
 ## The two places the author named
 
