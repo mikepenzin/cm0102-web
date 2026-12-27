@@ -43,6 +43,8 @@ The real data that I did not have is the author's run: `ownclub-format2-real` on
 
 Whoever moved players into a club and then makes it new had them released until now; from now on they stay. The Club step says how many stay before the button is pressed, and who does not want them moves them out first. It follows from the player's report, but it is a change of what the button does.
 
+**The answer, as the orchestrator passed it on (27 December 2026):** only players the person created stay; existing players moved in by hand are released as before. So **1510fbbf is not merged**; the author changes the branch, and the new head gets another look.
+
 ## Small points (no answer needed)
 
 - **Reserves:** the line "whoever is not there is in the Reserves" holds where a club has them. The assessment of the squads at a new game, 0x83cb40, sends players down with 0x4cc0f0; that does nothing where 0x4cbb60 finds neither a reserve squad (0x542740: none in Spain, Germany and Portugal) nor a linked B side.
