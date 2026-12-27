@@ -9,7 +9,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
-import { commitOf, liveApp, stage, stageDeps } from '../deploy/stage.mjs';
+import { commitOf, liveApp, sourceProblem, stage, stageDeps } from '../deploy/stage.mjs';
 
 let tmp, opts;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -222,7 +222,11 @@ test('the image names the commit it was staged from, and no commit when the file
   assert.equal(commitOf(repo), head);
   writeFileSync(join(repo, 'a'), 'changed');
   assert.equal(commitOf(repo), null, 'a changed file');
+  assert.match(sourceProblem(repo), /^ M a$/m, 'and says which');
   assert.equal(commitOf(join(tmp, 'game')), null, 'no git');
+  assert.match(sourceProblem(join(tmp, 'game')), /no git/);
+  git('checkout', '-q', 'a');
+  assert.equal(sourceProblem(repo), null);
   await stage({ ...opts, commit: head });
   assert.equal(readFileSync(join(opts.out, 'web/commit.txt'), 'utf8'), `${head}\n`);
   await stage({ ...opts, commit: null });

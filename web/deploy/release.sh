@@ -51,7 +51,10 @@ if [[ "$head" == "$last" && $force -eq 0 ]]; then
   exit 0
 fi
 last_short="${last:0:8}"
-web/deploy/on-github.sh "$head"      # the site links to it as its source code (/source)
+# The site links to this commit as its source code (/source): the files must be the commit's, and GitHub must have it.
+# Before the engines, which take minutes; a changed file that git pull accepts would go out all the same.
+node web/deploy/stage.mjs --source || { echo "== nothing was built or deployed" >&2; exit 1; }
+web/deploy/on-github.sh "$head"
 echo "== deploying ${head:0:8} (last deployed: ${last_short:-none})"
 
 if [[ ! -d build-web-asyncify && $jspi_only -eq 0 ]]; then
@@ -88,6 +91,11 @@ stage_args=(--game "$game")
 [[ $jspi_only -eq 1 ]] && stage_args+=(--jspi-only)
 [[ $no_app -eq 1 ]] && stage_args+=(--live-app https://cm0102.app)
 node web/deploy/stage.mjs "${stage_args[@]}"
+# Again: the builds take minutes. The stage writes no commit.txt when a file is changed, and removes an earlier one.
+if [[ "$(cat web/deploy/stage/web/commit.txt 2>/dev/null || true)" != "$head" ]] || ! node web/deploy/stage.mjs --source; then
+  echo "== a file changed, or a commit was made, while this ran: the stage is not ${head:0:8}. Nothing was deployed; run it again" >&2
+  exit 1
+fi
 
 echo "== fly deploy"
 cd web/deploy/stage
