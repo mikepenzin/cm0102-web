@@ -27,6 +27,15 @@ One light pass, on main 2e9e96d1 (the credit is merged). **No findings. Ready on
 Compared with the address taken out: the ten texts, `index.html` and the test differ from main in the address and in nothing else. It is the same in `index.html` twice and in all nine tables, in the key and in the text, so no language
 falls back to English; no old address is left in them. `https://maxevans60.github.io/cm0102-bosman-edition/` answers 200, and the README names it as the download page. `seo.test.js` and `i18n.test.js` 31 pass. It merges without a conflict.
 
+## claude/credit-live @ c7bc9fa3: the same credit on the live version (27 December 2026)
+
+One commit on `2cc642fa`, which `deploy/main` names. **No findings. Ready once CI is green** (Web 52104755307 and Vault 52104757718 were queued).
+
+- **Nothing else is in it:** 11 files, 18 lines added, none removed or changed: one line in each of the nine tables, two in `index.html`, the test. The lines are the same as in `claude/credit-link` 518eae61, byte for byte.
+- **The live site is that version:** the page that https://cm0102-web.fly.dev gave at the time of this review is `2cc642fa`'s `index.html`, without a difference. So a deploy of this branch brings players the credit and nothing more, if it takes the engine
+  and the season tables that are live now.
+- Run: `seo.test.js` and `i18n.test.js` 26 pass. The page in Chromium in English at 1280 and in German and French at 360 pixels: the line is in About and in Help, translated, with the right link, not wider than its box, no page error.
+
 ## What can a player no longer see or do after it?
 
 Nothing. One line more in Help, under What's new, and one in About.
