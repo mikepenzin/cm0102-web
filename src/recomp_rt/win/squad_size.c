@@ -232,26 +232,57 @@ uint32_t rt_squad_find(uint32_t club, uint32_t staff)
     return 0;
 }
 
+static int in_fifty(uint32_t club, uint32_t staff)
+{
+    for (uint32_t k = 0; k < SQUAD_SLOTS; k++)
+        if (rd32(g_mem, club + CLUB_SQUAD + 4u * k) == staff) return 1;
+    return 0;
+}
+
+/* The club's own players, each once: those of the 50 slots, and those of the extra slots who are not among them. */
+static uint32_t own_players(uint32_t club)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < SQUAD_SLOTS + SQUAD_EXTRA; i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i)), k = 0;
+        if (!staff) continue;
+        while (k < i && rd32(g_mem, rt_squad_slot(club, k)) != staff) k++;
+        n += k == i;
+    }
+    return n;
+}
+
 /* Entry i of a list that database_collect_club_squad 0x541f90 made at table, for a reader that goes on over the extra
  * slots: 0 to 49 the list's own, 50 to 74 the extra slots. The list holds the club's 50 slots and, when a B team is
  * linked, its players after them (0x54206a..0x542099), and its readers take the first 50: the B team's fill what the
  * club's own leave free. The players of the extra slots are the club's own, so they come before the B team's, and
- * one who is in the 50 too, or in the B team (a loan between the two), is given once. With no player in an extra slot
- * it is the list as it is. */
+ * one who is in the 50 too, or in the B team (a loan between the two), is given once. A player of the B team is given
+ * while the club's own and the B players before him are below 50: players count, not entries, so an entry left out before
+ * him costs him nothing (review C620). With no player in an extra slot it is the list as it is. */
 uint32_t rt_squad_listed(uint32_t club, uint32_t table, uint32_t i)
 {
     uint32_t extra = (uint32_t)squad_size_extra_count(club), staff;
     if (i >= SQUAD_SLOTS && !extra) return 0;
     staff = rd32(g_mem, i < SQUAD_SLOTS ? table + 4u * i : rt_squad_slot(club, i));
     if (!extra || !staff) return staff;
-    int own = 0;
-    for (uint32_t k = 0; k < SQUAD_SLOTS && !own; k++) own = rd32(g_mem, club + CLUB_SQUAD + 4u * k) == staff;
-    uint32_t at = rt_squad_find(club, staff);
-    if (i >= SQUAD_SLOTS) return !own && at == i ? staff : 0;
-    return own || (!at && i + extra < SQUAD_SLOTS) ? staff : 0;
+    if (i >= SQUAD_SLOTS) return !in_fifty(club, staff) && rt_squad_find(club, staff) == i ? staff : 0;
+    for (uint32_t k = 0; k < i; k++)
+        if (rd32(g_mem, table + 4u * k) == staff) return 0;
+    if (in_fifty(club, staff)) return staff;
+    if (rt_squad_find(club, staff)) return 0;
+    uint32_t given = own_players(club);
+    for (uint32_t k = 0; k < i; k++) {                      /* the B players before him, each once */
+        uint32_t other = rd32(g_mem, table + 4u * k), j = 0;
+        if (!other || in_fifty(club, other) || rt_squad_find(club, other)) continue;
+        while (j < k && rd32(g_mem, table + 4u * j) != other) j++;
+        given += j == k;
+    }
+    return given < SQUAD_SLOTS ? staff : 0;
 }
 
-/* The same list of 100 words, with the players of the extra slots in it: how many of its words to read, 50 or 75. */
+/* The same list of 100 words, with the players of the extra slots in it: how many of its words to read, 50 or 75. It is
+ * written over itself: an entry is then the player who was given there, or 0 for one who was left out. One left out for no
+ * room leaves no room for those after him either, so the words before an entry give the same answer as at first. */
 uint32_t rt_squad_list_all(uint32_t club, uint32_t table)
 {
     if (!squad_size_extra_count(club)) return SQUAD_SLOTS;
@@ -1389,45 +1420,72 @@ static void loan_in_test(uint32_t club)
             rd32(g_mem, p + STAFF_CLUB) == club, squad_count(club));
 }
 
-/* rt_squad_list_all with a B team linked, which the test's club has not: the list 0x541f90 would make when two of the
- * club's 50 slots are free, a B player in entry 48 and the player of the first full extra slot, on loan to the B team, in
- * entry 49. With all the extra slots the B team's stay out (48 and the extra players are 50 or more). With that one
- * player alone the B player fills the place left. Nobody is given twice. The slots are put back, and the list is below the stack, so the game stays as it is. */
+/* The test of the lists with a linked B team (F202, review C620): the list of database_collect_club_squad 0x541f90 as the
+ * original makes it, the club's own players first and then the B team's, in several orders. Each case says how many of the
+ * 50 slots are filled, how many players stand in extra slots, and the B team's entries: b and c are players of the B team
+ * only, l one on loan who is in the first extra slot too, o one who is in the 50 too, - an empty entry. It gives the number
+ * of players that the list must hold and which of b and c. */
+static const struct {
+    int own, extra;                 /* extra 0: all of the club's */
+    const char *tail;
+    int players;                    /* without those of the extra slots when extra is 0 */
+    const char *in;
+} list_cases[] = {
+    {48, 0, "bl", 48, ""},          /* the extra slots hold 2 players or more: no place left for the B team */
+    {48, 1, "bl", 50, "b"},
+    {48, 1, "lb", 50, "b"},
+    {48, 1, "bc", 50, "b"},
+    {46, 1, "ol-b", 48, "b"},
+    {46, 1, "olbc", 49, "bc"},
+    {46, 1, "bblc", 49, "bc"},
+    {47, 1, "obl", 49, "b"},
+    {47, 1, "lbc", 50, "bc"},
+};
+
 static void list_test(uint32_t club)
 {
     Side *s = find(club);
-    uint32_t slots = club + CLUB_SQUAD, table = cpu.esp - 0x800u, b = 0, lent = 0, keep50[SQUAD_SLOTS], keep25[SQUAD_EXTRA];
+    uint32_t slots = club + CLUB_SQUAD, table = cpu.esp - 0x800u, b[2], keep50[SQUAD_SLOTS], keep25[SQUAD_EXTRA], lent = 0;
     if (!s) return;
     memcpy(keep50, g_mem + slots, sizeof keep50);
     memcpy(keep25, g_mem + s->slots, sizeof keep25);
     uint32_t staff_table = rd32(g_mem, STAFF_TABLE);
-    for (uint32_t i = 0; !b; i++)
-        if (rd32(g_mem, staff_table + i * STAFF_SIZE + STAFF_CLUB) != club) b = staff_table + i * STAFF_SIZE;
+    int n = 0, wrong = 0, cases = (int)(sizeof list_cases / sizeof list_cases[0]);
+    for (uint32_t i = 0; n < 2; i++)
+        if (rd32(g_mem, staff_table + i * STAFF_SIZE + STAFF_CLUB) != club) b[n++] = staff_table + i * STAFF_SIZE;
     for (uint32_t k = 0; k < SQUAD_EXTRA && !lent; k++) lent = keep25[k];
-    memset(g_mem + slots + 4u * 48u, 0, 8);
-    int full = squad_size_extra_count(club), got[2], twice = 0, has_b[2];
-    for (int run = 0; run < 2; run++) {
-        if (run) {
+    for (int c = 0; c < cases; c++) {
+        int own = list_cases[c].own, want = list_cases[c].players, got = 0, twice = 0, has[2] = {0, 0};
+        const char *tail = list_cases[c].tail, *in = list_cases[c].in;
+        memcpy(g_mem + slots, keep50, sizeof keep50);
+        memcpy(g_mem + s->slots, keep25, sizeof keep25);
+        memset(g_mem + slots + 4u * (uint32_t)own, 0, 4u * (SQUAD_SLOTS - (uint32_t)own));
+        if (list_cases[c].extra) {
             memset(g_mem + s->slots, 0, sizeof keep25);
             wr32(g_mem, s->slots, lent);
-        }
+        } else want += squad_size_extra_count(club);
         memset(g_mem + table, 0, 400);
-        memcpy(g_mem + table, g_mem + slots, 4u * 48u);
-        wr32(g_mem, table + 4u * 48u, b);
-        wr32(g_mem, table + 4u * 49u, lent);
-        uint32_t n = rt_squad_list_all(club, table);
-        got[run] = has_b[run] = 0;
-        for (uint32_t i = 0; i < n; i++) {
+        memcpy(g_mem + table, g_mem + slots, 4u * (size_t)own);
+        for (uint32_t i = 0; tail[i]; i++)
+            wr32(g_mem, table + 4u * ((uint32_t)own + i), tail[i] == 'b' ? b[0] : tail[i] == 'c' ? b[1] :
+                 tail[i] == 'l' ? lent : tail[i] == 'o' ? keep50[0] : 0);
+        uint32_t words = rt_squad_list_all(club, table);
+        for (uint32_t i = 0; i < words; i++) {
             uint32_t p = rd32(g_mem, table + 4u * i);
-            got[run] += p != 0;
-            has_b[run] |= p == b;
+            got += p != 0;
+            for (int k = 0; k < 2; k++) has[k] |= p == b[k];
             for (uint32_t j = 0; p && j < i; j++) twice += rd32(g_mem, table + 4u * j) == p;
         }
+        int good = got == want && !twice && has[0] == (strchr(in, 'b') != NULL) && has[1] == (strchr(in, 'c') != NULL);
+        wrong += !good;
+        if (!good)
+            fprintf(stderr, "recomp: squad size test: a list with a B team: %d of the 50, %d extra, then %s: %d players "
+                    "(%d expected), %d twice, the B team's %d %d\n", own, squad_size_extra_count(club), tail, got, want, twice,
+                    has[0], has[1]);
     }
     memcpy(g_mem + slots, keep50, sizeof keep50);
     memcpy(g_mem + s->slots, keep25, sizeof keep25);
-    fprintf(stderr, "recomp: squad size test: a list with a B team: 48 and %d extra give %d (B player %d), 48 and 1 extra "
-            "give %d (B player %d), %d twice\n", full, got[0], has_b[0], got[1], has_b[1], twice);
+    fprintf(stderr, "recomp: squad size test: lists with a B team: %d cases, %d wrong\n", cases, wrong);
 }
 
 /* RECOMP_TEST_SQUAD_SIZE=n: the human's club signs free players (no club, not a human manager) through

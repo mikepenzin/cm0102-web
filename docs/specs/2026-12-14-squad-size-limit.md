@@ -185,8 +185,9 @@ and one list of this fork now go on over the extra slots:
 With a B team linked, 0x541f90 puts the club's own players first and the B team's after them (0x54206a), and both loops
 read 50: the B team's players only fill what the club's own leave free. The players of the extra slots are the club's
 own, so they come before the B team's: a club of 50 or more shows its own players, and no one else. A player out on loan
-stays in his own club's squad, as in the 50. One who is in both sides (a loan between them) is given once. With no player
-in an extra slot both loops read what they read before (Q152).
+stays in his own club's squad, as in the 50. One who is in both sides (a loan between them) is given once. The places left
+are counted in players, not in entries of the list: one who is left out before a B player takes no place from him (review
+C620). With no player in an extra slot both loops read what they read before (Q152).
 
 ## What still reads the 50 only
 
