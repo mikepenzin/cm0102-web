@@ -50,7 +50,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     const dir = ['Default/Cache', 'cache2', 'cache', 'WebKitCache'].map((d) => path.join(disk, profile, d)).find((d) => fs.existsSync(d));
     return dir ? Math.round(Number(execFileSync('du', ['-sb', dir]).toString().split('\t')[0]) / MB) : null;
   };
-  const visit = async (profile, { copy = false } = {}) => {
+  const visit = async (profile, { copy = false, control = false } = {}) => {
     sent = [];
     ctx = await playwright[WHICH].launchPersistentContext(path.join(disk, profile), { viewport: { width: 1100, height: 760 } });
     const p = ctx.pages()[0] ?? await ctx.newPage(), errors = [];
@@ -60,6 +60,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     if (await p.locator('#go').count()) await p.click('#go');
     await p.waitForFunction(() => window.__fake, null, { timeout: 180000 });
     if (copy) for (let i = 0; i < 90 && !await p.evaluate(async () => Boolean(await (await caches.open('cm0102-shell')).match('/__copy/current'))); i++) await p.waitForTimeout(500);
+    if (control) await p.evaluate(async () => { await (await fetch('/game/Data/staff.dat?control')).arrayBuffer(); });
     await p.waitForTimeout(2000);
     const kept = await p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).map((q) => decodeURIComponent(new URL(q.url).pathname)));
     await ctx.close(); ctx = null;
@@ -86,6 +87,8 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     check('with room: every file is sent once, and the page keeps them all', one.sent === all && !one.twice.length && one.kept === all && !one.piece.length && !one.errors.length, one);
     check(`the browser's HTTP cache has no second copy (the files: ${Math.round(total / MB)} MB)`, (one.http ?? 0) < 40, `${one.http} MB`);
     check('the next visit asks for no game file', two.sent === 0 && !two.errors.length, two);
+    const plain = await visit('room', { control: true });
+    check('and that is where the browser keeps a plain download (38 MB)', plain.http - two.http > 30, `${two.http} MB, then ${plain.http} MB`);
     front.closeAllConnections?.(); await new Promise((r) => front.close(r));
     const gone = await visit('room').catch((e) => ({ errors: [e.message.slice(0, 200)] }));
     if (WHICH === 'chromium') check('the server gone: the game starts from the browser', gone.kept === all && !gone.errors.length, gone); else console.log(`     the server gone (not checked in ${WHICH}): ${JSON.stringify(gone).slice(0, 200)}`);
