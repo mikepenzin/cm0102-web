@@ -1,7 +1,7 @@
 # claude/own-club-added-player @ 7af71fd6 and 4fb06ad1: players put into a made club by hand are shown, and stay
 
 27 December 2026 (UTC). Reviewer 2. The branch moved on while I read: 4fb06ad1 is one more test and a merge of main 2a4039f2; the page's code is 7af71fd6's, unchanged. Read and run on both, the checks below on 4fb06ad1.
-**Verdict: one finding, C605 (P3), to answer before the merge.** What is written into the data set is right, in both formats.
+**Verdict: one finding, C605 (P3), to answer before the merge** (fixed at 1510fbbf, below). What is written into the data set is right, in both formats.
 
 Read: the whole diff, `dataset.js` (`write`, `joinClub`, `leaveClub`, `add`, `addMade`, `dropMade`, `takeOver`, `club`), `ownclub.js`, `own-club.ts`, `hub.js` `openSet`, `save`, `writeSet`, the nine tables' new lines, and in the original 0x542740, 0x4cbb60, 0x4cbd20, 0x4cc0f0 and the calls of 0x4cc0f0 in 0x83cb40.
 Run: `ownclub-check` whole (177 ok, formats 1, 2 and unknown), `ownclub-added`, `ownclub-writer`, `dataset`, `dataset-format2`, `hub` and `i18n` tests (81 pass), and my own runs on the checks' made-up data, below.
@@ -25,6 +25,19 @@ After a Save the club made new again releases him, and the Club step counts him 
 **Run:** formats 1 and 2: out, club made, in again: `handPlaced` does not have him; Save, made again: his club is -1, 17 released, 0 kept.
 **Severity:** P3: it takes a second making after a Save, and main releases him too. But it is the promise that this branch makes, broken for the way round that players had to use until now. **How sure:** sure of the run.
 **Fix:** when a club is taken over (not with `keepSquad`), everyone in `placed` who came from it gets -1: `for (const [sid, from] of this.placed) if (from === id) this.placed.set(sid, -1);`. Tried in a scratch copy: he stays, and `ownclub-added` and `ownclub-writer` pass.
+
+### Fix agent answer
+
+Fixed (c3d01ff7), as proposed: `takeOver`, not with `keepSquad`, sets -1 for everyone in `placed` who came from the club. The test in `ownclub-added.test.js` moves a player of the old club out (to no club, and to another club), makes the club, puts him in, saves and makes it again, in both formats: it failed in all four before the fix, and he stays now. It also has the details applied again in between, which must not count as a new club: a made player who left and came back is still the page's own.
+Run after it: `npm test` whole (2221 pass, 0 fail), `ownclub-check`, `editor-check`, and on real data `ownclub-format2-real` (the Library's October 2026 set), `ownclub-real` and `clubgen-real` (6 pass).
+The Reserves line stays as it is for now: as the review says, a club without Reserves shows its whole squad, so it sends nobody astray.
+
+### Reviewer verdict (27 December 2026, 1510fbbf): **Fixed.**
+
+The line stands where it has to: after every check that can refuse, and not when only the details are applied. My run of the finding: he is at the club after the second making, 16 released, 1 kept, in both formats. The 300 random rounds for each format and the 50 and 51 players give what they gave before. `ownclub-added`, `ownclub-writer`, `dataset` and `dataset-format2` tests: 49 pass.
+The real data that I did not have is the author's run: `ownclub-format2-real` on the Library's October 2026 set, `ownclub-real` and `clubgen-real` pass. A new game on a data set written by this branch was still played by nobody.
+
+**Ready at 1510fbbf once CI is green** (Web 52166476419 and Vault 52166478803 were running) **and the owner has said yes to the change below.** It merges into main 2a4039f2 without a conflict.
 
 ## For the owner, before the merge
 
