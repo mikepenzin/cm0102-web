@@ -204,14 +204,14 @@ test('release.sh: a changed file that is not committed stops it before the engin
     r.git(r.repo, 'add', 'README');
     stopped(r.runBuild(), 'staged for a commit, not committed', /README/);
     r.git(r.repo, 'reset', '-q', '--hard');
-    // A new file that the engine's build takes by its place (CMakeLists.txt GLOB), not in git.
-    const rules = join(r.repo, 'docs/research/rules-0.6.0');
-    mkdirSync(rules, { recursive: true });
-    writeFileSync(join(rules, 'x-clubs.tsv'), 'x\n');
-    stopped(r.runBuild(), 'a new season table', /x-clubs\.tsv/);
+    // A new file that nobody added: the commit may include it or import it, and could not be built without it (review C391).
+    for (const [dir, name] of [['src/recomp_rt/win', 'season_x.h'], ['web/app/src', 'screen.ts'], ['docs/research/rules-0.6.0', 'x-clubs.tsv']]) {
+      mkdirSync(join(r.repo, dir), { recursive: true });
+      writeFileSync(join(r.repo, dir, name), 'x\n');
+      stopped(r.runBuild(), name, new RegExp(`\\?\\? ${dir}/${name}`));
+      rmSync(join(r.repo, dir, name));
+    }
     assert.deepEqual(r.cmakeLines(), [], 'before the engines');
-    rmSync(rules, { recursive: true });
-    writeFileSync(join(r.repo, 'notes.txt'), 'not in git, in no build\n');
     const clean = r.runBuild();
     assert.equal(clean.status, 0, clean.stderr);
     assert.equal(r.deployed().length, 1, 'clean: deployed');

@@ -767,8 +767,8 @@ The site hands every visitor the compiled engine, so it links to its source code
 names the commit that is served, with the copyright and the parts by others; `/licence` is the repository's `LICENSE`.
 
 - `stage.mjs` writes the commit into the image (`web/commit.txt`, `commitOf`), so a promoted or an earlier image names its
-  own. Files that differ from the commit (`sourceProblem`: a changed file, or a new one that the engine's build takes by its
-  place) stop the stage and say which; `stage.mjs --source` only asks. `release.sh` asks before the engines and again after
+  own. Files that differ from the commit (`sourceProblem`: a changed file, or a new one that git does not ignore)
+  stop the stage and say which; `stage.mjs --source` only asks. `release.sh` asks before the engines and again after
   the stage; `cloud-deploy.sh` stages a fresh checkout. Both stop when the stage names another commit than the one they deploy.
 - `release.sh --no-build` cannot tell which commit the engines in `build-web` came from: only when no engine file changed
   since they were built here.

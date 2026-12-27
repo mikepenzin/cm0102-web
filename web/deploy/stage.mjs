@@ -96,21 +96,18 @@ export async function liveApp(site, out, { log = console.log, pause = 5000 } = {
   return out;
 }
 
-// The new files that a build takes by their place alone (CMakeLists.txt, file(GLOB)): one that git does not know would be in the
-// engine or the season tables, and not in the commit. Any other new file is in nothing that is served unless a known file names it.
-const TAKEN_BY_PLACE = ['src/recomp_rt/win/*.c', 'tools/recomp/*.py', 'docs/research/rules-0.6.0/*.tsv', 'docs/research/club-records-0.6.0/*.tsv'];
-
 // Why the files in root are not those of its commit, or null when they are. The site names that commit as the source code of
 // what it serves (/source, GPL-3.0): release.sh asks before its builds (--source), and the stage itself before it starts.
+// A new file that git does not ignore counts too: the commit may include or import it, and could not be built without it.
 export function sourceProblem(root) {
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   let changed;
   try {
     git('rev-parse', 'HEAD');
-    changed = git('status', '--porcelain', '--untracked-files=no') + git('ls-files', '--others', '--exclude-standard', '--', ...TAKEN_BY_PLACE).replace(/^(?=.)/gm, '?? ');
+    changed = git('status', '--porcelain', '--untracked-files=all');
   } catch { return 'no git, or no commit, in this folder: the site could not name its source code (/source).'; }
   if (!changed) return null;
-  return `these files are not as in the commit, which the site names as its source code (/source):\n${changed}Commit them and push, or put them away (git stash -u), then run this again.`;
+  return `these files are not as in the commit, which the site names as its source code (/source):\n${changed}Commit them and push (a new file, ??: git add it first), or put them away (git stash -u), then run this again.`;
 }
 
 // The commit of the files staged from root, or null when they are not that commit's (sourceProblem).

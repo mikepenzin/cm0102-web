@@ -218,7 +218,10 @@ test('the image names the commit it was staged from, and no commit when the file
   mkdirSync(repo);
   git('init', '-q'); writeFileSync(join(repo, 'a'), 'one'); git('add', 'a'); git('commit', '-qm', 'one');
   const head = git('rev-parse', 'HEAD');
-  writeFileSync(join(repo, 'new'), 'not in git');          // the stage folder and builds: no part of the source
+  git('config', 'status.showUntrackedFiles', 'no');         // somebody's own setting hides nothing
+  writeFileSync(join(repo, 'new'), 'not in git');
+  assert.equal(commitOf(repo), null, 'a new file nobody added (review C391)');
+  writeFileSync(join(repo, '.git/info/exclude'), 'new\n');  // the stage folder and builds: ignored, no part of the source
   assert.equal(commitOf(repo), head);
   writeFileSync(join(repo, 'a'), 'changed');
   assert.equal(commitOf(repo), null, 'a changed file');
