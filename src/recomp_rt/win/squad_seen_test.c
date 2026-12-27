@@ -12,6 +12,9 @@
  *   offers   a player with an open offer in an extra slot and one in the 50, when the manager leaves (0x8c4950)
  *   budget   the transfer budget with the transfer listed players counted, for a listed player in the 50 and the same
  *            one in an extra slot
+ *   full     with numbers: once the screen is open, its 50 players hold 1 to 50 and the others 77 and up
+ *   none-free  with numbers: the first player on the screen of the test's save (place TOP of the list, which the screen
+ *            sorts) has no number, the others hold 1 to 49, the first of the other page 50 and the next ones 77 and up
  *   watch    nothing is set up
  * With the switch set, the texts of each new screen go into the log ("screen text"), and each change of the squad numbers
  * or European squad screen: its list, the registrations and the numbers. The first human turn of a run whose club holds
@@ -113,7 +116,7 @@ static uint32_t player_at(uint32_t club, uint32_t i)
 static void club_line(uint32_t club)
 {
     static uint32_t last;
-    int euro[5] = {0}, extra = 0, open = 0, fixed = 0, none = 0, twice = 0, held[128] = {0};
+    int euro[5] = {0}, extra = 0, open = 0, fixed = 0, none = 0, twice = 0, one = -1, high = -1, held[128] = {0};
     uint32_t sum = 7, who_in = 0;
     for (uint32_t i = 0; i < PLAYERS; i++) {
         uint32_t p = player_at(club, i);
@@ -126,12 +129,40 @@ static void club_line(uint32_t club)
         if (state == 2) who_in += (rd32(g_mem, p) + 1u) * 2654435761u;      /* the same players, the same sum */
         open += k > 0, fixed += k < 0, none += !k;
         if (k && held[abs(k) & 127]++) twice++;
+        if (abs(k) == 1) one = (int)rd32(g_mem, p);
+        if (abs(k) == 77) high = (int)rd32(g_mem, p);
         sum += (rd32(g_mem, p) * 31u + 1u) * (uint32_t)((k + 200) * 8 + state);
     }
     if (sum == last) return;
     last = sum;
     fprintf(stderr, "recomp: squad seen: club: chosen %d, registered %d (%d in extra slots, sum %08x), taken out %d; numbers: %d open, "
-            "%d submitted, %d without, %d twice\n", euro[1], euro[2], extra, who_in, euro[4], open, fixed, none, twice);
+            "%d submitted, %d without, %d twice; 1 has staff %d, 77 staff %d\n", euro[1], euro[2], extra, who_in, euro[4], open, fixed, none, twice, one, high);
+}
+
+static void set(uint32_t club, uint32_t staff, uint32_t n)
+{
+    uint32_t a[3] = {staff, club, n};
+    call_this(rd32(g_mem, SQUAD_MANAGER), 0x85a850u, 3, a);
+}
+
+enum { TOP = 47 };
+
+/* The numbers of the full page, from its list. */
+static void full_page(uint32_t club, uint32_t list, int none_free)
+{
+    uint32_t n = 77, all[PLAYERS];
+    for (uint32_t i = 0; i < PLAYERS; i++) all[i] = player_at(club, i);
+    for (uint32_t i = 0; i < PLAYERS && !rt_unwinding; i++) if (all[i]) set(club, all[i], 0);
+    for (uint32_t i = 0; i < 50u && !rt_unwinding; i++) {
+        uint32_t p = rd32(g_mem, list + 4u * i);
+        if (p) set(club, p, !none_free ? i + 1u : i == TOP ? 0 : i < TOP ? i + 1u : i);
+        for (uint32_t k = 0; k < PLAYERS; k++) if (all[k] == p) all[k] = 0;
+    }
+    for (uint32_t i = 0; i < PLAYERS && !rt_unwinding; i++) {
+        if (!all[i]) continue;
+        set(club, all[i], none_free ? 50u : n++);
+        none_free = 0;
+    }
 }
 
 /* The screen (build 0x475520): its list in screen slot 0x11. */
@@ -142,6 +173,11 @@ static void list_line(uint32_t club)
     if (!node || !rt_readable(node) || rd32(g_mem, node) != 0x475520u) return;
     uint32_t a[1] = {0x11}, list = call_this(0xb74450u, 0x7ff010u, 1, a), sum = 7;
     if (rt_unwinding || !list || !rt_readable(list)) return;
+    static int filled;
+    if (!filled++ && (asked("full") || asked("none-free"))) {
+        full_page(club, list, asked("none-free"));
+        if (rt_unwinding) return;
+    }
     int n = 0, euro[5] = {0}, outside = 0, fresh = 0;
     for (uint32_t i = 0; i < 50u; i++) {
         uint32_t p = rd32(g_mem, list + 4u * i), known = 0;

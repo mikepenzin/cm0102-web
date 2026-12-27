@@ -1240,8 +1240,11 @@ uint32_t squad_size_number_holder(uint32_t club, uint32_t list, int number)
 #define FIRST_FREE 9u
 
 /* A number that is dragged (action 5) or given by a click (9, the first free one of 1 to 50, 0x47bad0): the input looks
- * for the holders in the list. For the call, players of the other page who hold one of these numbers stand in the list
- * for players who hold none of them, so a number is not given twice. */
+ * for the holders in the list. For the call, players of the other page who hold one of these numbers stand in the list,
+ * so a number is not given twice. Places that must stay: for a drag the holders of its one or two numbers, and a place
+ * whose slot of the 50 is empty is no use (0x47b9a1 passes it over); for a click one holder of each number of 1 to 50. The
+ * holders on both pages are 50 at most then, so there is always a place; with 1 to 50 all held the click gives nothing,
+ * as in the original (0x47bb30). */
 static int lend_holders(uint32_t club, uint32_t list, uint32_t w, uint32_t keep[SQUAD_SLOTS])
 {
     uint32_t at = display() + WIDGETS + w * WIDGET_SIZE, action = rd16(g_mem, at + WIDGET_ACTION);
@@ -1260,12 +1263,17 @@ static int lend_holders(uint32_t club, uint32_t list, uint32_t w, uint32_t keep[
         held[i] = real ? abs(number_of(club, keep[i])) : 0;
         if (rt_unwinding) return 0;
     }
+    uint8_t stays[SQUAD_SLOTS] = {0}, seen[128] = {0};
+    for (uint32_t i = 0; i < SQUAD_SLOTS; i++)
+        stays[i] = action == DRAG_NUMBER
+                       ? !rd32(g_mem, club + CLUB_SQUAD + 4u * i) || (held[i] && (held[i] == want[0] || held[i] == want[1]))
+                       : held[i] >= 1 && held[i] <= 50 && !seen[held[i]]++;
     uint32_t to = 0;
     for (int n = 1; n < 100; n++) {
         if (n != want[0] && n != want[1] && (action != FIRST_FREE || n > 50)) continue;
         uint32_t staff = squad_size_number_holder(club, list, n);
         if (rt_unwinding) return 1;
-        while (to < SQUAD_SLOTS && held[to] && (held[to] <= 50 || held[to] == want[0] || held[to] == want[1])) to++;
+        while (to < SQUAD_SLOTS && stays[to]) to++;
         if (staff && to < SQUAD_SLOTS) wr32(g_mem, list + 4u * to++, staff);
     }
     return 1;
