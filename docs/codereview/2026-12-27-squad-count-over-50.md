@@ -4,10 +4,11 @@ Branch `claude/squad-count-over-50`, reviewed against main `4a8082c0`.
 
 ## Head `3d797130`
 
-**READY.** No finding. Native CI is green, and main has not moved since.
+**READY.** No finding. Native CI is green. Main has moved to `2e9e96d1` since, and the branch merges with it without a conflict.
+`docs/faults/faults.tsv` conflicts with `claude/gold-cup-winner`, `claude/copa-beside-world-cup` and `claude/world-cup-48-last-rounds`: whoever merges later keeps all rows.
 
-What can a player no longer see or do? Nothing. Finances & Info (View: Stats), the player search with Include Squad on and the two lists of Compare players show more players than before, and only at a club with players above 50. Where a B team is linked and the club has players above 50, the B team's players give way to
-the club's own in the first two. They are the club's own figures, so that is right.
+What can a player no longer see or do? Nothing. Finances & Info (View: Stats), the player search with Include Squad on and the two lists of Compare players show more players than before, and only at a club with players above 50. Where a B team is linked and the club has players above 50,
+the B team's players give way to the club's own in the first two. They are the club's own figures, so that is right.
 
 ### What I read
 
@@ -33,7 +34,7 @@ New games of my own at Arsenal, made with main and loaded in this head.
 ### The four parts (the author's question)
 
 `fifa_rankings.dat` 38 bytes, `national_teams.dat` 10, `staff history.tmp` 190, `transfer.dat` 556 in my run. I looked at every byte that differs. Each lies in a stored address of the game's memory (0x70000000 and up, in both saves), most of them moved by the same 320 bytes. No byte outside an address differs, and the other 106 parts are equal.
-So the game's decisions are the same, and it is the accepted kind of difference (`LAYOUT_PARTS`): the screen draws other text. For the scale: in main alone, 14 days with the Stats opened and 14 days without differ in 57 parts, as opening any screen does.
+So the game's decisions are the same, and it is the accepted kind of difference (`LAYOUT_PARTS`): the screen draws other text. For the scale: in main alone, 14 days with the Stats opened and 14 days without differ in 53 parts of 110, as opening any screen does.
 
 ### Not checked
 
