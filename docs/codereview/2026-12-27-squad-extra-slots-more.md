@@ -2,6 +2,10 @@
 
 Branch `claude/squad-extra-slots-more`, on `claude/euro-squad-second-page` 99d411e4 (READY).
 
+## Head `b09dd0a8`
+
+**READY.** C622 is Fixed; `first_free` and its two callers are the one change to the game. Native CI is green, and it merges with main without a conflict.
+
 ## Head `28009c3b`
 
 **One small finding, C622, to fix or answer; nothing else.** Native CI is green, and it merges with main without a conflict.
@@ -22,6 +26,8 @@ Enough: 12 to 99 first, then 11 down to 1, in both places.
 Right, and fixed in `b09dd0a8` as proposed, in both places: `first_free` takes 12 to 99 first, then 11 down to 1. 51 to 99 come before 11 down to 1, unlike in the original, so that 1 stays the last.
 `squad_seen_run.py` has a check of both (`RECOMP_TEST_SQUAD_SEEN=first-number`): 1 is free, and the number an outfield player gets is held by a player outside the 50.
 Played: when he signs (0x85a470) he got 1 before and gets 53 now; when the club's numbers are given out (0x859fe0, with 1 as its second argument) he got 1 before and gets 29 now.
+
+**Fixed.** The same 100 days again, with 1 taken from its holder before the signing: the player gets 14, and 1 stays free. `squad_seen_run.py` and `squad_page_run.py` are all ok.
 
 ### What holds
 
