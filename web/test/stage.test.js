@@ -2,14 +2,14 @@
 // server running as the Dockerfile starts it. Run: cd web && npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
-import { stage, stageDeps } from '../deploy/stage.mjs';
+import { commitOf, stage, stageDeps } from '../deploy/stage.mjs';
 
 let tmp, opts;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -42,7 +42,7 @@ test('the staged folder: server, page, engine, tables, clean files, brotli copie
   for (const p of ['web/server.mjs', 'web/index.html', 'web/loader.js', 'web/saves.js', 'web/keyboard.js', 'web/layout.js', 'web/touch.js', 'web/ui.js', 'web/sw.js',
     'web/manifest.webmanifest', 'web/icon-180.png', 'tools/clean_files/manifest.tsv', 'game/cm0102.exe',
     'game/Data/staff.dat', 'build-web/cm0102_recomp.js', 'build-web/cm0102_recomp.wasm', 'build-web/seasons/rules.tsv',
-    'Dockerfile', 'fly.toml']) assert.ok(existsSync(join(o, p)), p);
+    'Dockerfile', 'fly.toml', 'LICENSE', 'web/source.html', 'web/third-party-licences.txt']) assert.ok(existsSync(join(o, p)), p);
   assert.equal(existsSync(join(o, 'game/extra.txt')), false, 'only manifest files');
   assert.ok(existsSync(join(o, 'game/cm0102.exe.br')), 'a file that compresses gets a .br');
   assert.equal(existsSync(join(o, 'game/Data/staff.dat.br')), false, 'a file that does not, gets none');
@@ -135,6 +135,24 @@ test('the Asyncify build is staged beside the JSPI one, and a JSPI build in its 
 
 test('the stage refuses to go without the Asyncify engine unless told: Safari and iPads before 27 could not play', async () => {
   await assert.rejects(stage({ ...opts, jspiOnly: false, asyncify: join(tmp, 'no-such-build') }), /no Asyncify engine in .*--jspi-only/s);
+});
+
+// The source code of the version served (/source): the commit of the files staged, never one that they differ from.
+test('the image names the commit it was staged from, and no commit when the files differ from it', async () => {
+  const repo = join(tmp, 'commit-repo'), git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' }).trim();
+  mkdirSync(repo);
+  git('init', '-q'); writeFileSync(join(repo, 'a'), 'one'); git('add', 'a'); git('commit', '-qm', 'one');
+  const head = git('rev-parse', 'HEAD');
+  writeFileSync(join(repo, 'new'), 'not in git');          // the stage folder and builds: no part of the source
+  assert.equal(commitOf(repo), head);
+  writeFileSync(join(repo, 'a'), 'changed');
+  assert.equal(commitOf(repo), null, 'a changed file');
+  assert.equal(commitOf(join(tmp, 'game')), null, 'no git');
+  await stage({ ...opts, commit: head });
+  assert.equal(readFileSync(join(opts.out, 'web/commit.txt'), 'utf8'), `${head}\n`);
+  await stage({ ...opts, commit: null });
+  assert.equal(existsSync(join(opts.out, 'web/commit.txt')), false, 'an earlier stage\'s commit goes');
+  assert.match(readFileSync(join(opts.out, 'Dockerfile'), 'utf8'), /^COPY LICENSE \/app\/LICENSE$/m);
 });
 
 test('the stage refuses a game file that is not the clean file, and a missing engine', async () => {

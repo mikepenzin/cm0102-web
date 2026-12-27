@@ -19,5 +19,7 @@ COPY build-web-asyncify/ /app/build-web-asyncify/
 # /app/node_modules from /app/web. Its own layer, which changes only with the lock.
 COPY deps/node_modules/ /app/node_modules/
 COPY web/ /app/web/
+# The licence of the code, which the server hands out at /licence.
+COPY LICENSE /app/LICENSE
 USER node
 CMD ["node", "web/server.mjs"]

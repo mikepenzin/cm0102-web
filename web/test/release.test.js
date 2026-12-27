@@ -19,6 +19,7 @@ function setUp() {
   execFileSync('git', ['clone', '-q', origin, repo]);
   mkdirSync(join(repo, 'web', 'deploy'), { recursive: true });
   copyFileSync(SCRIPT, join(repo, 'web', 'deploy', 'release.sh'));
+  copyFileSync(join(dirname(SCRIPT), 'on-github.sh'), join(repo, 'web', 'deploy', 'on-github.sh'));
   // The stage step: makes the folder fly deploy runs in.
   writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true });\n");
   writeFileSync(join(repo, 'README'), 'one\n');
@@ -103,5 +104,22 @@ test('release.sh: --force builds both engines from scratch; a plain run builds o
     const noBuild = r.run(['--force']);
     assert.equal(noBuild.status, 0, noBuild.stderr);
     assert.equal(r.cmakeLines().length, 4, '--no-build with --force: no build');
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+// The site links to its commit as its source code (/source): one that is not on GitHub is not deployed.
+test('release.sh: a commit that is not pushed is refused, on any pushed branch it is deployed', () => {
+  const r = setUp();
+  try {
+    writeFileSync(join(r.repo, 'README'), 'not pushed\n');
+    r.git(r.repo, 'commit', '-qam', 'not pushed');
+    const no = r.run();
+    assert.notEqual(no.status, 0);
+    assert.match(no.stderr, /no branch on GitHub holds/);
+    assert.deepEqual(r.deployed(), []);
+    r.git(r.repo, 'push', '-q', 'origin', 'HEAD:refs/heads/fix');
+    const yes = r.run();
+    assert.equal(yes.status, 0, yes.stderr);
+    assert.deepEqual(r.deployed(), [r.git(r.repo, 'rev-parse', 'HEAD')]);
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
 });

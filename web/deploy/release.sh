@@ -47,6 +47,7 @@ if [[ "$head" == "$last" && $force -eq 0 ]]; then
   exit 0
 fi
 last_short="${last:0:8}"
+web/deploy/on-github.sh "$head"      # the site links to it as its source code (/source)
 echo "== deploying ${head:0:8} (last deployed: ${last_short:-none})"
 
 if [[ ! -d build-web-asyncify && $jspi_only -eq 0 ]]; then
