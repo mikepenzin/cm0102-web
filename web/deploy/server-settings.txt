@@ -7,5 +7,6 @@ preview CM_ASYNCIFY_READS=all
 main CM_ASYNCIFY_READS=webkit
 # CM_GAME_PARTS: the large game files (language.ldb, staff.dat) in the browser's cache in parts of 4 MB, which Chrome keeps with little
 # free disk too (docs/research/2026-12-26-large-files-kept.md). off: whole, as before; parts that are there are still read.
+# main follows the preview after some days of trial, with the owner's yes.
 preview CM_GAME_PARTS=on
-main CM_GAME_PARTS=on
+main CM_GAME_PARTS=off

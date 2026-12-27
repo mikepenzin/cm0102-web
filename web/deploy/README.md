@@ -790,7 +790,7 @@ choice at the start: "the Asyncify engine's large game files: …".
 
 `on` (the default): `language.ldb` and `staff.dat` lie in the browser's cache in parts of 4 MB, which Chrome keeps with little free disk too
 (`web/README.md`, "The two largest game files in parts"). `off`: whole, as before 26 December 2026; nothing is downloaded again for the
-change. Set as the setting above.
+change. Set as the setting above. The main site stays at `off` until the preview has tried it for some days and the owner says yes.
 
 ## Settings kept in the repository (server-settings.txt)
 
