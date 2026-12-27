@@ -41,7 +41,7 @@ import { mountSettings } from './settings.js';
 import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable } from './retry.js';
-import { fetchModes } from './onecopy.js';
+import { fetchGame, fetchModes } from './onecopy.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
@@ -1613,7 +1613,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
     const missing = [];
     for (const x of files) if (!(await cache?.match(fileUrl(x)))) missing.push(x);
     return fetchModes(cache, missing);
-  })()))(f);
+  })().catch(() => () => 'default')))(f);
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {
     // An empty file: the browser's cache gives its copy with no body at all (the stand-in game's empty .dat files made a
@@ -1652,7 +1652,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetch(url, { signal, cache: await modeOf(f) });
+            const r = await fetchGame(url, await modeOf(f), { signal, again: i > 0 });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
             // an unhandled rejection, nor one left behind when the reading fails first.
@@ -1694,7 +1694,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetch(url, { signal, cache: refused ? 'default' : await modeOf(f) });
+            const r = await fetchGame(url, refused ? 'default' : await modeOf(f), { signal, again: i > 0 });
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });

@@ -52,7 +52,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     const dir = ['Default/Cache', 'cache2', 'cache', 'WebKitCache'].map((d) => path.join(disk, profile, d)).find((d) => fs.existsSync(d));
     return dir ? Math.round(Number(execFileSync('du', ['-sb', dir]).toString().split('\t')[0]) / MB) : null;
   };
-  const visit = async (profile, { copy = false, control = false } = {}) => {
+  const visit = async (profile, { copy = false, control = false, seed = false } = {}) => {
     sent = [];
     ctx = await playwright[WHICH].launchPersistentContext(path.join(disk, profile), { viewport: { width: 1100, height: 760 } });
     const p = ctx.pages()[0] ?? await ctx.newPage(), errors = [];
@@ -63,6 +63,11 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     if (await p.locator('#go').count()) await p.click('#go');
     await p.waitForFunction(() => window.__fake, null, { timeout: 180000 });
     if (copy) for (let i = 0; i < 90 && !await p.evaluate(async () => Boolean(await (await caches.open('cm0102-shell')).match('/__copy/current'))); i++) await p.waitForTimeout(500);
+    // As a player of the page before has it: a file in the HTTP cache too, here gone from the page's own.
+    if (seed) await p.evaluate(async () => {
+      const c = await caches.open('cm0102-game-files'), q = (await c.keys()).find((x) => /second_names\.dat/.test(x.url));
+      await (await fetch(q.url)).arrayBuffer(); await c.delete(q);
+    });
     if (control) await p.evaluate(async () => { await (await fetch('/game/Data/second_names.dat?control')).arrayBuffer(); });
     await p.waitForTimeout(2000);
     const kept = await p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).map((q) => decodeURIComponent(new URL(q.url).pathname)));
@@ -94,6 +99,11 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     // WebKit 26.6 of Playwright kept no plain download there either: its figure above says nothing (27 December 2026).
     if (WHICH === 'webkit') console.log(`     a plain download of 6 MB in WebKit (not checked): ${two.http} MB, then ${plain.http} MB`);
     else check('and that is where the browser keeps a plain download (6 MB)', plain.http - two.http >= 5, `${two.http} MB, then ${plain.http} MB`);
+    await visit('room', { seed: true });
+    const old = await visit('room');
+    const said = `sent ${old.sent}, kept ${old.kept}`;
+    if (WHICH === 'webkit') console.log(`     a file that only the HTTP cache has, in WebKit (not checked): ${said}`);
+    else check('a file that only the HTTP cache has (a player of the page before): taken from there, not downloaded', old.sent === 0 && old.kept === all && !old.errors.length, said);
     front.closeAllConnections?.(); await new Promise((r) => front.close(r));
     const gone = await visit('room').catch((e) => ({ errors: [e.message.slice(0, 200)] }));
     if (WHICH === 'chromium') check('the server gone: the game starts from the browser', gone.kept === all && !gone.errors.length, gone); else console.log(`     the server gone (not checked in ${WHICH}): ${JSON.stringify(gone).slice(0, 200)}`);

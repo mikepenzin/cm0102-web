@@ -24,3 +24,13 @@ export async function fetchModes(cache, files, { estimate = () => globalThis.nav
   }
   return (f) => (f.size <= BIG || large ? 'no-store' : 'default');
 }
+
+// A game file in the mode of fetchModes. no-store does not look into the HTTP cache either, and a player of the page before 27 December 2026
+// has the files there (review C603): so that copy is asked first, but not when the file is asked for again, as it may be the bad one.
+export async function fetchGame(url, mode, { signal, again = false, get = (...a) => fetch(...a) } = {}) {
+  if (mode === 'no-store' && !again) {
+    const r = await get(url, { signal, cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
+    if (r?.ok) return r;
+  }
+  return get(url, { signal, cache: mode });
+}

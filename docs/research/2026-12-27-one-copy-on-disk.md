@@ -18,7 +18,7 @@ the first visit, JSPI:
 | 2.62 GB | 328 | 287 | 244 | 244 | 2,105 | 2,147 |
 
 Firefox: its HTTP cache went from 281 to 7 MB. WebKit (Playwright's 26.6 on Linux, in CI): a plain download did not show up in its cache folder either, so whether Safari keeps a second copy is not known; every file was sent once and the next visit asked for none. The 54 MB that stay are the engine and the page. **A player who was here before keeps the second copy
-until the browser throws it out**; the page cannot remove it.
+until the browser throws it out**; the page cannot remove it, but it looks there first when its own cache lacks a file (`only-if-cached`; review C603).
 
 ## 2. Why not `no-store` for every download
 

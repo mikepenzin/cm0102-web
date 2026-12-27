@@ -218,7 +218,9 @@ it is (the first part of every save, the others for a second at most; the game's
 never reads as fewer bytes (`check`, `stream`). An uploaded save is stored in parts there too; one that an older page stored whole is still cut.
 
 **One copy of the game files on the disk (`onecopy.js`, 27 December 2026).** The page keeps the game files in its own cache, and the browser's
-HTTP cache kept each a second time, about 470 MB. A file that the page's cache is going to keep is now downloaded with `cache: 'no-store'`.
+HTTP cache kept each a second time, about 470 MB. A file that the page's cache is going to keep is now downloaded with `cache: 'no-store'`,
+after a look for the second copy that a player of before still has (review C603). A player who starts with this version has none: when Chrome deletes the
+site's storage on a full disk, all 484 MB come again.
 Chrome with less than about 4 GB of free disk refuses a download of 12 MB or more there, and then the second copy is what saves the next visit's
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
