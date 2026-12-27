@@ -62,10 +62,10 @@ COMPARE = ["1000 click 45 165", "wait popup", "1000 click 148 156",   # manager'
            "14500 dump {d}/compare.bmp", "15000 quit"]
 
 
-def new_game(program, game, work, limit):
+def new_game(program, game, work, limit, more=()):
     user = os.path.join(work, f"new-{limit}", "user")
     os.makedirs(user)
-    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit)])
+    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit), *more])
     steps = [s for s in smoke_run.STEPS if "dump" not in s]
     steps = steps[:steps.index("wait first-news") + 1] + ["600000 quit"]
     r, _ = fixtures.run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
