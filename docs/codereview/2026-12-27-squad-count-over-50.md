@@ -24,6 +24,14 @@ Near it, read and not played: one of the club's 50 who is in the B team's list t
 
 A way: count the players given so far, not the places: a B player is given while the club's own (the 50 and the extra ones, each once) and the B players before him are below 50. Both orders belong in the test.
 
+### Fix agent answer
+
+Right, and taken as proposed, in `24780905`. A B player is given while the club's own players (the 50 and the extra ones, each once) and the B players before him are below 50. Your second case too: one of the 50 who is in the B team's list is given at his first place only.
+`list_test` now has nine orders of the list: both of yours, an empty entry before him, a player named twice, one of the 50 in the B team's list, and two B players for one or two places. With the code of `3d797130` six of the nine are wrong; now none.
+`rt_squad_list_all` writes the list over itself. That gives the same answer: one who was left out is 0 from then on, and one left out for no room means that there is none for those after him either.
+With no player in an extra slot nothing changes: the list is returned as it is, before any of this.
+Left as it is: the readers take the first 50 entries of the original's list, so a B player at entry 50 or later is not brought forward when two of the 50 are in the B team's list too.
+
 ## Head `3d797130`
 
 **READY** at first; taken back above (C620). Native CI is green. Main has moved to `2e9e96d1` since, and the branch merges with it without a conflict.
