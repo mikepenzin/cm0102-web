@@ -105,7 +105,6 @@
 #define F_ROWS 0x3eu                    /* League: word, the teams of the table */
 #define F_MATCHES 0xa7u                 /* League: s16, the matches of each team, -1 until worked out */
 #define F_TABLE 0xb1u                   /* League: rows of 0x3b bytes, +0x11 the matches played (0x689b4e) */
-#define F_LAST_RESULT 0xc9u             /* League: the day and the year of its last result (0x685db9) */
 #define F_TEAMS_OF 0xeeu                /* copa_america: team pointers (0x5e1cda) */
 #define F_TEAM_COUNT 0xf2u              /* copa_america: dword (0x5e1cde) */
 #define F_CUP_TEAMS 0xa7u               /* Cup: entries of 6 bytes (0x57a51e) */
@@ -661,9 +660,13 @@ static int table_played(uint32_t league)
 }
 
 /* F199, a load: a career whose Gold Cup waits for matches that group A does not have (season_gold_cup_entrants). With the
- * right number the groups go on to the quarter-finals. When the groups ended before yesterday those days are gone: the cup
- * goes to its next edition whose draw is still to come (the class draws 108 days before its first day, 0x5e1358), as
- * repair_idle (season_intl.c) moves a class. Returns 1 when the caller has to call start_new_season. */
+ * right number the groups go on to the quarter-finals, which are planned 10 to 14 days after the first day and move when they
+ * are late: at a load LATE_DAYS after the first day the final is about two weeks late (2007: 7 July in place of 24 June, and
+ * up to three matches of the Copa America come up to a week later). After that the cup stays without a winner and goes to its
+ * next edition whose draw is still to come (the class draws 108 days before its first day, 0x5e1358), as repair_idle
+ * (season_intl.c) moves a class. C619: the day of the last result (League +0xc9) is not in a save, so the edition's own first
+ * day counts. Returns 1 when the caller has to call start_new_season. */
+#define LATE_DAYS 16
 int season_gold_cup_repair(uint32_t self)
 {
     if (!season_gold_cup_of(self) || !readable(rd32(g_mem, self + F_TABLE))) return 0;
@@ -677,8 +680,8 @@ int season_gold_cup_repair(uint32_t self)
     for (int i = 0; i <= last; i++)
         if (!table_played(rd32(g_mem, stages + 4u * (uint32_t)i))) return 0;
     long today = season_chain_today();
-    if (today <= season_abs_day((int16_t)rd16(g_mem, self + F_LAST_RESULT + 2u), 1, 1) + (int16_t)rd16(g_mem, self + F_LAST_RESULT) + 1)
-        return 0;
+    const SeasonNlGoldCup *now = gold_edition(year);
+    if (now && today <= season_abs_day(year, now->start.month, now->start.day) + LATE_DAYS) return 0;
     for (int y = year + 1; y <= year + 200; y++) {
         const SeasonNlGoldCup *g = gold_edition(y);
         if (!g || season_abs_day(y, g->start.month, g->start.day) - 108 <= today) continue;
