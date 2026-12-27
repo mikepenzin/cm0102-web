@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A club above 50 players (rule option squad_size_limit, docs/specs/2026-12-14-squad-size-limit.md): what the player notices
-of a player in an extra slot must be what it is for the same player in one of the 50 (faults F203 to F207).
+of a player in an extra slot must be what it is for the same player in one of the 50 (faults F203 to F207, F209).
 
 Usage:
     python3 tests/smoke/squad_seen_run.py <cm0102_recomp> <game folder> [--saves <folder>] [--keep <folder>]
@@ -13,6 +13,7 @@ players and logs the texts of the screens. In every case the same player stands 
     F205  Japan and Portugal: a signing and an offer for one foreign player more than the limit are refused
     F206  the manager leaves the club: the open offer for a player in an extra slot ends
     F207  inflation on, 2015: a transfer listed player raises the transfer budget by the same sum
+    F209  35 days on holiday, in which players sign: no squad number has two holders on any day
 --saves keeps the two saved games (the first day, and 14 days later) and takes them from there the next time. About six
 minutes, four with the saves.
 """
@@ -73,6 +74,21 @@ def missing(log):
             if re.search(r"\b(out|doubtful) \(", t)}
 
 
+def holiday(program, game, work, save, days=35):
+    folder = os.path.join(work, "signings")
+    os.makedirs(folder)
+    shutil.copyfile(save, os.path.join(folder, "squads.sav"))
+    steps = smoke_run.STEPS[smoke_run.STEPS.index("wait first-news") + 1:]
+    path = os.path.join(folder, "steps.txt")
+    with open(path, "w") as f:
+        f.write("\n".join([s for s in steps if "dump" not in s and "quit" not in s] + ["900000 quit"]) + "\n")
+    os.environ.pop("RECOMP_TEST_SQUAD_SIZE", None)
+    out = os.path.join(folder, "out")
+    fixtures.play(program, game, folder, "squads.sav", path, out, "classic", [], days, {SWITCH: "watch"})
+    with open(os.path.join(out, "stderr.txt"), errors="replace") as f:
+        return f.read()
+
+
 def budget(program, game, work):
     user = os.path.join(work, "inflation", "user")
     os.makedirs(user)
@@ -122,6 +138,10 @@ def main(argv):
         m = re.search(r"with the listed players (-?\d+); with one of \d+ in the 50 (-?\d+), in an extra slot (-?\d+)", log)
         checks.append(("inflation on: a listed player of an extra slot raises the budget as one of the 50 does (F207)",
                        bool(m) and m.group(1) != m.group(2) == m.group(3), line(log, "budget")))
+        numbers = re.findall(r"(\d+) submitted, (\d+) without, (\d+) twice", holiday(program, game, work, first))
+        checks.append(("35 days with signings: no squad number has two holders (F209)",
+                       len(numbers) > 1 and not any(int(n[2]) for n in numbers),
+                       f"{max((int(n[2]) for n in numbers), default='no line')} at most, {len(numbers)} changes"))
         if keep:
             os.makedirs(keep, exist_ok=True)
             for out in outs:

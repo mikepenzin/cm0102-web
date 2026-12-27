@@ -1335,16 +1335,31 @@ static void one_holder(Side *s)
 static int assigning;               /* 0x859fe0 numbers one player after the other, and one_holder comes at its end */
 
 /* allocate_squad_number 0x85a470, thiscall (club, player) ret 8: a player who signs or comes on loan gets the first number
- * that nobody of the 50 slots holds (0x85a4c8..0x85a515), so it could be that of a player in an extra slot (F209). */
+ * that nobody of the 50 slots holds (0x85a4c8..0x85a515), so it could be that of a player in an extra slot (F209). He
+ * then gets the first one that nobody of the club holds; the other keeps his. */
 void o_0085a470(void);
 RT_WRAP(0085a470, allocate_squad_number)
 {
-    uint32_t club = rt_arg(0);
+    uint32_t club = rt_arg(0), staff = rt_arg(1);
     o_0085a470();
-    Side *s = sides && !rt_unwinding && !assigning ? find(club) : NULL;
-    if (!s || !squad_size_extra_count(club)) return;
+    if (rt_unwinding || assigning || !staff || !rt_squad_has_extra(club)) return;
     Cpu saved = cpu;
-    one_holder(s);
+    uint32_t rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, CONTRACTS);
+    table = table ? rd32(g_mem, table) : 0;
+    int n = number_of(club, staff), clash = 0;
+    for (uint32_t k = 0; n && k < SQUAD_EXTRA && !clash && !rt_unwinding; k++) {
+        uint32_t other = rd32(g_mem, rt_squad_slot(club, SQUAD_SLOTS + k));
+        if (!other || other == staff || rd32(g_mem, other) >= rd32(g_mem, STAFF_COUNT)) continue;
+        clash = abs(number_of(club, other)) == abs(n);
+    }
+    if (rt_unwinding) return;
+    if (clash && rows && table) {
+        uint8_t taken[100];
+        numbers_taken(club, rows, table, taken);
+        int f = 1;
+        while (f < 100 && taken[f]) f++;
+        set_number(club, staff, f == 100 ? 0 : n < 0 ? -f : f);
+    }
     if (!rt_unwinding) cpu = saved;
 }
 
