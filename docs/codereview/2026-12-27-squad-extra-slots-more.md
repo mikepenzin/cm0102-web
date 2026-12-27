@@ -23,7 +23,7 @@ Enough: 12 to 99 first, then 11 down to 1, in both places.
 |---|---|
 | 54, 71 and 74 players, 62 and 100 days | no box, no crash |
 | `tests/smoke/squad_seen_run.py` | all ok |
-| The two pictures of Next Match, the injured player in the 50 and in an extra slot | he is named in both |
+| The texts and pictures of Next Match in that run | the injured player is in the list in both cases; from an extra slot at its end, so lower down the page |
 
 Read in the original:
 
