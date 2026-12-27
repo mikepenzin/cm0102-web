@@ -1,5 +1,5 @@
-// Early access (web/README.md, "Levels and early access"): a new feature of the page (features.js) or a new database of
-// the library (library.mjs) is for Club Legends only until its day, then for everyone under its usual rules.
+// Early access (web/README.md, "Levels and early access"): a new feature of the page (features.js) is for Club
+// Legends only until its day, then for everyone under its usual rules. A new database of the library is everyone's at once.
 //
 // A day is a calendar day, YYYY-MM-DD, and opens at its 00:00 UTC. The store holds the features' days:
 //   early/features.json   { <key>: 'YYYY-MM-DD' }

@@ -411,7 +411,7 @@ The highest level: Membership and early access.
 _Avoid_: VIP, top tier
 
 **Early access**:
-A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
+A new feature that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview
 
 **Cloud Saves**:

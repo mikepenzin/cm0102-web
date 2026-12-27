@@ -886,10 +886,10 @@ export function mountAccount({ log, toast, isRunning, isStandalone, leave, onDel
     // At Christmas (christmas.js) a level raised by it is named so, with its last day.
     // A paying player (u.paying: Membership by payment) gets the thank-you, never the gift's words about free saves.
     const levelText = { legend: u.christmas?.until && u.paying
-      ? t('Club Legend until {date}: early access to new seasons and features. A Christmas thank-you for your support.', { date: christmasDay(u.christmas.until) })
+      ? t('Club Legend until {date}: early access to new features. A Christmas thank-you for your support.', { date: christmasDay(u.christmas.until) })
       : u.christmas?.until
-      ? t('Christmas Club Legend until {date}: early access to new seasons and features, Cloud Saves and the full Scout. Our Christmas gift to you.', { date: christmasDay(u.christmas.until) })
-      : t('Club Legend: early access to new seasons and features, Cloud Saves and the full Scout.'),
+      ? t('Christmas Club Legend until {date}: early access to new features, Cloud Saves and the full Scout. Our Christmas gift to you.', { date: christmasDay(u.christmas.until) })
+      : t('Club Legend: early access to new features, Cloud Saves and the full Scout.'),
       squad: t('Squad Player: Cloud Saves and the full Scout.'), supporter: t('Supporter: thank you for the support.') }[u.level];
     const level = levelText ? `<p class="small"><b>${esc(levelText)}</b></p>` : '';
     const own = `<div class="row"><button id="account-signout">${esc(t('Sign out'))}</button><button id="account-delete">${esc(t('Delete account…'))}</button>

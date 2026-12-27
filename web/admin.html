@@ -1247,7 +1247,6 @@ function renderLibrary() {
       ${editing ? '' : '<input type="file" id="lib-file" accept=".zip,application/zip" aria-label="The zip">'}
       <input id="lib-name" placeholder="Name, as players see it" maxlength="60" aria-label="Name">
       <label class="small muted" style="display:flex;gap:6px;align-items:center">Season <select id="lib-season">${seasons.join('')}</select></label>
-      <label class="small muted" style="display:flex;gap:6px;align-items:center" title="Club Legends get it first; empty: everyone at once">Club Legends only until <input type="date" id="lib-early" class="early-day"></label>
       <div class="wide"><input id="lib-note" placeholder="A note: who made it, what it holds" maxlength="500" aria-label="Note">
         <button id="lib-add" class="primary">${editing ? 'Save changes' : 'Add to the library'}</button>${editing ? '<button id="lib-cancel">Cancel</button>' : ''}</div>
     </div>
@@ -1261,8 +1260,7 @@ function renderLibrary() {
         <td class="small muted" data-label="Added">${esc(day(e.added))}</td><td class="lib-actions"><button class="small" data-lib-edit="${esc(e.id)}">Edit</button> <button class="small" data-lib-remove="${esc(e.id)}">Remove</button></td></tr>`).join('')}
     </tbody></table>` : '<p class="empty">Nothing in the library yet.</p>'}</div>`;
   const say = (t, bad = false) => { $('lib-msg').textContent = t; $('lib-msg').className = `small ${bad ? 'bad' : 'muted'}`; };
-  if (editing) { $('lib-name').value = editing.name; $('lib-season').value = String(editing.season); $('lib-note').value = editing.note; $('lib-early').value = editing.early ?? ''; }
-  else $('lib-early').value = addDaysUTC(todayUTC(), 14);
+  if (editing) { $('lib-name').value = editing.name; $('lib-season').value = String(editing.season); $('lib-note').value = editing.note; }
   if (!editing) $('lib-file').onchange = () => { const f = $('lib-file').files[0]; if (f && !$('lib-name').value) $('lib-name').value = f.name.replace(/\.zip$/i, '').slice(0, 60); };
   if ($('lib-cancel')) $('lib-cancel').onclick = () => { editing = null; renderLibrary(); };
   // The title cards of the databases added before the pictures (library.mjs, POST /api/admin/library/cards).
@@ -1281,7 +1279,7 @@ function renderLibrary() {
     say(`Pictures made for ${made}; ${none} have no picture in their zip.`);
   };
   $('lib-add').onclick = async () => {
-    const fields = { name: $('lib-name').value.trim(), season: Number($('lib-season').value), note: $('lib-note').value.trim(), early: $('lib-early').value || null };
+    const fields = { name: $('lib-name').value.trim(), season: Number($('lib-season').value), note: $('lib-note').value.trim() };
     $('lib-add').disabled = true;
     try {
       if (editing) {
@@ -1500,8 +1498,8 @@ $('view-members').addEventListener('click', (e) => {
   }
 });
 
-// ---- Early access (early.mjs): each feature of features.js and each library database with a day, before which only
-// Club Legends have it. A day opens at 00:00 UTC; Open now writes today (a feature) or clears it (a database). ----
+// ---- Early access (early.mjs): each feature of features.js with a day, before which only
+// Club Legends have it. A day opens at 00:00 UTC; Open now writes today. ----
 const todayUTC = () => new Date().toISOString().slice(0, 10);
 const addDaysUTC = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 let earlyData = null;
@@ -1516,28 +1514,24 @@ function renderEarly() {
   const today = earlyData.today ?? todayUTC();
   // A feature for Club Legends for good (features.js legends: true, the preview): no day, listed apart.
   const forGood = earlyData.features.filter((f) => f.legends);
-  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day })),
-    ...(library ?? []).filter((e) => e.early).map((e) => ({ id: `db:${e.id}`, kind: 'Database', name: e.name, day: e.early }))];
+  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, name: f.name, day: f.day }))];
   const still = rows.filter((x) => x.day && x.day > today), opened = rows.filter((x) => !(x.day && x.day > today));
   $('n-early').textContent = still.length || '';
-  const row = (x, open) => `<tr data-early-row="${esc(x.id)}"${open ? ' class="opened"' : ''}><td><b style="font-weight:500">${esc(x.name)}</b></td><td data-label="Kind">${x.kind}</td>
+  const row = (x, open) => `<tr data-early-row="${esc(x.id)}"${open ? ' class="opened"' : ''}><td><b style="font-weight:500">${esc(x.name)}</b></td>
     <td data-label="${open ? 'Opened' : 'Club Legends only until'}">${open ? esc(x.day ?? '–') : `<input type="date" class="early-day" value="${esc(x.day)}" min="${esc(addDaysUTC(today, 1))}"> <button class="small" data-save-day>Save</button>`}</td>
     <td>${open ? '' : '<button class="small primary" data-open-now>Open now</button>'}</td></tr>`;
-  const table = (list, open) => `<table class="stack"${open ? ' data-open-list' : ''}><thead><tr><th>Name</th><th>Kind</th><th>${open ? 'Opened' : 'Club Legends only until'}</th><th></th></tr></thead><tbody>${list.map((x) => row(x, open)).join('')}</tbody></table>`;
+  const table = (list, open) => `<table class="stack"${open ? ' data-open-list' : ''}><thead><tr><th>Name</th><th>${open ? 'Opened' : 'Club Legends only until'}</th><th></th></tr></thead><tbody>${list.map((x) => row(x, open)).join('')}</tbody></table>`;
   $('view-early').innerHTML = `<div class="panel"><h2>In early access <span class="count">${still.length}</span></h2>
     <p class="small muted" style="margin:0 0 10px">Club Legends have these now; everyone else sees them with the day they open (00:00 UTC). A new feature
-      (web/features.js) gets 14 days by itself; a new database gets the day set in the library form.${earlyData.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p>
+      (web/features.js) gets 14 days by itself. A new database is everyone's at once.${earlyData.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p>
     ${still.length ? table(still, false) : '<p class="empty">Nothing in early access now.</p>'}</div>
     ${forGood.length ? `<div class="panel" data-for-good><h2>Club Legends for good</h2><p class="small muted" style="margin:0 0 10px">These never open to everyone.</p>
       <ul>${forGood.map((f) => `<li>${esc(f.name)}</li>`).join('')}</ul></div>` : ''}
     ${opened.length ? `<div class="panel"><h2>Open to everyone</h2>${table(opened, true)}</div>` : ''}`;
   const setDay = async (id, value) => {
-    const [kind, key] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
-    const r = kind === 'f'
-      ? await fetch('/api/admin/early', { method: 'PUT', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ key, day: value }) })
-      : await fetch(`/api/admin/library/${key}`, { method: 'PATCH', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ early: value ?? todayUTC() }) });
+    const key = id.slice(id.indexOf(':') + 1);
+    const r = await fetch('/api/admin/early', { method: 'PUT', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ key, day: value }) });
     if (!r.ok) { alert(`Not changed: ${(await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`}`); return; }
-    if (kind === 'db') await loadLibrary();
     await loadEarly();
   };
   $('view-early').querySelectorAll('[data-early-row]').forEach((tr) => {

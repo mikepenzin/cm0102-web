@@ -48,7 +48,7 @@ export function card({ emblem, title, lead, paras = [], box = null, after = [], 
 // withSteps: the Scout's perk also says where to find it (the welcome and the winner's email; the sign-up one is for
 // players who are not members yet).
 const perksOf = (t, withSteps = false) => [
-  { title: t('Early access'), text: t('New seasons, databases and features before everyone else.') },
+  { title: t('Early access'), text: t('New features before everyone else.') },
   { title: t('Cloud Saves'), text: t('Your saved games on every device, backed up after each save.') },
   { title: t('The full Scout'), text: t('Search every player of your career by attributes, age and potential, with every match shown.')
     + (withSteps ? ` ${t('Sign in with the Google account that shows your membership under Account. Then go to Saved games → ⋯ next to your save → Edit in Squad Hub → Scout.')}` : '') },
@@ -58,7 +58,7 @@ const perksText = (t, withSteps = false) => perksOf(t, withSteps).map((k) => `- 
 export function winnerMail(t, { name, month, from, until, site }) {
   const title = t('You won a month of Club Legend');
   const lead = t('Congratulations, {name}!', { name });
-  const body = t('You won the draw of {month} on CM 01/02 Web: your account has Club Legend until {date}, with early access to new seasons and features, Cloud Saves and the full Scout.', { month, date: until });
+  const body = t('You won the draw of {month} on CM 01/02 Web: your account has Club Legend until {date}, with early access to new features, Cloud Saves and the full Scout.', { month, date: until });
   const box = { title: t('Your prize'), text: t('Club Legend from {from} to {date} (30 days)', { from, date: until }),
     sub: t('It is on your account already, and ends by itself: nothing to cancel, nothing to pay.') };
   const how = t('Open {site} and sign in with this Google account to use it.', { site });
@@ -112,7 +112,7 @@ export function reminderMail(t, { until, keepUntil, surely = true, own = null, e
   const box = own === 'squad'
     ? { title: t('After {date}', { date: until }),
       text: t('You go back to your {level} level, and your cloud saves stay with it.', { level: 'Squad Player' }),
-      sub: t('Early access to new seasons, databases and features ends with the prize.') }
+      sub: t('Early access to new features ends with the prize.') }
     : { title: t('After {date}', { date: until }),
       text: surely ? t('Your cloud saves stay in the cloud until {date}; then they are deleted for good.', { date: keepUntil })
         : t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),
@@ -192,7 +192,7 @@ export function signupMail(t, { name, email, site, joinUrl, contact }) {
   const lead = t('Your account is ready.');
   const free = t('The game is free: it runs in your browser, with no download, and your saves stay in the browser you play in.');
   const draw = t('Signed in, you can join the monthly draw: each month one player wins a month of Club Legend.');
-  const levels = t('Squad Player gives Cloud Saves and the full Scout; Club Legend adds early access to new seasons and features.');
+  const levels = t('Squad Player gives Cloud Saves and the full Scout; Club Legend adds early access to new features.');
   const join = t('Membership is on Buy Me a Coffee: join with this account\'s email, {email}, and it turns on by itself.', { email });
   const ask = contact ? t('Questions or ideas? Just reply to this email, or write to {contact}.', { contact }) : t('Questions or ideas? Just reply to this email.');
   const sign = t('The CM 01/02 Web team'), footer = t('You get this email because you signed in to {site} for the first time.', { site });

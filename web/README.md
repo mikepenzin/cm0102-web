@@ -1010,22 +1010,21 @@ is Squad Player and up. The account dialog names the level. The admin page's Peo
 (paid, gift, admin, server list), with Give Squad Player, Give Club Legend and Take back; Members shows the level each
 membership counts as; Overview splits the members by level.
 
-**Early access** (`early.mjs`, `early.js`): a new feature or a new Library database is for Club Legends only until its
+**Early access** (`early.mjs`, `early.js`): a new feature is for Club Legends only until its
 day, then for everyone under its usual rules. A day is a calendar day and opens at its 00:00 UTC. Until then everyone
 else sees the thing dimmed where it would be, with "Club Legends have it now · everyone from {date}", Sign in (signed
 out) and Become a Club Legend (the membership page); a Club Legend sees an **Early access** badge. `/api/me` says
 `early: { legend, features: { key: day } }` (only what is still early) to everyone, a server with no accounts too.
 
-- **A Library database**: the admin page's library form has "Club Legends only until", 14 days ahead by default, empty
-  for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
-  `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
+- **A Library database** has no early access: it is every player's from the day it is added (the owner, 27 December
+  2026). A day kept in the store by an older version is dropped when the list is read (`library.mjs`).
 - **A feature of the page**: building one adds its line to `web/features.js` (`{ key, name }`), and its entry point asks
   `earlyState(account.me, key)` (`early.js`): `open`, `early` (draw `badgeHtml()` beside it) or `locked` (draw
   `lockedHtml(day, { signedIn, offer })` in its place). A feature with a route of its own checks the level there too
   (`cloud.planOf(user).level === 'legend'` while `isEarly(day)`); one that lives only in the page is gated in the page
   only: early access is a perk, not a secret. The server gives a key it sees for the first time 14 days
   (`early/features.json`), so no feature waits for someone to remember it; a key whose day cannot be read counts as open.
-- The admin page's **Early access** tab lists the features and the databases still early with their day: change it
+- The admin page's **Early access** tab lists the features still early with their day: change it
   (Save) or **Open now**; those already open are listed below. The routes: `GET /api/admin/early`, `PUT
   /api/admin/early { key, day | null }`.
 
@@ -2912,9 +2911,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   button; the locked line for a player who has it not yet, and a Club Legend's badge.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on
   the demo site: People's levels (paid, a gift and both), Give Club Legend and Take back, the level chips, Members'
-  levels and an unknown one, the Early access tab and Open now, the library form's day, the Overview split; then a free
-  player's locked database (its day, no Get), unlocked without a reload when the player becomes a Club Legend (the
-  badge, Get), and the account dialog's level.
+  levels and an unknown one, the Early access tab and Open now, the Overview split; then every library database open to a
+  free player, a feature's locked line (its day), unlocked without a reload when the player becomes a Club Legend (the
+  badge), and the account dialog's level.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
