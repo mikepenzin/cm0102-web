@@ -79,6 +79,9 @@ static int rename_row(const char *old)
 }
 
 static int no_colombia(const char *file, const char *name) { (void)file; return strcmp(name, "Colombia"); }
+static int june_2026(int year) { return year == 2026; }
+static int copa_2026(uint32_t cls) { return cls == INTL_COPA ? 2026 : 0; }
+
 static int none_alive(const char *file, const char *name) { (void)file; (void)name; return 0; }
 
 /* C466: a game in another language finds a nation by its row in eng.lng, which keeps the name of the data. So the first name
@@ -167,6 +170,50 @@ int main(void)
     CHECK(rt_intl_first_year(INTL_COPA, 2005) == 2007, "2005: Copa America 2007");
     CHECK(rt_intl_first_year(INTL_ACN, 2006) == 2006, "2005: ACN 2006");
     CHECK(rt_intl_next_year(INTL_COPA, 2007, 2) == 2009, "2005 off: the original's step");
+    /* F195: with changing rules off the Copa America goes on in odd years, never in the summer of a World Cup. */
+    {
+        int beside = 0, apart = 0;
+        long day;
+        for (int start = 2002; start <= 2040; start++) {
+            game(1, start, 0);
+            uint32_t y = rt_intl_first_year(INTL_COPA, (uint32_t)start), first = y;
+            for (int k = 0; k < 20; k++) {
+                uint32_t n = rt_intl_next_year(INTL_COPA, y, 2);
+                if (n % 4u == 2u || n <= y || n - y > 3u) beside++;
+                for (uint32_t between = y + 1u; between <= n; between++)
+                    if (season_intl_finals_first_day(INTL_COPA, (int)between, &day) != (between == n)) apart++;
+                y = n;
+            }
+            if (first % 4u == 2u) beside++;
+        }
+        CHECK(!beside, "off: no Copa America in the year of a World Cup, from any start");
+        CHECK(!apart, "off: the days of the finals know the years that are played");
+        game(1, 2023, 0);
+        CHECK(rt_intl_next_year(INTL_COPA, 2024, 2) == 2027, "2023 off: Copa America 2027 after 2024");
+        CHECK(rt_intl_next_year(INTL_COPA, 2026, 2) == 2029, "2023 off: a save at the Copa America of 2026 goes on in 2029");
+        /* A career of an older program that holds the Copa America of 2026 plays it: its summer is busy, that of 2027 not. */
+        season_intl_set_held(copa_2026);
+        CHECK(season_intl_finals_first_day(INTL_COPA, 2024, &day) && season_intl_finals_first_day(INTL_COPA, 2026, &day) &&
+                  season_intl_finals_first_day(INTL_COPA, 2029, &day), "2023 off, an older career: 2024, 2026, 2029");
+        CHECK(!season_intl_finals_first_day(INTL_COPA, 2027, &day) && !season_intl_finals_first_day(INTL_COPA, 2028, &day),
+              "2023 off, an older career: no Copa America in 2027 and 2028");
+        CHECK(season_intl_finals_first_day(INTL_WORLD_CUP, 2026, &day), "the other finals keep their own years");
+        season_intl_set_held(NULL);
+        /* The OFC Nations Cup of a World Cup year stays in the original's November, unless its edition is already in June. */
+        long june = season_intl_abs_day(2026, 0) + 151, july = june + 30;
+        CHECK(season_intl_date_shift(INTL_OFC, 2026) == 0 && season_intl_date_shift(INTL_OFC, 2030) == 0,
+              "2023 off: the OFC Nations Cup of a World Cup year in November");
+        CHECK(season_intl_date_shift(INTL_OFC, 2028) > -8 && season_intl_date_shift(INTL_OFC, 2028) < 8,
+              "2023 off: the OFC Nations Cup of 2028 in June");
+        season_intl_set_june(june_2026);
+        CHECK(season_intl_finals_first_day(INTL_OFC, 2026, &day) && day >= june && day < july &&
+                  season_intl_date_shift(INTL_OFC, 2030) == 0, "2023 off, an older career: 2026 stays in June, 2030 in November");
+        season_intl_set_june(NULL);
+        game(1, 2002, 0);
+        CHECK(season_intl_date_shift(INTL_OFC, 2006) < -100, "2002 off: the July of the edition of 2002 stays");
+        game(1, 2025, 0);
+        CHECK(rt_intl_next_year(INTL_COPA, 2026, 2) == 2028, "2025 off: the repair of an old save reaches the first edition");
+    }
     CHECK(rt_intl_round_flags(INTL_WORLD_CUP, 2006, 0x383) == 0x303, "2005 off: no golden goal");
     game(1, 2002, 0);
     CHECK(rt_intl_round_flags(INTL_EURO, 2008, 0x383) == 0x383, "2002 off: the golden goal of 2002/03 stays");
