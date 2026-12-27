@@ -211,6 +211,11 @@ int main(void)
         season_intl_set_june(NULL);
         game(1, 2002, 0);
         CHECK(season_intl_date_shift(INTL_OFC, 2006) < -100, "2002 off: the July of the edition of 2002 stays");
+        game(1, 2003, 0);
+        CHECK(season_intl_finals_first_day(INTL_OFC, 2006, &day) && day < season_intl_abs_day(2006, 0) + 160,
+              "2003 off: the edition of 6 has its own days, from 29 May");
+        game(1, 2010, 0);
+        CHECK(season_intl_date_shift(INTL_OFC, 2014) == 0, "2010 off: the OFC Nations Cup of 2014 in November");
         /* C615: from 2019 to 2022 the first World Cup is that of November 2022, and so are all the others with changing rules
          * off: the summer is free, so the Copa America of 2026 and the OFC Nations Cup of June 2026 stay. */
         for (int start = 2019; start <= 2022; start++) {

@@ -51,6 +51,8 @@ const SeasonIntlEdition *season_intl_rule_edition(const char *f, int y) { (void)
 int season_gold_cup_pens(uint32_t self) { (void)self; return 0; }
 int season_gold_cup_teams(uint32_t self) { (void)self; return 12; }
 int season_gold_cup_third(uint32_t self) { (void)self; return 0; }
+int season_gold_cup_in_game(void) { return 0; }
+int season_intl_copa_beside_gold(int year) { (void)year; return 0; }
 uint32_t season_gold_cup_entrants(uint32_t self) { (void)self; return 0; }
 int season_club_world_history_thunk(void) { return 0; }
 void season_intl_shift_more(int days) { (void)days; }

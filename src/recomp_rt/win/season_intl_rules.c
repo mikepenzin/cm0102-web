@@ -483,8 +483,9 @@ int season_intl_date_shift(uint32_t cls, int year)
     /* F195. The original plays the OFC Nations Cup in November in the year of a World Cup, else in June. With changing rules
      * off the edition of the start season gives the time of year, June or a month next to it, and that took the November one
      * into the World Cup, whose matches of the nations in both then moved. It stays in November. The edition of 2002 was
-     * in July itself, and a career of an older program that is set up for June plays it there (its draw is a year before). */
-    if (cls == INTL_OFC && !season_changing_rules() && year % 4 == 2 && e->year % 4 != 2 && world_cups_in_summer() &&
+     * in July itself, that of 6 teams has its own days before the World Cup and in October (season_intl_ofc.c), and a career
+     * of an older program that is set up for June plays it there (its draw is a year before). */
+    if (cls == INTL_OFC && !season_changing_rules() && year % 4 == 2 && e->year % 4 != 2 && e->teams != 6 && world_cups_in_summer() &&
         !(june_set && june_set(year)))
         return 0;
     int day = class_first[cls].day, month0 = class_first[cls].month0, code = class_first[cls].code;
