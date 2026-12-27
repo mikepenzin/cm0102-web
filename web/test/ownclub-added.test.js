@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTRIBUTES, DATA_SET_FILES, DataSet } from '../dataset.js';
 import { createHub } from '../hub.js';
-import { applyDetails, firstDetails, makeClub } from '../ownclub.js';
+import { applyDetails, firstDetails, makeClub, playerAgain, squadAgain } from '../ownclub.js';
 import { memFS } from './memfs.mjs';
 import { clubData } from './ownclub-fake.mjs';
 
@@ -35,6 +35,17 @@ for (const format of ['1', '2']) {
     assert.equal(ds.club(MILAN).squad.length, 20);
   });
 }
+
+test('the whole squad made again, and one player made again: those put there by hand are not touched, whoever came first', () => {
+  const ds = new DataSet(clubData()), before = ds.add(mine());
+  const made = make(ds), after = ds.add(mine({ first: 'Ann' })), squad = ds.club(MILAN).squad;
+  const own = [before, after].map((r) => [r, ds.read(r)]);
+  const one = playerAgain(ds, MILAN, made, 'pro', 3);
+  squadAgain(ds, MILAN, { ...made, squad: one }, 'pro');
+  for (const [r, was] of own) assert.deepEqual(ds.read(r), was);
+  assert.deepEqual(ds.club(MILAN).squad, squad);
+  assert.deepEqual(ds.handPlaced(MILAN), [before, after]);
+});
 
 test('a club\'s own player who left it and came back, as Undo changes does, is not one put there by hand', () => {
   const ds = new DataSet(clubData()), r = ds.club(JUVENTUS).squad[0];
