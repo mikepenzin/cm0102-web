@@ -232,6 +232,9 @@ test('the files of a moved window (appfiles.mjs): the entry, its own file and wh
   } finally { rmSync(dir, { recursive: true }); }
   const screens = screensIn(readFileSync(join(APP, 'src/screens.ts'), 'utf8'));
   assert.deepEqual(MOVED.filter((name) => !screens.includes(name)), [], 'each is a screen there is');
+  // A screen the page never had as a plain window: a new one is added here, one that moved goes into MOVED.
+  const NEW = ['careers', 'hub-planner-tab', 'hub-progress', 'install', 'leagues', 'poll'];
+  assert.deepEqual(screens.filter((name) => !NEW.includes(name)).sort(), [...MOVED].sort(), 'and each window that moved is in it');
 });
 
 test('a release: other file names are another one, the same names are the same one, whatever their time', async () => {
