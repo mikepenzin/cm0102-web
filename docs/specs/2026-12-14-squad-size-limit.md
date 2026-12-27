@@ -213,6 +213,9 @@ table: they never reach the extra slots.
     deal can pass that those rules refuse.
   - When the manager leaves, the open offers for him are not cancelled (0x8c4950). When the club goes into receivership, his
     value does not fall (0x59ed70).
+  - With inflation on, `get_transfer_budget` 0x598800 counts his value when he is transfer listed (0x59888b), but the
+    frame that puts the values at 2001's level first (`src/recomp_rt/win/original_faults.c`, its wrap of 0x598800) takes the
+    50 slots only. His value is then raised twice, so the budget comes out too high. Read in the code, not seen in a game.
   - In a match and on the tactics screen (0x6db2d0, 0x8aa550) a team mate with the same short name gets no longer one
     because of him.
   - Squad Hub's edits of a player's club (`web/dataset.js` `joinClub`) stop at "has 50 players already", at 60 and 75 too.
