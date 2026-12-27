@@ -151,7 +151,7 @@ try {
   // Early access (features.js): the game's options here are a feature ('game-options'), and each new option has its own key.
   const soon = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
   const member = (legend, features) => ({ auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
-    early: { legend, features } });
+    early: { hidden: [], legend, features } });
   for (const [what, me] of [['game options early, no Club Legend', member(false, { 'game-options': soon })],
     ['game options early, a Club Legend', member(true, { 'game-options': soon })],
     ['one new option early, no Club Legend', member(false, { 'uncapped-attributes': soon })]]) {
@@ -201,7 +201,7 @@ try {
   // Pause on injury's levels (features.js 'pause-injury-levels'): Off and On were a switch for everyone, so a locked
   // player keeps those two with the locked line under them; a value that waits (Every knock, chosen as a Club Legend)
   // shows as On, as the engine runs it. A Club Legend has all four and the badge; open (no key), all four, no badge.
-  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'pause-injury-levels': soon } } };
+  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { 'pause-injury-levels': soon } } };
   for (const [what, me] of [['pause levels, a Club Legend', member(true, { 'pause-injury-levels': soon })],
     ['pause levels, no Club Legend', member(false, { 'pause-injury-levels': soon })],
     ['pause levels, signed out', pauseOut], ['pause levels, open', member(false, {})]]) {
@@ -267,7 +267,7 @@ try {
   // The rules of the game in play (features.js 'rules-this-game'): Settings, Options has its row (where to change them)
   // with the badge for a Club Legend, the locked line in its place below Club Legend and signed out, no badge when open;
   // the engine gets the page's word (rt_web_rules_this_game: 1 open, 0 locked), so the game's Rules tab follows it.
-  const rulesOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'rules-this-game': soon } } };
+  const rulesOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { 'rules-this-game': soon } } };
   for (const [what, me] of [['rules of this game, a Club Legend', member(true, { 'rules-this-game': soon })],
     ['rules of this game, no Club Legend', member(false, { 'rules-this-game': soon })],
     ['rules of this game, signed out', rulesOut], ['rules of this game, open', member(false, {})]]) {
@@ -312,7 +312,7 @@ try {
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],
     ['locked', { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
-      early: { legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
+      early: { hidden: [], legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
     const phone = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
     if (me) await phone.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     const q = await phone.newPage();
@@ -378,7 +378,7 @@ try {
     const inside = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     let kept = { uncapped_attributes: 'on' };
     const posted = [];
-    const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
+    const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { hidden: [], legend: true, features: {} },
       user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;

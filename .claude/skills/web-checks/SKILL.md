@@ -5,9 +5,9 @@ description: Which checks to run for a change to the browser page and server (we
 
 # Checks of the page (web/)
 
-CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in five groups of its matrix, a new check
+CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in the groups of its matrix, a new check
 goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, release-check.mjs, adminearly-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, timeline-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, savesroom-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
+ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, release-check.mjs, mainsite-check.mjs, adminearly-check.mjs, tester-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, timeline-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, savesroom-check.mjs, cloud-check.mjs, tour-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, stopsave-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, poll-check.mjs, i18n-check.mjs, app-check.mjs, oldbrowsers-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
 here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
 covers.
 
@@ -18,6 +18,7 @@ lines and the last line ("… check: all ok").
 |---|---|---|
 | `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
+| keptread-check.mjs | ~4 min | vault.js, partsfile.js: how a kept save is read, Chromium's end of the tab, the room a removed save gives back |
 | setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
 | smalldisk-check.cjs | ~40 s | the cloud's save where a real, small disk is full (root or sudo; mounts its own): account.js downInstead, saves.js outOfRoom, vault.js canBeRoom. A stand-in that says QuotaExceededError hides what Chromium really says |
 | gonesaves-check.mjs | ~1 min | gonesaves.js, the card for saves the browser deleted, keepAsk in Saved games |
@@ -30,8 +31,10 @@ lines and the last line ("… check: all ok").
 | scout-check.mjs | ~2 min | the Scout (scout.js, editor.js), the Membership gate |
 | typed-check.mjs `[form]` | ~9 min | the forms of Squad Hub (web/app/src/hub: fields.ts, more.ts, club.ts, member.ts, hub-player.ts, own-details.ts, own-style.ts; hub.js): what is typed, then anything else pressed at once, is in the file; build first |
 | early-check.mjs | ~1 min | levels (levels.mjs, cloud.mjs planOf), Give on the admin page, early access (early.mjs, early.js, library.mjs, setspanel.js), admin.html |
+| mainsite-check.mjs `[folder]` | ~3 min | the day a new version comes to the main site: the real server over a store as the live version left it, six kinds of player, in the Christmas week and after: nothing names a feature that waits (windows, What's new, server, browser storage), admins and testers have all, the days stay, releases and taking back; any new text that names a feature, early.mjs, whatsnew.js, a route of an early feature; build first |
 | release-check.mjs `[folder]` | ~2 min | every key of features.js: nothing of it shows while not released, it is there once released (early.js applyGates, `data-gate`); a new key needs its line in PLACES; build first |
 | adminearly-check.mjs `[folder]` | ~1 min | the admin page's Early access tab (admin-early.js, early.mjs change), on a laptop and a phone |
+| tester-check.mjs `[folder]` | ~20 s | the tester's role (cloud.mjs setTester, planOf; admin.html People; the account dialog): given, seen, taken back |
 | previewplayers-check.mjs | ~1 min | the preview's gate and audience (preview.mjs, server.mjs), its box and notice (preview.js, loader.js) |
 | userfiles-check.mjs | ~1 min | the tabs Training, Searches and Printouts of Saved games (userfiles.js), Download all's folders |
 | savesroom-check.mjs | ~3 min | Saved games on a phone (index.html, the messages over the list in loader.js drawNotices): a whole save in view, in ten languages |
@@ -41,12 +44,14 @@ lines and the last line ("… check: all ok").
 | notkept-check.mjs | ~2 min | notkept.js, midsave.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
 | end-check.mjs | ~1 min | how the page tells the end of the game, a refused save and a stop (loader.js fail, onExit, onAbort, callMain; endtext.js), on JSPI and Asyncify; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
 | lastclose-check.mjs | ~30 s | lastvisit.js: which ends of a visit the next one calls a sudden stop (tab or whole browser killed, hidden, frozen, closed) |
+| stopsave-check.mjs `[folder]` | ~1 min | stopsave.js: the newest save after a stop on the screen, when it says nothing, its early access, its fit on a phone in ten languages |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
 | settings-check.mjs | ~30 s | settings.js, the Settings dialog (#account tabs), the bar's gear, Help's moved blocks |
 | myreports-check.mjs | ~30 s | myreports.js, Your reports in Help, `/api/report/mine` |
 | reportlimit-check.mjs | ~20 s | report.js: 20 sent reports a day, the message, what the player wrote kept |
 | backgrounds-check.mjs | ~30 s | backgrounds.js, bgpics.js, backgrounds.mjs (sets, own pictures), the start's pictures |
 | christmas-check.mjs | ~1 min | Christmas 2026 (christmas.js, christmas.mjs, the Christmas lines in account.js, Help's pretend switch) |
+| poll-check.mjs `[folder]` | ~1 min | the site's polls (polls.js, poll.js, polls.mjs, admin-polls.js, web/app/src/poll); build first: `node web/build-app.mjs --check` |
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |
 | invitecard-check.mjs | ~1 min | the host's invite card (onlineui.js: the card, Copy link, Share, Invite in the bar), on a laptop and an iPhone 15 |
 | app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js), the screens' background copy (loader.js, sw.js); build first: `node web/build-app.mjs --check` |
@@ -86,6 +91,8 @@ Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
   page that wants a key registers through `onPageKey` (the tour, Squad Hub's tabs).
 - **Playwright and the page's account.** `/api/me` can be played by `ctx.route` (scout-check); a change of account
   reaches the page through `new BroadcastChannel('cm-account').postMessage({ ok: true })`.
+- **A check that kills a tab** does it with `crashTab` (test/crash-tab.mjs): a late answer for the dead tab can otherwise end
+  the check inside Playwright ("Assertion error", "Invalid InterceptionId").
 - **The stand-in site** (test/demo-site.mjs) has accounts, a Buy Me a Coffee offer and a library; `startDemoSite({
   withLibrary: false })` for a server without one.
 - **Screenshots** for a person: deviceScaleFactor 2; `screens.mjs <folder> <code>` shoots every screen in a language

@@ -51,6 +51,8 @@ async function open(dev, { signIn = false } = {}) {
   await p.goto(signIn ? `${BASE}/auth/google/start?mode=page` : BASE);
   await p.waitForFunction(() => document.querySelector('#whatsnew[open]') || document.getElementById('go')?.offsetParent || window.__fake);
   await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
+  // The start box is drawn once What's new is closed, a moment later.
+  await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake);
   if (await p.locator('#go').isVisible().catch(() => false)) await p.locator('#go').click();
   await p.waitForFunction(() => window.__fake);
   await p.waitForTimeout(1500);

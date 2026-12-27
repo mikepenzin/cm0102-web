@@ -11,7 +11,7 @@ export const PERIODS = [7, 30, 90];
 const COHORT_WEEKS = 12;
 // The windows of the cohort table, as days after the first visit: [from, to], both included.
 export const WINDOWS = [['d1', 'Day 1', 1, 1], ['w1', 'Week 1', 1, 7], ['w2', 'Week 2', 8, 14], ['w3', 'Week 3', 15, 21], ['w4', 'Week 4', 22, 28]];
-const MEMBER = new Set(['squad', 'legend']);       // Membership: Squad Player and up (GLOSSARY.md)
+const MEMBER = new Set(['squad', 'legend']);       // Membership: Squad Player and up (GLOSSARY.md); a tester by their own level
 const CLASS_NAMES = { phone: 'Phone', tablet: 'Tablet', desktop: 'Desktop' };
 const TOP = 8;                                     // rows of a list; the rest are Other
 
@@ -39,7 +39,7 @@ function persons(people) {
     const feat = {};
     for (const r of all) for (const [k, d] of Object.entries(r.feat ?? {})) feat[k] = Math.max(feat[k] ?? 0, d);
     let steps = all.reduce((a, r) => a | stepsOf(r), 0);
-    if (MEMBER.has(p.plan?.level)) steps |= 16;
+    if (MEMBER.has(p.plan?.tester ? p.plan.ownLevel : p.plan?.level)) steps |= 16;
     out.push({
       first: earliest.first, last: Math.max(...all.map((r) => r.last ?? 0)), steps, feat, dev: p.dev ?? null,
       // the source of the first visit: unknown (undefined) for a record from before sources were kept

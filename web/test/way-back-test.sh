@@ -34,13 +34,14 @@ back() { # back <name> <wanted exit> <wanted deploy/main> <wanted number of fly 
   else echo "FAIL $1: exit $got, deploy/main ${main:0:8} (wanted ${3:0:8}), $n deploys"; echo "$out" | tail -4; fails=1; fi
 }
 back_itself() {
-  cp "$deploy"/cloud-deploy.sh web/deploy/; mkdir -p "$t/bin" "$t/work"; echo 200 > "$t/code"
+  cp "$deploy"/cloud-deploy.sh "$deploy"/server-settings.sh web/deploy/; mkdir -p "$t/bin" "$t/work"; echo 200 > "$t/code"
   cat > "$t/bin/flyctl" <<S
 #!/usr/bin/env bash
 echo "\$*" >> "$t/said"
-case "\$1" in image) cat "$t/running";; deploy) printf '[{"Digest":"%s","Tag":"x"}]' "\${!###*@}" > "$t/running";; esac
+case "\$1" in image) cat "$t/running";; config) if [[ "\$2" == show ]]; then cat "$t/env"; fi;; deploy) printf '[{"Digest":"%s","Tag":"x"}]' "\$(grep -o 'sha256:[0-9a-f]*' <<< "\$*")" > "$t/running"
+  sed -n 's/.*--env \([A-Z_]*\)=\([a-z]*\).*/{"env":{"\1":"\2"}}/p' <<< "\$*" > "$t/env";; esac
 S
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$t/bin/docker"
+  printf '#!/usr/bin/env bash\n[[ "$1" == login ]] && cat >/dev/null\nexit 0\n' > "$t/bin/docker"     # login reads its password, else the script ends on a broken pipe now and then
   cat > "$t/bin/curl" <<S
 #!/usr/bin/env bash
 if [[ "\$*" == *files.json* ]]; then echo '{"files":[],"missing":[],"engines":[{"suspend":"a"},{"suspend":"b"}],"release":"r"}'; else cat "$t/code"; fi
@@ -54,6 +55,11 @@ S
   echo 200 > "$t/code"
   back 'run again (review C511): no second deploy, the branches go back' 0 "$A" 0 'runs'
   back 'and once more: nothing left to do' 0 "$A" 0 'nothing to do'
+  # Two versions with one image that differ in server-settings.txt only (review C384).
+  echo '{"env":{"CM_ASYNCIFY_READS":"all"}}' > "$t/env"; at "$B" "$B"
+  back 'the same image with the newer value, the dry run: says that it is deployed again' 0 "$B" 0 'not with these settings' --dry-run
+  back 'the same image with the newer value: deployed again with its own' 0 "$A" 1 'CM_ASYNCIFY_READS=webkit'
+  if grep -q '"CM_ASYNCIFY_READS":"webkit"' "$t/env"; then echo 'ok the value is back'; else echo 'FAIL the value is not back'; fails=1; fi
 }
 A="$(commit a)"; B="$(commit b)"; C="$(commit c)"; M="$(commit mac)"
 at "$A" "$A"; runs "$D1" "$D1"

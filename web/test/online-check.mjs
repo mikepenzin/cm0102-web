@@ -21,12 +21,12 @@ const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const EARLY = { 'online-play': LATER, 'online-plain-pc': LATER };
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const who = (level, early, legend = false) => ({ auth: true, user: { email: `${level}@example.com`, level, cloud: level !== 'free' }, offer, maxSaves: 30,
-  early: { legend, features: early, opened: {} } });
+  early: { hidden: [], legend, features: early, opened: {} } });
 const ME = {
   legend: who('legend', EARLY, true),
   squadEarly: who('squad', EARLY),
   freeEarly: who('free', EARLY),
-  out: { auth: true, user: null, offer, early: { legend: false, features: EARLY, opened: {} } },
+  out: { auth: true, user: null, offer, early: { hidden: [], legend: false, features: EARLY, opened: {} } },
   squadOpen: who('squad', {}),
   freeOpen: who('free', {}),
 };
@@ -468,7 +468,7 @@ try {
     && /1 of 2 players/.test(gLegend.games) && /PC players can join/.test(gLegend.games), gLegend.games.slice(0, 240));
   check('Open games, a Club Legend: Host a game has "List my game in Open games", on (the next game is listed)', gLegend.listBox && /List my game in Open games/.test(gLegend.play) && /Listed in Open games once your game is online/.test(gLegend.play));
   check('Open games, a Club Legend: Host a game and Join a game keep hosting and joining by code', host.test(gLegend.play) && join.test(gLegend.joinTab));
-  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_GAMES, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_GAMES, opened: {} } }]]) {
     const r = await openGames(me, { shotName: name.replace(/ /g, '-') });
     check(`Open games, ${name}: the locked line, no list, no request to the lobby, no List my game`, locked.test(r.games) && !r.rows && !r.asked && !r.listBox, r.games.slice(0, 160));
     check(`Open games, ${name}: Join a game is still there`, join.test(r.joinTab));
@@ -571,7 +571,7 @@ try {
   check('My games: a joined game says whether its host is online (relay-state), and Join again joins it as a code does',
     /The host is online now/.test(mLegend.text) && /The host is not online now/.test(mLegend.text) && mLegend.joinedAfter === 1 && /[?&]join=K7M2Q9RT/.test(mLegend.url ?? ''), `${mLegend.url}`);
   check('C179: with four tabs, Left from My games selects Open games, Right twice selects Host a game', mLegend.left === 'Open games' && mLegend.right === 'Host a game', `${mLegend.left} / ${mLegend.right}`);
-  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_MINE, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_MINE, opened: {} } }]]) {
     const r = await myGames(me, { shotName: `mine-${name.replace(/ /g, '-')}` });
     check(`My games, ${name}: the locked line, no rows, no request to the lobby`, locked.test(r.text) && !r.hosted && !r.joined && !r.asked, r.text.slice(0, 160));
     if (name.startsWith('signed out')) check('My games, signed out: the locked line has Sign in', /Sign in/.test(r.text));
@@ -581,7 +581,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     let asked = 0;
-    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
+    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { hidden: [], legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
     await ctx.route('https://example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
     const p = await ctx.newPage();
     await p.goto(site.BASE);
@@ -853,7 +853,7 @@ try {
     }
     const squadPc = await pcTab(who('squad', PC_EARLY));
     check('PC by address, a member while early: its locked line, no address', locked.test(squadPc.text) && !/203\.0\.113\.7/.test(squadPc.text), squadPc.text.slice(0, 300));
-    const outPc = await pcTab({ auth: true, user: null, offer, early: { legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
+    const outPc = await pcTab({ auth: true, user: null, offer, early: { hidden: [], legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
     check('PC by address, signed out: no hosting, no address, Sign in on the locked line', !/203\.0\.113\.7/.test(outPc.text) && /Sign in/.test(outPc.text));
     const openPc = await pcTab(who('squad', {}));
     check('PC by address, open: a member sees the line with no badge', typed.test(openPc.line) && !openPc.lineBadge, openPc.line);

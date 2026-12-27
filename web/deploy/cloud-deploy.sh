@@ -161,6 +161,19 @@ if [[ $stop -eq 1 ]]; then
   exit 0
 fi
 
+# The settings of a site (server-settings.txt) as the commit that is deployed has them, into settings: not the checkout's, which may be behind
+# (reviews C382, C595). A hand-set secret of the same name wins on Fly: said here.
+site_settings() { # site_settings <main|preview> <app> <commit>
+  local lines names n
+  lines="$("$repo/web/deploy/server-settings.sh" "$1" "$3")" || exit 1
+  mapfile -t settings <<< "$lines"
+  echo "== settings ($1) of ${3:0:12}: $(grep -v '^--env$' <<< "$lines" | tr '\n' ' ')"
+  names="$("$fly" secrets list -a "$2" 2>/dev/null)" || echo "== NOTE: the secrets of $2 are not known (fly secrets list): one of the same name would win" >&2
+  for n in $(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' <<< "$lines"); do
+    if grep -qw "$n" <<< "$names"; then echo "== NOTE: $2 has a secret $n set by hand: it wins over the repository's (fly secrets unset -a $2 $n)" >&2; fi
+  done
+}
+
 # What the main site runs, noted before a deploy of $1 to it. A note that fails does not stop a deploy that may be urgent; it is
 # said again at the end (how_back). noted: empty (not the main site), yes or no.
 noted=""
@@ -187,19 +200,27 @@ if [[ $back -eq 1 ]]; then
   # The image can be back while the branches still name the newer version: the site check or the push failed the last time (review C511).
   tips="$(git ls-remote origin refs/heads/deploy/main refs/heads/deploy/engine | cut -f1 | sort | tr '\n' ' ')"
   moved=0; [[ "$tips" == "$(printf '%s\n' "$bmain" "$bengine" | sort | tr '\n' ' ')" ]] && moved=1
-  if [[ "$running" == "$digest" ]]; then
+  site_settings main "$main_app" "$bmain"         # that version's own values, not the newer one's (reviews C383, C596)
+  # Two versions can have one image and differ in their values only (review C384): it runs already when both are there.
+  there=0
+  if [[ "$running" == "$digest" ]] && "$fly" config show -a "$main_app" 2>/dev/null | python3 -I -c '
+import json, sys
+env = json.load(sys.stdin).get("env") or {}
+sys.exit(any(env.get(a.partition("=")[0]) != a.partition("=")[2] for a in sys.argv[1:] if a != "--env"))' "${settings[@]}" 2>/dev/null; then there=1
+  elif [[ "$running" == "$digest" ]]; then echo "== that image runs, but not with these settings (or they are not known): it is deployed again with them"; fi
+  if [[ $there -eq 1 ]]; then
     echo "== the main site runs that already"
     if [[ $moved -eq 1 ]]; then echo "== deploy/main and deploy/engine name it too: nothing to do"; exit 0; fi
   fi
   if [[ $dry -eq 1 ]]; then
-    [[ "$running" == "$digest" ]] || echo "== dry run: would deploy it"
+    [[ $there -eq 1 ]] || echo "== dry run: would deploy it"
     echo "== dry run: would move deploy/main to ${bmain:0:12} and deploy/engine to ${bengine:0:12}"
     exit 0
   fi
-  if [[ "$running" != "$digest" ]]; then
+  if [[ $there -eq 0 ]]; then
     mkdir -p "$work/back" && cd "$work/back"
     "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
-    "$fly" deploy --wg=false -a "$main_app" --image "$image"
+    "$fly" deploy --wg=false -a "$main_app" --image "$image" "${settings[@]}"
   fi
   echo "== check the main site"
   again="deploy/main and deploy/engine are not moved: run --back again before any other deploy"
@@ -222,6 +243,7 @@ if [[ $promote -eq 1 ]]; then
   read -r digest tag < <("$repo/web/deploy/preview-image.sh" running "$fly" "$preview_app")
   [[ "$digest" == sha256:* ]] || { echo "what the preview runs is not known (fly image show)" >&2; exit 1; }
   echo "the preview runs $digest ($tag)"
+  site_settings main "$main_app" "$psha"
   [[ "$tag" == "preview-$short"* ]] || { echo "the preview runs $tag, not a build of deploy/preview ($short): deploy the preview again" >&2; exit 1; }
   # How long it has run that build: its release (fly releases) of that tag, the latest that completed.
   "$fly" releases -a "$preview_app" --json > "$work/preview-releases.json"
@@ -252,7 +274,7 @@ PY
   note_back "$psha"
   mkdir -p "$work/promote" && cd "$work/promote"
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
-  "$fly" deploy --wg=false -a "$main_app" --image "$image"
+  "$fly" deploy --wg=false -a "$main_app" --image "$image" "${settings[@]}"
   echo "== check the main site"
   check_site "$main_site" main || { echo "== the site check failed" >&2; how_back; exit 1; }
   # The main site runs the preview's commit now: its engines, and its page.
@@ -353,6 +375,7 @@ else
   "$fly" config save -a "$app" -y >/dev/null      # the live app's own settings
 fi
 short="$(git -C "$repo" rev-parse --short=12 "$head")"
+if [[ $preview -eq 1 ]]; then site_settings preview "$app" "$head"; else site_settings main "$app" "$head"; fi
 
 if [[ $dry -eq 1 ]]; then
   echo "== dry run: build the image only"
@@ -371,10 +394,10 @@ if [[ $preview -eq 1 ]]; then
   else "$fly" secrets unset -a "$app" CM_PREVIEW_FOR --stage >/dev/null 2>&1 || true; fi
   # Built here and deployed by its tag (preview-image.sh: `fly deploy --local-only --image-label` left no local tag,
   # 7 December 2026). The copy to the main app's registry comes last, after the check and deploy/preview.
-  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short-$(date -u +%Y%m%dT%H%M%S)"
+  "$repo/web/deploy/preview-image.sh" deploy "$fly" "$app" "preview-$short-$(date -u +%Y%m%dT%H%M%S)" "${settings[@]}"
 else
   if [[ "$app" == "$main_app" ]]; then note_back "$head"; fi
-  "$fly" deploy --local-only --wg=false -a "$app"
+  "$fly" deploy --local-only --wg=false -a "$app" "${settings[@]}"
 fi
 
 echo "== check the live site"

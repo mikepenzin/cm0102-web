@@ -48,6 +48,7 @@ const memStore = (files = {}) => {
     days() { const d = this.file('early/features.json'); if (d) delete d[COPY_MARK]; return d; }, record() { return this.file('early/release.json')?.features; },
     release() { const r = this.record(); return r && Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.legends])); },
     other(k, v) { const f = this.file('early/release.json'); f.features[k] = { ...f.features[k], ...v }; this.write('early/release.json', f); },
+    lose(k) { m.delete(k); },
     write(k, v) { m.set(k, { body: Buffer.from(JSON.stringify(v)), etag: `e${n++}` }); },
     async getWithEtag(k) { if (this.broken) throw new Error('store down'); return m.get(k) ?? null; },
     async put(k, body, { ifMatch = null, ifAbsent = false } = {}) {
@@ -87,6 +88,37 @@ test('the first run on the main site: what was out keeps its day, every new key 
 test('a key with a day in the store already is released, also one the live site did not have', async () => {
   const store = memStore({ 'early/features.json': { ...DAYS, diary: '2027-01-16' } }), e = make(store);
   assert.deepEqual(await e.early(), { old: '2026-12-30', diary: '2027-01-16' });
+});
+
+test('time alone releases nothing: half a year with restarts, a store that does not answer, and a record that is lost', async () => {
+  // As the live version leaves the store, on the day of the big version.
+  const DAY = 86400e3, start = Date.parse('2026-12-30T07:00:00Z'), dated = FEATURES.filter((f) => RELEASED_BEFORE.includes(f.key) && !f.everyone && !f.legends);
+  const store = memStore({ 'early/features.json': Object.fromEntries(dated.map((f, i) => [f.key, addDays('2026-12-28', i % 9)])) });
+  let t = start;
+  const server = () => createEarly({ s3: store, starts: true, now: () => t }), nothing = async (e, what) => {
+    for (const level of ['free', 'squad', 'legend']) {
+      const { hidden, knows, ...rest } = await e.page({ level });
+      assert.deepEqual([...hidden].sort(), [...WAITING].sort(), `${what}, ${level}`);
+      for (const k of WAITING) assert.equal(JSON.stringify(rest).includes(`"${k}"`) || await e.allows(k, { level }), false, `${what}, ${level}: ${k}`);
+    }
+  };
+  const WAITING = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k));
+  let running = server();
+  await nothing(running, 'the first run');
+  const released = JSON.stringify(store.release());
+  for (let d = 0; d <= 183; d++) for (const hour of [0, 17]) {       // 00:00 UTC, when a day opens, and the evening
+    t = Date.parse('2026-12-31T00:00:00Z') + d * DAY + hour * 3600e3;
+    const what = new Date(t).toISOString();
+    store.broken = d % 10 === 3 || d % 10 === 4;                      // two days in ten without the store
+    await nothing(running, `${what}, the server that runs${store.broken ? ', no store' : ''}`);
+    if (d % 3 === 0) await nothing(running = server(), `${what}, started again${store.broken ? ', no store' : ''}`);
+  }
+  store.broken = false;
+  await nothing(server(), 'at the end');
+  assert.equal(JSON.stringify(store.release()), released, 'no day was given to any of them');
+  // The record is gone: it is made again from the copy, which has no day of a feature that waits.
+  store.lose('early/release.json');
+  await nothing(server(), 'a record that was lost');
 });
 
 test('two servers start at once: one list of releases, and the change of the owner stays', async () => {
@@ -471,15 +503,15 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
   const base = `http://127.0.0.1:${server.address().port}`, bareBase = `http://127.0.0.1:${bare.address().port}`;
   try {
     const day = addDays(todayUTC(), 14);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [] }, 'signed out');
-    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [] } }, 'no accounts');
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], since: {} }, 'signed out');
+    assert.deepEqual(await (await fetch(`${bareBase}/api/me`)).json(), { auth: false, early: { legend: false, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], since: {} } }, 'no accounts');
     google.user = { sub: '5000001', email: 'boss@example.com', email_verified: true, name: 'Boss' };
     const start = await fetch(`${base}/auth/google/start`, { redirect: 'manual' });
     const oauth = start.headers.getSetCookie()[0].split(';')[0];
     const atGoogle = await fetch(start.headers.get('location'), { redirect: 'manual' });
     const back = await fetch(atGoogle.headers.get('location'), { redirect: 'manual', headers: { cookie: oauth } });
     const cookie = back.headers.getSetCookie().filter((c) => c.startsWith('cm_session=')).map((c) => c.split(';')[0]).join('; ');
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], unreleased: [], released: { scout2: todayUTC() } }, 'an admin');
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: { scout2: day }, opened: {}, hidden: [], knows: ['scout2'], unreleased: [], released: { scout2: todayUTC() }, since: { scout2: { legends: todayUTC() } } }, 'an admin');
     // The admin routes.
     const auth = { authorization: `Bearer ${ADMIN}` };
     const put = (body, headers = { ...auth, 'x-cm': '1' }) => fetch(`${base}/api/admin/early`, { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } });
@@ -499,8 +531,8 @@ test('/api/me says what is early, signed in or not; the admin routes change a da
     // Taken back in one wave: the players are told nothing but the key, an admin has it still.
     got = await (await put({ changes: [{ key: 'scout2', legends: null, everyone: null, was: { legends: todayUTC(), everyone: todayUTC() } }] })).json();
     assert.deepEqual(got.features, [{ key: 'scout2', name: 'Scout 2', state: 'hidden', legends: null, everyone: null }]);
-    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'] });
-    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], unreleased: ['scout2'], released: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`)).json()).early, { legend: false, features: {}, opened: {}, hidden: ['scout2'], knows: ['scout2'], since: {} });
+    assert.deepEqual((await (await fetch(`${base}/api/me`, { headers: { cookie } })).json()).early, { legend: true, features: {}, opened: {}, hidden: [], knows: ['scout2'], unreleased: ['scout2'], released: {}, since: {} });
     assert.equal((await put({ changes: [{ key: 'scout2', legends: todayUTC(), everyone: null, was: { legends: todayUTC(), everyone: null } }] })).status, 409);
   } finally {
     server.close();
@@ -573,15 +605,37 @@ test('the page helper: the gates name what is hidden, and "a b" stays while one 
 
 test('the page takes noday from the answer: its own line, never the day an older page is given', async () => {
   const { withNoDays } = await import('../early.js'), { NO_DAY } = await import('../features.js');
-  const me = withNoDays({ early: { legend: false, features: { x: '2027-01-08', y: '2027-01-08' }, noday: ['x'] } });
+  const me = withNoDays({ early: { legend: false, features: { x: '2027-01-08', y: '2027-01-08' }, noday: ['x'], hidden: [] } });
   assert.deepEqual(me.early.features, { x: NO_DAY, y: '2027-01-08' });
   assert.deepEqual([withNoDays(null), withNoDays({ auth: false })], [null, { auth: false }]);
 });
 
+test('the page is newer than the server: a feature that the server does not know is hidden, and none that it knows', async () => {
+  const E = await import('../early.js?newer'), waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), [added, ...told] = waits;
+  const knows = FEATURES.map((f) => f.key).filter((k) => k !== added), hidden = (more) => E.hiddenKeys(E.withNoDays({ early: { legend: false, features: {}, opened: {}, hidden: [], knows, ...more } }));
+  assert.deepEqual(hidden({ hidden: told }).sort(), [...waits].sort());
+  assert.deepEqual(hidden({ hidden: told, unknown: true }).sort(), [...waits].sort(), 'and when its store does not answer');
+  assert.deepEqual(hidden({ unreleased: told }), [added], 'an admin of that server');
+  // C387: open to everyone for more than 90 days (no longer in opened), the feature it needs with Club Legends alone (so not in since).
+  const day = (n) => addDays('2027-06-01', n), store = memStore(), list = [{ key: 'season-review', name: 'R' }, { key: 'career-timeline', name: 'T', needs: ['season-review'] }];
+  store.write('early/release.json', { features: { 'season-review': { legends: day(-200), everyone: day(30) }, 'career-timeline': { legends: day(-200), everyone: day(-120) } } });
+  const answer = await createEarly({ s3: store, starts: true, features: list, now: () => Date.parse(`${day(0)}T12:00:00Z`) }).page();
+  assert.deepEqual([answer.opened, answer.since, answer.hidden, E.isHidden(E.withNoDays({ early: answer }), 'career-timeline')], [{}, {}, [], false]);
+  // The real server of this version leaves nothing out: main and preview, every level, the store there or not.
+  for (const starts of [true, false]) for (const who of [{}, { level: 'legend' }, { level: 'legend', admin: true }]) for (const broken of [false, true]) {
+    const s3 = memStore({ 'early/features.json': { shortlist: '2026-12-01' } });
+    s3.broken = broken;
+    const early = await createEarly({ s3, starts }).page(who);
+    assert.deepEqual(E.withNoDays({ early: structuredClone(early) }).early.hidden, early.hidden, JSON.stringify([starts, who, broken]));
+  }
+});
 test('a way back while a tab is open: an answer that no longer says what is hidden shows nothing that waits', async () => {
   const E = await import('../early.js?back'), { FEATURES, RELEASED_BEFORE } = await import('../features.js');
   const waits = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k)), older = () => ({ user: { id: 'a' }, early: { legend: true, features: { shortlist: '2099-01-01' }, opened: {} } });
-  assert.deepEqual(E.hiddenKeys(E.withNoDays(older())), [], 'a server that never said it: as it was');
+  // Also as the first answer of all (C385): one of the site's two machines still old in a deploy, or a kept copy of the page after a way back.
+  const first = E.withNoDays(older());
+  assert.deepEqual(E.hiddenKeys(first), waits, 'a server that never said it');
+  assert.deepEqual(RELEASED_BEFORE.map((k) => [k, E.earlyState(first, k)]), RELEASED_BEFORE.map((k) => [k, E.earlyState(older(), k)]), 'what the live version has stays as its server says');
   const [out, ...rest] = waits;
   E.rememberFeatures(E.withNoDays({ early: { legend: true, features: {}, hidden: rest } }));
   const me = E.withNoDays(older());

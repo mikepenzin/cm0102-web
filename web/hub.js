@@ -14,7 +14,7 @@ import { SaveGame, clubNationName, nonPlayers } from './savedit.js';
 import { DATA_SET_FILES, DataSet, dateShift } from './dataset.js';
 import { noteSeason } from './datasets.js';
 import { keyClubNames } from './keyclubs.js';
-import { copyFile, listSaves, readBlob, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
+import { copyFile, listSaves, readSave, readBytes, storeSave, whileWritten, writtenNow } from './saves.js';
 import { scoutIndex, scoutUpdate } from './scout.js';
 import { scoutManager } from './shortlist.js';
 import { setPlayers } from './bigset.js';
@@ -125,7 +125,7 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
     await later();
     try {
       // From a Blob: the header and the tables the editor uses are read, not the whole save (690 MB for some players).
-      const read = await SaveGame.open(await readBlob(FS, path));
+      const read = await SaveGame.open(await readSave(FS, path));
       if (mine !== opening) return null;
       model = read;
       count = model.players().length;
@@ -467,6 +467,6 @@ export function createHub({ FS, dir, sync, log, gameData = '/game/Data', onActiv
       return [...saves.map(one(false)), ...backups.map(one(true))];
     },
     // Another save, opened beside this one, to read. It holds memory as long as something keeps it: one at a time.
-    read: async (file) => SaveGame.open(await readBlob(FS, file.path)),
+    read: async (file) => SaveGame.open(await readSave(FS, file.path)),
   };
 }

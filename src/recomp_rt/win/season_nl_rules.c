@@ -226,15 +226,17 @@ int season_nl_next_leagues(const SeasonNlEdition *from, const SeasonNlEdition *t
 
 /* F189. The days of League C of CONCACAF from 2024-25, whose groups of three are over before the play-in of November: W 2024-25
  * CONCACAF Nations League C (4, 7, 10 September, 9, 12, 15 October); in 2026 all in the window of 23 September to 6 October (W
- * 2026-27 CONCACAF Nations League, "Schedule"), here two or three days apart. */
+ * 2026-27 CONCACAF Nations League, "Schedule"), here two or three days apart. C572: an edition after the table (2027, 2030, 2031), or
+ * one of a career with changing rules off, is a copy with a later season (season_nl.c edition) and keeps the name of its own. */
 SeasonNlDate season_nl_day(const SeasonNlEdition *e, int league, int size, int i)
 {
-    static const struct { int season; SeasonNlDate md[6]; } low[] = {
-        {2024, {{4, 9, 0}, {7, 9, 0}, {10, 9, 0}, {9, 10, 0}, {12, 10, 0}, {15, 10, 0}}},
-        {2026, {{24, 9, 0}, {26, 9, 0}, {29, 9, 0}, {1, 10, 0}, {4, 10, 0}, {6, 10, 0}}},
+    static const struct { const char *edition; SeasonNlDate md[6]; } low[] = {
+        {"2024-25", {{4, 9, 0}, {7, 9, 0}, {10, 9, 0}, {9, 10, 0}, {12, 10, 0}, {15, 10, 0}}},
+        {"2026-27", {{24, 9, 0}, {26, 9, 0}, {29, 9, 0}, {1, 10, 0}, {4, 10, 0}, {6, 10, 0}}},
     };
     for (size_t k = 0; k < sizeof low / sizeof low[0]; k++)
-        if (!strcmp(e->confed, "CONCACAF") && e->season == low[k].season && league == 2 && size > 0 && size < 4) return low[k].md[i];
+        if (!strcmp(e->confed, "CONCACAF") && !strcmp(e->edition, low[k].edition) && league == 2 && size > 0 && size < 4)
+            return low[k].md[i];
     return e->md[i];
 }
 

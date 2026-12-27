@@ -822,3 +822,12 @@ test('the ids of the list come without working out a career; row(id) gives one, 
   assert.deepEqual([again.diary.row(ids[0]).id, asked], [ids[0], 1]);
   assert.deepEqual(again.diary.list().map((c) => c.id), ids);
 });
+test('the browser\'s database is opened by the first use of the diary, not by the page that has one made', async () => {
+  const { createDiaryStore } = await import('../diarystore.js');
+  let opened = 0;
+  const store = createDiaryStore({ idb: { open() { opened++; throw new Error('none here'); } } });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([opened, store.kept], [0, true]);
+  assert.deepEqual((await store.load('guest')).careers.size, 0);
+  assert.deepEqual([opened, store.kept], [1, false], 'and then, with none, it is for this visit only');
+});

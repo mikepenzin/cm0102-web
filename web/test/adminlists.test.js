@@ -87,7 +87,7 @@ test('plansOf: the second time only the store\'s lists are asked; a record anoth
   await cloudApi.plansOf(SUBS);
   const again = await counted(() => cloudApi.plansOf(SUBS));
   assert.deepEqual(again.reads, [], 'no record is read again while the store lists the same versions');
-  assert.equal(again.lists, 5, 'the accounts, the gifts, the links, the prizes, the memberships');
+  assert.equal(again.lists, 6, 'the accounts, the gifts, the links, the prizes, the roles, the memberships');
   // Another server gives the first account a level, takes the second account's gift back, and a membership starts.
   const other = newCloud();
   await other.give('5000001', 'legend', 'someone');

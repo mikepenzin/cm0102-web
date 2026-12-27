@@ -99,7 +99,7 @@ export function sharePage({ id, title, text, lang }, site) {
 // promise or not); hasAccount(sub): whether the account is there now, read fresh; levelOf(user): its level (levels.mjs);
 // early: early.mjs's (the day of Season review), or null; site(): the site's address for the links
 // ('https://cm0102.app'), else the request's.
-export function createShares({ s3, userOf = () => null, hasAccount = async () => true, levelOf = async () => 'free', isAdmin = () => false, early = null,
+export function createShares({ s3, userOf = () => null, hasAccount = async () => true, levelOf = async () => 'free', isAdmin = () => false, isTester = async () => false, early = null,
   site = () => '', log = () => {}, now = () => Date.now() }) {
   const siteOf = (req) => (site() || `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`).replace(/\/+$/, '');
   // An account's shares, oldest first: [{ id, ms, career, key }] (key: its own object; null for one of the first days' index).
@@ -131,7 +131,7 @@ export function createShares({ s3, userOf = () => null, hasAccount = async () =>
     if (!user) return { status: 401, error: 'sign in to share a link' };
     // A career is a Club Legend's also while this server's features.js does not know the diary yet.
     const level = await levelOf(user).catch(() => 'free');
-    if (early?.features?.some((f) => f.key === feature) ? await early.allows(feature, { level, admin: isAdmin(user) }) : feature !== CAREER.feature || level === 'legend') return null;
+    if (early?.features?.some((f) => f.key === feature) ? await early.allows(feature, { level, admin: isAdmin(user), tester: await isTester(user) }) : feature !== CAREER.feature || level === 'legend') return null;
     // Of a feature not released yet nobody is told.
     return (await early?.hidden())?.includes(feature) ? { status: 403, error: 'not possible' } : { status: 403, error: `${name} is for Club Legends for now` };
   }

@@ -16,6 +16,8 @@
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
 //   links/<google id>.json               { sub, member, by, at }: a membership (member: the hash of its members/ key) an
 //                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
+//   roles/<google id>.json               { sub, rights: [{ right, since, by }] }: what an admin lets this account do beside its
+//                                        level (setTester). One right so far, 'tester'; none left: an empty list
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { createHash, randomBytes } from 'node:crypto';
@@ -144,6 +146,9 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 
 // coffee: { secret, url, levels } to sell Cloud Saves as a Buy Me a Coffee membership, or null: the webhook's signing
 // secret, the membership page, and the names or ids of the levels that give Cloud Saves (none named: every level).
+// levels: the same names, by which the memberships in the store are read. A server without the webhook's secret or the
+// page (the preview, on the main site's store) reads them too: a paying member has their level there. Selling, the
+// webhook and the sweep of ended memberships need coffee. null: no memberships are read.
 // price: how the page names the price ("$5 a month").
 // The release of the engine a page loaded, which it names on each sync call (x-cm-game, account.js): a page of another
 // release than this server's (a tab left open across a promote of the preview, web/deploy/README.md "Preview") gets
@@ -156,7 +161,7 @@ const tabGameOf = (req) => {
 };
 
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
-  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
+  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, levels = coffee?.levels ?? null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
   christmas = null, pretendOn = false, christmasLive = true, diarySync = false }) {
@@ -388,16 +393,33 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return g;
   }
 
+  // The rights an admin gave an account (web/README.md, "Testers"): roles/<google id>.json, no email in it. Kept a minute, like a
+  // grant. Not read: it throws, so nobody has a right from it, and planOf says readFailed (nothing is deleted on such an answer).
+  const TESTER = 'tester', roles = new Map();
+  const roleKey = (sub) => `roles/${sub}.json`;
+  const rightsOf = (r) => (Array.isArray(r?.rights) ? r.rights : []);
+  const testerIn = (r) => rightsOf(r).find((x) => x?.right === TESTER) ?? null;
+  async function role(sub, fresh = false) {
+    const c = roles.get(sub);
+    if (!fresh && c && Date.now() - c.at < 60000) return c.role;
+    const buf = await s3.getBuffer(roleKey(sub));
+    const r = buf ? JSON.parse(buf.toString()) : null;
+    roles.set(sub, { role: r, at: Date.now() });
+    return r;
+  }
+  // Whether the account sees what is not released yet, for the routes that ask early.allows. Not an admin's right to anything.
+  const isTester = (user) => role(user.sub).then((r) => Boolean(testerIn(r)), () => false);
+
   // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record,
   // by its key in the store (a link, below, names a membership by that key only).
   const members = new Map();
   async function member(email, fresh = false) {
     const e = normalEmail(email);
-    if (!coffee || !e) return null;
+    if (!levels || !e) return null;
     return memberAt(memberKey(e), fresh);
   }
   async function memberAt(key, fresh = false) {
-    if (!coffee) return null;
+    if (!levels) return null;
     const c = members.get(key);
     if (!fresh && c && Date.now() - c.at < 60000) return settled(c.member);
     const buf = await s3.getBuffer(key);
@@ -463,7 +485,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
   // Membership (Squad Player and up).
   const running = (m) => Boolean(m?.on && (!m.until || Date.parse(m.until) > Date.now()));
-  const memberLevel = (m) => (coffee ? paidLevel(m, coffee.levels) : { level: 'supporter', known: false });
+  const memberLevel = (m) => (levels ? paidLevel(m, levels) : { level: 'supporter', known: false });
   const levelGives = (m) => atLeast(memberLevel(m).level, 'squad');
   const memberOn = (m) => running(m) && levelGives(m);
   // A record of an email's memberships as it stands now: the best running one at the top (billing.mjs, review C120).
@@ -473,9 +495,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // An account's level (levels.mjs): the highest of what it pays (a Buy Me a Coffee
   // membership: its level), what an admin gave (grants/), the server's lists (CM_CLOUD_FOR, CM_CLOUD_USERS, a plan set
-  // by hand in the record: squad) and being an admin (legend). { level, cloud, from, paid, gift, record, grant,
-  // member }: from is 'membership' while a paid level gives Membership, else 'given' while the level
-  // does, else null. fresh: read the store, not the minute's copy.
+  // by hand in the record: squad), being an admin (legend) and being a tester (legend). { level, cloud, from, paid, gift,
+  // record, grant, member, tester }: from is 'membership' while a paid level gives Membership, else 'tester' for a tester, else
+  // 'given' while the level does, else null. ownLevel, cloudOwn: without a prize, Christmas and the tester's role.
+  // fresh: read the store, not the minute's copy.
   // A prize of the monthly draw (draw.mjs): prizes/<id>.json, Club Legend from..until. Kept a minute, like a grant.
   const prizes = new Map();
   async function prize(sub, fresh = false) {
@@ -491,17 +514,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const prizeNow = (p) => (p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null);
   // What planOf reads, each from the store or the minute's memory. plansOf (the admin page) gives its own, from the
   // store's lists, so the admin's answer never goes through, or into, the memory that sign-in and the gates read.
-  const READS = { account, grant, memberLink, memberAt, prize };
+  const READS = { account, grant, role, memberLink, memberAt, prize };
 
   // at: the time the Christmas week is judged at (an admin's pretend day); asPlayer: the account as a player without a
   // level of its own (the pretend: what a player sees that day). Neither changes a gate of the server: /api/me only.
   async function planOf(user, fresh = false, { at = clock(), asPlayer = false, reads = READS } = {}) {
-    let a = null, g = null, m = null, won = null, readFailed = false;   // readFailed: a part not read, the level may be low
+    let a = null, g = null, m = null, won = null, tester = null, readFailed = false;   // readFailed: a part not read, the level may be low
     try { a = await reads.account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
     let paid = null;
-    try { m = coffee && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
+    try { m = levels && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
     if (running(m)) {
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
@@ -510,7 +533,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let lm = null;
     try {
       const l = await reads.memberLink(user.sub, fresh);
-      lm = l && coffee ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
+      lm = l && levels ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
     } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
     if (running(lm)) {
       const pl = memberLevel(lm);
@@ -518,6 +541,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     try { g = await reads.grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
     try { won = await reads.prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
+    if (!asPlayer) try { tester = testerIn(await reads.role(user.sub, fresh)); } catch (err) { readFailed = true; log(`cloud: role of ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
@@ -528,18 +552,19 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // A player who pays for Membership (Squad Player or Club Legend by payment, not by Christmas): the page leaves the
     // Christmas gift's words about free Cloud Saves out for them.
     const paying = Boolean(paid && atLeast(paid.level, 'squad'));
-    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
+    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize and the tester's role
     // Christmas (christmas.js): every signed-in account a Club Legend in the week; a higher level stays, none goes down.
     const xmas = Boolean(christmas) && (christmasLive || asPlayer) && inWindow(christmas, at);   // christmasLive false: the pretend only
-    const level = [own, won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
+    const level = [own, tester ? 'legend' : 'free', won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
+      : tester ? 'tester'
       : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize'
       : xmas && !won && !atLeast(own, 'squad') ? 'christmas' : 'given';
     // The account dialog names it while Christmas raises the level: { until }.
-    const xmasGift = xmas && !won && rank(own) < rank('legend') ? { until: christmas.until } : null;
+    const xmasGift = xmas && !won && !tester && rank(own) < rank('legend') ? { until: christmas.until } : null;
     return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won,
-      christmas: xmasGift, paying };
+      christmas: xmasGift, paying, tester };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -550,7 +575,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
       known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
-      prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed };
+      prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed,
+      tester: p.tester ? { since: p.tester.since ?? null } : null };
   }
   // The admin page's People: the level of each of these accounts, Map google id -> what planOfSub gives. The records
   // come from the lists above (snapshot) and are handed to planOf as its reads, so the levels are worked out by planOf
@@ -558,12 +584,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // sign-in and the players' gates read (review C111: a list asked before an account was deleted put the account
   // back there for a minute). A record the list could not read is read from the store, as before the lists.
   async function plansOf(subs, { fresh = false } = {}) {
-    const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/', fresh), snapshot('grants/', fresh), snapshot('links/', fresh), snapshot('prizes/', fresh),
-      coffee ? snapshot('members/', fresh) : null]);
+    const [acc, gr, li, pr, ro, me] = await Promise.all([snapshot('accounts/', fresh), snapshot('grants/', fresh), snapshot('links/', fresh), snapshot('prizes/', fresh), snapshot('roles/', fresh),
+      levels ? snapshot('members/', fresh) : null]);
     const from = (snap, key, read) => (snap && !snap.failed.has(key) ? snap.records.get(key) ?? null : read());
     const reads = {
       account: (sub) => from(acc, accountKey(sub), () => account(sub, true)),
       grant: (sub) => from(gr, grantKey(sub), () => grant(sub, true)),
+      role: (sub) => from(ro, roleKey(sub), () => role(sub, true)),
       memberLink: (sub) => from(li, linkKey(sub), () => memberLink(sub, true)),
       memberAt: async (key) => settled(await from(me, key, () => memberAt(key, true))),
       prize: async (sub) => (pr.failed.has(`prizes/${sub}.json`) ? prize(sub, true) : prizeNow(pr.records.get(`prizes/${sub}.json`) ?? null)),
@@ -592,6 +619,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       }
     }
     log(`cloud: account ${sub}: ${level ? `${level} given` : 'the gift taken back'} by an admin`);
+    return planOfSub(sub);
+  }
+  // The admin page: makes the account a tester, or takes that back (on false). Written only over the version that was read, so of two
+  // changes at the same moment neither is lost. Another right in the record stays. null: no such account. Taken back, the account is at its
+  // own level at the next look; cloudend.mjs then has its cloud saves, as after a membership.
+  async function setTester(sub, on, by) {
+    if (!await account(sub, true)) return null;
+    for (let i = 0; ; i++) {
+      const got = await s3.getWithEtag(roleKey(sub)), had = got ? JSON.parse(got.body.toString()) : null;
+      if (Boolean(testerIn(had)) === on) break;                       // as it is: a second press keeps the day it began
+      const rest = rightsOf(had).filter((x) => x?.right !== TESTER);
+      const next = { ...had, sub, rights: on ? [...rest, { right: TESTER, since: new Date().toISOString(), by }] : rest };
+      if (await s3.put(roleKey(sub), Buffer.from(JSON.stringify(next)), { type: 'application/json', ...(got ? { ifMatch: got.etag } : { ifAbsent: true }) })) {
+        log(`cloud: account ${sub}: ${on ? 'a tester' : 'no tester any more'}, by an admin`);
+        break;
+      }
+      if (i >= 4) throw Object.assign(new Error('the store is busy: try again'), { status: 503 });
+    }
+    // Deleted meanwhile (deleteAccount): the role goes too, so an account made anew does not have it.
+    if (!await account(sub, true)) { await s3.delete(roleKey(sub)); roles.delete(sub); return null; }
     return planOfSub(sub);
   }
   // The admin page: links the membership members/<hash>.json to account sub, or (hash null) takes the link away.
@@ -707,6 +754,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const statsValue = (record) => (record?.stats === 'on' || record?.stats === 'off' ? record.stats : null);
   async function statsOf(sub) { return statsValue(await account(sub)); }
   async function setStats(req, res, user) {
+    // The account the page means (x-cm-account): a tab can still know the one before when another tab has signed in (review C381).
+    if (req.headers['x-cm-account'] && req.headers['x-cm-account'] !== accountId(user.sub)) { req.resume(); send(res, 403, { error: 'another account' }); return; }
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     if (typeof body?.on !== 'boolean') { send(res, 400, { error: 'on: true or false' }); return; }
     const record = await changeRecord(user.sub, (had) => ({ ...had, stats: body.on ? 'on' : 'off', statsTold: had.statsTold ?? new Date().toISOString() }));
@@ -718,17 +767,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // What the page showed an account once (whatsnew.js): the last release whose What's new it saw (news, a release id of
   // news.js) and whether it saw the first-visit tour, so a new device does not show them again. Only forward: an older
   // release id does not replace a newer one, and the tour stays seen.
-  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/;
-  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true });
+  // everyone, legends: the moment of the newest feature it was told of among those open to every player, and among those released to Club
+  // Legends (early.mjs since; the moment a feature opened, not of a visit). In shownFeatures, beside shown: a build of before writes
+  // shown anew, and what it does not know in there would be gone.
+  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/, MOMENT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$/;
+  const momentIn = (x) => (typeof x === 'string' && MOMENT.test(x) ? x : null);
+  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true,
+    everyone: momentIn(record?.shownFeatures?.everyone), legends: momentIn(record?.shownFeatures?.legends) });
   async function setShown(req, res, user) {
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
-    const news = body?.news, tour = body?.tour;
-    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined)) {
+    const news = body?.news, tour = body?.tour, moments = ['everyone', 'legends'].filter((k) => body?.[k] !== undefined);
+    // A moment to come is refused: as it only goes forward, what opens until then would never be told.
+    if (moments.some((k) => !momentIn(body[k]) || !(Date.parse(body[k]) <= clock()))) { send(res, 400, { error: 'everyone, legends: a day YYYY-MM-DD or a moment that has passed' }); return; }
+    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined && !moments.length)) {
       send(res, 400, { error: 'news: a release id YYYY-MM-DD, and/or tour: true' }); return;
     }
     const record = await changeRecord(user.sub, (had) => {
       const was = shownOf(had);
-      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true } };
+      const later = (k) => (moments.includes(k) && (!was[k] || body[k] > was[k]) ? body[k] : was[k]);
+      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true },
+        ...(moments.length ? { shownFeatures: { everyone: later('everyone'), legends: later('legends') } } : {}) };
     });
     if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     send(res, 200, { shown: shownOf(record) });
@@ -820,7 +878,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // What this player has of the features (early.mjs page): early ones, those opened of late, those not released.
-  const earlyFor = async (level, admin = false) => await early?.page({ level, admin }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
+  // at: the features as of an admin's pretend day.
+  const earlyFor = async (level, admin = false, tester = false, at = null) => await early?.page({ level, admin, tester, at }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
@@ -830,13 +889,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       return;
     }
     // An admin's pretend day (Help, the preview only): the page as a player without a level sees it that day.
-    const pretend = pretendOn && isAdmin(String(user.email ?? '').toLowerCase()) ? pretendDay(readCookies(req)[PRETEND]) : null;
+    const admin = Boolean(isAdmin(String(user.email ?? '').toLowerCase()));
+    const pretend = pretendOn && admin ? pretendDay(readCookies(req)[PRETEND]) : null;
     const p = await planOf(user, true, pretend ? { at: pretendTime(pretend), asPlayer: true } : {});   // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && isAdmin(String(user.email ?? '').toLowerCase())), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && admin, Boolean(p.tester), pretend ? pretendTime(pretend) : null), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}),
+      ...(pretendOn && admin ? { pretendDays: await early?.days() ?? [] } : {}), user: {
       id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
       since: p.record?.created ?? null,                         // when it was made: one made anew is another account (diarybook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
@@ -844,7 +905,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
-      admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
+      admin,                                        // the page shows the Admin panel button
+      tester: Boolean(p.tester),                    // the account dialog says so; nothing of an admin's
       stats: statsValue(p.record),
       options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
@@ -1010,15 +1072,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
   async function memberships({ fresh = false } = {}) {
-    if (!coffee) return { on: false, levels: null, members: [], last: null };
+    const none = { on: false, webhook: false, levels: null, members: [], last: null };
+    if (!levels) return none;
     // The four reads at once. Which account has each: the one an admin linked it to, and the one whose Google email
     // is the membership's.
     const [all, last, links, accountList] = await Promise.all([snapshot('members/', fresh),
       s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks(fresh).catch(() => []), allAccounts({ fresh }).catch(() => [])]);
     const list = [...all.records.values()].map((m) => (m?.email ? settled(m) : null));
+    if (!coffee && !all.records.size && !all.failed.size) return none;             // somebody's own copy that sells none
     const linkedTo = new Map(links.map((l) => [l.member, `g:${l.sub}`]));
     const byEmail = new Map(accountList.map((a) => [normalEmail(a.email), `g:${a.sub}`]));
-    return { on: true, levels: coffee.levels, last,
+    return { on: true, webhook: Boolean(coffee), levels, last,
       members: list.filter(Boolean).map((m) => ({ email: m.email, key: hashOf(memberKey(m.email)), linkedTo: linkedTo.get(hashOf(memberKey(m.email))) ?? null,
         account: byEmail.get(normalEmail(m.email)) ?? null, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
         status: m.status, cloud: memberOn(m), levelGives: levelGives(m),
@@ -1899,10 +1963,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     await eraseBackups(user.sub);                             // and the backups of earlier deletions (a prize end, cloudend)
     await eraseDeleted(user.sub);                             // and the markers of saves removed on purpose
     await s3.delete(grantKey(user.sub));
+    await s3.delete(roleKey(user.sub));
+    roles.delete(user.sub);
     await s3.delete(linkKey(user.sub));
     memberLinks.delete(user.sub);
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
+    // The role once more: one given while this ran, when setTester still found the account (review C389). The account is gone already, so a
+    // failure here stops nothing of what follows.
+    await s3.delete(roleKey(user.sub)).catch((err) => log(`cloud: account ${user.sub}: its role not looked at again (${err.message})`));
+    roles.delete(user.sub);
     setCookie(res, SESSION, null, { secure: secure(req) });
     log(`cloud: account ${user.sub} deleted`);
     try { await onAccountDeleted(user.sub); } catch (err) { log(`cloud: after the deletion of ${user.sub}: ${err.message}`); }
@@ -1912,7 +1982,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The Career diary's careers in the account (careers.mjs).
   const sinceOf = async (sub) => (await account(sub, true))?.created ?? null;
   const careers = createCareers({ s3, on: diarySync, idOf: accountId, sinceOf, hasAccount: async (sub) => Boolean(await account(sub, true)),
-    levelOf: async (user) => (await planOf(user)).level, isAdmin: (user) => isAdmin(String(user.email ?? '').toLowerCase()), early, now: clock, log });
+    levelOf: async (user) => (await planOf(user)).level, isAdmin: (user) => isAdmin(String(user.email ?? '').toLowerCase()), isTester, early, now: clock, log });
 
   async function handle(req, res, url) {
     const path = url.pathname, method = req.method;
@@ -2058,6 +2128,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     plansOf,
     give,
+    setTester,
+    isTester,
     linkMember,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
@@ -2118,7 +2190,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,
     maxPacked: (Number(env.CM_CLOUD_MAX_PACKED_MB) || MAX_GZ >> 20) << 20, maxRaw: (Number(env.CM_CLOUD_MAX_RAW_MB) || MAX_RAW >> 20) << 20,
-    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
+    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), levels: levelsFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
     uploadBudget: (Number(env.CM_UPLOAD_BUDGET_MB) || 160) << 20,
     // Direct to the store (createCloud, "direct"): off with CM_DIRECT=off; on without setting the rules with CM_DIRECT=on
     // (they were set in the store's console). The bucket's CORS rules let in the site's own addresses: CM_PUBLIC_URL
@@ -2131,7 +2203,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
   return { cloud, missing };
 }
 
-// Buy Me a Coffee's settings, or null (no membership on sale): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
+// Buy Me a Coffee's settings, or null (no membership on sale; those in the store are read all the same, createCloud's levels): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
 // the membership page, BMC_MEMBERSHIP_URL or else CM_COFFEE_URL's /membership. CM_LEVELS (comma separated): the
 // level names or ids, lowest to highest, that are Supporter, Squad Player and Club Legend (levels.mjs); the older
 // BMC_CLOUD_LEVELS alone still works.

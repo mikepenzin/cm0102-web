@@ -51,10 +51,10 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const day = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const ME = {
-  legend: { auth: true, user: { email: 'legend@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: true, features: { 'own-club': day } } },
-  member: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: false, features: { 'own-club': day } } },
-  out: { auth: true, user: null, offer, maxSaves: 30, early: { legend: false, features: { 'own-club': day } } },
-  open: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: false, features: {} } },
+  legend: { auth: true, user: { email: 'legend@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: true, features: { 'own-club': day } } },
+  member: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: false, features: { 'own-club': day } } },
+  out: { auth: true, user: null, offer, maxSaves: 30, early: { hidden: [], legend: false, features: { 'own-club': day } } },
+  open: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: false, features: {} } },
 };
 const browser = await chromium.launch();
 const errors = [];

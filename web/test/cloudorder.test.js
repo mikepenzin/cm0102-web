@@ -5,6 +5,7 @@
 // (cloud.mjs, server.mjs) and the stand-in store.
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +21,8 @@ let tmp, google;
 const realFetch = globalThis.fetch, realTimeout = globalThis.setTimeout, open = [];
 // The pauses before a request is tried again (3 and 10 s) take no time here.
 globalThis.setTimeout = (f, ms, ...rest) => realTimeout(f, ms === 3000 || ms === 10000 ? 0 : ms, ...rest);
+// The page's fingerprints come from a worker (sha256.js), which Node does not have: a stand-in with the same answers.
+globalThis.Worker = class { async postMessage({ id, blob }) { const sha = createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex'); this.onmessage({ data: { id, sha } }); } };
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'cm0102-full-test-'));
   mkdirSync(join(tmp, 'game'));
@@ -276,6 +279,87 @@ test('no place left, and the later copy, only here, cannot be read at the next s
   }
 });
 
+// The later copy's name says nothing: another career can have it by now. Only that very version, whole and here, lets the outdated copy go.
+const another = fakeSaveBytes(70, 9000), NOTE = '/user/.cloud-sync.json';
+const deleteLater = async (c, page) => { c.laptopFS.unlink(`/user/${SECOND}`); await page.remove(SECOND, { deleted: true }); };
+const laterCases = {
+  'the player deletes the later copy and gives its name to another career': async (c, page) => { await deleteLater(c, page); c.save(c.laptopFS, SECOND, another, T + 500000); },
+  'the same, with the very size and time of the later copy': async (c, page) => {
+    const { size, mtime } = c.laptopFS.stat(`/user/${SECOND}`);
+    await deleteLater(c, page);
+    c.save(c.laptopFS, SECOND, another, +mtime);
+    assert.equal(c.laptopFS.stat(`/user/${SECOND}`).size, size);
+  },
+  'the player deletes the later copy, and another device sends another career of that name': async (c, page) => {
+    await deleteLater(c, page);
+    c.save(c.phoneFS, SECOND, another, T + 500000);
+    await c.phone().run({ replace: false });
+    assert.deepEqual(c.inCloud(another), [SECOND]);
+  },
+  'another device gives the later copy\'s name to another career, and the later copy is still here': async (c) => {
+    await c.phone().run({ replace: true });
+    c.save(c.phoneFS, SECOND, another, T + 500000);
+    await c.phone().run({ replace: false });
+    assert.deepEqual(c.inCloud(another), [SECOND]);
+  },
+  'the player plays on with the later copy': async (c) => c.save(c.laptopFS, SECOND, another, T + 500000),
+  'the player renames the later copy': async (c) => c.laptopFS.rename(`/user/${SECOND}`, '/user/Mine.sav'),
+  'the note is one of before, with the name alone': async (c) => {
+    const state = JSON.parse(Buffer.from(c.laptopFS.readFile(NOTE)).toString()), o = state.outdated[OTHER];
+    state.outdated[OTHER] = { size: o.size, mtime: o.mtime, later: SECOND };
+    c.laptopFS.writeFile(NOTE, JSON.stringify(state));
+  },
+};
+for (const [how, act] of Object.entries(laterCases)) for (const synced of [false, true]) {
+  // Not with a sync: a page that is open has its own note in memory; and the same size and time are looked into only where a file would go.
+  if (synced && /of before|very size/.test(how)) continue;
+  test(`an outdated copy here, and ${how}${synced ? ', with a sync before the page closes' : ''}: it stays, and goes up`, async () => {
+    const { c, page } = await cutThenPlayed(), its = { size: phones.length, mtime: T + 90000 };
+    await page.run({ replace: false });
+    assert.equal(page.status(OTHER, its), 'goes');
+    await act(c, page);
+    if (synced) {
+      await page.run({ replace: false });
+      assert.notEqual(page.status(OTHER, its), 'goes', 'Saved games no longer says that it goes');
+    }
+    for (let start = 1; start <= 2; start++) {
+      const next = c.laptop();
+      await next.run({ replace: true });
+      assert.ok(c.copies().includes(OTHER), `start ${start}`);
+      assert.ok(Buffer.from(c.laptopFS.readFile(`/user/${OTHER}`)).equals(phones), `start ${start}`);
+      assert.equal(next.status(OTHER, its), 'cloud');
+    }
+    assert.ok(c.inCloud(phones).includes(OTHER));
+  });
+}
+
+// The same for a copy that waits (beside): only while it is as it came does it stand for the other device's version. Else the server keeps that one.
+for (const [how, act] of Object.entries({
+  'its name is another career\'s by now': async (c, page) => { c.laptopFS.unlink(`/user/${OTHER}`); await page.remove(OTHER, { deleted: true }); c.save(c.laptopFS, OTHER, another, T + 500000); },
+  'its name is another career\'s by now, with its size and time': async (c, page) => { c.laptopFS.unlink(`/user/${OTHER}`); await page.remove(OTHER, { deleted: true }); c.save(c.laptopFS, OTHER, another, T + 90000); },
+  'it was played on here': async (c) => c.save(c.laptopFS, OTHER, another, T + 500000),
+})) for (const cut of [false, true]) {
+  test(`a cut sync left the other device's version here, and ${how}${cut ? '; the career goes a sync later' : ''}: the career goes up, and the server keeps that version`, async () => {
+    const c = await conflict(30, 1), page = c.laptop();
+    c.s3fake.faults.failPuts = 1000;
+    await page.run({ replace: false });
+    c.s3fake.faults.failPuts = 0;
+    assert.deepEqual(c.copies(), [OTHER]);
+    await act(c, page);
+    if (cut) {                                                  // only the copy's name goes up in this one
+      const real = globalThis.fetch;
+      globalThis.fetch = (u, o) => (/Career\.sav/.test(decodeURIComponent(String(u))) && o?.method && o.method !== 'GET' ? Promise.resolve(new Response('', { status: 503 })) : real(u, o));
+      await page.run({ replace: false });
+      globalThis.fetch = real;
+      assert.deepEqual(c.inCloud(another), [OTHER]);
+    }
+    await page.run({ replace: false });
+    assert.deepEqual(c.inCloud(laptops), ['Career.sav']);
+    assert.deepEqual(c.inCloud(another), [OTHER]);
+    assert.deepEqual(c.inCloud(phones), ['kept: Career.sav']);
+  });
+}
+
 test('a new copy does not take the name of a save that cannot be read here', async () => {
   const c = await conflict(30, 0);
   await c.laptop({ unreadable: () => new Map([[OTHER, { size: 9000, mtime: T }]]) }).run({ replace: true });
@@ -302,7 +386,9 @@ test('the plan: a place is kept for each conflict before new saves have them, an
   assert.deepEqual(order(1), ['both Career', 'up Small', 'up New'], 'the last one is the conflict\'s');
   // The cloud's is here as a copy of an earlier, cut sync, or of one that found no place: the job says so, and the sync looks after it.
   local.set('Career (other device).sav', { size: 12, mtime: 900 });
-  for (const s of [state, {}, { 'Career.sav': { etag: '"2"', size: 10, mtime: 100, beside: 'Career (other device).sav' } }]) {
-    assert.equal(planSync(local, cloud, s).jobs.find((j) => j.name === 'Career.sav').beside, 'Career (other device).sav');
-  }
+  const beside = 'Career (other device).sav', note = (besideAs) => ({ 'Career.sav': { etag: '"2"', size: 10, mtime: 100, beside, besideAs } });
+  const job = (s) => planSync(local, cloud, s).jobs.find((j) => j.name === 'Career.sav');
+  for (const s of [state, {}, note({ size: 12, mtime: 900 })]) assert.equal(job(s).beside, beside);
+  // Not the copy as it came, or a note of before that does not say: the server keeps the version that the save goes over.
+  for (const s of [note({ size: 12, mtime: 800 }), note()]) assert.deepEqual([job(s).beside, job(s).over], [undefined, true]);
 });

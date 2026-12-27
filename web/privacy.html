@@ -48,7 +48,12 @@
   you use it) and how many saved games, older copies and data sets your browser keeps, with their total size. With it
   go a random id that your browser made for this site (not your name or email), the browser's name and system, for
   example "Chrome 142 · Mac", and the browser's language, for example "de-DE" (to learn which languages the page
-  should speak). Also with them, to learn which parts of the site players use and where they come from: how many
+  should speak). When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it
+  was closed in the background, or it stopped while on the screen), whether the game ran as a tab or as the installed
+  app, of the saved game in play its size, its number of leagues, its season and its data set, and how much memory the
+  game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made.
+  The server only counts it for the day, with your browser's system.
+  Also with them, to learn which parts of the site players use and where they come from: how many
   times you opened each window or button of the page (for example Online, Saved games or Settings), whether a game was
   in play, and, on your first visit, the website you came from as its name only (for example "reddit.com", never the
   page or its address, and never an IP address or the name of a home or office network) and the campaign name of the link (its utm_source), if it had one. From these the server keeps,
@@ -76,8 +81,18 @@
 
   <p>Crash reports of the browser, whatever your answer: when a tab of the game crashes, Chrome (and browsers built on
   it) may send this site a short crash report by itself. We keep only the kind of crash (for example out of memory), the
-  page, the browser's name and version and the system, for example "Chrome 142 · Android", the time, and whether the tab
-  was on screen. No name, account or IP address is kept with it, and it is deleted after 90 days.</p>
+  page, the browser's name and version and the system, for example "Chrome 142 · Android", the time, whether the tab
+  was on screen, and what the game's page was doing at that moment (for example starting, or opening a saved game, and
+  whether it had just been loaded again). No name, account or IP address is kept with it, and it is deleted after 90 days.</p>
+
+  <h2>Polls (only if you answer)</h2>
+  <p>Sometimes the page asks players a few questions about what they would like next. When you press Send, your answers
+  go to our server, which only adds them up: how many players gave each answer, in all and by the page's language, by
+  membership level (or signed out) and by computer or phone, how many gave the same two answers together, and how many
+  answered on each day. No name, account, email, IP address or random id is kept with them. The counts do not say who
+  answered, so an answer cannot be changed or deleted later. Against floods, the server counts how many answers come from
+  one IP address by a scrambled form of it, in its memory only, for at most an hour. Your browser keeps a note that a poll
+  was shown, closed or answered, so that the page does not ask again.</p>
 
   <h2>Moving your saves to cm0102.app</h2>
   <p>When you press Move my saves at the old address, your saved games, data sets, tactics and the page's choices go
