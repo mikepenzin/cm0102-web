@@ -2268,13 +2268,17 @@ static void repair_idle(void)
          * stall after its round of 16 or quarter-finals and never end (0.6.2 open items 2, 19 and 54), so the
          * class kept that edition for good (the forum save of August 2142: the ACN since 2012, the Asian Cup and
          * the Copa America since 2015). The repair moves both to the next edition. */
+        if (readable(vt) && season_gold_cup_of(obj)) {      /* its own editions, never 2200 */
+            if (season_gold_cup_repair(obj)) new_season(obj, rd32(g_mem, vt + 8u));
+            continue;
+        }
         int held_year = readable(vt) ? (int16_t)rd16(g_mem, obj + 0x40u) : 0;
         int idle = held_year == OLD_IDLE_YEAR;
         if (!readable(vt) || (!idle && held_year >= today_year - 1)) continue;
         int k = -1;
         for (int c = 0; c < (int)(sizeof repair_classes / sizeof repair_classes[0]); c++)
             if (rd32(g_mem, vt + 8u) == repair_classes[c].new_season) k = c;
-        if (k < 0 || season_gold_cup_of(obj)) continue;     /* the Gold Cup has its own editions, never 2200 */
+        if (k < 0) continue;
         uint32_t cls = repair_classes[k].cls;
         const char *file = season_intl_class_file(cls);
         int step = repair_classes[k].step;

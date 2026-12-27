@@ -99,6 +99,13 @@
 
 #define F_RECORD 0x4u
 #define F_YEAR 0x40u
+#define F_STAGES 0xcu                   /* League: the stages (0x6848ee), +0x2c their count, +0x30 the last one made */
+#define F_STAGE 0x30u
+#define F_MEETINGS 0x3cu                /* League: word (0x6874d9) */
+#define F_ROWS 0x3eu                    /* League: word, the teams of the table */
+#define F_MATCHES 0xa7u                 /* League: s16, the matches of each team, -1 until worked out */
+#define F_TABLE 0xb1u                   /* League: rows of 0x3b bytes, +0x11 the matches played (0x689b4e) */
+#define F_LAST_RESULT 0xc9u             /* League: the day and the year of its last result (0x685db9) */
 #define F_TEAMS_OF 0xeeu                /* copa_america: team pointers (0x5e1cda) */
 #define F_TEAM_COUNT 0xf2u              /* copa_america: dword (0x5e1cde) */
 #define F_CUP_TEAMS 0xa7u               /* Cup: entries of 6 bytes (0x57a51e) */
@@ -584,6 +591,11 @@ uint32_t season_gold_cup_entrants(uint32_t self)
     for (int k = 0; k < want; k++) wr32(g_mem, list + 4u * (uint32_t)k, place[k]);
     wr32(g_mem, self + F_TEAMS_OF, list);
     wr32(g_mem, self + F_TEAM_COUNT, (uint32_t)want);
+    /* F199: only the League constructor sets the matches of each team to -1 (0x682263), and the table of group A works them
+     * out from there (0x687453, called next, 0x5e2200). So an edition kept the number of the first one: after a group A of 4
+     * teams a group A of 3 never had its 3 matches (0x689b55), and the cup stopped after its groups for good; after one of 3
+     * a group of 4 was final after two rounds, and the third did not sort it any more (0x68492e). */
+    wr16(g_mem, self + F_MATCHES, 0xffffu);
     fprintf(stderr, "recomp: season gold cup %d: %d teams:", year, n);
     for (int g = 0; g < groups; g++)
         for (int k = g; k < want; k += groups)
@@ -638,6 +650,44 @@ void season_gold_cup_draw_later(void)
 {
     uint32_t obj = season_comps_object(&season_gold_cup_comp);
     if (readable(obj) && season_chain_today() < draw_day(obj)) season_gold_cup_draw_day(obj);
+}
+
+static int table_played(uint32_t league)
+{
+    uint32_t table = readable(league) ? rd32(g_mem, league + F_TABLE) : 0;
+    if (!readable(table)) return 0;
+    for (int i = 0; i < (int16_t)rd16(g_mem, league + F_ROWS); i++)
+        if ((int8_t)rd8(g_mem, table + (uint32_t)i * 0x3bu + 0x11u) < (int16_t)rd16(g_mem, league + F_MATCHES)) return 0;
+    return 1;
+}
+
+/* F199, a load: a career whose Gold Cup waits for matches that group A does not have (season_gold_cup_entrants). With the
+ * right number the groups go on to the quarter-finals. When the groups ended before yesterday those days are gone: the cup
+ * goes to its next edition whose draw is still to come (the class draws 108 days before its first day, 0x5e1358), as
+ * repair_idle (season_intl.c) moves a class. Returns 1 when the caller has to call start_new_season. */
+int season_gold_cup_repair(uint32_t self)
+{
+    if (!season_gold_cup_of(self) || !readable(rd32(g_mem, self + F_TABLE))) return 0;
+    int rows = (int16_t)rd16(g_mem, self + F_ROWS), right = (rows - 1) * (int16_t)rd16(g_mem, self + F_MEETINGS);
+    int had = (int16_t)rd16(g_mem, self + F_MATCHES), last = (int)rd32(g_mem, self + F_STAGE), year = year_of(self);
+    uint32_t stages = rd32(g_mem, self + F_STAGES);
+    if (rows < 2 || right <= 0 || had <= right || last != season_gold_cup_groups(self) - 2 || !readable(stages)) return 0;
+    wr16(g_mem, self + F_MATCHES, (uint16_t)right);
+    fprintf(stderr, "recomp: season gold cup %d: group A of %d teams waited for %d matches a team, now %d (F199)\n", year, rows, had, right);
+    if (!table_played(self)) return 0;
+    for (int i = 0; i <= last; i++)
+        if (!table_played(rd32(g_mem, stages + 4u * (uint32_t)i))) return 0;
+    long today = season_chain_today();
+    if (today <= season_abs_day((int16_t)rd16(g_mem, self + F_LAST_RESULT + 2u), 1, 1) + (int16_t)rd16(g_mem, self + F_LAST_RESULT) + 1)
+        return 0;
+    for (int y = year + 1; y <= year + 200; y++) {
+        const SeasonNlGoldCup *g = gold_edition(y);
+        if (!g || season_abs_day(y, g->start.month, g->start.day) - 108 <= today) continue;
+        wr16(g_mem, self + F_YEAR, (uint16_t)(y - 1));
+        fprintf(stderr, "recomp: season gold cup %d: it stays without a winner, the next one is %d (F199)\n", year, y);
+        return 1;
+    }
+    return 0;
 }
 
 /* The quarter-finals and semi-finals of 2017 and from 2025 on have no extra time (W 2017 CONCACAF Gold Cup knockout stage, W 2025
