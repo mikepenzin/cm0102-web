@@ -232,7 +232,9 @@ Each of these read the 50 slots, and now goes on over the extra slots. With no p
   50 only, so a listed player of an extra slot was raised twice. The budget that Finances shows does not add the listed
   players; the sum with them is the game's own, for its decisions. So a player did not read the wrong figure.
 - **The number of a player who signs** (`allocate_squad_number` 0x85a470) was the first one free in the 50, so it could be
-  that of a player in an extra slot. He now gets the first one free in the club.
+  that of a player in an extra slot. He then gets another one that is free in the
+  whole club, from 12 up and then from 11 down, near the original's order (0x85a674, 0x85a6e4), so 1 comes last
+  (`first_free`, for Auto too).
 
 In a running career above 50 these change what the game decides: a signing in Japan or Portugal may be refused, offers end,
 the budget with inflation on is lower while a player of an extra slot is listed, and a new player's number may differ.

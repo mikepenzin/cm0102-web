@@ -12,6 +12,8 @@
  *   offers   a player with an open offer in an extra slot and one in the 50, when the manager leaves (0x8c4950)
  *   budget   the transfer budget with the transfer listed players counted, for a listed player in the 50 and the same
  *            one in an extra slot
+ *   first-number  the number of an outfield player when the one he gets first is held in an extra slot and 1 is free: when
+ *            he signs (0x85a470) and from Auto (0x859fe0)
  *   full     with numbers: once the screen is open, its 50 players hold 1 to 50 and the others 77 and up
  *   none-free  with numbers: the first player on the screen of the test's save (place TOP of the list, which the screen
  *            sorts) has no number, the others hold 1 to 49, the first of the other page 50 and the next ones 77 and up
@@ -163,6 +165,59 @@ static void full_page(uint32_t club, uint32_t list, int none_free)
         set(club, all[i], none_free ? 50u : n++);
         none_free = 0;
     }
+}
+
+static int number(uint32_t club, uint32_t staff)
+{
+    uint32_t a[2] = {staff, club};
+    return (int8_t)call_this(rd32(g_mem, SQUAD_MANAGER), 0x85a760u, 2, a);
+}
+
+/* Every player gets a submitted number of his own, and 1 and 43 stay free; then p has none. */
+static void numbers_without(uint32_t club, uint32_t p)
+{
+    for (uint32_t i = 0; i < PLAYERS && !rt_unwinding; i++) {
+        uint32_t staff = player_at(club, i);
+        if (staff) set(club, staff, 0u - (2u + i + (i > 40u)));
+    }
+    if (!rt_unwinding) set(club, p, 0);
+}
+
+/* What he gets, by his signing (0x85a470) or when the club's numbers are given out and those held
+ * stay (0x859fe0 with 1), with the number `held` in an extra slot. */
+static int gets(uint32_t club, uint32_t p, uint32_t other, int held, int from_auto)
+{
+    uint32_t a[2] = {club, from_auto ? 1u : p};
+    numbers_without(club, p);
+    if (held) set(club, other, 0u - (uint32_t)held);
+    if (!rt_unwinding) call_this(rd32(g_mem, SQUAD_MANAGER), from_auto ? 0x859fe0u : 0x85a470u, 2, a);
+    return rt_unwinding ? 0 : number(club, p);
+}
+
+static void first_number_test(uint32_t club)
+{
+    uint32_t p = 0, other = 0, outside = 0;
+    int open = 0;
+    for (uint32_t i = 50; i < PLAYERS && !other; i++) other = player_at(club, i);
+    /* Auto submits the numbers of the first team at once (0x85a359); the others' stay open, and only an open number
+     * gives way to a submitted one. */
+    for (uint32_t i = 0; i < 50u && other && open <= 0 && !rt_unwinding; i++) {
+        uint32_t staff = player_at(club, i), data = staff ? rd32(g_mem, staff + 0x61u) : 0;
+        if (!data || (int8_t)g_mem[data + 0xfu] >= 0xf) continue;                      /* 0x85a556: a goalkeeper */
+        p = staff, open = gets(club, p, other, 0, 1);
+    }
+    /* Auto works on the first page's 50, and the screen's second page may be in place now: the one outside is he whose
+     * submitted number it did not open. */
+    for (uint32_t i = 0; i < PLAYERS && !outside && !rt_unwinding; i++) {
+        uint32_t staff = player_at(club, i);
+        if (staff && number(club, staff) < 0) outside = staff;
+    }
+    if (open <= 0 || !outside || rt_unwinding) return;
+    int then = gets(club, p, outside, open, 1);
+    int first = gets(club, p, other, 0, 0);
+    int second = rt_unwinding ? 0 : gets(club, p, other, abs(first), 0);
+    fprintf(stderr, "recomp: squad seen: an outfield player's first number %d when he signs, with that one held in an extra slot %d; "
+            "from Auto %d, then %d\n", abs(first), abs(second), open, abs(then));
 }
 
 /* The screen (build 0x475520): its list in screen slot 0x11. */
@@ -403,6 +458,7 @@ void squad_seen_turn(void)
     }
     if (asked("budget") && !rt_unwinding) budget_test(club);
     if (asked("offers") && !rt_unwinding) offers_test(club);
+    if (asked("first-number") && !rt_unwinding) first_number_test(club);
     if (asked("euro") && !rt_unwinding) euro_test(club, 2);
     if (asked("last-stage") && !rt_unwinding) euro_test(club, 3);
     if (asked("numbers") && !rt_unwinding) {

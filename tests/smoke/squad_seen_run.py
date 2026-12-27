@@ -13,7 +13,8 @@ players and logs the texts of the screens. In every case the same player stands 
     F205  Japan and Portugal: a signing and an offer for one foreign player more than the limit are refused
     F206  the manager leaves the club: the open offer for a player in an extra slot ends
     F207  inflation on, 2015: a transfer listed player raises the transfer budget by the same sum
-    F209  35 days on holiday, in which players sign: no squad number has two holders on any day
+    F209  35 days on holiday, in which players sign: no squad number has two holders on any day; and an outfield player whose
+          number is held in an extra slot gets another from 12 up, not 1
 --saves keeps the two saved games (the first day, and 14 days later) and takes them from there the next time. About six
 minutes, four with the saves.
 """
@@ -119,7 +120,7 @@ def main(argv):
         checks.append(("Next Match lists an injured player of an extra slot as it does in the 50 (F203)",
                        bool(a) and a == b and "moved into an extra slot: 1" in moved,
                        f"{len(a)} players miss it with him in the 50, {len(b)} in an extra slot, {len(a - b)} not listed"))
-        news, out = play(program, game, work, first, "news", "euro,limits", NEWS)
+        news, out = play(program, game, work, first, "news", "euro,limits,first-number", NEWS)
         outs.append(out)
         m = re.search(r"squad seen: (\d+) of the 50 and (\d+) of the extra slots are registered", news)
         may = re.search(r"may register (\d+) more players", news)
@@ -131,6 +132,11 @@ def main(argv):
                           r"(\w+) (\w+) \(the limit is (\w+)\)", news)
             checks.append((f"{nation}'s limit of foreign players counts those of the extra slots (F205)",
                            bool(m) and len(set(m.groups())) == 1, line(news, nation)))
+        m = re.search(r"first number (\d+) when he signs, .* extra slot (\d+); from Auto (\d+), then (\d+)", news)
+        checks.append(("the number held in an extra slot: an outfield player gets another from 12 up, not 1 (F209)",
+                       bool(m) and min(int(m.group(2)), int(m.group(4))) >= 12 and m.group(1) != m.group(2) and
+                       m.group(3) != m.group(4),
+                       line(news, "an outfield")))
         log, _ = play(program, game, work, later, "offers", "offers", ["3000 quit"], loaded=True)
         checks.append(("the manager leaves: the open offer for a player in an extra slot ends (F206)",
                        "in the 50 1, then 0; in an extra slot 1, then 0" in log, line(log, "the manager leaves")))

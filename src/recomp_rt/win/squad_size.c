@@ -794,6 +794,16 @@ static void numbers_taken(uint32_t club, uint32_t rows, uint32_t table, uint8_t 
         }
 }
 
+/* The number for a player whose own is held: 12 to 99, then 11 down to 1, 0 for none. The original takes 12 to 50 and then
+ * 11 down to 1 (0x85a674, 0x85a6e4) once the numbers of his position are held; 1 is a goalkeeper's (0x85a55c). */
+static int first_free(const uint8_t taken[100])
+{
+    for (int n = 12; n < 100; n++) if (!taken[n]) return n;
+    int n = 11;
+    while (n && taken[n]) n--;
+    return n;
+}
+
 static void give_numbers(Side *s)
 {
     uint32_t manager = rd32(g_mem, SQUAD_MANAGER), rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, CONTRACTS);
@@ -1311,7 +1321,7 @@ RT_WRAP(0047a9e0, squad_numbers_input)
  * numbering): it numbers the 50 slots. On the second page it numbers the first page's 50 instead, so a player of the
  * other page never gets a number that one of this page holds; the second page comes back after it. It does not see the
  * numbers of the extra slots, so a number may now have two holders (F208): a submitted one (below 0) keeps it and the
- * other gets the first free one, else the player of the extra slot gets a new one (give_numbers). */
+ * other gets a free one (first_free), else the player of the extra slot gets a new one (give_numbers). */
 static void one_holder(Side *s)
 {
     uint32_t rows = rd32(g_mem, STAFF_ROWS), table = rd32(g_mem, CONTRACTS), holder[100] = {0};
@@ -1330,9 +1340,7 @@ static void one_holder(Side *s)
         if (n < 0 && o > 0) {
             uint8_t taken[100];
             numbers_taken(s->club, rows, table, taken);
-            int f = 1;
-            while (f < 100 && taken[f]) f++;
-            set_number(s->club, other, f < 100 ? f : 0);
+            set_number(s->club, other, first_free(taken));
         } else {
             set_number(s->club, staff, 0);
         }
@@ -1344,7 +1352,7 @@ static int assigning;               /* 0x859fe0 numbers one player after the oth
 
 /* allocate_squad_number 0x85a470, thiscall (club, player) ret 8: a player who signs or comes on loan gets the first number
  * that nobody of the 50 slots holds (0x85a4c8..0x85a515), so it could be that of a player in an extra slot (F209). He
- * then gets the first one that nobody of the club holds; the other keeps his. */
+ * then gets one that nobody of the club holds (first_free); the other keeps his. */
 void o_0085a470(void);
 RT_WRAP(0085a470, allocate_squad_number)
 {
@@ -1364,9 +1372,8 @@ RT_WRAP(0085a470, allocate_squad_number)
     if (clash && rows && table) {
         uint8_t taken[100];
         numbers_taken(club, rows, table, taken);
-        int f = 1;
-        while (f < 100 && taken[f]) f++;
-        set_number(club, staff, f == 100 ? 0 : n < 0 ? -f : f);
+        int f = first_free(taken);
+        set_number(club, staff, n < 0 ? -f : f);
     }
     if (!rt_unwinding) cpu = saved;
 }
