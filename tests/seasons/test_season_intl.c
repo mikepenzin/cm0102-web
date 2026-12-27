@@ -179,14 +179,14 @@ int main(void)
             uint32_t y = rt_intl_first_year(INTL_COPA, (uint32_t)start), first = y;
             for (int k = 0; k < 20; k++) {
                 uint32_t n = rt_intl_next_year(INTL_COPA, y, 2);
-                if (n % 4u == 2u || n <= y || n - y > 3u) beside++;
+                if (start >= 2019 && start <= 2022 ? n != y + 2u : n % 4u == 2u || n <= y || n - y > 3u) beside++;
                 for (uint32_t between = y + 1u; between <= n; between++)
                     if (season_intl_finals_first_day(INTL_COPA, (int)between, &day) != (between == n)) apart++;
                 y = n;
             }
             if (first % 4u == 2u) beside++;
         }
-        CHECK(!beside, "off: no Copa America in the year of a World Cup, from any start");
+        CHECK(!beside, "off: no Copa America in the summer of a World Cup, from any start");
         CHECK(!apart, "off: the days of the finals know the years that are played");
         game(1, 2023, 0);
         CHECK(rt_intl_next_year(INTL_COPA, 2024, 2) == 2027, "2023 off: Copa America 2027 after 2024");
@@ -211,6 +211,30 @@ int main(void)
         season_intl_set_june(NULL);
         game(1, 2002, 0);
         CHECK(season_intl_date_shift(INTL_OFC, 2006) < -100, "2002 off: the July of the edition of 2002 stays");
+        /* C615: from 2019 to 2022 the first World Cup is that of November 2022, and so are all the others with changing rules
+         * off: the summer is free, so the Copa America of 2026 and the OFC Nations Cup of June 2026 stay. */
+        for (int start = 2019; start <= 2022; start++) {
+            game(1, start, 0);
+            CHECK(rt_intl_next_year(INTL_COPA, 2024, 2) == 2026 && season_intl_finals_first_day(INTL_COPA, 2026, &day),
+                  "%d off, World Cups in November: Copa America 2026", start);
+            CHECK(season_intl_finals_first_day(INTL_OFC, 2026, &day) && day >= june && day < july,
+                  "%d off, World Cups in November: the OFC Nations Cup of 2026 in June", start);
+        }
+        /* C616, F198: a Copa America that starts within two weeks of a Gold Cup takes its guests from outside CONCACAF. */
+        static const struct { int start, year, beside; } gold[] = {
+            {2003, 2007, 1}, {2003, 2004, 0}, {2005, 2007, 0}, {2006, 2009, 0}, {2009, 2013, 0}, {2013, 2015, 0}, {2015, 2019, 0},
+            {2015, 2025, 0}, {2017, 2021, 1}, {2018, 2021, 1}, {2018, 2023, 1}, {2021, 2026, 0}, {2022, 2026, 0}, {2024, 2028, 0},
+            {2024, 2030, 0}, {2024, 2031, 1}, {2024, 2033, 1}, {2026, 2031, 1},
+        };
+        for (size_t i = 0; i < sizeof gold / sizeof gold[0]; i++) {
+            game(1, gold[i].start, 0);
+            CHECK(season_intl_copa_beside_gold(gold[i].year) == gold[i].beside, "%d off: the Copa America of %d and the Gold Cup",
+                  gold[i].start, gold[i].year);
+        }
+        game(1, 2024, 0);
+        CHECK(rt_intl_next_year(INTL_COPA, 2028, 2) == 2031, "2024 off: Copa America 2031 after 2028");
+        game(1, 2018, 1);
+        CHECK(!season_intl_copa_beside_gold(2021) && !season_intl_copa_beside_gold(2019), "2018 on: the table's own guests");
         game(1, 2025, 0);
         CHECK(rt_intl_next_year(INTL_COPA, 2026, 2) == 2028, "2025 off: the repair of an old save reaches the first edition");
     }

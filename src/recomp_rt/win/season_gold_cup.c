@@ -244,7 +244,8 @@ static const SeasonNlGoldCup *gold_edition(int year)
     return &repeat;
 }
 
-int season_gold_cup_busy(int y, int doy) { return season_comps_on() && gold_record() && season_intl_gold_busy(y, doy); }
+int season_gold_cup_in_game(void) { return season_comps_on() && gold_record(); }
+int season_gold_cup_busy(int y, int doy) { return season_gold_cup_in_game() && season_intl_gold_busy(y, doy); }
 
 /* The first Gold Cup after season s's start (in the year s + 1 or later), 0 with none. */
 static int gold_first_after(int s)

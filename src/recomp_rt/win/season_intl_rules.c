@@ -287,6 +287,14 @@ uint32_t rt_intl_first_year(uint32_t cls, uint32_t year)
     return now;
 }
 
+/* C615. With changing rules off the first World Cup of a career gives the time of year of all of them. From a start of 2019 to
+ * 2022 it is the one of November 2022, and the summer stays free for the Copa America and the OFC Nations Cup. */
+static int world_cups_in_summer(void)
+{
+    const SeasonIntlEdition *e = season_intl_first(class_file(INTL_WORLD_CUP), season_start_year());
+    return !e || e->month < 9;
+}
+
 /* F195. The year after an edition with changing rules off. The original plays its Copa America every two years from 2001
  * (0x5e1530 adds 2), so never in the summer of a World Cup. The first edition of a later start can be one of an even year
  * (2004, 2016, 2020, 2024, 2028): two years on is a World Cup, whose matches of the nations in both then moved by weeks.
@@ -294,7 +302,7 @@ uint32_t rt_intl_first_year(uint32_t cls, uint32_t year)
  * repair of an old save, season_intl.c) keeps the step. */
 static uint32_t step_year(uint32_t cls, uint32_t year, uint32_t step)
 {
-    if (cls != INTL_COPA || year % 2u) return year + step;
+    if (cls != INTL_COPA || year % 2u || !world_cups_in_summer()) return year + step;
     const SeasonIntlEdition *first = season_intl_first(class_file(cls), season_start_year());
     return year + step + (first && year >= (uint32_t)first->year);
 }
@@ -476,7 +484,8 @@ int season_intl_date_shift(uint32_t cls, int year)
      * off the edition of the start season gives the time of year, June or a month next to it, and that took the November one
      * into the World Cup, whose matches of the nations in both then moved. It stays in November. The edition of 2002 was
      * in July itself, and a career of an older program that is set up for June plays it there (its draw is a year before). */
-    if (cls == INTL_OFC && !season_changing_rules() && year % 4 == 2 && e->year % 4 != 2 && !(june_set && june_set(year)))
+    if (cls == INTL_OFC && !season_changing_rules() && year % 4 == 2 && e->year % 4 != 2 && world_cups_in_summer() &&
+        !(june_set && june_set(year)))
         return 0;
     int day = class_first[cls].day, month0 = class_first[cls].month0, code = class_first[cls].code;
     if (cls == INTL_OFC && year % 4 != 2) {
@@ -606,6 +615,19 @@ const SeasonNlGoldCup *season_intl_gold_edition(int year)
     repeat = *base;
     repeat.year = year;
     return &repeat;
+}
+
+/* C616, F198. With changing rules off the Gold Cup is played in every odd year at the time of its first edition, and so is a
+ * Copa America of an odd year: from starts of 2003, 2017, 2018, 2024 and 2026 on the same days. The next nearest first days
+ * are 17 days apart (a start of 2006), where one cup ends as the other begins. */
+int season_intl_copa_beside_gold(int year)
+{
+    if (!season_intl_on() || season_changing_rules()) return 0;
+    const SeasonNlGoldCup *g = season_intl_gold_edition(year);
+    long copa;
+    if (!g || g->start.month < 1 || !season_intl_finals_first_day(INTL_COPA, year, &copa)) return 0;
+    long apart = copa - days_from_civil(year + g->start.year, g->start.month, g->start.day > 0 ? g->start.day : 1);
+    return apart >= -14 && apart <= 14;
 }
 
 /* The Gold Cup's first day is the edition's (season_gold_cup_date_shift moves the class's first group day, 6 July,

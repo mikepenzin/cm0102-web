@@ -582,15 +582,22 @@ static const struct { int year; const char *guests[2]; } guests12[] = {
     {2019, {"Japan", "Qatar"}},
 };
 
+/* The row of guests12 for an edition: its own, or that of 2019 for a Copa America on the days of a Gold Cup with changing rules
+ * off (C616, F198), where the CONCACAF guests would play in both cups again. -1 for the original's guests. */
+static int guests_row(int year)
+{
+    for (int i = 0; i < (int)(sizeof guests12 / sizeof guests12[0]); i++)
+        if (guests12[i].year == year) return i;
+    return season_gold_cup_in_game() && season_intl_copa_beside_gold(year) ? 0 : -1;
+}
+
 /* After the original's entrants (12 at +0xee, sorted by strength at 0x5e20fe): the guests of guests12 replace the
  * teams that are not from CONMEBOL (a host outside CONMEBOL would be replaced too; no such edition is in guests12:
  * Brazil hosts 2019), and the list is sorted again by strength. A guest that the data lacks is skipped; with
  * neither guest the original's teams stay. */
 static void guests_of_year(uint32_t self)
 {
-    int g = -1;
-    for (int i = 0; i < (int)(sizeof guests12 / sizeof guests12[0]); i++)
-        if (guests12[i].year == year_of(self)) g = i;
+    int g = guests_row(year_of(self));
     uint32_t list = rd32(g_mem, self + TEAMS_OF);
     int n = (int)rd32(g_mem, self + TEAM_COUNT), next = 0, changed = 0;
     if (g < 0 || !season_intl_on() || !readable(list) || n <= 0 || n > TEAMS) return;
