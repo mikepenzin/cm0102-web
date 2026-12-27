@@ -2,6 +2,10 @@
 
 Branch `claude/world-cup-48-last-rounds`, reviewed against main `6430bdcbe`.
 
+## Head `57a37138`
+
+**READY.** Only the text of row F195 in `faults.tsv` differs from `7864b65b`; the code is the same.
+
 ## Head `7864b65b`
 
 **READY.** No finding. Native CI is green, and it merges with main without a conflict.
@@ -15,7 +19,7 @@ Runs of my own, `RECOMP_GUARD=1`, English, no box and no fault in any:
 | Run | Result |
 |---|---|
 | New careers: 2023 rules on to 2030, 2027 rules on with the 2026 database to 2034 | the World Cups of 2026, 2030 (twice) and 2034: every match on its day and with a ground, third place the day before the final, Schedule tab right, awards once: 20 July 2026, 15 July 2030, 17 July 2034 |
-| 2025, rules on, saves of main played on here: April 2026, late May, and five a week apart from early June to July | before the knockout is made: the new days, awards on 20 July. After that: the days and the awards (13 July) that main gives. Awards never twice, never none |
+| 2025, rules on, saves of main played on here: April 2026, about 20 June (half of the groups played), and five a week apart from the end of June to the last week of July | before the knockout is made: the new days, awards on 20 July. After that: the days and the awards (13 July) that main gives. Awards never twice, never none |
 | 2025, rules on, saves of this program at eight days, from before the knockout to after the awards, among them the evening of the final and the days next to it | the cup goes on as in one piece, awards once |
 | 2025, rules off: main's saves before the knockout and within it, the second one over a year more | the same two results |
 | The Awards menu of the World Cup after the cup moved on to 2030 | the Golden Boot of 2026 is there, three players with their goals |
