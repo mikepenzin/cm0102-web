@@ -620,7 +620,7 @@ const SeasonNlGoldCup *season_intl_gold_edition(int year)
 }
 
 /* C616, F198. With changing rules off the Gold Cup is played in every odd year at the time of its first edition, and so is a
- * Copa America of an odd year: from starts of 2003, 2017, 2018, 2024 and 2026 on the same days. The next nearest first days
+ * Copa America of an odd year: from starts of 2017 and 2018 on the same days. The next nearest first days
  * are 17 days apart (a start of 2006), where one cup ends as the other begins. */
 int season_intl_copa_beside_gold(int year)
 {

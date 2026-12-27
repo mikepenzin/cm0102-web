@@ -7,7 +7,7 @@ Usage:
 Reads the fixtures of saved games: the World Cup, the Copa America, the CONCACAF Gold Cup and the OFC Nations Cup of every year
 that a save holds. FAIL when a match of a nation in one of them lies between two matches of it in another that are at most GAP
 days apart (the OFC Nations Cup of 2004 and its repeats play the group in June and the final in October). The
-Confederations Cup is left out: with changing rules off it meets the Copa America in careers begun in 2012 to 2016. Every run of
+Confederations Cup is left out: with changing rules off it meets the Copa America in careers begun in 2012, 2013, 2014 and 2016 (F200). Every run of
 world_cup_days_run.py with --old leaves a save in <keep>/<start>-<rules>/again/samesave.sav.
 """
 import argparse
