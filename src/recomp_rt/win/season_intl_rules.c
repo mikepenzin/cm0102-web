@@ -297,14 +297,15 @@ static int world_cups_in_summer(void)
 
 /* F195. The year after an edition with changing rules off. The original plays its Copa America every two years from 2001
  * (0x5e1530 adds 2), so never in the summer of a World Cup. The first edition of a later start can be one of an even year
- * (2004, 2016, 2020, 2024, 2028): two years on is a World Cup, whose matches of the nations in both then moved by weeks.
- * One step of three years takes the Copa America back to the original's odd years. A year before the first edition (the
- * repair of an old save, season_intl.c) keeps the step. */
+ * (2004, 2016, 2024, 2028): two years on is a World Cup, whose matches of the nations in both then moved by weeks. Those
+ * careers have it every four years, as the real one since 2016 (the owner's choice of 27 December 2026). A save of an older
+ * program can hold a year between two of them: its next one is of that line again. */
 static uint32_t step_year(uint32_t cls, uint32_t year, uint32_t step)
 {
-    if (cls != INTL_COPA || year % 2u || !world_cups_in_summer()) return year + step;
+    if (cls != INTL_COPA || !world_cups_in_summer()) return year + step;
     const SeasonIntlEdition *first = season_intl_first(class_file(cls), season_start_year());
-    return year + step + (first && year >= (uint32_t)first->year);
+    if (!first || first->year % 2 || year < (uint32_t)first->year) return year + step;
+    return year + 4u - (year - (uint32_t)first->year) % 4u;
 }
 
 /* start_new_season of a class: the original adds its step. With changing rules on, the next edition of the

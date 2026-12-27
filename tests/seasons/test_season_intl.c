@@ -170,7 +170,8 @@ int main(void)
     CHECK(rt_intl_first_year(INTL_COPA, 2005) == 2007, "2005: Copa America 2007");
     CHECK(rt_intl_first_year(INTL_ACN, 2006) == 2006, "2005: ACN 2006");
     CHECK(rt_intl_next_year(INTL_COPA, 2007, 2) == 2009, "2005 off: the original's step");
-    /* F195: with changing rules off the Copa America goes on in odd years, never in the summer of a World Cup. */
+    /* F195: with changing rules off the Copa America is never in the summer of a World Cup: every four years after a first
+     * edition of an even year (2004, 2016, 2024, 2028), every two after one of an odd year. */
     {
         int beside = 0, apart = 0;
         long day;
@@ -179,7 +180,7 @@ int main(void)
             uint32_t y = rt_intl_first_year(INTL_COPA, (uint32_t)start), first = y;
             for (int k = 0; k < 20; k++) {
                 uint32_t n = rt_intl_next_year(INTL_COPA, y, 2);
-                if (start >= 2019 && start <= 2022 ? n != y + 2u : n % 4u == 2u || n <= y || n - y > 3u) beside++;
+                if (n != y + (first % 2u || (start >= 2019 && start <= 2022) ? 2u : 4u)) beside++;
                 for (uint32_t between = y + 1u; between <= n; between++)
                     if (season_intl_finals_first_day(INTL_COPA, (int)between, &day) != (between == n)) apart++;
                 y = n;
@@ -189,14 +190,14 @@ int main(void)
         CHECK(!beside, "off: no Copa America in the summer of a World Cup, from any start");
         CHECK(!apart, "off: the days of the finals know the years that are played");
         game(1, 2023, 0);
-        CHECK(rt_intl_next_year(INTL_COPA, 2024, 2) == 2027, "2023 off: Copa America 2027 after 2024");
-        CHECK(rt_intl_next_year(INTL_COPA, 2026, 2) == 2029, "2023 off: a save at the Copa America of 2026 goes on in 2029");
-        /* A career of an older program that holds the Copa America of 2026 plays it: its summer is busy, that of 2027 not. */
+        CHECK(rt_intl_next_year(INTL_COPA, 2024, 2) == 2028, "2023 off: Copa America 2028 after 2024");
+        CHECK(rt_intl_next_year(INTL_COPA, 2026, 2) == 2028, "2023 off: a save at the Copa America of 2026 goes on in 2028");
+        /* A career of an older program that holds the Copa America of 2026 plays it: its summer is busy, and 2028 is the next. */
         season_intl_set_held(copa_2026);
         CHECK(season_intl_finals_first_day(INTL_COPA, 2024, &day) && season_intl_finals_first_day(INTL_COPA, 2026, &day) &&
-                  season_intl_finals_first_day(INTL_COPA, 2029, &day), "2023 off, an older career: 2024, 2026, 2029");
-        CHECK(!season_intl_finals_first_day(INTL_COPA, 2027, &day) && !season_intl_finals_first_day(INTL_COPA, 2028, &day),
-              "2023 off, an older career: no Copa America in 2027 and 2028");
+                  season_intl_finals_first_day(INTL_COPA, 2028, &day), "2023 off, an older career: 2024, 2026, 2028");
+        CHECK(!season_intl_finals_first_day(INTL_COPA, 2027, &day) && !season_intl_finals_first_day(INTL_COPA, 2030, &day),
+              "2023 off, an older career: no Copa America in 2027 and 2030");
         CHECK(season_intl_finals_first_day(INTL_WORLD_CUP, 2026, &day), "the other finals keep their own years");
         season_intl_set_held(NULL);
         /* The OFC Nations Cup of a World Cup year stays in the original's November, unless its edition is already in June. */
@@ -227,9 +228,9 @@ int main(void)
         }
         /* C616, F198: a Copa America that starts within two weeks of a Gold Cup takes its guests from outside CONCACAF. */
         static const struct { int start, year, beside; } gold[] = {
-            {2003, 2007, 1}, {2003, 2004, 0}, {2005, 2007, 0}, {2006, 2009, 0}, {2009, 2013, 0}, {2013, 2015, 0}, {2015, 2019, 0},
+            {2003, 2007, 0}, {2003, 2008, 0}, {2005, 2007, 0}, {2006, 2009, 0}, {2009, 2013, 0}, {2013, 2015, 0}, {2015, 2019, 0},
             {2015, 2025, 0}, {2017, 2021, 1}, {2018, 2021, 1}, {2018, 2023, 1}, {2021, 2026, 0}, {2022, 2026, 0}, {2024, 2028, 0},
-            {2024, 2030, 0}, {2024, 2031, 1}, {2024, 2033, 1}, {2026, 2031, 1},
+            {2024, 2031, 0}, {2024, 2032, 0}, {2026, 2032, 0},
         };
         for (size_t i = 0; i < sizeof gold / sizeof gold[0]; i++) {
             game(1, gold[i].start, 0);
@@ -237,7 +238,14 @@ int main(void)
                   gold[i].start, gold[i].year);
         }
         game(1, 2024, 0);
-        CHECK(rt_intl_next_year(INTL_COPA, 2028, 2) == 2031, "2024 off: Copa America 2031 after 2028");
+        CHECK(rt_intl_next_year(INTL_COPA, 2028, 2) == 2032, "2024 off: Copa America 2032 after 2028");
+        /* An older career that holds a year between: the next one is of the four-year line again. */
+        game(1, 2002, 0);
+        CHECK(rt_intl_next_year(INTL_COPA, 2004, 2) == 2008 && rt_intl_next_year(INTL_COPA, 2006, 2) == 2008 &&
+                  rt_intl_next_year(INTL_COPA, 2014, 2) == 2016, "2002 off: Copa America 2004, 2008, 2012, 2016");
+        game(1, 2015, 0);
+        CHECK(rt_intl_next_year(INTL_COPA, 2016, 2) == 2020 && rt_intl_next_year(INTL_COPA, 2018, 2) == 2020,
+              "2015 off: Copa America 2020 after 2016");
         game(1, 2018, 1);
         CHECK(!season_intl_copa_beside_gold(2021) && !season_intl_copa_beside_gold(2019), "2018 on: the table's own guests");
         game(1, 2025, 0);
