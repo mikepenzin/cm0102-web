@@ -1,6 +1,6 @@
 # claude/offline-copy @ 4ac420f0: the moved windows come along when an update has other game files
 
-27 December 2026 (UTC). Reviewer 2. One commit on main 6430bdcb, merges without a conflict. **Verdict: one finding, C604 (P3), a small change of order, to answer before the merge.** The rest is right and does what it says.
+27 December 2026 (UTC). Reviewer 2. One commit on main 6430bdcb, merges without a conflict. **Verdict: one finding, C604 (P3), a small change of order, to answer before the merge** (fixed: ready at 82cc4c30, below). The rest is right and does what it says.
 
 Read: the whole diff, `keepCopyNow`, `appFilesTaken`, `keepAppFiles` and the times at which the copy is made in `loader.js`, `appfiles.mjs`, `screens.ts`, and the windows of the live page (`2cc642fa` `index.html`).
 Run: `app-check.mjs` whole, all ok; `app.test.js` 16/16; and the update itself: the real page of the live version `2cc642fa` first, then main or this branch behind the same address with other `rules.tsv` and `names.tsv`
@@ -41,10 +41,20 @@ app-check, "another game file": the screens' files are held back; the copy must 
 
 Season review, which neither of us had opened: run by hand on this change, with the real windows and a save with finished seasons, no connection right after the update. It opens, as does Squad Hub with its Players, Scout, Staff and Clubs; on main both say "This page could not be loaded".
 
+### Reviewer verdict (27 December 2026, 82cc4c30): **Fixed.**
+
+The run of the finding again (each `/app/` file 3 s late, the page closed 6 s after the first was asked for, the HTTP cache emptied, no connection): the game starts. Left open: 19 of 19 of the windows' files and Squad Hub opens, also with each file
+1 s late; main beside it still has 0 of 16. One run each, the live page `2cc642fa` first, Chromium, stand-in engine. `app-check` whole: all ok, 144 lines.
+
+Read: `windowsAfter` now also runs when the copy moves without another game file, for windows' files that are missing then. That does no harm: the pointer has moved, and it stops at the first failure or after 20 s.
+In the case above, Squad Hub itself stays away until a later visit with a connection in which a game has run a while, as on main.
+
+**The branch is ready at 82cc4c30 once CI Web 52080844394 is green** (running when this was written; 4ac420f0 was green, 52078181264). It merges into main 6430bdcb without a conflict.
+
 ## Small points (no answer needed)
 
 - When one of the files does not come, the rest wait until a game has run a while in a visit with a connection: at the next visit the copy is of the release already, and `appFilesTaken` returns before it looks. With 3 s for each file 6 of 19 were there, and Squad Hub did not open. As on main, and the README says it.
-- Season review was opened without a connection by neither of us. Its files are among the 19.
+- Season review was opened without a connection by neither of us. Its files are among the 19. (Since then the author opened it by hand on the fix: it opens.)
 
 ## What can a player no longer see or do after it?
 
