@@ -1,0 +1,71 @@
+// A player put into a club by hand (Create player, Add a player, a move in his form) stays there when Create club makes that club
+// new, also after a Save; the club's others are released as before (a player's report of 19 December 2026). ownclub.js makeClub,
+// dataset.js takeOver and handPlaced, hub.js writeSet.
+// Run: cd web && npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ATTRIBUTES, DATA_SET_FILES, DataSet } from '../dataset.js';
+import { createHub } from '../hub.js';
+import { applyDetails, firstDetails, makeClub } from '../ownclub.js';
+import { memFS } from './memfs.mjs';
+import { clubData } from './ownclub-fake.mjs';
+
+const KEYS = new Set(['juventus']), JUVENTUS = 0, MILAN = 1;
+const mine = (over = {}) => ({ first: 'Lee', second: 'Hand', common: '', born: { year: 1985, month: 3, day: 14 }, nation: 0, nation2: -2, club: MILAN,
+  contractEnd: { year: 2004, month: 6, day: 30 }, ca: 60, pa: 180, positions: [1, 1, 1, 1, 20, 1, 1, 1, 1, 1, 20, 1], attrs: Object.fromEntries(ATTRIBUTES.map((a) => [a.name, 0])), ...over });
+const make = (ds, over = {}) => makeClub(ds, MILAN, { style: 'pro', size: 16, keys: KEYS, ...over, details: { ...firstDetails(ds, MILAN, 'pro'), name: 'Harbour', stadium: 'Quay' } });
+
+for (const format of ['1', '2']) {
+  test(`players put into a club by hand stay when it is made new, its others leave (format ${format})`, () => {
+    const ds = new DataSet(clubData(format));
+    const f = mine(), created = ds.addMade({ ...f, names: { first: 'Lee', second: 'Hand', common: '' } }), added = ds.add(mine({ first: 'Ann' }));
+    const [moved, back] = ds.club(JUVENTUS).squad;
+    ds.write(moved, { ...ds.read(moved), club: MILAN });
+    const { rows, released, kept } = make(ds);
+    assert.deepEqual([released, kept, rows.length], [0, 3, 16]);
+    assert.deepEqual(ds.club(MILAN).squad, [created, added, moved, ...rows]);
+    for (const r of [created, added, moved]) assert.equal(ds.read(r).club, MILAN);
+    // The club made new once more: the page's own players leave, his stay. One moved out of it and back is his too.
+    ds.write(back, { ...ds.read(back), club: MILAN });
+    const again = make(ds);
+    assert.deepEqual([again.released, again.kept], [16, 4]);
+    assert.deepEqual(ds.club(MILAN).squad, [created, added, moved, back, ...again.rows]);
+    for (const r of rows) assert.equal(ds.read(r).club, -1);
+    applyDetails(ds, MILAN, { ...firstDetails(ds, MILAN, 'pro'), name: 'Harbour', stadium: 'Quay' }, KEYS);
+    assert.equal(ds.club(MILAN).squad.length, 20);
+  });
+}
+
+test('a club\'s own player who left it and came back, as Undo changes does, is not one put there by hand', () => {
+  const ds = new DataSet(clubData()), r = ds.club(JUVENTUS).squad[0];
+  ds.write(r, { ...ds.read(r), club: MILAN });
+  assert.deepEqual(ds.handPlaced(MILAN), [r]);
+  ds.write(r, { ...ds.read(r), club: JUVENTUS });
+  assert.deepEqual([ds.handPlaced(MILAN), ds.handPlaced(JUVENTUS)], [[], []]);
+});
+
+test('more of his own than the 50 places leave room for: refused, and nothing is written', () => {
+  const ds = new DataSet(clubData());
+  for (let k = 0; k < 35; k++) ds.add(mine({ second: `Hand${k}` }));
+  const before = ds.row(0, MILAN).slice();
+  assert.throws(() => make(ds), (e) => e.key === 'a club has {count} places: {kept} players you put there and {size} new ones are too many' && e.vars.kept === 35);
+  assert.deepEqual(ds.row(0, MILAN), before);
+  ds.write(ds.club(MILAN).squad[0], { ...ds.read(ds.club(MILAN).squad[0]), club: -1 });
+  assert.equal(make(ds).kept, 34);
+  assert.equal(ds.club(MILAN).squad.length, 50);
+});
+
+test('after Save, which opens the data set again, they are still known', async () => {
+  const FS = Object.assign(memFS(), { mkdir() {} }), data = clubData();
+  for (const f of DATA_SET_FILES) FS.writeFile(`/user/Databases/Mine/${f}`, data[f]);
+  const hub = createHub({ FS, dir: '/user', sync() {}, log() {}, storage: null, onShowPlayer() {}, onClosePlayer() {} });
+  assert.equal(await hub.openSet('Mine'), true);
+  const { rows } = make(hub.model), row = hub.model.add(mine());
+  hub.change(row);
+  const before = hub.model;
+  await hub.save();
+  assert.notEqual(hub.model, before);
+  assert.deepEqual(hub.model.club(MILAN).squad, [...rows, row]);
+  assert.equal(make(hub.model).kept, 1);
+  assert.equal(hub.model.club(MILAN).squad[0], row);
+});

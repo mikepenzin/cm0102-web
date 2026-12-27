@@ -2030,7 +2030,11 @@ Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 
 short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
 status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
 makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
-CA and Make him again. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
+CA and Make him again. Over them **the players you put there**: whoever else is at the club, made with Create player or Add
+a player or moved there (a player's report, 19 December 2026: he was in the club, and the list did not show him). A player put
+into a club by hand stays when that club is made new, before or after the squad and after a Save; the club's others are released
+(`dataset.js` `handPlaced` and `placed`, handed on by `hub.js` `writeSet`; not known any more once the data set is closed), and
+the Club step says how many stay. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
 no nation with half of its clubs) is listed under each of its nations with a warning that a club made there plays in no
 league fixtures, and its squad is fitted to the clubs of the made club's own nation in it (`clubgen.js`
 `mixedDivision`; the owner, 8 December 2026); when they have no players, to that nation's clubs anywhere, and when it
@@ -2047,7 +2051,8 @@ data: `test/ownclub-shots.mjs <game folder> <out>`.
 spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
 the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
 any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
-made there since the data set was opened, each opening in the player editor. Check: `test/ownclub-check.mjs`
+made there since the data set was opened, each opening in the player editor. The line under the head says how many players his club has now. In a new game a large
+squad is split: the club's Squad screen shows the first team, the rest are in the Reserves. Check: `test/ownclub-check.mjs`
 ("Create player: the form", "the player is made").
 
 **Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts

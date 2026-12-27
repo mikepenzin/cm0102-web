@@ -6,7 +6,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked } fr
 import { Loading } from '../loading';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
-import { language, t } from '../texts';
+import { language, t, tn } from '../texts';
 import { HubPanel } from './beside';
 import { Hub } from './hub';
 import { OwnClub, type Step, type Style } from './own-club';
@@ -33,7 +33,18 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
         <!-- A phone shows this list, not the panel, once the squad is made: its steps are here too (index.html shows them on a phone only). -->
         <own-steps [own]="own" at="squad" list />
         <div class="row oc-tools"><button type="button" id="oc-again-all" (click)="own.allAgain(); part.closePlayer(); top()">{{ t('Make the whole squad again') }}</button></div>
-        <p class="small"><span data-raw>{{ club()?.name }}</span> · {{ styleName(own.style()) }} · {{ t('{n} players', { n: made.rows.length }) }}. {{ t('Pick a player to change him, or ↻ to make him again.') }}</p>
+        <p class="small"><span data-raw>{{ club()?.name }}</span> · {{ styleName(own.style()) }} · {{ t('{n} players', { n: made.rows.length + others().length }) }}. {{ t('Pick a player to change him, or ↻ to make him again.') }}</p>
+        @if (others().length) {
+          <!-- Whoever else is at the club: made with Create player or Add a player, or moved there. No ↻: the page did not make them. -->
+          <h4 class="small">{{ t('The players you put there') }}</h4>
+          <div class="oc-list" id="oc-others">
+            @for (x of others(); track x.p.row) {
+              <button type="button" class="ed-row" [attr.data-row]="x.p.row" (click)="open(x.p.row)"><b data-raw>{{ x.p.name }}</b>
+                <span><span data-raw>{{ x.p.pos }}</span> · {{ x.age }} · <span data-raw>{{ x.p.nation }}</span></span><i>{{ x.p.ca }}/{{ x.p.pa }}</i></button>
+            }
+          </div>
+          <h4 class="small">{{ t('The players the page made') }}</h4>
+        }
         <div class="oc-list">
           @for (x of squad(); track x.p.row) {
             <div class="oc-squad-row"><button type="button" class="ed-row" [attr.data-row]="x.p.row" (click)="open(x.p.row)"><b data-raw>{{ x.p.name }}</b>
@@ -77,7 +88,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
                   <h4 data-raw>{{ c.name }}</h4>
                   <p class="small"><span data-raw>{{ c.league }}</span> · {{ t('Reputation {reputation} · {n} players', { reputation: big(c.reputation), n: c.squad.length }) }}@if (c.stadium) { · <span data-raw>{{ c.stadium.name }}</span> ({{ big(c.stadium.capacity) }}) }</p>
                   <p class="small">@if (own.made(); as made) {{{ t('{club} takes the place of {old} in this data set, with {n} new players.', { club: c.name, old: made.replaced, n: made.rows.length }) }}}
-                    @else {{{ t("Its {n} players become free agents: other clubs can sign them. The game's own data stays as it is; only this data set changes.", { n: c.squad.length }) }}}</p>
+                    @else {{{ t("Its {n} players become free agents: other clubs can sign them. The game's own data stays as it is; only this data set changes.", { n: c.squad.length - staying() }) }} @if (staying(); as n) { <b id="oc-stay">{{ tn(n, { one: 'The {n} player you put there stays in your club.', other: 'The {n} players you put there stay in your club.' }) }}</b> }}</p>
                   @if (mixed()) { <p class="small bad">{{ mixed() }}</p> }
                 } @else { <p class="small">{{ t('Pick a club in the list.') }}</p> }
                 <p class="small">{{ t('Some clubs cannot be replaced: the game looks for them by name.') }}</p></section>
@@ -86,7 +97,8 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
               @case ('details') { <own-details [own]="own" [model]="model" /> }
               @case ('squad') {
                 <section><p>{{ t('{club} takes the place of {old} in this data set, with {n} new players.', { club: club()?.name, old: own.made()?.replaced, n: own.made()?.rows?.length }) }}</p>
-                <p class="small">{{ t('Pick a player to change him, or ↻ to make him again. Save the data set to keep the club, then Saved games, Databases, Use, and start a new game.') }}</p></section>
+                <p class="small">{{ t('Pick a player to change him, or ↻ to make him again. Save the data set to keep the club, then Saved games, Databases, Use, and start a new game.') }}</p>
+                <p class="small">{{ t('In the game, its Squad screen shows the first team: whoever is not there is in the Reserves.') }}</p></section>
               }
             }
           }
@@ -97,6 +109,7 @@ interface LeagueClub { id: number; name: string; nation: number; division: numbe
 })
 export class HubOwnClub {
   protected readonly t = t;
+  protected readonly tn = tn;
   protected readonly styleName = (k: Style): string => styleName(k);
   protected readonly hub = inject(Hub);
   protected readonly part = this.hub.part;
@@ -163,6 +176,16 @@ export class HubOwnClub {
     return (this.own.made()?.rows ?? []).map((row, k) => ({ k, p: by.get(row) })).filter((x): x is { k: number; p: ListedPlayer } => Boolean(x.p)).map((x) => ({ ...x, age: ageAt(this.model, x.p.row) ?? '' }));
   });
 
+  // The others at the made club: those the player put there, whom the list would otherwise not have (a player's report, 19 December 2026).
+  protected readonly others = computed(() => {
+    const club = this.club(), rows = this.own.made()?.rows;
+    if (!club || !rows) return [];
+    const own = new Set(rows), by = new Map(this.model.players().map((p) => [p.row, p]));
+    return club.squad.filter((r) => !own.has(r)).map((r) => by.get(r)).filter((p): p is ListedPlayer => Boolean(p)).map((p) => ({ p, age: ageAt(this.model, p.row) ?? '' }));
+  });
+  // How many of the picked club's players stay when it is made new.
+  protected readonly staying = computed(() => { this.hub.changes(); const id = this.own.club(); return id === null ? 0 : this.model.handPlaced(id).length; });
+
   constructor() {
     this.own.shown();
     inject(Place).rows();
@@ -177,10 +200,10 @@ export class HubOwnClub {
 
   private make(): void { const keys = this.keys(); if (keys && this.own.make(keys)) this.top(); }
 
-  // A made player's form: its link leads back to the squad, and he can be made again there too.
+  // A player's form: its link leads back to the squad, and one the page made can be made again there too.
   protected open(row: number): void {
     const k = this.own.made()!.rows.indexOf(row);
-    this.part.showPlayer(row, { beside: true, back: { text: () => t('← Squad'), go: () => { this.own.to('squad'); this.part.closePlayer(); } }, again: () => this.again(k) });
+    this.part.showPlayer(row, { beside: true, back: { text: () => t('← Squad'), go: () => { this.own.to('squad'); this.part.closePlayer(); } }, again: k < 0 ? null : () => this.again(k) });
   }
   // Made again, he is another one: his form, when it shows, opens anew.
   protected again(k: number): void {

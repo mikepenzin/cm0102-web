@@ -154,7 +154,7 @@ describe("A player's form", () => {
     await s.press('#editor-apply');
     expect(s.added.length).toBe(1);
     expect(s.read(s.added[0])).toMatchObject({ first: 'Marco', second: 'Testa', club: club.id, nation: club.nation, ca: 100, pa: 140, attrs: { Pace: 19, Finishing: 0 } });
-    expect([s.own.changes(), s.said()]).toEqual([1, 'Added. Save the data set to keep the changes.']);
+    expect([s.own.changes(), s.said()]).toEqual([1, 'Added to AC Milan: 1 player in its squad now. Save the data set to keep the changes.']);
   });
 
   it('says why nobody can be added: the layout, or that it is early', async () => {

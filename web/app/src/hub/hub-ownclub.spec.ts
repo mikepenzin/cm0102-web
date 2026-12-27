@@ -110,6 +110,33 @@ describe('Create club', () => {
     expect(s.hub.clubs!.some((c: { name: string }) => c.name === 'Quay Town')).toBe(true);
   });
 
+  // A player's report, 19 December 2026: a player added to the made club was in it, and the squad here did not show him.
+  it('shows the players put there by hand with the squad, and says that they stay before the club is made', async () => {
+    const s = await screen();
+    const add = (first: string, club: number) => s.model.add({ ...s.model.read(0), first, second: 'Hand', common: '', club });
+    const id = s.model.clubs().find((c: { name: string }) => c.name === 'AC Milan').id;
+    const bob = add('Bob', id);
+    s.hub.change(bob);
+    await milan(s);
+    expect(s.panel()).toContain('Its 0 players become free agents');
+    expect(text(s.find('#oc-stay'))).toBe('The 1 player you put there stays in your club.');
+    await s.press('#oc-next'); await s.press('#oc-next');
+    await s.give('[data-cf="name"]', 'Harbour Rovers'); await s.give('[data-cf="stadium"]', 'The Quay');
+    await s.press('#oc-make');
+    const others = () => [...s.el.querySelectorAll('#oc-others b')].map(text);
+    expect(others()).toEqual(['Bob Hand']);
+    s.hub.change(add('Lee', id));
+    await s.settle();
+    expect(others()).toEqual(['Bob Hand', 'Lee Hand']);
+    expect(text(s.el)).toContain('24 players');
+    expect(s.el.querySelectorAll('.oc-squad-row').length).toBe(22);
+    await s.press('#oc-again-all');
+    expect(others()).toEqual(['Bob Hand', 'Lee Hand']);
+    s.find(`#oc-others [data-row="${bob}"]`).click();
+    await s.settle();
+    expect([s.shown[0]![0], s.shown[0]![1].again]).toEqual([bob, null]);
+  });
+
   it('says why where no club can be made: early, a program that cannot be read, a layout the page does not know', async () => {
     const early = await screen({ locked: true });
     expect(text(early.el)).toBe('later');

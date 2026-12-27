@@ -144,6 +144,7 @@ export class DataSet {
     this.nameIndex = {};
     this.list = null;
     this.made = new Set();              // the staff rows that addMade wrote in this session
+    this.placed = new Map();            // staff row -> the club it had, for a player put into another one (handPlaced)
     this.layout = undefined;            // layoutProblem's answer, once
   }
 
@@ -393,6 +394,10 @@ export class DataSet {
       { key: '{club} has {count} players already: the game takes no more', vars: { club: this.clubName(club), count: SQUAD_SLOTS } });
   }
 
+  // The players of a club that were put into it since the data set was opened: made for it, or moved there. A made squad's are
+  // taken out of placed by its maker (ownclub.js makeClub), and Save hands placed on (hub.js writeSet).
+  handPlaced(club) { return this.club(club)?.squad.filter((r) => this.placed.has(r)) ?? []; }
+
   // Writes the fields of a player (as read gives them, changed).
   write(row, f) {
     const s = this.row(6, row), p = this.row(10, i32(s, this.link.player));
@@ -404,6 +409,8 @@ export class DataSet {
     if (club !== old) {
       this.joinClub(club, row);
       this.leaveClub(old, row);
+      if (!this.placed.has(row)) this.placed.set(row, old);
+      if (this.placed.get(row) === club) this.placed.delete(row);          // back where he was
       set32(s, 0x39, club);
       s[0x3d] = club >= 0 ? PLAYER_JOB : 0;
       writeDate(s, 0x3e, GAME_START);
@@ -514,8 +521,9 @@ export class DataSet {
   // the squad and the 20 selected, no club, no job: free agents at a new game, CONTRACT_MANAGER 0x4c7832..0x4c7837).
   // A ground that another club or national team names too is left to them: the club gets a copy of its own. Returns
   // { released: [staff ids], stadium: its stadium row }. keepSquad: the made club's details applied again (Create club,
-  // Apply the details): its squad and its 20 selected stay as they are, whoever has joined it since.
-  takeOver(id, f, keys, { keepSquad = false } = {}) {
+  // Apply the details): its squad and its 20 selected stay as they are, whoever has joined it since. keep: the staff ids of
+  // players who stay when the others are released.
+  takeOver(id, f, keys, { keepSquad = false, keep = [] } = {}) {
     const p = this.takeOverProblem(id, keys);
     if (p) refuse(p);
     const c = this.club(id);
@@ -567,16 +575,18 @@ export class DataSet {
     this.touch(STADIUM);
     if (keepSquad) { this.touch(0); return { released: [], stadium: st }; }
     // The old squad: released.
-    for (const sid of c.squad) {
+    const stay = c.squad.filter((sid) => keep.includes(sid)), released = c.squad.filter((sid) => !keep.includes(sid));
+    for (const sid of released) {
+      this.placed.delete(sid);
       if (sid >= this.count(6)) continue;
       const s = this.row(6, sid);
       if (i32(s, 0x39) === id) { set32(s, 0x39, -1); s[0x3d] = 0; }
     }
-    for (let k = 0; k < SQUAD_SLOTS; k++) set32(r, SQUAD + 4 * k, -1);
+    for (let k = 0; k < SQUAD_SLOTS; k++) set32(r, SQUAD + 4 * k, k < stay.length ? stay[k] : -1);
     for (let k = 0; k < TEAM_SLOTS; k++) set32(r, TEAM + 4 * k, -1);
     if (c.squad.length) this.touch(6);
     this.touch(0);
-    return { released: c.squad, stadium: st };
+    return { released, stadium: st };
   }
 
   // A made player (the squad of a made club, or Create player): a new player as add writes him, with names as ids of
@@ -625,6 +635,7 @@ export class DataSet {
       this.leaveClub(i32(s, 0x39), r);
       this.dropRows(this.format === 2 ? [6, 10, PREFS] : [6, 10]);
       this.made.delete(r);
+      this.placed.delete(r);
     }
     this.touch(6);
   }
