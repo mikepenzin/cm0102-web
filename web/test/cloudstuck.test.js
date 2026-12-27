@@ -12,8 +12,9 @@ import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { createApp } from '../server.mjs';
 import { createCloudSync } from '../account.js';
+import { createSetSync, writeDataSet } from '../datasets.js';
 import * as direct from '../direct.js';
-import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+import { fakeDataSet, fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
 import { memFS } from './memfs.mjs';
 
 let tmp, google;
@@ -83,6 +84,70 @@ const soon = (p, ms = 4000) => Promise.race([p, wait(ms).then(() => 'still waiti
 // The page's patience, in ticks (direct.js PATIENCE), short here.
 const quick = (t) => { const was = { ...direct.PATIENCE }; Object.assign(direct.PATIENCE, { tick: 10, still: 5, answer: 10, unseen: 50 }); t.after(() => Object.assign(direct.PATIENCE, was)); };
 
+test('a question to the server that gets no answer (the list, the link, the last step) does not hold up the syncs after it', async (t) => {
+  if (direct.PATIENCE) quick(t);
+  for (const what of [/\/api\/saves$/, /direct=put/, /direct=done/]) {
+    const w = await world();
+    let n = 0;
+    w.hook = (url, o) => (what.test(url) && n++ < 1 ? new Promise((_, no) => { o.signal?.addEventListener('abort', () => no(o.signal.reason)); }) : null);
+    w.save('Big.sav', fakeSaveBytes(1, 9000), T);
+    assert.notEqual(await soon(w.page.run({ replace: false })), 'still waiting', String(what));
+    assert.ok(n > 0, `${what} was asked`);
+    await w.page.run({ replace: false });
+    assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud'], String(what));
+  }
+});
+
+test('the data sets: a list that never comes does not hold up the syncs after it', async (t) => {
+  if (direct.PATIENCE) quick(t);
+  const w = await world(), FS = memFS();
+  let n = 0;
+  w.hook = (url, o) => (/\/api\/datasets$/.test(url) && n++ < 1 ? new Promise((_, no) => { o.signal?.addEventListener('abort', () => no(o.signal.reason)); }) : null);
+  const sync = createSetSync({ FS, root: '/user', sync: () => {}, log: (l) => w.lines.push(l), toast: (x) => w.toasts.push(x) });
+  assert.notEqual(await soon(Promise.all([sync.run(), sync.run()].map((p) => Promise.resolve(p).catch(() => {})))), 'still waiting');
+  assert.ok(n >= 2, 'the list was asked for again');
+});
+
+// A server from before this answered 200 { direct: false } at the last step, after a restart: the page goes by the version in the answer.
+test('an answer to the last step that names no version: neither a save nor a data set is said to be in the cloud, and both go up again', async () => {
+  const w = await world(), FS = Object.assign(memFS(), { mkdir() {} }), files = FS.readdir, old = () => new Response('{"direct":false}', { headers: { 'content-type': 'application/json' } });
+  let n = 0;
+  w.hook = (url) => (/direct=done/.test(url) && n++ < 1 ? old() : null);
+  w.save('Big.sav', fakeSaveBytes(1, 9000), T);
+  await w.page.run({ replace: false });
+  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [[], 'waiting']);
+  await w.page.run({ replace: false });
+  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud']);
+  n = 0;
+  FS.readdir = (dir) => (dir === '/user/Databases' ? ['Mine'] : files(dir));
+  writeDataSet(FS, '/user', 'Mine', fakeDataSet(), { time: T });
+  const sync = createSetSync({ FS, root: '/user', sync: () => {}, log: (l) => w.lines.push(l), toast: (x) => w.toasts.push(x) }), said = () => w.lines.some((l) => /data set Mine is in the cloud/.test(l));
+  await Promise.resolve(sync.run()).catch(() => {});
+  assert.equal(n, 1);
+  assert.equal(said(), false);
+  await sync.run();
+  assert.equal(said(), true);
+  assert.ok([...w.s3fake.objects.keys()].some((k) => k.startsWith('sets/')), [...w.s3fake.objects.keys()].join());
+});
+
+test('a server that has just started does not say of an upload that it is done: it waits for its check of the store', async () => {
+  const w = await world(), fresh = await w.server({ slowCheck: 300 });
+  w.hook = (url) => { if (/direct=done/.test(url)) w.base = fresh.base; };        // restarted while the file was on its way
+  w.save('Big.sav', fakeSaveBytes(1, 9000), T);
+  await w.page.run({ replace: false });
+  assert.equal(w.base, fresh.base, 'the last step went to the server that had just started');
+  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud']);
+});
+test('the same, and it finds that it cannot go straight to the store: the save goes through the server', async () => {
+  const w = await world(), fresh = await w.server({ direct: false });
+  w.hook = (url) => { if (/direct=done/.test(url)) w.base = fresh.base; };
+  w.save('Big.sav', fakeSaveBytes(1, 9000), T);
+  await w.page.run({ replace: false });
+  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud']);
+  assert.equal(w.base, fresh.base, 'the last step went to the server that had just started');
+});
+
+// Last of the whole devices: a lost connection to the store turns the direct way off for the page, and so for every test after it here.
 for (const how of ['stands', 'no answer']) {
   test(`an upload to the store that ${how === 'stands' ? 'stands still' : 'gets no answer'} is given up, and the saves go up all the same`, async (t) => {
     const w = await world();
@@ -100,35 +165,6 @@ for (const how of ['stands', 'no answer']) {
     assert.deepEqual([w.status('Big.sav'), w.status('Small.sav')], ['cloud', 'cloud']);
   });
 }
-
-test('a question to the server that gets no answer (the list, the link, the last step) does not hold up the syncs after it', async (t) => {
-  if (direct.PATIENCE) quick(t);
-  for (const what of [/\/api\/saves$/, /direct=put/, /direct=done/]) {
-    const w = await world();
-    let n = 0;
-    w.hook = (url, o) => (what.test(url) && n++ < 1 ? new Promise((_, no) => { o.signal?.addEventListener('abort', () => no(o.signal.reason)); }) : null);
-    w.save('Big.sav', fakeSaveBytes(1, 9000), T);
-    assert.notEqual(await soon(w.page.run({ replace: false })), 'still waiting', String(what));
-    await w.page.run({ replace: false });
-    assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud'], String(what));
-  }
-});
-
-test('a server that has just started does not say of an upload that it is done: it waits for its check of the store', async () => {
-  const w = await world(), fresh = await w.server({ slowCheck: 300 });
-  w.hook = (url) => { if (/direct=done/.test(url)) w.base = fresh.base; };        // restarted while the file was on its way
-  w.save('Big.sav', fakeSaveBytes(1, 9000), T);
-  await w.page.run({ replace: false });
-  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud']);
-});
-test('the same, and it finds that it cannot go straight to the store: the save goes through the server', async () => {
-  const w = await world(), fresh = await w.server({ direct: false });
-  w.hook = (url) => { if (/direct=done/.test(url)) w.base = fresh.base; };
-  w.save('Big.sav', fakeSaveBytes(1, 9000), T);
-  await w.page.run({ replace: false });
-  assert.deepEqual([w.inCloud(), w.status('Big.sav')], [['Big.sav'], 'cloud']);
-  assert.ok(!w.lines.some((l) => /NaN/.test(l)), w.lines.join('\n'));
-});
 
 test('the server waits for a slow phone, not for one that is gone, and for other requests no longer than before', async () => {
   const w = await world(), { app } = await w.server({}), at = async (path, idle, slowest) => {

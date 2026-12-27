@@ -499,7 +499,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw fail(`${name} up`, r);
     const j = await r.json();
-    if (!j.etag) throw Object.assign(new Error(`${name} up: the answer does not say that it is in the cloud`), { again: true });
+    if (!j.etag) throw new Error(`${name} up: the answer does not say that it is in the cloud`);     // the next sync sends it
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
     settled(j.etag, j.replaced);
     return { up: true };
