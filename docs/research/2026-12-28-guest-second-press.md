@@ -62,7 +62,7 @@ Three ways to lose a press come from that:
 
 | | Press | Lost when | Fixed here |
 |---|---|---|---|
-| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes |
+| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes, while no new screen comes (a + or a -) |
 | 2 | another button, before the answer | the answer comes more than 500 ms after the button went up (`PRESS_HOLD_LONGEST`, press_hold.h) | no |
 | 3 | one that ends a text entry and hits a button | the answer to the entry comes that late, and the pointer has moved since by one pixel (the replay in user32.c asks for the exact place) | no |
 
@@ -95,11 +95,21 @@ human manager; mouse and touch; the first click after the page lost the focus.
 ## The fix (browser guest)
 
 `client_loop_new_press` in `src/recomp_rt/win/user32.c`, browser build only: the first poll of the client loop that sees
-a new press clears the loop's last widget, once for each press. A held press still clicks once (the rule of
+a new press clears the loop's last widget, once for each press, unless a new host screen (opcode 0) came since the last
+click. A held press still clicks once (the rule of
 `2026-10-27-network-code-reading.md`, section 11). The game takes one press for each answer, so presses faster than the answers are still not all counted.
 
-`tests/online/browser_guest_presses.mjs`, six presses of one row on Select Nationality, a link of 200 ms, three rounds,
-JSPI engines built from the same commit of main without and with the fix:
+Why not after a new screen: Continue Game and Waiting For Players are one widget number on two screens. The first version
+of this fix had no such rule, and a guest's double click on Continue Game took it back 5 times of 5 (second press 220 to
+340 ms after the first, link 200 ms: `w36 Continue`, `w36 Waiting`). With the rule: one click, 5 times of 5, as before the fix.
+So a second press on a button that opens or redraws a screen is still dropped while the answer is on its way.
+
+`tests/online/browser_guest_presses.mjs` has both: the + of Weekly Wage six times each 250 ms at a link of 200 ms, three
+rounds: 3, 3, 3 without the fix; 6, 6, 6 with it, on the JSPI and the Asyncify engine (each 300 ms too); + held for 1.2 s is one click;
+a double click on Continue Game is one click.
+
+The first version, six presses of one row on Select Nationality, a link of 200 ms, three rounds, JSPI engines built from
+the same commit of main without and with it:
 
 | One press each | Without | With |
 |---|---|---|
@@ -110,13 +120,9 @@ JSPI engines built from the same commit of main without and with the fix:
 An earlier run at 250 ms with the fix gave 5 of 6 while the machine was also building an engine: the answers came later.
 On Offer Contract with the fix (link 200 ms), + six times each 250 ms and each 300 ms: 6 and 6, the wage up by 600 each time.
 
-What changes for a guest: a quick double click on one button is now two clicks, as it is at the host. "Continue Game" and
-"Waiting For Players" are one button that switches (seen at the host: a press on "Waiting For Players" gives "Continue
-Game" back), so a guest who double-clicks it can take the first click back. Not tried on a guest.
-
 Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
 its player had not seen when pressing, so that is left for a decision.
 
 The PC build does not change (the preprocessed `user32.c` is the same for Linux, Mac and Windows); its joiner has the
-same loop, so the same loss. Not tested: the Asyncify engine (Safari, iPhone), real phones, the deployed relay, the right
+same loop, so the same loss. Not tested: Safari itself (the Asyncify engine ran in Chromium), real phones, the deployed relay, the right
 button (`press_count` counts the left one only, so a quick second right click on one player is still lost).

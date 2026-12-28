@@ -186,23 +186,23 @@ try {
   await press(host, 560, 246); await wait(800);
   await press(host, 705, 572); await wait(2000);
   await club(host, 190);
-  await press(host, 705, 572); await press(joiner, 705, 572); await wait(8000);      // Manager Status: Finish
-  const squad = async () => { await press(joiner, 45, 162); await wait(800); await press(joiner, 100, 155); await wait(2000); };
-  await squad();
+  await press(host, 705, 572); await press(joiner, 705, 572); await wait(2500);      // Manager Status: Finish
+  // News counts down from 5 and then goes on by itself, day after day: leave it at once, both, and it is still the first
+  // day, with no transfer bid that would hold Continue Game back.
+  const squad = async (p) => { await press(p, 45, 162); await wait(700); await press(p, 100, 155); await wait(700); };
+  await squad(joiner); await squad(host); await wait(1500);
   await shot(joiner, '4-squad');
 
   // ---- Continue Game: a double click is one click ----
-  // While news is not read (a transfer bid: the career is random) Continue Game opens it: go on until a press of it gives
-  // Waiting For Players, and the next one takes that back.
-  for (let i = 0; i < 12 && !/Waiting/.test(last); i++) { await press(joiner, 45, 120); await wait(2500); }
-  check(/Waiting/.test(last), 'Continue Game and Waiting For Players are one button');
+  // While there is news not read, Continue Game opens it. Then a press gives Waiting For Players, and one more takes it back.
+  for (let i = 0; i < 10 && !/Waiting/.test(last); i++) { await press(joiner, 45, 120); await wait(1700); }
+  check(/Waiting/.test(last), 'Continue Game, then a press of Waiting For Players takes it back');
   pressed = [];                                        // the second press comes before the host's answer (the link is 200 ms)
   await press(joiner, 45, 120); await wait(40); await press(joiner, 45, 120); await wait(2000);
   const twice = pressed;
   await shot(joiner, '5-double-click');
   await press(joiner, 45, 120); await wait(1500);
   check(twice.length === 1 && /Waiting/.test(last), `a double click on Continue Game is one click (${twice.length}), and the guest waits`);
-  await press(joiner, 45, 162); await wait(800); await press(joiner, 100, 155); await wait(2000);   // its squad again
 
   // ---- Offer Contract: the + of Weekly Wage ----
   await press(joiner, 230, 227); await wait(2000);
