@@ -122,7 +122,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       }
       objects.set(key, { ...src, came: 'moved' });
       objects.delete(from);
-      if (faults.behind?.test(from)) views.set(from, src.etag);
+      if (faults.behind?.test(from)) views.set(from, src.real ?? src.etag);
       return reply(200);
     }
     if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {

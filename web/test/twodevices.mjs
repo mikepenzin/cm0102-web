@@ -28,9 +28,9 @@ export async function site(t, way, { logs = [], store: kind = {} } = {}) {
   const store = await fakeS3(kind), google = await fakeGoogle();
   const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const watch = { seen: async () => {}, before: async () => {} };
-  // before(op, key): each request before it goes; it may throw, as a store that fails.
+  // before(op, key, to, server, opts): each request before it goes; it may throw, as a store that fails.
   const watched = (server) => Object.fromEntries(Object.entries(s3).map(([op, f]) => [op, typeof f !== 'function' || op === 'presign' ? f : async (...args) => {
-    await watch.before(op, String(args[0]), args[1], server);
+    await watch.before(op, String(args[0]), args[1], server, args[2]);
     const r = await f(...args);
     await watch.seen(op, String(args[0]), args[1], { server, r });
     return r;

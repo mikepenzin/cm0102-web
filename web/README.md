@@ -1024,8 +1024,12 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a tester's save stayed out of the cloud at
   every sync, 27 December 2026): the ETag it names is not the one its conditions use, or HEAD tells of an older version than the one there. A save's
   upload then asks once more after 2 s, and after that writes over nothing: what is there is moved to the replaced versions (kept 30 days), and the save goes
-  to the free place (`setAside`; the log: "the store refuses the version it names"). Refused there too, it looks once more with a move, and writes without a
-  condition; on an error the version of before goes back. This device's own version of before is deleted only once its bytes have its fingerprint (the page
+  to the free place (`setAside`; the log: "the store refuses the version it names"). What was moved may be another device's save that nobody saw: when it is
+  the later by its own time, and not this device's, it goes back to its place and the upload is refused; the save here goes in once it is the later. Refused at the free
+  place too, the server looks once more with a move, and writes without a condition: one copy on the store, right after that look (an upload through the server
+  waits in `incoming/` for it). On an error the version of before goes back. One server at a time goes this way for a save (`alonePass`: a mark in `incoming/`, five
+  minutes at most); another one refuses its upload meanwhile. What is left: an upload over an empty or misread place that a second server writes in the usual way between
+  that last look and the copy (one request) is gone over unseen, and so is one that the store lets through on a condition that is not true. This device's own version of before is deleted only once its bytes have its fingerprint (the page
   sends that of the last version it had: `mine`, `X-Mine-SHA256`).
   Where that fails too, the upload is refused (409, `refused`): on the page the save waits 10 minutes (`planSync` refused, of any size; a computer's tab that
   is left tries at once, a phone's does not), so that it does not go up whole every minute, the page says so, and no copy is made of the cloud's.

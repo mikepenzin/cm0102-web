@@ -438,6 +438,163 @@ for (const way of ['direct', 'server'])
     assert.deepEqual(a.names(), [NAME], log.join('\n'));
   });
 
+// A second server between the steps of the way over the free place (docs/codereview/2026-12-28-cloud-aside-race.md, findings A and B). A has version 2, the older; B sends 3, the later.
+const other = (o, n, saved) => ({ ...o, real: undefined, came: undefined, body: gzipSync(fakeSaveBytes(n)), etag: `"${String(n).repeat(32)}"`, meta: { ...o.meta, 'x-amz-meta-saved': String(saved), 'x-amz-meta-sha256': createHash('sha256').update(fakeSaveBytes(n)).digest('hex') } });
+const bodyOf = (o) => all.findIndex((x) => x.equals(gunzipSync(o.body)));
+for (const way of ['machines', 'servers'])
+  test(`another server's later save goes in just before the move: it stays the cloud's, not only a kept one (${way}, finding A)`, async (t) => {
+    const log = [], { store, watch, versions } = await site(t, way), a = device('A', log), b = device('B', log);
+    a.save(fakeSaveBytes(1), T);
+    await a.run();
+    await b.run({ replace: true });
+    odd(store);
+    const [key] = inCloud(store);
+    a.save(fakeSaveBytes(2), T + 1000);
+    b.save(fakeSaveBytes(3), T + 60000);
+    let once = false;
+    watch.before = async (op, from, to, server) => { if (server === 'A' && op === 'rename' && from === key && !once) { once = true; inCloud(store)[1].real = undefined; await b.run({ force: true }); } };   // B's region is right
+    await a.run();
+    assert.ok(once);
+    const list = () => versions().map(([, v]) => id(v)).sort();
+    assert.ok(list().includes(3), `the later one is in the list of saves: ${list()}\n${log.join('\n')}`);
+    await a.run({ replace: true });
+    await b.run({ replace: true });
+    assert.deepEqual(list(), [2, 3], log.join('\n'));
+    assert.ok(a.names().map((n) => id(a.read(n))).includes(2) && b.names().map((n) => id(b.read(n))).includes(3));
+  });
+for (const way of ['direct', 'server']) for (const both of [false, true])
+  test(`HEAD${both ? ' and the conditions stay' : ' stays'} behind, and another device's later save is there: it stays, nothing piles up, and the save here goes in once it is the later (${way}, finding A)`, async (t) => {
+    const { store, a, log, toasts, there } = await namesTheOld(t, way), [key, o] = inCloud(store);
+    store.objects.set(key, other(o, 7, T + 600000));
+    if (both) { store.objects.get(key).real = ODD; store.faults.behind = /^saves\//; }
+    a.save(fakeSaveBytes(3), T + 120000);
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    for (let i = 0; i < 5; i++) {
+      await a.run({ force: true });
+      assert.ok(store.objects.has(key) && there().equals(fakeSaveBytes(7)), `sync ${i}: the later one is the cloud's:\n${log.join('\n')}`);
+      assert.ok(a.read().equals(fakeSaveBytes(3)));
+      t.mock.timers.setTime(Date.now() + 11 * 60000);
+    }
+    assert.ok(keptOnes(store).length <= 1 && a.names().length <= 2, `${keptOnes(store).length} kept, ${a.names()}`);
+    a.save(fakeSaveBytes(4), T + 900000);
+    await a.run({ force: true });
+    assert.ok(there().equals(fakeSaveBytes(4)), log.join('\n'));
+    assert.ok(keptOnes(store).some(([, v]) => bodyOf(v) === 7), 'the other device\'s is kept');
+    assert.ok(toasts.some((x) => /also saved on another device/.test(x)), 'and told');
+  });
+test('the save goes through the server, its last write asks nothing, and another server\'s save lands while the bytes are on their way: it is kept (finding B)', async (t) => {
+  const log = [], { store, watch } = await site(t, 'server'), a = device('A', log);
+  a.save(fakeSaveBytes(1), T);
+  await a.run();
+  behind(store);
+  const [key, o] = inCloud(store);
+  let once = false;
+  watch.before = async (op, to, file, server, opts) => { if (op === 'putFile' && !opts.ifAbsent && !opts.ifMatch && !once) { once = true; store.objects.set(key, other(o, 7, T + 500)); } };
+  a.save(fakeSaveBytes(2), T + 60000);
+  await a.run();
+  assert.ok(once, 'the write was met');
+  assert.ok(gunzipSync(store.objects.get(key).body).equals(fakeSaveBytes(2)), log.join('\n'));
+  assert.ok(keptOnes(store).some(([, v]) => bodyOf(v) === 7), 'the other server\'s is kept');
+  assert.deepEqual([...store.objects.keys()].filter((k) => k.startsWith('incoming/')), []);
+});
+for (const way of ['machines', 'servers'])
+  test(`two servers on this way for one save at the same moment: one of them waits, and neither save is gone over (${way}, finding B)`, async (t) => {
+    const log = [], logs = [], { store, watch } = await site(t, way, { logs }), a = device('A', log), b = device('B', log);
+    a.save(fakeSaveBytes(1), T);
+    await a.run();
+    await b.run({ replace: true });
+    const [key, o] = inCloud(store);
+    store.stale.set(key, { ...o });                                // HEAD goes on naming the version that is moved away
+    behind(store);
+    a.save(fakeSaveBytes(2), T + 60000);
+    b.save(fakeSaveBytes(3), T + 1000);
+    let once = false;
+    watch.before = async (op, from, to, server) => {              // between A's look and its write, which asks nothing
+      if (server === 'A' && op === 'copy' && from.startsWith('incoming/') && to === key && !once) { once = true; await b.run({ force: true }); }
+    };
+    await a.run();
+    assert.ok(once);
+    assert.equal(bodyOf(store.objects.get(key)), 2, 'the later one');
+    assert.ok(b.read().equals(fakeSaveBytes(3)));
+    assert.ok(!log.slice(log.findIndex((l) => /^B: .*changed here/.test(l))).some((l) => /^B: .*is in the cloud/.test(l)), `B was not told that it is in the cloud:\n${log.join('\n')}`);
+    assert.deepEqual([...store.objects.keys()].filter((k) => k.startsWith('incoming/')), [], 'no mark is left');
+    store.stale.clear();
+    for (let i = 0; i < 3; i++) for (const y of [b, a]) await y.run({ replace: true, force: true });
+    const there = [...a.names().map((n) => id(a.read(n))), ...b.names().map((n) => id(b.read(n))), ...[...store.objects].filter(([k]) => /^(saves|backup)\//.test(k)).map(([, v]) => bodyOf(v))];
+    assert.ok(there.includes(2) && there.includes(3), `${there}\n${log.join('\n')}`);
+  });
+test('a server that stopped on this way leaves its mark: after five minutes it holds nobody up (finding B)', async (t) => {
+  const { store, a, there } = await namesTheOld(t, 'direct'), [key, o] = inCloud(store), mark = `incoming/${USER}/aside.${Buffer.from(NAME).toString('base64url')}.1-0123456789ab`;
+  store.objects.set(mark, { ...o, body: Buffer.from('1'), modified: new Date().toISOString() });
+  a.save(fakeSaveBytes(3), T + 120000);
+  await a.run({ force: true });
+  assert.ok(there().equals(fakeSaveBytes(2)), 'another server is at it: it waits');
+  store.objects.get(mark).modified = new Date(Date.now() - 6 * 60000).toISOString();
+  await a.run({ force: true });
+  assert.ok(store.objects.has(key) && there().equals(fakeSaveBytes(3)));
+});
+test('the version of before goes back, and another server\'s save has taken the place meanwhile: that one stays (finding B)', async (t) => {
+  const { store, watch } = await site(t, 'direct'), a = device('A', []);
+  a.save(fakeSaveBytes(1), T);
+  await a.run();
+  behind(store);
+  const [key, o] = inCloud(store);
+  let aside = false, back = false, once = false;
+  watch.before = async (op, from, to) => { if (aside && !once && ['rename', 'copy'].includes(op) && from.startsWith('incoming/') && to === key) throw new Error('S3: no answer'); };
+  watch.seen = async (op, from, to) => {
+    if (op === 'rename' && from === key) aside = true;
+    if (op === 'rename' && from.startsWith('backup/') && to === key) back = true;
+    // HEAD of the place has just said that it is empty
+    if (op === 'head' && from === key && back && !store.objects.has(key) && !once) { once = true; store.objects.set(key, other(o, 7, T + 90000)); }
+  };
+  a.save(fakeSaveBytes(2), T + 60000);
+  await a.run().catch(() => {});
+  assert.ok(once);
+  const list = [...store.objects].filter(([k]) => k.startsWith('saves/')).map(([, v]) => bodyOf(v)).sort();
+  assert.deepEqual(list, [2, 7], 'the page\'s next try kept both');
+});
+
+// Both devices send at the same moment, each on a server of its own, to a store that names an ETag its conditions do not know, and may be behind besides. It may refuse
+// wrongly; it never agrees wrongly (against that no code helps). SEED2 and N2 for more (main of 28 December 2026, 41e7d707: a loss in 13 of 240 rounds; here none in 480).
+test('two servers at once and a store that contradicts itself, in random order: no version is nowhere, and the place is never empty (findings A and B)', async (t) => {
+  let seed2 = Number(process.env.SEED2 ?? 1), asides = 0;
+  const rnd2 = () => { seed2 = (seed2 * 1103515245 + 12345) % 2147483648; return seed2 / 2147483648; };
+  for (let round = 0; round < Number(process.env.N2 ?? 10); round++) {
+    const log = [], logs = [], { store, watch } = await site(t, rnd2() < 0.5 ? 'machines' : 'servers', { logs }), d = [device('A', log), device('B', log)], from = new Map(), trimmed = new Set(), past = [];
+    const T0 = Date.now() - 86400e3, set = store.objects.set.bind(store.objects), kept = () => [...store.objects.keys()].filter((k) => k.includes('/replaced/'));
+    let n = 0, conditionsOdd = false;
+    store.objects.set = (k, v) => set(k, k === KEY && conditionsOdd ? { ...v, real: ODD } : v);
+    watch.before = async (op, k) => {
+      if (rnd2() < 0.4) await new Promise((r) => setTimeout(r, rnd2() * 6));
+      if (op === 'delete' && k.includes('/replaced/') && kept().length > 3 && store.objects.has(k)) trimmed.add(bodyOf(store.objects.get(k)));
+    };
+    const save = (i) => { let was = null; try { was = id(d[i].read()); } catch { /* none yet */ } from.set(++n, was); d[i].save(all[n], T0 + n * 60000); log.push(`-- ${'AB'[i]} saves ${n} (from ${was})`); };
+    const both = (opts) => Promise.all(d.map((y) => y.run(opts).catch((e) => log.push(`threw ${e.message}`))));
+    save(0);
+    await d[0].run({ force: true });
+    await d[1].run({ replace: true });
+    for (let s = 0; s < 5; s++) {
+      const o = store.objects.get(KEY);
+      past.push({ ...o });
+      conditionsOdd = rnd2() < 0.5;
+      store.faults.behind = conditionsOdd ? /^saves\// : undefined;
+      if (conditionsOdd || rnd2() < 0.4) o.real = ODD;
+      if (rnd2() < 0.3) store.stale.set(KEY, past[Math.floor(rnd2() * past.length)]); else store.stale.clear();
+      for (const i of [0, 1]) if (rnd2() < 0.8) save(i);
+      await both({ force: true });
+      assert.ok(store.objects.has(KEY), `round ${round}: the place is empty\n${log.concat(logs).join('\n')}`);
+      if (rnd2() < 0.4) await both({ replace: true });
+    }
+    store.stale.clear(); store.faults.behind = undefined; conditionsOdd = false; store.objects.get(KEY).real = undefined;
+    for (let k = 0; k < 3; k++) for (const y of d) await y.run({ replace: true, force: true }).catch(() => {});
+    const there = new Set([...d.flatMap((y) => y.names().map((f) => id(y.read(f)))), ...[...store.objects].filter(([k]) => /^(saves|backup)\/.*\.gz$/.test(k)).map(([, v]) => bodyOf(v))]);
+    const fine = (v) => there.has(v) || trimmed.has(v) || [...from].some(([m, w]) => w === v && fine(m));
+    assert.deepEqual([...from.keys()].filter((v) => !fine(v)), [], `round ${round}\n${log.concat(logs).join('\n')}`);
+    asides += logs.filter((l) => /it is moved to the replaced/.test(l)).length;
+  }
+  assert.ok(asides > 10, `the way over the free place was taken ${asides} times`);
+});
+
 // back: a sync put a version that this device had had before over the later one here, which was then nowhere the player could get it. SEED and N for more of them (on main of 28 December
 // 2026, bd51d86b: 59 times in 120 rounds).
 const KEY = `saves/${USER}/${Buffer.from(NAME).toString('base64url')}.gz`, all = Array.from({ length: 40 }, (_, i) => fakeSaveBytes(i)), id = (b) => all.findIndex((x) => x.equals(b));
