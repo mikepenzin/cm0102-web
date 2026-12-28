@@ -34,6 +34,7 @@ import { SAVE_HEADER, checkSave, otherDeviceName } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
+import { shortTag } from './direct.js';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
 import { careersCount, careersExport, careersPrefix } from './careerfiles.mjs';
@@ -164,7 +165,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, levels = coffee?.levels ?? null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
-  christmas = null, pretendOn = false, christmasLive = true, diarySync = false }) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false, settleMs = 2000 }) {
+  // settleMs: how long an upload waits before it asks again a store that refuses the version it names itself (writeSave).
   // diarySync: whether the Career diary's careers are kept in the account (careers.mjs); off: its page keeps them itself.
   // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
   // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
@@ -1260,22 +1262,58 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // head, or null: only where there is none), by the store's own condition: another server has turns of its own. write(cond)
   // resolves to the new ETag, or to null when the store refused. A try whose answer was lost may be what the next one is
   // refused for: then the file there is the one sent. { etag, size }, or null: another version is there.
-  async function writeSave(key, sent, current, write) {
-    const etag = await write(current ? { ifMatch: current.etag } : { ifAbsent: true });
-    if (etag) return { etag, size: sent.size };
-    const now = await s3.head(key);
-    return isSent(now, sent) ? { etag: now.etag, size: sent.size } : null;
+  // aside (a save, for which versions are kept): what to do when the store refuses the version that it names itself, below. Without it: null.
+  async function writeSave(key, sent, current, write, aside = null) {
+    const tryIt = async (cond) => {
+      const etag = await write(cond);
+      if (etag) return { etag, size: sent.size };
+      const now = await s3.head(key);
+      return isSent(now, sent) ? { etag: now.etag, size: sent.size } : { now };
+    };
+    const cond = current ? { ifMatch: current.etag } : { ifAbsent: true }, still = (r) => !r.etag && current && r.now?.etag === current.etag;
+    let r = await tryIt(cond);
+    if (aside && still(r)) {
+      await new Promise((ok) => setTimeout(ok, settleMs));       // one region of the store may be behind another for a moment
+      r = await tryIt(cond);
+      if (still(r)) return aside(() => tryIt({ ifAbsent: true }));
+    }
+    return r.etag ? r : null;
   }
+  // The store names a version (HEAD) and refuses that very version in a condition: a player's save stayed out of the cloud at every start (27 December
+  // 2026). Which of the two is right is not known, so nothing is written over: what is there, whatever it is, is moved into the account's
+  // replaced versions in one step of the store (kept 30 days, as writeOver's), and the save goes to the free place. put(): that write.
+  // Resolves as writeSave, with aside ({ at, saved }) when the version moved is not the one the page knew: the page tells the player.
+  const setAside = (sub, name, current, over) => async (put) => {
+    if (!await renameHonours()) return null;
+    const key = saveKey(sub, name), at = bkStamp(Date.now()), to = `backup/${sub}/${at}/replaced/${key}`;
+    log(`cloud: account ${sub}: the store refuses the version it names (${shortTag(current.etag)}): it is moved to the replaced versions, and the save goes to the free place`);
+    let failed = null;
+    try { await s3.rename(key, to); } catch (err) { failed = err; }
+    const was = await s3.head(to);                               // null: nothing was there (or the store failed before the move)
+    if (failed && !was) throw failed;
+    let r;
+    try { r = await put(); } catch (err) {
+      if (was) await s3.rename(to, key).catch(() => {});         // back, where the place is still free; else it stays kept
+      throw err;
+    }
+    if (!r.etag) { log(`cloud: account ${sub}: another device's save took the free place: it stays, and the one before it is kept`); return null; }
+    const known = was && !over && was.etag === current.etag && was.size === current.size && String(was.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
+    // The version this page went on from is gone over, as ever; but only that very one: the store's word on it is what is in doubt, so where it refuses the
+    // ETag again the copy stays (30 days).
+    if (known) await s3.delete(to, { ifMatch: was.etag }).catch(() => {});
+    else if (was && !over) await trimReplaced(sub, name).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
+    return { ...r, ...(was && !known ? { aside: { at, saved: Number(was.metadata.saved) || null } } : {}) };
+  };
   // An upload of the page (incoming/…) to its place, for writeSave: moved by the store in one step, or copied where the
   // store does not move on a condition.
-  async function placeUpload(upload, key, h, current) {
+  async function placeUpload(upload, key, h, current, aside) {
     if (!await renameHonours()) return placed(s3.copy(upload, key), h, key);
     return writeSave(key, h, current, async (cond) => {
       try { return await s3.rename(upload, key, cond) === 'moved' ? h.etag : null; } catch (err) {
         if (isSent(await s3.head(key).catch(() => null), h) && !(await s3.head(upload))) return h.etag;
         throw err;
       }
-    });
+    }, aside);
   }
   // A save that goes over one that another device changed (the later one wins, account.js planSync; the page says so: over).
   // The version it goes over is copied first, on the store, into the account's backup (30 days, below), as
@@ -1325,6 +1363,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The answer to an upload whose save is another one in the cloud by now (409). replaced: the version that the page knew
   // (base, the ETag it had) was gone over and is kept: when the cloud's is the very upload that the page sends again (its
   // answer was lost), the page tells of it (account.js send, review C424).
+  // A 409 leaves its reason in the log, with no name of a save: before the upload was sent, or at its end; base: the version it was made on; now: the cloud's.
+  const refusedLine = (sub, when, base, now) => log(`cloud: account ${sub}: an upload refused ${when}: made on the version ${shortTag(base === 'none' ? null : base)}, the cloud has ${shortTag(now?.etag)}`);
   async function changedAnswer(sub, name, current, base) {
     const kept = (await replacedOf(sub).catch(() => [])).find((o) => o.etag === base && o.key.endsWith(`/${saveKey(sub, name)}`));
     return { error: 'changed', cloud: cloudOf(current), ...(kept ? { replaced: await stampOfKept(kept.key).catch(() => ({ at: kept.key.split('/')[2], saved: null })) } : {}) };
@@ -1380,6 +1420,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (await newerOf(current)) { refuseNewer(res, current); return; }
     const base = req.headers['x-base-etag'];
     if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
+      refusedLine(user.sub, 'at its end', base, current);
       send(res, 409, await changedAnswer(user.sub, name, current, base));
       return;
     }
@@ -1391,11 +1432,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
     const metadata = { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) };
-    const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }));
-    if (!now) { send(res, 409, await changedAnswer(user.sub, name, await s3.head(key), current?.etag)); return; }
+    const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }), setAside(user.sub, name, current, Boolean(kept)));
+    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, await changedAnswer(user.sub, name, other, current?.etag)); return; }
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
-    send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(kept ? { replaced: kept } : {}) });
+    send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(now.aside ?? kept ? { replaced: now.aside ?? kept } : {}) });
     return true;
   }
 
@@ -1430,6 +1471,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       current = await s3.head(key);
       if (await newerOf(current)) { refuseNewer(res, current); return true; }
       if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
+        refusedLine(user.sub, how === 'put' ? 'before it was sent' : 'at its end', base, current);
         send(res, 409, await changedAnswer(user.sub, name, current, base));
         return true;
       }
@@ -1466,16 +1508,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const over = body.over === true && typeof body.base === 'string' && body.base !== 'none';
       await writeOver(user.sub, name, over, async (kept) => {
         if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return false; }
-        const now = await placeUpload(upload, key, h, current);
+        const now = await placeUpload(upload, key, h, current, setAside(user.sub, name, current, Boolean(kept)));
         if (!now) {
           await s3.delete(upload).catch(() => {});
-          send(res, 409, await changedAnswer(user.sub, name, await s3.head(key), current?.etag));
+          const other = await s3.head(key);
+          refusedLine(user.sub, 'at its end', current?.etag, other);
+          send(res, 409, await changedAnswer(user.sub, name, other, current?.etag));
           return false;
         }
         await s3.delete(upload).catch(() => {});                   // left behind, it goes after a day (sweepIncoming)
         await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
         await unmarkDeleted(user.sub, name);
-        send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256), ...(kept ? { replaced: kept } : {}) });
+        send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256), ...(now.aside ?? kept ? { replaced: now.aside ?? kept } : {}) });
         return true;
       }, async () => { await s3.delete(upload); await refuseChanged(res, key); });
       return;

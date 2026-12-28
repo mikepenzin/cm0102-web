@@ -40,6 +40,7 @@ for (const way of ['direct', 'server']) {
     a.save(fakeSaveBytes(3), T + 60000);
     await a.run();
     assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(3)), `the save here is in the cloud:\n${log.join('\n')}\n${logs.join('\n')}`);
+    for (let i = 0; i < 100 && keptOnes(store).length > 1; i++) await new Promise((r) => setTimeout(r, 20));   // the second copy goes after the answer
     const kept = keptOnes(store);
     assert.deepEqual(kept.map(([, o]) => gunzipSync(o.body).equals(fakeSaveBytes(2))), [true], 'the other device\'s is kept, once');
     assert.deepEqual(a.sync.replaced(NAME).map((r) => r.at), [kept[0][0].split('/')[2]], 'the page knows it by the stamp it is kept under');
@@ -59,7 +60,8 @@ for (const way of ['direct', 'server']) {
     a.save(fakeSaveBytes(2), T + 1000);
     await a.run();
     assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(2)), log.join('\n'));
-    assert.deepEqual(keptOnes(store), []);
+    // The store still refuses its ETag: it may be another version than HEAD says, so it stays kept.
+    assert.deepEqual(keptOnes(store).map(([, o]) => gunzipSync(o.body).equals(fakeSaveBytes(1))), [true]);
     assert.deepEqual(toasts.filter((x) => /another device/.test(x)), []);
   });
 
@@ -82,6 +84,38 @@ for (const way of ['direct', 'server']) {
     assert.ok(toasts.some((x) => /also saved on another device/.test(x)));
   });
 }
+
+test('this device\'s own version, taken by the store again once it is moved: gone over as ever, no copy is kept', async (t) => {
+  const { store, watch } = await site(t, 'direct'), a = device('A', []);
+  a.save(fakeSaveBytes(1), T);
+  await a.run();
+  odd(store);
+  const [key] = inCloud(store);
+  watch.seen = async (op, from, to) => { if (op === 'rename' && from === key) store.objects.get(to).real = undefined; };
+  a.save(fakeSaveBytes(2), T + 1000);
+  await a.run();
+  assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(2)));
+  assert.deepEqual(keptOnes(store), []);
+});
+
+test('the player\'s report: both changed, the cloud\'s pin refused for good: one sync keeps the other version and sends the save here', async (t) => {
+  const log = [], { store, versions } = await site(t, 'direct'), a = device('A', log), b = device('B', log);
+  a.save(fakeSaveBytes(1), T);
+  await a.run();
+  await b.run({ replace: true });
+  b.save(fakeSaveBytes(2), T + 60000);                             // the cloud's is the later: it has to be fetched to keep both
+  await b.run();
+  odd(store);
+  a.save(fakeSaveBytes(3), T + 1000);
+  await a.run({ replace: true });
+  const now = new Map(versions());
+  assert.ok(now.get(NAME)?.equals(fakeSaveBytes(3)), log.join('\n'));
+  assert.ok(now.get('Career (other device).sav')?.equals(fakeSaveBytes(2)));
+  assert.deepEqual(a.names(), ['Career (other device).sav', NAME]);
+  const before = log.length;
+  await a.run();
+  assert.deepEqual(log.slice(before).filter((l) => /: up \(|: down \(/.test(l)), [], 'nothing is left to do');
+});
 
 test('the store fails between the two steps: the version of before is back in its place, and the next sync sends the save', async (t) => {
   const log = [], { store, watch } = await site(t, 'direct'), a = device('A', log);

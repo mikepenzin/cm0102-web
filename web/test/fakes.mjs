@@ -140,7 +140,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     if (req.method === 'DELETE') {
       if (faults.failDeletes > 0 && faults.failDeleteMatch.test(key)) { faults.failDeletes--; return error(500, 'InternalError'); }
       if (req.headers['if-match'] && deleteConflicts > 0) { deleteConflicts--; return error(409, 'ConditionalRequestConflict'); }
-      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       objects.delete(key);
       return reply(204);
     }

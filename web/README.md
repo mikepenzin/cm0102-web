@@ -1013,6 +1013,11 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets and the
   tactics are written on the same condition (`writeSave`, and the tactics' PUT): the live site has two machines. Tests:
   `test/cloudrace.test.js`.
+  A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a player's save stayed out of the cloud at
+  every start, 27 December 2026). A save's upload then asks once more after 2 s, and after that writes over nothing: what is there is
+  moved to the replaced versions (kept 30 days), and the save goes to the free place (`setAside`; the log: "the store refuses the version it names").
+  Data sets have no such way: theirs stays refused. Each 409 leaves its reason in the server's log ("an upload refused before it was sent", "at its
+  end", with the start of both ETags). Tests: `test/cloudpin.test.js`.
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
   the other version back.
@@ -1057,7 +1062,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   upload while a save of that name comes down gets a free name, as if it were here.
 - A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
   link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
-  for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
+  for (at most 3 times, `direct.js` `downDirect`; then the file comes through the server, and the log has the status and the start of both ETags); a store that ignores `If-Match` is caught by the ETag it answers
   with. The bytes kept are always those of the ETag and fingerprint recorded. Through the server, one GET gives the
   bytes, the ETag and the fingerprint together (`cloud.mjs` `getSave`). `If-Match` makes the browser ask the store
   first (a CORS preflight): the bucket's rule allows every header (`*`, set by the server or in the console); a rule
