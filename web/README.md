@@ -2214,7 +2214,7 @@ band in six leagues, three seeds each).
     `claude/sudden-stops-causes`). Over the Errors tab's list, for the automatic reports that the list keeps (the newest 200, of every state): **Crashes**: the game's
     own error box (an error, memory, an error of the page once a game ran), and sudden stops with a browser's crash report near their time, told as "very likely the same
     one" (a match: one of several can be chance). **Not clear**: gone on screen, in a browser that sends crash reports and sent none; in one that never does (Safari, Firefox, every browser of an iPhone or iPad); from a page that
-    could not read its last note (its report has the line "page: the last note was not read: none there | too slow | failed (<the error's name>)", `unread` in the list;
+    could not read its last note (its report has the line "page: the last note was not read: none there | too slow | failed (<the error's name>) | of an earlier visit | not kept to the end", always the report's last, `unread` in the list; the last two: that visit could not write its own, `noteGap`;
     the stops that an Android player sent in December 2026 could each have been Chrome swiped away, and nothing in them said that the note was missing); and
     those from a page without the last note (`createLastNote`), which counts normal closes too. Its report has neither the page's version nor
     the line "page: the last note says: …" (`noted` in the list; the main site's corrected line sends that and no version, review C581), which is how the server knows it. The version is that of the page that reports, so a close on such a page that the

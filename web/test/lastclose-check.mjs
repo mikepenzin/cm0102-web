@@ -50,7 +50,7 @@ async function launch(dir) {
       // The page's connection to the note's database, for the case where the browser closes it.
       await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open;
         IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); if (a[0] === 'cm0102-lastnote') r.addEventListener('success', () => { window.__noteDb = r.result; }); return r; }; }
-        { const real = window.fetch; window.__ends = []; window.fetch = function (u, o) { if (String(u).includes('/api/stats/end')) window.__ends.push(o.body); return real.apply(this, arguments); }; }` });
+        { const real = window.fetch; window.__ends = []; window.fetch = function (u, o) { if (String(u).includes('/api/stats/end')) window.__ends.push(o.body); if (String(u).includes('/api/report')) window.__report = o.body; return real.apply(this, arguments); }; }` });
       await s('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv81', userAgentMetadata: { platform: 'Android', platformVersion: '15', architecture: '', model: 'Phone', mobile: true } });
       await s('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1, mobile: true });
       heard.push((m) => { if (m.sessionId === sessionId && m.method === 'Page.javascriptDialogOpening') s('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
@@ -150,13 +150,20 @@ const CASES = [
   ['the tab killed on screen, and the next visit cannot open the note\'s database', async (b) => {
     await b.killTabs(); await sleep(500);
     const u = await b.tab();
-    await u.s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'cm0102-lastnote') throw new DOMException('made up', 'UnknownError'); return open.apply(this, a); }; }
-      { const real = window.fetch; window.fetch = function (x, o) { if (String(x).includes('/api/report')) window.__report = o.body; return real.apply(this, arguments); }; }` });
+    await u.s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'cm0102-lastnote') throw new DOMException('made up', 'UnknownError'); return open.apply(this, a); }; }` });
     await u.s('Page.navigate', { url: site.BASE });
     const body = await until(u, 'window.__report', 20000);
     if (!/the last note was not read: failed \(UnknownError\)/.test(body ?? '')) throw new Error(`the report does not say it: ${String(body).slice(-200)}`);
     return u;
   }, 'stop'],
+  // The note there is the first visit's: the second could not write its own, so its swiped-away browser is told as a stop, with the reason (review C393).
+  ['closed, then a visit whose note is refused, and the whole browser killed 0.3 s after it went to the background', async (b, t) => {
+    await sleep(500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
+    const u = await b.tab();
+    await u.s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'cm0102-lastnote') throw new DOMException('made up', 'UnknownError'); return open.apply(this, a); }; }` });
+    await u.s('Page.navigate', { url: site.BASE }); await u.front(); await play(u);
+    await sleep(KEPT); await hide(b, u); await sleep(300); b.kill(); return true;
+  }, 'stop', /the last note was not read: of an earlier visit"\]/],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await show(t); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],
@@ -229,7 +236,7 @@ const CASES = [
   ['the whole browser killed 0.3 s after the tab closed', async (b, t) => { await sleep(KEPT); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true; }, 'nothing'],
 ].filter(([what]) => what.includes(process.argv[2] ?? ''));
 
-async function one([what, end, want]) {
+async function one([what, end, want, report = null]) {
   const dir = mkdtempSync(join(tmpdir(), 'cm0102-lastclose-'));
   let b = null;
   try {
@@ -242,6 +249,7 @@ async function one([what, end, want]) {
     const got = await told(next);
     const wants = [want].flat(); want = wants[0];
     check(wants.includes(got), `${what}: the next visit says ${want === 'stop' ? 'a sudden stop' : want === 'away' ? 'closed in the background' : want === 'closed' ? 'closed' : 'nothing'}`, wants.includes(got) ? '' : got);
+    if (report) { const body = await until(next, 'window.__report', 6000); check(report.test(body ?? ''), `${what}: the report's last line says why`, String(body).slice(-160)); }
     // The cases with a made note of the last visit leave no real one here.
     if (!/a cloud save was coming|told by the next visit/.test(what)) {
       const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : what.startsWith('the browser closed as usual') ? HOW[got] : HOW[wants.at(-1)];

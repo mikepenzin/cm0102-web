@@ -326,6 +326,13 @@ test('the last note: why it was not read is told (none there, a failure by its n
   const note = createLastNote({ idb });
   assert.equal((await note.last()).how, 'here'); assert.equal(note.unread(), null);
 });
+test('the last note: one that is not the stop\'s own last word is told as such (C393), a later visit\'s on screen and the stop\'s own are not', () => {
+  const gap = (last, more = () => {}) => { const s = store(); let t = 100; const a = mountVisitMark({ storage: s, id: 'a', now: () => t }); a.begin({ step: 'in the game' }); t = 200; a.alive(['x']); more(a); const v = mountVisitMark({ storage: s, id: 'c', now: () => 900 }); assert.equal(v.noteGap(), null); assert.ok(v.takeLastStop(last)); return v.noteGap(); };
+  for (const how of ['here', 'away', 'closed', 'told']) assert.equal(gap({ id: 'x', how, at: 50 }), 'of an earlier visit', how);
+  for (const how of ['away', 'closed']) assert.equal(gap({ id: 'a', how, at: 150 }), 'not kept to the end', how);      // alive after it (C324)
+  for (const last of [{ id: 'a', how: 'here', at: 100 }, { id: 'a', how: 'away', at: 250 }, { id: 'b', how: 'here', at: 500 }, null]) assert.equal(gap(last), null, JSON.stringify(last));
+  assert.equal(gap({ id: 'a', how: 'here', at: 100 }, (a) => a.away(true)), null, 'the mark itself says away');
+});
 
 test('a later visit wrote its note after the mark was last alive: the mark is an old one on the disk, judged by that visit already', () => {
   const left = (more = {}) => { const s = store(); let t = 0; const a = mountVisitMark({ storage: s, id: 'a', now: () => t }); a.begin({ step: 'in the game', ...more }); t = 100; a.alive(['x']); return s; };

@@ -3708,9 +3708,11 @@ async function start() {
     // What the last visit did last (lastvisit.js, alive): when it was last alive, how long it had run, the device's
     // memory, and its log's last lines.
     const seen = lastStop.seenAt ? [`page: the last visit was last alive ${Math.round((Date.now() - lastStop.seenAt) / 60000)} min ago, ${Math.round((lastStop.ran ?? 0) / 60)} min after it began loading${lastStop.memory ? `, on a device of ${lastStop.memory} GB` : ''}; its last log lines:`, ...(lastStop.tail ?? [])] : [];
+    // Why the last note does not say how that visit ended: a normal close may be told so.
+    const noNote = lastNote.unread() ?? visit.noteGap();
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
     for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop),
-      ...(lastNote.unread() ? [`page: the last note was not read: ${lastNote.unread()}`] : [])]) { log(line); seen.push(line); }     // Admin: a normal close may be told so (stopgroups.mjs, unread)
+      ...(noNote ? [`page: the last note was not read: ${noNote}`] : [])]) { log(line); seen.push(line); }     // the report's last line: Admin reads only that one (stats.mjs, unread)
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The one exception to that silence (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
     // one line in the start box, for every player (no early access: the owner's choice, 6 December 2026).

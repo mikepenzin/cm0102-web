@@ -677,7 +677,7 @@ try {
       const heavy = (await p.textContent('#stops [data-stop="noword"]')).replace(/\s+/g, ' ');
       check('Errors, the groups: many stops of a few players are told together', /9 players; 2 players had 54 stops\./.test(heavy), heavy);
       const unread = (await p.textContent('#stops [data-stop="unread"]')).replace(/\s+/g, ' ');
-      check('Errors, the groups: the stops whose page could not read its last note are told apart', /^12The page could not read its last note1 player\. .*do not read these as crashes/.test(unread.replace(/ (?=The page)/, '')), unread);
+      check('Errors, the groups: the stops whose page could not read its last note are told apart', /^12The page had no last note of how it ended1 player\. .*do not read these as crashes/.test(unread.replace(/ (?=The page)/, '')), unread);
       const start = (await p.textContent('#stops-start')).replace(/\s+/g, ' ');
       check('Errors, the groups: a start that failed is in none, and is told', /Not in the groups: The game did not start, 14 × \(11 players\)/.test(start), start);
       await p.click('#ends-panel summary');
@@ -693,7 +693,7 @@ try {
       await shot(p, 'errors-groups-phone');
       await p.click('#stops [data-stop="unread"]');
       const lines = await p.$$eval('#reports [data-unread]', (l) => l.map((x) => x.textContent)), listedNow = await p.locator('#reports tr.rep').count();
-      check('Errors, the list: a stop says that the last note was not read, but not beside a crash of Chrome', listedNow === 2 && lines.length === 1 && /not read: too slow\. This may be a normal close/.test(lines[0]), `${listedNow} ${lines}`);
+      check('Errors, the list: a stop says that the last note was not read, but not beside a crash of Chrome', listedNow === 2 && lines.length === 1 && /ended: too slow\. This may be a normal close/.test(lines[0]), `${listedNow} ${lines}`);
       await m.close();
     }
     // The causes: a crash in Chrome's words and in Firefox's, at one address, is one cause; its state, with the version of the

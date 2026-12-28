@@ -99,6 +99,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
   let said = null;                                     // what the last note says of this visit
+  let gap = null;                                      // noteGap
   const say = (how) => { if (how !== said) { said = how; note?.say(id, how); } };
   // batch(fn): the writes of fn as one (the heartbeat's breadcrumb and tail every 5 s, a progress line's step and tail).
   let held = 0, pending = false;
@@ -123,9 +124,14 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       const judged = last?.id === found.id ? last.how === 'told' && !(lastSeen(found) > last.at) : last?.at > lastSeen(found) && last.how !== 'here';
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
+      // The note was read, but the stopped visit could not write its own, or not its last word (noteGap). Not where the later visit that wrote it was on screen.
+      gap = !last || found.away ? null : last.id !== found.id ? (last.at > lastSeen(found) ? null : 'of an earlier visit')
+        : how === null && last.how !== 'here' ? 'not kept to the end' : null;
       if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
       return how === 'away' ? { ...stop, away: true, byNote: true } : last?.id === found.id && last.how === 'here' ? { ...stop, here: true } : stop;
     },
+    // Why the note that takeLastStop was given does not say how that visit ended, or null (review C393).
+    noteGap: () => gap,
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).

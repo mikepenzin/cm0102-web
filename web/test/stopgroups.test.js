@@ -51,9 +51,13 @@ test('from the reports themselves: a Chrome crash near the stop, the version, th
   await report(2, { release: '0123456789ab' }); await report(3);
   await s.report({ anon: id(4), message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', 'page: the last note says: here'] }, null, UA);
   await s.report({ anon: id(5), release: '0123456789ab', message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', 'page: the last note was not read: failed (UnknownError)'] }, null, UA);
+  // The line in the stopped visit's own log is of the stop before it: only the report's last line counts (C392).
+  const own = 'page: the last note was not read: ';
+  for (const [n, log] of [[6, [`${own}too slow`, 'page: memory at the last breadcrumb']], [7, [`${own}too slow`, `${own}of an earlier visit`]], [8, [`${own}not kept to the end`]], [9, [`${own}<b>`]]])
+    await s.report({ anon: id(n), release: '0123456789ab', message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', ...log] }, null, UA);
   const { stops, reports } = await s.summary();
-  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 2], ['unread', 1], ['old', 1]]);
-  assert.equal(reports.find((r) => r.stop === 'unread').unread, 'failed (UnknownError)', 'why, for the list');
+  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 4], ['unread', 3], ['old', 1]]);
+  assert.deepEqual(reports.map((r) => r.unread).filter(Boolean).sort(), ['failed (UnknownError)', 'not kept to the end', 'of an earlier visit'], 'why, for the list');
   assert.equal(stops.visits, 3);
-  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'noword', 'old', 'unread'], 'each report says its group, for the list');
+  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'noword', 'noword', 'noword', 'old', 'unread', 'unread', 'unread'], 'each report says its group, for the list');
 });
