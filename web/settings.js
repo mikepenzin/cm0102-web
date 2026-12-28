@@ -23,10 +23,12 @@ import { onLanguage, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// [option, label, note, choices, feature, open, info]: choices null is On / Off; feature: the option's own key in features.js
+// [option, label, note, choices, feature, open, info, more]: choices null is On / Off; feature: the option's own key in features.js
 // (every new option has one: it is Club Legends' first, as any new feature); open: for an option that gained choices,
 // how many of them stay open while the feature is locked (the rest show the locked line under them); info: the lines
-// of an ⓘ after the choice (info.js), in plain words. The labels and
+// of an ⓘ after the choice (info.js), in plain words; more: { feature, note, info } of an option whose choices from open on are a
+// feature of their own (it needs the row's): while it waits the row is as before them (the engine's lock 2,
+// options.h LOCK_NEW), and once it is there the row has this note and ⓘ. The labels and
 // notes as the game's box has them.
 const RULES_THIS_GAME = 'rules-this-game';
 // Read by the engine at its start alone: after a choice their own note stays.
@@ -156,9 +158,15 @@ const GROUPS = () => [
     // No nation's rules stop the end of a loan (src/recomp_rt/win/loans_end.c).
     ['loans_end_any_time', t('Loans can be ended at any time'), t('Off: France, Germany and three more have rules; a new game takes it and keeps it'),
       null, 'loans-end'],
-    // The tactics screen without With Ball, Without Ball, Load and the presets (tools/recomp/restricted_tactics.py).
+    // On: the tactics screen without With Ball, Without Ball, Load and the presets (tools/recomp/restricted_tactics.py).
+    // The third choice: no With Ball and Without Ball for anyone, and loading stays (src/recomp_rt/win/restricted_tactics.c).
     ['restricted_tactics', t('Restricted tactics'), t('No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it'),
-      null, 'restricted-tactics'],
+      [['on', t('On')], ['off', t('Off')], ['positions_only', t('No positions for anyone')]], 'restricted-tactics', 2, null,
+      { feature: 'tactics-positions-only', note: t('A new game takes it and keeps it'),
+        info: [t('Off: tactics as they always were.'),
+          t('On: you have no With Ball and Without Ball, and you cannot load tactics. Computer managers play as always.'),
+          t('No positions for anyone: neither you nor computer managers have With Ball and Without Ball. You can still load your own tactics and the presets.'),
+          t('Of a loaded tactic the formation, the arrows and the instructions count, its With Ball and Without Ball positions do not. Your file keeps them for other games.')] }],
     // The potential of a human manager at the first club (src/recomp_rt/win/manager_options.c).
     ['manager_potential_200', t("Your manager's potential is 200"), t('A better manager than the original normally gives you (up to 200, by chance); a new game takes it and keeps it'),
       null, 'manager-potential-200'],
@@ -251,13 +259,13 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     }
     if (!M || typeof M._rt_web_option_lock !== 'function') return;
     for (const [, rows] of GROUPS()) {
-      for (const [id, , , , feature] of rows) {
+      for (const [id, , , , feature, , , more] of rows) {
         if (!feature) continue;
-        const locked = accessOf(feature).state === 'locked' ? 1 : 0;
+        const locked = accessOf(feature).state === 'locked' ? 1 : more && accessOf(more.feature).state === 'locked' ? 2 : 0;
         if (lockedNow.get(id) === locked) continue;
         let r = 0;
         try { r = M.ccall('rt_web_option_lock', 'number', ['string', 'number'], [id, locked]); } catch (e) { log(`page: settings: ${e.message}`); }
-        if (r === 1) { lockedNow.set(id, locked); log(`page: settings: ${id} ${locked ? 'locked (early access)' : 'unlocked'}`); }
+        if (r === 1) { lockedNow.set(id, locked); log(`page: settings: ${id} ${locked === 2 ? 'locked in part (early access)' : locked ? 'locked (early access)' : 'unlocked'}`); }
       }
     }
   }
@@ -325,18 +333,21 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     // A redraw (a change, the language) replaces the rows: the focus goes back to the setting that had it.
     const had = box.contains(document.activeElement) ? document.activeElement.dataset.option : null;
     const finding = patches === null;
-    const wanted = (r) => (finding ? has(`${r[1]} ${r[2]} ${r[0].replaceAll('_', ' ')}`) : Boolean(r[4]) === patches) && !(r[4] && !(r[5] > 0) && gone(r[4]));
+    const wanted = (r) => (finding ? has(`${r[1]} ${r[2]} ${r[0].replaceAll('_', ' ')}`) : Boolean(r[4]) === patches) && !(r[4] && (r[7] || !(r[5] > 0)) && gone(r[4]));
     const groups = GROUPS().map(([group, all]) => [group, all.filter((r) => r[0] in v && wanted(r))]).filter(([, rows]) => rows.length);
     if (finding && !groups.length && !PAGE_ROWS.some((el) => !el.hidden && el.classList.contains('found'))) {
       box.innerHTML = `<p class="small" role="status">${esc(t('No option found. Try one word of its name.'))}</p>`;
       return;
     }
-    box.innerHTML = badge + groups.map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, note, choices, feature, open, info]) => {
+    box.innerHTML = badge + groups.map(([group, rows]) => `${patches ? '' : `<h4>${esc(group)}</h4>`}${rows.map(([id, label, ownNote, choices, feature, open, ownInfo, more]) => {
       const own = feature ? accessOf(feature) : OPEN;
-      const part = own.state === 'locked' && open > 0;                  // the open choices, the locked line under them
+      const extra = more ? accessOf(more.feature) : own;
+      const part = extra.state === 'locked' && open > 0 && (!more || own.state !== 'locked');   // the open choices, the locked line under them
+      const note = more && !part ? more.note : ownNote, info = more && !part ? more.info : ownInfo;
       if (own.state === 'locked' && !part) return `<p class="row lang-row"><span>${esc(label)}</span></p>${own.locked}`;
       const opts = (choices ?? [['on', t('On')], ['off', t('Off')]]).slice(0, part ? open : undefined);
-      // A value that waits (the player chose it as a Club Legend) runs as the last open one (options_enum).
+      // A value that waits (the player chose it as a Club Legend) runs as the last open one, here On for the pause and Off for
+      // Restricted tactics (options_enum).
       const now = part && !opts.some(([w]) => w === v[id]) ? opts[opts.length - 1][0] : v[id];
       // A rule of a new game keeps its own note after a choice: it is the next new game that takes it.
       const rule = group === t('Rules of a new game') || id === 'squad_size_limit';
@@ -344,7 +355,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
       const off = id === 'auto_save_own_file' && now === 'on' && autoSaveOff() === true
         ? `<p class="small" id="auto-save-off"><b>${esc(t("The game's Auto Save is off, so there is no second file yet. In the game: Game Options, Game Settings, Auto Save."))}</b></p>` : '';
       return `<p class="row lang-row"><label for="opt-${id}">${esc(label)}</label> <select id="opt-${id}" data-option="${id}">${opts.map(([w, text]) =>
-        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id, t('What each choice does'), info) : ''}${own.badge}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${off}${part ? own.locked : ''}`;
+        `<option value="${w}"${w === now ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>${info ? infoTag(id, t('What each choice does'), info) : ''}${own.badge || (part ? '' : extra.badge)}</p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}${off}${part ? extra.locked : ''}`;
     }).join('')}`).join('');
     if (patches === false || (finding && has(`${t('Rules')} ${t('Rules of the game in play')} rules of the game in play`))) box.insertAdjacentHTML('beforeend', rulesRow());
     if (had) box.querySelector(`select[data-option="${had}"]`)?.focus();

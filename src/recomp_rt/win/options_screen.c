@@ -839,6 +839,10 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
         snprintf(out, (size_t)room, "%s", counts[n - 1]);
         return;
     }
+    if (r->id == RULE_RESTRICTED_TACTICS && n == 2) {        /* positions_only */
+        snprintf(out, (size_t)room, "Places");
+        return;
+    }
     if (r->id == RULE_FOREIGN_LIMITS_LIFTED && (!strcmp(out, "eu") || !strcmp(out, "usa")))
         for (char *c = out; *c; c++) *c = (char)(*c - 'a' + 'A');
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
@@ -855,6 +859,7 @@ static const char *rule_label(const RuleRow *r, int word)
     static const char *const subs[] = {"Substitutes: 7 named", "Substitutes: 9 named, 5 used", "Substitutes: 9 and 5, not in England",
         "Substitutes: 9 and 5 in England", "Substitutes: 9 named in Brazil", "Substitutes: 9 and 5 in Italy",
         "Substitutes: 9 and 5, French finals", "Substitutes: 9, Copa Libertadores"};
+    if (r->id == RULE_RESTRICTED_TACTICS && word == 2) return "No With Ball, Without Ball for anyone";
     return r->id == RULE_SUBSTITUTES && word > 0 && word <= SUBS_LIBERTADORES ? subs[word - 1] : r->label;
 }
 
@@ -891,7 +896,8 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         int open = tab_open && !options_locked(r->option);
         uint32_t ink = open ? light : grey, now_ink = open ? yellow : grey;
         if (open != tab_open) fprintf(stderr, "recomp: options box: rule %s fixed (early access)\n", r->key);
-        int word = rule_next_word(r), words = rule_words(r);
+        int waits = options_lock_open(r->option);          /* its new values wait: the others as before them */
+        int word = rule_next_word(r), words = waits ? waits : rule_words(r);
         char s[24];
         if (game) {
             int gw = rule_game_word(r);

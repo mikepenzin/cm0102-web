@@ -148,17 +148,20 @@ int web_option_lock(const char *name, int locked);
 /* Early access (the browser page: web/features.js, settings.js): a locked option runs at its default (the original's
  * way) and its value is kept aside; unlocked, the value comes back. options_set and the page's change leave a locked
  * option as it is (0), and the options box leaves its row out. The settings file is never changed by a lock. Returns 1
- * when the lock changed. */
+ * when the lock changed. locked: 0, LOCK_WHOLE, or LOCK_NEW for an option that gained values with a key of their own
+ * (restricted_tactics), when only those wait. An engine without LOCK_NEW takes it as a whole lock. */
+enum { LOCK_WHOLE = 1, LOCK_NEW = 2 };
 int options_lock(OptionId id, int locked);
 int options_locked(OptionId id);
-/* A choice that was open to everyone before it gained values (pause_minor_injury) is locked in part: its first values
- * stay open, and only the new ones wait. options_lock then keeps the player's value (no row is taken away),
- * options_enum reads a new value as the last open one, and options_set, options_set_running and options_check refuse
- * a new value. options_locked is 0 for such an option; this gives the number of values still open (0: none locked). */
+/* Under LOCK_NEW the first values stay open, and only the new ones wait. An option whose first values were open to
+ * everyone before it gained the rest (pause_minor_injury) is never locked as a whole: any lock is this one. The
+ * player's value is then kept (no row is taken away), options_enum reads a new value as the last open one (restricted_tactics: as off, for on takes more away), and
+ * options_set, options_set_running and options_check refuse a new value. options_locked is 0; this gives the number of
+ * values still open (0: none locked). */
 int options_lock_open(OptionId id);
-/* The values of an option that a lock leaves open (0: a lock takes the whole option), locked or not. */
-int options_open_values(OptionId id);
-/* 1 when value is one of the values a lock leaves open (or the option has no partial lock). */
+/* The values that this lock would leave open (0: it takes the whole option, or is none). */
+int options_open_values(OptionId id, int locked);
+/* 1 when value is one of the values a lock of the new ones leaves open (or the option has none). */
 int options_open_value(OptionId id, const char *value);
 
 /* The option of a name in the file ("uncapped_attributes"), or -1. */

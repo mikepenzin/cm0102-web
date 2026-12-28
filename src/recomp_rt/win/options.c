@@ -16,7 +16,8 @@ typedef struct {
     const char *def;           /* the default, as written in the file */
     const char *values;        /* KIND_ENUM: the values, separated by "|" */
     const char *comment;       /* the one comment line before the option in the file */
-    int open;                  /* KIND_ENUM: the values still open to everyone under the early-access lock (0: none) */
+    int open;                  /* KIND_ENUM: the values that were everyone's before the option gained more: any early-access
+                                * lock leaves them open (0: none) */
 } OptionDef;
 
 static const OptionDef defs[OPT_COUNT] = {
@@ -243,13 +244,16 @@ static void legacy_word(int id, char *word)
     if (on >= 0) snprintf(word, TEXT_MAX, "%s", on ? (id == OPT_ATTRIBUTE_COLOURS ? "bosman" : "on") : "off");
 }
 
+/* The first values of an option that a lock of its new values leaves open; 0 for an option without such values. */
+static int open_of(int id) { return id == OPT_RULE_RESTRICTED_TACTICS ? 2 : defs[id].open; }
+
 /* Under a partial lock (options_lock_open), whether the word is one of the values still waiting. */
 static int lock_refuses(int id, const char *word);
 
 /* A rule option of off and on takes the words of a switch too. */
 static void rule_switch_word(const OptionDef *d, char *word)
 {
-    if (d->kind != KIND_ENUM || strcmp(d->values, "off|on")) return;
+    if (d->kind != KIND_ENUM || (strcmp(d->values, "off|on") && d != &defs[OPT_RULE_RESTRICTED_TACTICS])) return;
     int on = parse_switch(word);
     if (on >= 0) strcpy(word, on ? "on" : "off");
 }
@@ -324,7 +328,7 @@ static void read_line(const char *path, char *line)
     }
 }
 
-static int lock_on[OPT_COUNT];
+static int lock_on[OPT_COUNT];                    /* 0, LOCK_WHOLE or LOCK_NEW (options_lock) */
 static char lock_kept[OPT_COUNT][TEXT_MAX];      /* the value of a locked option, back when it unlocks */
 
 static void load_file(const char *path);
@@ -337,7 +341,7 @@ void options_load(const char *path)
     load_file(path);
     for (int id = 0; id < OPT_COUNT; id++) {
         if (has_running[id]) snprintf(text_value[id], TEXT_MAX, "%s", running_value[id]);
-        if (lock_on[id] && !defs[id].open) {              /* still locked (options_lock): the file's value aside */
+        if (lock_on[id] == LOCK_WHOLE) {                  /* still locked (options_lock): the file's value aside */
             snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
             snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
         }
@@ -429,7 +433,8 @@ int options_enum(OptionId id)
     if (id >= OPT_COUNT || defs[id].kind != KIND_ENUM) return 0;
     if (is_custom_database((int)id, text_value[id])) return DATABASE_CUSTOM;
     int index = parse_enum(defs[id].values, text_value[id]);
-    if (lock_on[id] && defs[id].open && index >= defs[id].open) index = defs[id].open - 1;   /* waits: the last open */
+    /* A value that waits: the last open one; of a rule whose first values are another rule (LOCK_NEW), the default. */
+    if (lock_on[id] == LOCK_NEW && index >= open_of(id)) index = defs[id].open ? open_of(id) - 1 : 0;
     return index;
 }
 
@@ -634,40 +639,41 @@ int options_set_enum(OptionId id, const char *value)
     return options_set(id, value);
 }
 
+int options_open_values(OptionId id, int locked)
+{
+    if (id >= OPT_COUNT || !locked) return 0;
+    return defs[id].open || locked == LOCK_NEW ? open_of((int)id) : 0;
+}
+
 int options_lock(OptionId id, int locked)
 {
     if (!loaded) reset();
-    if (id >= OPT_COUNT || lock_on[id] == (locked != 0)) return 0;
-    if (defs[id].open) {                                  /* in part: the value stays, options_enum caps it */
-        lock_on[id] = locked != 0;
-        return 1;
-    }
-    if (locked) {
+    if (id >= OPT_COUNT) return 0;
+    int to = !locked ? 0 : options_open_values(id, locked) ? LOCK_NEW : LOCK_WHOLE;
+    if (lock_on[id] == to) return 0;
+    if (lock_on[id] == LOCK_WHOLE) snprintf(text_value[id], TEXT_MAX, "%s", lock_kept[id]);
+    if (to == LOCK_WHOLE) {                               /* LOCK_NEW: the value stays, options_enum caps it */
         snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
         snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
-    } else {
-        snprintf(text_value[id], TEXT_MAX, "%s", lock_kept[id]);
     }
-    lock_on[id] = locked != 0;
+    lock_on[id] = to;
     return 1;
 }
 
-int options_locked(OptionId id) { return id < OPT_COUNT && lock_on[id] && !defs[id].open; }
+int options_locked(OptionId id) { return id < OPT_COUNT && lock_on[id] == LOCK_WHOLE; }
 
-int options_lock_open(OptionId id) { return id < OPT_COUNT && lock_on[id] ? defs[id].open : 0; }
-
-int options_open_values(OptionId id) { return id < OPT_COUNT ? defs[id].open : 0; }
+int options_lock_open(OptionId id) { return id < OPT_COUNT && lock_on[id] == LOCK_NEW ? open_of((int)id) : 0; }
 
 int options_open_value(OptionId id, const char *value)
 {
     char word[TEXT_MAX];
-    if (id >= OPT_COUNT || !defs[id].open) return 1;
-    return normalise((int)id, value, word) && parse_enum(defs[id].values, word) < defs[id].open;
+    if (id >= OPT_COUNT || !open_of((int)id)) return 1;
+    return normalise((int)id, value, word) && parse_enum(defs[id].values, word) < open_of((int)id);
 }
 
 static int lock_refuses(int id, const char *word)
 {
-    return lock_on[id] && defs[id].open && parse_enum(defs[id].values, word) >= defs[id].open;
+    return lock_on[id] == LOCK_NEW && parse_enum(defs[id].values, word) >= open_of(id);
 }
 
 int options_find(const char *name)

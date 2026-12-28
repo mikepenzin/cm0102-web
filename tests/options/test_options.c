@@ -174,6 +174,7 @@ int main(void)
     CHECK(strstr(get(), "\nno_foreign_limits_in = off\n") != NULL);
     CHECK(strstr(get(), "\nloans_end_any_time = off\n") != NULL);
     CHECK(strstr(get(), "\nrestricted_tactics = off\n") != NULL);
+    CHECK(strstr(get(), "restricted_tactics = off|on|positions_only (Restricted tactics)") != NULL);
     CHECK(strstr(get(), "\nmanager_potential_200 = off\n") != NULL);
     CHECK(strstr(get(), "\nmarking_limit = off\n") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
@@ -340,7 +341,7 @@ int main(void)
         snprintf(kept, sizeof kept, "%s", get());
         CHECK(options_lock(OPT_PAUSE_MINOR_INJURY, 1) == 1);
         CHECK(options_lock_open(OPT_PAUSE_MINOR_INJURY) == 2 && !options_locked(OPT_PAUSE_MINOR_INJURY));
-        CHECK(options_open_values(OPT_PAUSE_MINOR_INJURY) == 2 && options_open_values(OPT_UNCAPPED_ATTRIBUTES) == 0);
+        CHECK(options_open_values(OPT_PAUSE_MINOR_INJURY, 1) == 2 && options_open_values(OPT_UNCAPPED_ATTRIBUTES, 1) == 0);
         CHECK(options_open_value(OPT_PAUSE_MINOR_INJURY, "yes") && !options_open_value(OPT_PAUSE_MINOR_INJURY, "Knocks_20"));
         CHECK(options_open_value(OPT_UNCAPPED_ATTRIBUTES, "on"));
         CHECK(options_enum(OPT_PAUSE_MINOR_INJURY) == PAUSE_INJURY_GAME && !strcmp(kept, get()));
@@ -459,6 +460,30 @@ int main(void)
         CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0 && !strcmp(kept, get()));
         CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 0) == 1 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
         CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "off") == 1);
+    }
+    /* restricted_tactics: off and on, with the words of a switch, as before its third value. Two keys of early access: the
+     * whole row (LOCK_WHOLE), or only the third value (LOCK_NEW), which then runs as off, for on takes more away. */
+    {
+        OptionId id = OPT_RULE_RESTRICTED_TACTICS;
+        CHECK(options_set(id, "yes") == 1 && options_enum(id) == 1 && strstr(get(), "restricted_tactics = on\n"));
+        CHECK(options_set(id, "positions_only") == 1 && options_enum(id) == 2);
+        CHECK(options_lock(id, LOCK_NEW) == 1 && options_lock(id, LOCK_NEW) == 0 && !options_locked(id));
+        CHECK(options_lock_open(id) == 2 && options_enum(id) == 0 && options_check(id, "positions_only") == 0);
+        CHECK(options_set(id, "positions_only") == 0 && options_check(id, "on") == 1);
+        CHECK(strstr(get(), "restricted_tactics = positions_only\n") != NULL);
+        CHECK(options_open_values(id, LOCK_NEW) == 2 && options_open_values(id, LOCK_WHOLE) == 0 && options_open_values(id, 0) == 0);
+        CHECK(options_open_value(id, "on") && !options_open_value(id, "positions_only"));
+        CHECK(options_lock(id, LOCK_WHOLE) == 1 && options_locked(id) && options_lock_open(id) == 0 && options_enum(id) == 0);
+        CHECK(options_set(id, "on") == 0);
+        options_load(path);                              /* the file read again under each lock */
+        CHECK(options_enum(id) == 0 && options_locked(id));
+        CHECK(options_lock(id, LOCK_NEW) == 1 && !options_locked(id) && options_enum(id) == 0);
+        options_load(path);
+        CHECK(options_enum(id) == 0 && options_lock(id, 0) == 1 && options_enum(id) == 2);
+        CHECK(options_set(id, "on") == 1 && options_lock(id, LOCK_NEW) == 1 && options_enum(id) == 1);
+        CHECK(options_lock(id, 0) == 1 && options_set(id, "off") == 1);
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, LOCK_NEW) == 1 && options_locked(OPT_UNCAPPED_ATTRIBUTES));   /* no new values: whole */
+        CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 0) == 1);
     }
     /* attribute_scheme: the page sets it for the running game only (options_set_running), the file stays. */
     {

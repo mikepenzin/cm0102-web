@@ -6,7 +6,7 @@ Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
         [--jobs n] [--keep <folder>] [--before <program>]
 
-Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, season, locked, before, old, match, online,
+Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, positions, season, locked, before, old, match, online,
 online-rules, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
@@ -269,13 +269,44 @@ def tactics(o):
             f.write(r.stderr)
         return r.returncode, [open(p, "rb").read() if os.path.exists(p) else b""
                               for p in (os.path.join(work, x) for x in ("tactics.bmp", "menu.bmp"))]
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        (c0, off), (c1, on) = pool.map(one, ("off", "on"))
-    changed = [sum(x != y for x, y in zip(a, b)) for a, b in zip(off, on)]
-    return [("the four screens are drawn", c0 == c1 == 0 and len({len(x) for x in off + on}) == 1 and len(off[0]) > 100000,
-             (c0, c1)),
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        (c0, off), (c1, on), (c2, places) = pool.map(one, ("off", "on", "positions_only"))
+    diff = lambda a, b: [sum(x != y for x, y in zip(p, q)) for p, q in zip(a, b)]  # noqa: E731
+    changed, moved, loads = diff(off, on), diff(off, places), diff(on, places)
+    return [("the six screens are drawn", c0 == c1 == c2 == 0 and len({len(x) for x in off + on + places}) == 1 and
+             len(off[0]) > 100000, (c0, c1, c2)),
             ("restricted: With Ball and Without Ball are grey", changed[0] > 2000, changed[0]),
-            ("restricted: the Tactics menu is shorter", changed[1] > changed[0] + 2000, changed[1])]
+            ("restricted: the Tactics menu is shorter", changed[1] > changed[0] + 2000, changed[1]),
+            ("positions_only: With Ball and Without Ball are grey", moved[0] > 2000, moved[0]),
+            ("positions_only: the Tactics menu has all its items, Load and the presets too", moved[1] <= moved[0] and
+             loads[1] > loads[0] + 2000, (moved, loads))]
+
+
+SIDE = re.compile(r"tactic positions of a side: (\d+) slots had moved, (\d+) in the match, the lookup (\w+), the rest (\w+)")
+
+
+def positions(o):
+    """Restricted tactics, positions_only: the sides of the matches of computer managers play without the With Ball and
+    Without Ball positions of their tactics, and keep the rest of the tactic. off and on: the match engine is the
+    original's, so the two games have the same matches."""
+    env = {"RECOMP_PATCH_RULES_LOG": "1", "RECOMP_MATCH_SUBS_LOG": "1"}
+    g = play_all(o, {f"positions-{w}": dict(options={"restricted_tactics": w}, env=env) for w in ("off", "on", "positions_only")})
+    rows = {n: [(int(a), int(b), c, d) for a, b, c, d in SIDE.findall(x.log)] for n, x in g.items()}
+    new = rows["positions-positions_only"]
+    print(f"     sides logged: {len(new)}; by the slots that had moved: {sorted(collections.Counter(r[0] for r in new).items())}")
+    a, b, c = (g[f"positions-{w}"].parts for w in ("off", "on", "positions_only"))
+    differ = sorted(k for k in {*a, *b} if a.get(k) != b.get(k))
+    return ends(g) + [
+        ("off and on: no tactic is changed", not rows["positions-off"] and not rows["positions-on"], ""),
+        ("off and on: the same save but for the rule itself", differ == ["bosman_rules.dat"], differ[:5]),
+        ("positions_only: many sides had moved slots", sum(r[0] > 0 for r in new) > 50, len(new)),
+        ("positions_only: none has one in the match", bool(new) and not any(r[1] for r in new), ""),
+        ("positions_only: only what the match reads of the positions changed", all(r[3] == "kept" for r in new) and
+         # The lookup has cells of 3 x 3 steps (0x5b7160), so one slot moved by a step can give the same one.
+         all(r[2] == ("changed" if r[0] else "kept") or r[0] == 1 for r in new), collections.Counter((r[0] > 0, *r[2:]) for r in new)),
+        ("positions_only: other matches than with off", a.get("fixture.dat") != c.get("fixture.dat") or
+         sum(a.get(k) != c.get(k) for k in a) > 3, ""),
+        ("positions_only: the save keeps the rule", "bosman_rules.dat" in c, "")]
 
 
 def marking(o):
@@ -298,8 +329,8 @@ ALL_ON = {"substitutes": "9_5", "european_squad_30": "on", "bigger_national_squa
 
 def locked(o):
     """Early access: a rule that is locked for this player runs at its default, whatever settings.txt says."""
-    g = play_all(o, {"locked": dict(options={"substitutes": "9_5", "marking_limit": "75"}, days=3,
-                                    env={"RECOMP_TEST_OPTION_LOCK": "substitutes,marking_limit"})})
+    g = play_all(o, {"locked": dict(options={"substitutes": "9_5", "marking_limit": "75", "restricted_tactics": "positions_only"},
+                                    days=3, env={"RECOMP_TEST_OPTION_LOCK": "substitutes,marking_limit,restricted_tactics:2"})})
     return ends(g) + [("locked: a new game has no rules part", "bosman_rules.dat" not in g["locked"].parts, "")]
 
 
@@ -361,7 +392,7 @@ def match(o):
     each of the rules that touch it. Every one twice: the same save, as smoke_run.py --match asks. With --before the game
     with all rules off is that build's too, byte for byte."""
     rules = {"off": {}, "subs": {"substitutes": "9_5", "no_foreign_limits_in": "england"}, "marking": {"marking_limit": "75"},
-             "tactics": {"restricted_tactics": "on"}}
+             "tactics": {"restricted_tactics": "on"}, "positions": {"restricted_tactics": "positions_only"}}
     made = play_all(o, {f"make-{n}": dict(options=w, days=36) for n, w in rules.items()})
     back = play_all(o, {f"back-{n}": dict(options={"faster_days": "off"}, days=2, steps=BACK, save=os.path.join(
         o["work"], f"make-{n}", "user", smoke_run.SAVE_NAME)) for n in rules})
@@ -418,11 +449,14 @@ def match(o):
             differ = [k for k in {*g[n].parts, *g[first].parts} if g[n].parts.get(k) != g[first].parts.get(k)]
             checks.append((f"{n}: the save is the same as {first}", bool(g[n].parts) and not differ, differ[:5]))
     checks += [(f"{n}: 5 on the bench, and the manager's fourth substitution is refused", bool(own[n]) and
-                own[n][:4] == [5, 3, 5, 5] and own[n][5] == 3, own[n]) for n in ("off", "marking", "tactics")]
+                own[n][:4] == [5, 3, 5, 5] and own[n][5] == 3, own[n]) for n in ("off", "marking", "tactics", "positions")]
     checks += [("subs: 9 on the bench and the manager's five substitutions", bool(own["subs"]) and
                 own["subs"][:4] == [9, 5, 9, 9] and own["subs"][5] == 5, own["subs"]),
                ("tactics: no With Ball and Without Ball in the match either", tabs > 2000 and len(shot("off", "tactics")) ==
                 len(shot("tactics", "tactics")) > 100000, tabs),
+               ("positions: the manager's side and his change at half time have none of them", bool(SIDE.search(g["positions"].log)) and
+                all(m[1] == "0" for m in SIDE.findall(g["positions"].log)) and
+                "tactic positions left out of a change in the match" in g["positions"].log, ""),
                ("marking: nothing over 75 is stored", all(int(b) <= 75 for b in re.findall(
                    r"patch rules: marking -?\d+ stored as (-?\d+)", g["marking"].log)), "")]
     return checks
@@ -485,15 +519,15 @@ def online(o):
 
 def online_rules(o):
     """Substitutes and Restricted tactics in a LAN game: a joiner opens its tactics screen, leaves, and the host plays 45
-    days on holiday. Once with the rules at the host, once at the joiner alone."""
+    days on holiday. Once with the rules at the host, once at the joiner alone, and once with positions_only at the host."""
     import dropin_run as d
     import network_run as nr
     found = {}
     holiday = [s for s in smoke_run.STEPS[smoke_run.STEPS.index("wait first-news") + 1:] if "dump" not in s and "quit" not in s]
-    for who in ("host", "joiner"):
-        work = os.path.join(o["work"], f"online-rules-{who}")
+    for name, who, word in (("host", "host", "on"), ("joiner", "joiner", "on"), ("positions", "host", "positions_only")):
+        work = os.path.join(o["work"], f"online-rules-{name}")
         os.makedirs(work)
-        rules = ["substitutes = 9_5", "restricted_tactics = on"]
+        rules = ["substitutes = 9_5", f"restricted_tactics = {word}"]
         host = d.host_steps(100000)[:-1] + ["8000 click 45 165", "9000 press Escape", "10000 click 45 165"] + holiday[1:] + ["900000 quit"]
         join = d.join_steps(1, nr.lan_address(), quit_ms=10 ** 9)
         cut = next(i for i, s in enumerate(join) if "join1-6-status" in s)
@@ -501,8 +535,9 @@ def online_rules(o):
         join = join[:cut + 1] + [f"{t + 1000} click 705 572"]       # Manager Status: Finish
         t += 90000                                                   # the host's Finish, the first news
         join += [f"{t} click 45 165", f"{t + 5000} click 150 156", f"{t + 10000} click 169 527",
-                 f"{t + 14000} dump {{d}}/tactics.bmp", f"{t + 16000} quit"]
-        env = {"RECOMP_MATCH_SUBS_LOG": "1", "RECOMP_SAVE_AFTER_DAYS": "45"}
+                 f"{t + 14000} dump {{d}}/tactics.bmp", f"{t + 15000} click 172 90", f"{t + 18000} dump {{d}}/menu.bmp",
+                 f"{t + 20000} quit"]
+        env = {"RECOMP_MATCH_SUBS_LOG": "1", "RECOMP_PATCH_RULES_LOG": "1", "RECOMP_SAVE_AFTER_DAYS": "45"}
         h, he = nr.start(o["program"], o["game"], work, "host", host, work, 1, env, False,
                          settings=rules if who == "host" else ())
         j = None
@@ -521,25 +556,30 @@ def online_rules(o):
             he.close()
         with open(os.path.join(work, "host-stderr.txt"), errors="replace") as f:
             log = f.read()
-        shot = os.path.join(work, "tactics.bmp")
-        found[who] = (h.returncode, j and j.returncode, match_counts(log), "after 45 game days" in log or "samesave.sav" in log,
-                      open(shot, "rb").read() if os.path.exists(shot) else b"", [x for x in log.splitlines() if "message box" in x])
-        print(f"     rules at the {who}: {found[who][:4]}", flush=True)
-    a, b = found["host"], found["joiner"]
-    grey = sum(x != y for x, y in zip(a[4], b[4]))
-    rows = [("every game ends with code 0 and no error box", all(x[0] == x[1] == 0 and x[3] and not x[5] for x in (a, b)), ""),
+        shots = [open(p, "rb").read() if os.path.exists(p) else b"" for p in (os.path.join(work, x) for x in ("tactics.bmp", "menu.bmp"))]
+        found[name] = (h.returncode, j and j.returncode, match_counts(log), "after 45 game days" in log or "samesave.sav" in log,
+                       shots, [x for x in log.splitlines() if "message box" in x], [int(m[1]) for m in SIDE.findall(log)])
+        print(f"     rules at the {who} ({word}): {found[name][:4]}", flush=True)
+    a, b, c = found["host"], found["joiner"], found["positions"]
+    diff = lambda x, y, n: sum(p != q for p, q in zip(x[4][n], y[4][n]))  # noqa: E731
+    grey, whole = diff(a, b, 0), all(len(p) == len(b[4][0]) > 100000 for x in (a, b, c) for p in x[4])
+    rows = [("every game ends with code 0 and no error box", all(x[0] == x[1] == 0 and x[3] and not x[5] for x in (a, b, c)), ""),
             ("rules at the host: every match has 9 and 5 or more, more than 3 come on", bool(a[2]) and
              all(x[1] == [9] and min(x[2]) >= 5 for x in a[2].values()) and 3 < a[2].get("eng_prm", [0] * 5)[4] <= 5,
              a[2].get("eng_prm")),
             ("rules at the joiner alone: the Premier Division keeps 5 and 3",
              b[2].get("eng_prm", [0] * 5)[1:3] == ([5], [3]), b[2].get("eng_prm")),
-            ("the joiner's tactics screen: restricted by the host's rule, not by the joiner's own", len(a[4]) == len(b[4]) > 100000
-             and grey > 2000, grey)]
+            ("the joiner's tactics screen: restricted by the host's rule, not by the joiner's own", whole and grey > 2000, grey),
+            ("positions_only at the host: the joiner's With Ball and Without Ball are grey, his Tactics menu keeps Load and the "
+             "presets", whole and diff(c, b, 0) > 2000 and diff(c, b, 1) <= diff(c, b, 0) and
+             diff(c, a, 1) > diff(c, a, 0) + 2000, [diff(c, x, n) for x in (a, b) for n in (0, 1)]),
+            ("positions_only at the host: the matches of the game have no moved positions; with on they are the original's",
+             bool(c[6]) and not any(c[6]) and not a[6] and not b[6], len(c[6]))]
     return rows
 
 
 CHECKS = {"substitutes": substitutes, "squads": squads, "euro-button": euro_button, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
-          "tactics": tactics, "season": season, "locked": locked, "before": before,
+          "tactics": tactics, "positions": positions, "season": season, "locked": locked, "before": before,
           "old": old, "match": match, "online": online, "online-rules": online_rules}
 
 

@@ -946,8 +946,12 @@ uint32_t rt_subs_option(uint32_t comp, uint32_t word);
  * (win/national_squads.c), tools/recomp/squad_rules.py. */
 uint32_t rt_euro_squad(void);
 uint32_t rt_national_masks(uint32_t out, uint32_t size);
-/* The rule option "Restricted tactics" (win/restricted_tactics.c, tools/recomp/restricted_tactics.py): 1 when on. */
+/* The rule option "Restricted tactics" (win/restricted_tactics.c, tools/recomp/restricted_tactics.py): 1 without
+ * With Ball and Without Ball (on and positions_only), and 1 without Load, presets and saved tactics (on). */
 uint32_t rt_restricted_tactics(void);
+uint32_t rt_restricted_loading(void);
+/* Its value positions_only: a side of a match has just got a copy of its tactic. */
+void rt_match_tactic(uint32_t match_man);
 /* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,
  * tools/recomp/fitness_keepers.py): 1 when the option is on. */
 uint32_t rt_fitness_fix(void);

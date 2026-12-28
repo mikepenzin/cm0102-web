@@ -405,6 +405,9 @@ SAME_SAVE_RUNS = [
     # Substitutes (rule option, season_kind_subs.c): off is each competition's own count. On, its matches name and use
     # more, so it changes the game: tests/smoke/patch_rules_run.py substitutes.
     ("substitutes-off", {"faster_days": "off", "substitutes": "off"}),
+    # Restricted tactics (rule option, restricted_tactics.c): off is the original's. With positions_only the matches are
+    # other matches: tests/smoke/patch_rules_run.py positions.
+    ("restricted-tactics-off", {"faster_days": "off", "restricted_tactics": "off"}),
     ("squad-limit-off", {"faster_days": "off", "squad_size_limit": "off"}),
     ("squad-limit-75", {"faster_days": "off", "squad_size_limit": "75"}),
     # The rules of the game in play (features.js 'rules-this-game'): open (a Club Legend) and locked, no click. The
@@ -608,6 +611,9 @@ MATCH_RUNS = [
     ("files-off", {"_env": {"RECOMP_FOLDER_CACHE": "0", "RECOMP_KEEP_FILES": "0"}}),
     ("locks", {"_env": {"RECOMP_TEST_OPTION_LOCK": PATCH_OPTIONS}}),
     ("substitutes-off", {"substitutes": "off"}),
+    # A saved game keeps its own rule (off), whatever the option of the next new game says.
+    ("restricted-tactics-positions", {"restricted_tactics": "positions_only"}),
+    ("restricted-tactics-off", {"restricted_tactics": "off"}),
     ("squad-limit-off", {"squad_size_limit": "off"}),
     ("squad-limit-75", {"squad_size_limit": "75"}),
     ("rules-this-game-on", {"_env": {"RECOMP_TEST_RULES_THIS_GAME": "1"}}),
