@@ -1144,7 +1144,9 @@ async function startCloud(FS, { replace, onStep }) {
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
 // One that the browser's storage did not take from the cloud says that instead.
 const notSentText = () => t('Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.');
-const notYet = ({ failed: names, notStored = [], notSent = [] }) => (notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+const notYet = ({ failed: names, notStored = [], notSent = [], refused = [] }) => (refused.length && refused.length === names.length
+  ? t('Not in the cloud yet: the cloud did not take it. It is tried again within 10 minutes. To be safe, download the save now, in Saved games.')
+  : notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
   : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',

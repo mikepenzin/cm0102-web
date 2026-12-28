@@ -11,7 +11,7 @@ import { NAME, USER, device, site } from './twodevices.mjs';
 // The page's fingerprints come from a worker (sha256.js), which Node has not.
 globalThis.Worker = class { async postMessage({ id, blob }) { const sha = createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex'); this.onmessage({ data: { id, sha } }); } };
 const T = Date.now() - 3600e3, ODD = '"0123456789abcdef0123456789abcdef"', OTHER = 'Career (other device).sav';
-const inCloud = (store) => [...store.objects].find(([k]) => k.startsWith(`saves/${USER}/`));
+const inCloud = (store) => [...store.objects].find(([k]) => k === `saves/${USER}/${Buffer.from(NAME).toString('base64url')}.gz`);
 const post = (how, body) => fetch(`/api/saves/${encodeURIComponent(NAME)}?direct=${how}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-cm-game': 'A' }, body: JSON.stringify(body) });
 // Both devices have version 1; B's version 2 is in the cloud, A has 3. later: whose clock is ahead.
 async function bothChanged(t, way, later, more) {
@@ -77,6 +77,31 @@ for (const way of ['direct', 'server'])
     assert.equal(refused, 1);
     assert.ok(new Map(versions()).get(NAME).equals(fakeSaveBytes(3)), log.join('\n'));
     assert.deepEqual(a.names(), [NAME]);
+  });
+
+// The tester's own case, if the store refuses their uploads as well: 90 MB each minute (review C623). A sync a minute, as loader.js does it.
+for (const later of ['A', 'B', 'own']) for (const holdBig of [true, false])
+  test(`refused for good: it is sent once more after 10 minutes, not at each sync (${later === 'own' ? 'this device\'s own version in the cloud' : `${later}'s is the later`}, ${holdBig ? 'a computer' : 'a phone'}, review C623)`, async (t) => {
+    const { store, versions, a: first, watch, log } = await bothChanged(t, 'direct', later === 'B' ? 'B' : 'A'), a = later === 'own' ? device('A', log, [], { holdBig }) : device('A', log, [], { holdBig, from: first });
+    if (later === 'own') { await a.run({ replace: true }); a.save(fakeSaveBytes(3), T + 90000); }
+    inCloud(store)[1].real = ODD;
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const later10 = () => t.mock.timers.setTime(Date.now() + 11 * 60000);
+    let sent = 0;
+    watch.seen = async (op, key, to) => { if (op === 'rename' && to === inCloud(store)[0]) sent++; };
+    const syncs = async (n, opts) => { const was = sent; let jobs; for (let i = 0; i < n; i++) { jobs = await a.run(opts); t.mock.timers.setTime(Date.now() + 60000); } return [(sent - was) / 2, jobs]; };   // each upload is asked for twice (writeSave)
+    const [once, jobs] = await syncs(9);
+    assert.equal(once, 1, log.join('\n'));
+    assert.deepEqual([jobs.failed, jobs.refused], [[NAME], [NAME]], 'the page knows that it waits');
+    assert.equal((await syncs(3))[0], 1, 'after 10 minutes once more');
+    assert.equal((await syncs(1, { force: true }))[0], holdBig ? 1 : 0, 'the tab is left: a computer tries at once, a phone (each look at another app) does not');
+    later10();
+    inCloud(store)[1].real = undefined;
+    await syncs(1);
+    assert.ok(new Map(versions()).get(NAME).equals(fakeSaveBytes(3)), 'the store agrees again: it is in');
+    a.save(fakeSaveBytes(4), T + 120000);
+    await syncs(1);
+    assert.ok(new Map(versions()).get(NAME).equals(fakeSaveBytes(4)), 'and the next one goes at once');
   });
 
 test('a refused upload leaves the reason in the server\'s log: before it was sent, or at its end; no name of a save', async (t) => {
