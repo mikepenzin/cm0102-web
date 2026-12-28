@@ -201,6 +201,14 @@ an iPhone kept a 446 MB cloud save in the tab's memory at the start, beside the 
 every start ("A problem repeatedly occurred", 18 November 2026; iOS gives a tab about 2 GB). The vault must keep the
 bytes, not a reference: Chromium's IndexedDB keeps only a reference to a Blob that comes from a file (an OPFS file, or
 one the player picked for Upload), which broke when the file went (a save uploaded from Downloads and deleted there).
+**Not in WebKit** (Safari, and every browser of an iPhone or iPad), since 28 December 2026: there `createWritable` writes into a file of WebKit's own
+temporary folder, copies it to its place at the end and leaves the first one for good, where no page can delete it (WebKitGTK 2.52.6: 10 tries
+to upload a save of 210 MB left 914 MB, also after a restart). It also counts each piece written with the file's whole length so far, so
+`navigator.storage.estimate()` told of 534 MB used after one such try, and "this browser allows about … more" in Saved games fell. So WebKit gets the
+packed file in parts of 4 MB in an IndexedDB of its own (`cm0102-tmp`), as the vault keeps saves; WebKit does not count those at all. The parts of a tab that was closed in
+the middle go at the next start (each tab holds a lock of the browser while it is open; without locks, after an hour).
+`estimate()` is a running count in WebKit: what is deleted comes off only when it measures again. The log has its two numbers when
+the game starts, and after a save when the room changed by 250 MB or more.
 The page finds out once per browser version which its storage does (a 16-byte file), and gives the vault a copy that
 the browser makes where it keeps references (`ownable`, `toStoredBlob`); the log says which. A cloud save whose download
 closed the tab is left in the cloud on that device at the next start (the sudden-stop mark names it), and Account
