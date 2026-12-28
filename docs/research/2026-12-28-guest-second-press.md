@@ -18,23 +18,44 @@ round trip guest, relay, host and back; the host's answer came 12 to 20 ms after
 |---|---|---|---|
 | A | types in a text box, then clicks Next once | the click only closes the box (the packet names the box, type word with bit 0x08); Next is lost when the press ends before the host's answer. Link 150 ms: Next worked 0 of 3 times (the beta, main 8f822c3: 0 of 3), link 45 ms: 3 of 3 | the original's, over any slow link |
 | B | clicks again before the answer to the last click | the press is lost, any button. Six squad tabs: link 150 ms, one each 250 ms: 6 of 6; link 300 ms: each 250 ms 3 of 6, each 350 ms 6 of 6. A contract's +: link 150 ms, each 200 ms 5 of 6; link 300 ms, each 300 ms 3 of 6 | the original's, over any slow link |
-| C | clicks twice within 200 ms where each click brings a new screen | all clicks reached the host, and our own filter (`createPlainClicks`, 18 December) held back every second one. Find's page arrow 8 times, 180 ms apart, link 45 and 90 ms: 4 pages | ours, kept (below) |
+| C | clicks twice within 200 ms where each click brings a new screen | all clicks reached the host, and our own filter (`createPlainClicks`, 18 December) held back every second one. Find's page arrow 8 times, 180 ms apart, link 45 and 90 ms: 4 pages | ours. Fixed here for page arrows |
 
 No loss: single clicks more than a second apart on the squad and news tabs, news rows, menus, Back, about 60 and 72 in a
 row with 0.4 to 0.9 s between; the first click after another window had the focus (the game leaves full screen for a
 network game, 0x8aeeb7).
 
-C stays. A click with the same widget number as the last one is a press of its own (the loop never sends a held press
-again for the number it sent last, 0x7fdf2c), and letting it through made the page arrow 8 of 8. But Continue Game and
-Waiting For Players are one number (5) on two screens: a fast double click on Continue Game would then take it back,
-which the filter prevents today. Taken out again on 28 December 2026.
+C's fix: a click is let through when it is the very same click again (all its bytes) on a button with one icon and no words.
+A page arrow is one: its text is one character (`+ - . /` in the game's icon font, so the same in every language) and its
+action id is not negative. The loop never sends a held press again for the number it sent last (0x7fdf2c), so the same
+number is a press of its own. With the fix, the real game: 8 pages of 8 at links of 45 and 90 ms, and an arrow held 0.9 s is
+one page.
 
-A cannot be mended on the host's side: the wait is the way itself. An answer to the box's click (`01 00 00 00 09`) from
-nearer the guest, tried in the test's proxy, made Next work 3 of 3 times at a link of 150 ms, with the answer after 0, 40
-and 70 ms. It could live in `onlinepc.mjs` and in Link. Not built. Only the plain boxes may get it (the second word 0x0008, as on
-Enter Name; the host answers with opcode 9 alone). Find's search box has 0x0138, and the host answers with a new list. B must not get one: the host's
-opcode 6 case (0x565f84) does not ask which screen a click was made on. It copies the sent widget over its own of that number
-(0x566d14 on) and acts on it, so a click on an old screen could do something else.
+Every button with words stays held back, as today. The click names Continue Game and Waiting For Players surely: both have
+the action id 0x3e8 (keys.c; both seen in the bytes). But a rule "all but these two" would also let a double click on Next pass
+a screen that the player has not seen, and a double click on Continue Game goes on to the next news item. The side bar's
+arrows are icons with the ids -2 and -3: held back too, as a double click on Back would go back two screens. Two
+different buttons within 200 ms still lose the second one.
+
+A cannot be mended on the host's side: the wait is the way itself. B must not get an early answer: the host's opcode 6 case
+(0x565f84) does not ask which screen a click was made on. It copies the sent widget over its own of that number (0x566d14
+on) and acts on it, so a click on an old screen could do something else.
+
+### An early answer for A (not built)
+
+- What: the place nearest the friend answers a text box's click at once with the host's own answer, `01 00 00 00 09`. The
+  friend's game then looks at the mouse again while the button is still down, and sends Next. Tried in the test's proxy: Next
+  worked 3 of 3 times at a link of 150 ms, with the answer after 0, 40 and 70 ms.
+- Which clicks: only opcode 6 with the type word 0x0008 or 0x0018 and the second word 0x0008 (the boxes of Enter Name). There the
+  host answers with opcode 9 alone and the screen stays. Find's search box has 0x0138, and the host sends a new list: not that one.
+- Where: `web/onlinepc.mjs` (a friend who types the address) and CM01/02.app Link, `desktop/link-core/src/bridge.rs` (a
+  friend with Link). Each reads the friend's packets by their 4-byte length, and writes only between two packets of the host.
+- The host's own answer comes later as well. It sets the ready flag once more, perhaps while the click on Next waits for
+  its answer. So it must be taken out, one for each early answer, and only when it is the 5 bytes alone.
+- Risk: a mistake in the framing cuts the friend's game off. An answer taken out by mistake leaves the friend waiting for good.
+  The host acts on the box, then on Next, in that order as now.
+- To deploy: the relay (`web/deploy/online/deploy.sh --wait deploy`: it restarts the relay, which ends running games), and a
+  release of Link, which each friend must install. The relay in Amsterdam helps only a friend who is near it: with the
+  address way the answer still takes the friend's own round trip to the relay. In Link it takes none.
 
 Seen once, not explained: in the first run a click on News, Injuries and Bans got no answer at all. The host page had read
 its bytes, the host went on working, and the friend's game stayed on "Contacting Server..." until it was stopped. About
