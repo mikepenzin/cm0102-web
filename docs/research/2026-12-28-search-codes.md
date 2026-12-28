@@ -27,4 +27,4 @@ An option, off by default, asked for by the same player. The original's No Club 
 
 ## Proof
 
-`tests/smoke/search_codes_run.py`: each code as the original writes it, in other letters and with spaces around it, against the list of the exact code (the number and a sum over the people in order); eight name searches; No Club with `no_club_best`, its number against the good ones in the original's list; with `--before` a build without the change, whose pictures of these lists are the same.
+`tests/smoke/search_codes_run.py`: each code as the original writes it, in other letters and with spaces around it, against the list of the exact code (the number and a sum over the people in order); eight name searches; No Club with `no_club_best`, its number against the good ones in the original's list (`--later`, a save of July 2002: on 14 July 2001 the shipped database has 354 players without a club and none of them is good, so the list is empty until contracts end); with `--before` a build without the change, whose pictures of these lists are the same.
