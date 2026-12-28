@@ -8,7 +8,7 @@
 // - One long press of the + is one click.
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //
-//   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--shots <folder>]
+//   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--asyncify] [--shots <folder>]
 //
 // <game folder>, <build-web>: as browser_two_pages.mjs, whose start this is. About two minutes; by hand (needs the game files).
 import { createRequire } from 'node:module';
@@ -23,8 +23,9 @@ const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(name) ? args[args.indexOf(name) + 1] : other);
 const [gameDir, buildDir] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--'));
 const shots = resolve(opt('--shots', 'online-guest-presses')), link = Number(opt('--link', 200));
+const asyncify = args.includes('--asyncify');          // <build-web>-asyncify, the engine of Safari and most iPhones
 const every = opt('--every', '250').split(',').map(Number);        // ms from one press of the row to the next
-if (!gameDir || !buildDir) { console.error('usage: browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--shots <folder>]'); process.exit(2); }
+if (!gameDir || !buildDir) { console.error('usage: browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--asyncify] [--shots <folder>]'); process.exit(2); }
 mkdirSync(shots, { recursive: true });
 process.env.CM_WEB_SKIP_VERIFY = '1';                  // the clean files: their sizes are checked, not their hashes
 
@@ -34,7 +35,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // The site first (its port names the relay's allowed origin), then the relay.
 let relayBase = '';
-const site = createApp({ gameDir: resolve(gameDir), buildDir: resolve(buildDir), asyncifyDir: null, log: () => {}, onlineUrl: null });
+const site = createApp({ gameDir: resolve(gameDir), buildDir: resolve(buildDir), asyncifyDir: asyncify ? `${resolve(buildDir)}-asyncify` : null, log: () => {}, onlineUrl: null });
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${site.address().port}`;
 const relay = createRelay({ secret: SECRET, origins: [BASE], trustProxy: false, log: (t) => console.log(t) });
@@ -43,12 +44,12 @@ relayBase = `http://127.0.0.1:${relay.server.address().port}`;
 
 // The guest's bytes: packets of a 4-byte length and a body, whose first byte is the opcode (6: a click,
 // Display::send_widget_click 0x568560). The first frame is the join check's text.
-let clicks = 0, last = '', bytes = Buffer.alloc(0);
+let clicks = 0, last = '', pressed = [], bytes = Buffer.alloc(0);
 function countClicks(d) {
   if (d.toString('latin1').startsWith('BOSMAN HELLO')) return;
   bytes = Buffer.concat([bytes, d]);
   while (bytes.length >= 4 && bytes.length >= 4 + bytes.readInt32LE(0)) {
-    if (bytes[4] === 6) { clicks++; last = bytes.subarray(4, 4 + bytes.readInt32LE(0)).toString('latin1'); }     // its text is in it
+    if (bytes[4] === 6) { clicks++; last = bytes.subarray(4, 4 + bytes.readInt32LE(0)).toString('latin1'); pressed.push(last); }     // its text is in it
     bytes = bytes.subarray(4 + bytes.readInt32LE(0));
   }
 }
@@ -89,7 +90,7 @@ async function openPage(name, path, level = 'legend') {
   const page = await ctx.newPage();
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[engine] ')) { lines.push(t.slice(9)); if (/lobby|net:|invite|relay/.test(t)) console.log(`${name}: ${t.slice(9)}`); } });
   page.on('pageerror', (e) => console.log(`${name}: page error: ${e.stack ?? e.message}`));
-  await page.goto(`${BASE}${path}`);
+  await page.goto(`${BASE}${path}${asyncify ? `${path.includes('?') ? '&' : '?'}engine=asyncify` : ''}`);
   const go = page.locator('#go');
   await go.waitFor({ timeout: 120000 }).then(() => go.click()).catch(() => {});
   // The first visit's tour (tour.js) sits over the game: skip it.
@@ -142,6 +143,8 @@ try {
   const code = open ? JSON.parse(relay.dump())[0].code : '';
   check(/^[2-9A-Z]{8}$/.test(code), `the game's code ${code}`);
 
+  check(await host.page.evaluate(() => Boolean(window.Module?.Asyncify)) === asyncify, `the ${asyncify ? 'Asyncify' : 'JSPI'} engine`);
+
   // ---- the joiner, from the invite ----
   const joiner = await openPage('joiner', `/?join=${code}`, 'free');
   await until(() => running(joiner), 240000, 'the joiner\'s engine runs');
@@ -189,15 +192,17 @@ try {
   await shot(joiner, '4-squad');
 
   // ---- Continue Game: a double click is one click ----
-  clicks = 0, last = '';
-  await press(joiner, 45, 120); await wait(100); await press(joiner, 45, 120); await wait(2000);
-  const first = [clicks, /Continue/.test(last)];
+  // While news is not read (a transfer bid: the career is random) Continue Game opens it: go on until a press of it gives
+  // Waiting For Players, and the next one takes that back.
+  for (let i = 0; i < 12 && !/Waiting/.test(last); i++) { await press(joiner, 45, 120); await wait(2500); }
+  check(/Waiting/.test(last), 'Continue Game and Waiting For Players are one button');
+  pressed = [];                                        // the second press comes before the host's answer (the link is 200 ms)
+  await press(joiner, 45, 120); await wait(40); await press(joiner, 45, 120); await wait(2000);
+  const twice = pressed;
   await shot(joiner, '5-double-click');
   await press(joiner, 45, 120); await wait(1500);
-  // A transfer bid can wait for the guest's answer (the career is random): Continue Game then opens the bid.
-  if (/Waiting/.test(last)) check(first[0] === 1 && first[1], `a double click on Continue Game is one click (${first[0]}), and the guest waits`);
-  else if (first[0] > 1) check(false, `a double click on Continue Game is one click (${first[0]})`);
-  else console.log('note a news item kept the game back: Continue Game is not checked this time, run it again');
+  check(twice.length === 1 && /Waiting/.test(last), `a double click on Continue Game is one click (${twice.length}), and the guest waits`);
+  await press(joiner, 45, 162); await wait(800); await press(joiner, 100, 155); await wait(2000);   // its squad again
 
   // ---- Offer Contract: the + of Weekly Wage ----
   await press(joiner, 230, 227); await wait(2000);
