@@ -40,6 +40,14 @@
 uint32_t rt_restricted_loading(void) { return (uint32_t)(rule_value(RULE_RESTRICTED_TACTICS) == 1); }
 uint32_t rt_restricted_tactics(void) { return (uint32_t)rule_on(RULE_RESTRICTED_TACTICS); }
 
+/* The view a tactics screen opens with, and the one before it (0x8a7b37, 0x8a7b4b): the save keeps the last ones of each
+ * human manager. An engine that does not know the rule can leave them on With Ball (2) or Without Ball (3), whose
+ * buttons are grey here, so the screen opens on Overview (1). */
+uint32_t rt_tactics_view(uint32_t view)
+{
+    return (view == 2 || view == 3) && rule_on(RULE_RESTRICTED_TACTICS) ? 1 : view;
+}
+
 static int positions_only(void) { return rule_value(RULE_RESTRICTED_TACTICS) == POSITIONS_ONLY; }
 
 static uint32_t call(uint32_t fn, uint32_t self, int n, const uint32_t *args)

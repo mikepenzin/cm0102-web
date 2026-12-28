@@ -1995,7 +1995,7 @@ export default {
   "Restricted tactics": "Eingeschränkte Taktiken",
   "No With Ball and Without Ball, no loaded tactics; a new game takes it and keeps it": "Kein Mit Ball und Ohne Ball, keine geladenen Taktiken; ein neues Spiel übernimmt es und behält es",
   "A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.": "Ein schwereres Spiel: keine Positionen mit und ohne Ball und kein Laden von Taktiken; wählbar für jedes neue Spiel. Standardmäßig aus.",
-  "Restricted tactics: no positions for anyone": "Eingeschränkte Taktiken: keine Positionen für alle",
+  "Restricted tactics: no positions for anyone": "Eingeschränkte Taktiken: Positionen für niemanden",
   "No With Ball and Without Ball positions for you or for computer managers, and your own tactics still load, chosen for each new game. Off by default.": "Keine Positionen mit und ohne Ball für dich und die Computertrainer, und deine eigenen Taktiken lassen sich weiter laden; wählbar für jedes neue Spiel. Standardmäßig aus.",
   "No Club: good players": "No Club: gute Spieler",
   "Find, Player: type No Club": "Find, Player: No Club eingeben",

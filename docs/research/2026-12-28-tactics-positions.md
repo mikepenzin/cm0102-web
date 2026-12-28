@@ -85,3 +85,10 @@ an engine that knows it opens the career. `rules.c` counts an unknown id or valu
   10 days, the byte in its save is still 2, and this build then has the rule again (400 sides, none with a moved slot).
 
 The word `positions_only` in settings.txt is another matter: main's build says "unknown value" and uses off, for new games.
+
+The save also keeps, for each human manager, the last view of the tactics screen and the one before it (0x5fc250 and
+0x5fc370; written on Ok at 0x8a8113 and 0x8a8128, read when the screen opens at 0x8a7b32 and 0x8a7b46 into +0x2727 and
++0x2728). An engine that does not know the value can leave them on With Ball or Without Ball. Here those buttons are grey,
+so with the rule at on or positions_only the screen opens on Overview (`rt_tactics_view`, at 0x8a7b37 and 0x8a7b4b). Proof:
+`patch_rules_run.py <program> <game> views --before <main's program>`: left on Without Ball in main's build, main's build
+opens on it again, and this build draws the same screen as for a career left on Overview.

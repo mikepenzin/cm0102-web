@@ -951,6 +951,7 @@ uint32_t rt_national_masks(uint32_t out, uint32_t size);
  * With Ball and Without Ball (on and positions_only), and 1 without Load, presets and saved tactics (on). */
 uint32_t rt_restricted_tactics(void);
 uint32_t rt_restricted_loading(void);
+uint32_t rt_tactics_view(uint32_t view);
 /* Its value positions_only: a side of a match has just got a copy of its tactic. */
 void rt_match_tactic(uint32_t match_man);
 /* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,

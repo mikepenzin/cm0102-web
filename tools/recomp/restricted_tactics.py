@@ -7,8 +7,10 @@ tactics_screen_build 0x899ea0 draws the tactics screen:
 - 0x89abd9: the four saved tactics of the list, each when its name is not empty.
 - 0x89c6b1 and 0x89c74f: With Ball and Without Ball. With the tactic's value +0xe40 set the original draws them as text
   that cannot be clicked (0x89c6e2, 0x89c780); the rule takes the same path.
+- 0x8a7b37 and 0x8a7b4b, where the screen opens: the last view and the one before it, as the save keeps them for the
+  manager (0x5fc250, 0x5fc370). With Ball and Without Ball become Overview (rt_tactics_view).
 
-The value positions_only takes only the last two; the others stay the original's (rt_restricted_loading).
+The value positions_only takes only With Ball and Without Ball; the others stay the original's (rt_restricted_loading).
 Its matches (rt_match_tactic, 0x18e3 bytes just copied to the side's tactic [MATCH_MAN+0x2b]):
 - 0x6db8a7, in MATCH_MAN::init 0x6db500: a human manager's tactic, after the copy 0x6db8a2.
 - 0x6e0c4a, in MATCH_MAN::choose_computer_tactic 0x6e0230: a computer manager's, after the copy 0x6e0c43 and before
@@ -27,4 +29,6 @@ INSNS = {
                "LOAD(); RT_AFTER_CALL();"),
     0x89C6B1: ("jne 0x89c6e2", "if (!cc_e(F) || rt_restricted_tactics()) goto L_89c6e2;"),
     0x89C74F: ("jne 0x89c780", "if (!cc_e(F) || rt_restricted_tactics()) goto L_89c780;"),
+    0x8A7B37: ("mov cl, byte ptr [eax]", "ecx = (ecx & 0xffffff00u) | rt_tactics_view(R8(eax));"),
+    0x8A7B4B: ("mov dl, byte ptr [eax]", "edx = (edx & 0xffffff00u) | rt_tactics_view(R8(eax));"),
 }

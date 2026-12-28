@@ -6,7 +6,7 @@ Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
         [--jobs n] [--keep <folder>] [--before <program>]
 
-Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, positions, season, locked, before, older, old, match, online,
+Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, positions, season, locked, before, older, views, old, match, online,
 online-rules, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
@@ -377,6 +377,49 @@ def older(o):
          len(sides) > 50 and not any(int(x[1]) for x in sides), len(sides))]
 
 
+# The tactics screen, then With Ball and Without Ball (or not), Ok, and Save Game "Seen".
+WITH_BALL, WITHOUT_BALL = "3000 click 615 122", "4500 click 725 122"
+SAVE_SEEN = ["7000 click 705 573", "10000 click 45 342", "12000 click 140 334"] + [f"{12500 + 50 * i} key 8" for i in range(40)] + [
+    "15500 type Seen", "17000 click 705 572", "27000 quit"]
+
+
+def views(o):
+    """The game keeps the last view of the tactics screen in the save. A career with positions_only whose manager left the
+    screen on Without Ball in a build that does not know the value (--before <program>) opens it on Overview here (C627)."""
+    if not o["before"]:
+        return [("--before <program> is given", False, "")]
+    save = play(o, "views-make", {"restricted_tactics": "positions_only"}, days=0) and os.path.join(
+        o["work"], "views-make", "user", smoke_run.SAVE_NAME)
+
+    def screen(name, program, save, steps):
+        work = os.path.join(o["work"], name)
+        user = os.path.join(work, "user")
+        os.makedirs(user)
+        fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("sound", "off")])
+        shutil.copyfile(save, os.path.join(user, "old.sav"))
+        r, took = fixtures.run(program, o["game"], "classic", user, smoke_run.scaled_steps(
+            "classic", work, fixtures.LOAD_STEPS + TACTICS[:-3] + steps), {"RECOMP_SCREEN_LOG": "1"}, 300)
+        print(f"     {name}: {took:.0f} s", flush=True)
+        with open(os.path.join(work, "stderr.txt"), "w") as f:
+            f.write(r.stderr)
+        return work
+
+    def one(which):
+        there = screen(f"views-there-{which}", o["before"], save, ([WITH_BALL, WITHOUT_BALL] if which == "moved" else []) + SAVE_SEEN)
+        seen, out = os.path.join(there, "user", "Seen.sav"), []
+        for name, program in (("old", o["before"]), ("new", o["program"])):
+            bmp = os.path.join(screen(f"views-{name}-{which}", program, seen, ["2500 dump {d}/tactics.bmp", "3500 quit"])
+                               if os.path.exists(seen) else there, "tactics.bmp")
+            out.append(open(bmp, "rb").read() if os.path.exists(bmp) else b"")
+        return out
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        (old, new), (old_moved, new_moved) = pool.map(one, ("overview", "moved"))
+    diff = lambda a, b: sum(x != y for x, y in zip(a, b))  # noqa: E731
+    return [("the four screens are drawn", len(old) > 100000 and len({len(x) for x in (old, new, old_moved, new_moved)}) == 1, ""),
+            ("the older build opens on the view it was left on", diff(old, old_moved) > 2000, diff(old, old_moved)),
+            ("this build opens on Overview, whatever the view was there", bool(new) and new == new_moved, diff(new, new_moved))]
+
+
 # A loaded game goes on with its holiday at the speed of the machine, so two runs from such a save are two games. These
 # steps come back from holiday and go on with Continue Game until the runtime saves: the match is played from that save.
 BACK = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait first-news")] + [
@@ -604,7 +647,7 @@ def online_rules(o):
 
 
 CHECKS = {"substitutes": substitutes, "squads": squads, "euro-button": euro_button, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
-          "tactics": tactics, "positions": positions, "season": season, "locked": locked, "before": before, "older": older,
+          "tactics": tactics, "positions": positions, "season": season, "locked": locked, "before": before, "older": older, "views": views,
           "old": old, "match": match, "online": online, "online-rules": online_rules}
 
 
