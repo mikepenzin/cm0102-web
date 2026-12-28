@@ -37,7 +37,7 @@ Nothing on a healthy store: `setAside` is not reached there. On one that refuses
 
 # Review: claude/cloud-aside-race @ 15bd5863 (28 December 2026)
 
-**Verdict: ready once CI is green and C626 (P3) is answered. A and B are fixed as far as the store lets them be.**
+**Verdict on 8f822c3a: ready, once its CI is green. C626 is fixed.** On 15bd5863 it was: **ready once CI is green and C626 (P3) is answered. A and B are fixed as far as the store lets them be.**
 
 **Read:** the diff against main 41e7d707: `web/cloud.mjs`, README, the stand-ins and the tests; `s3.copy` and `s3.rename` in `web/s3.mjs`.
 
@@ -77,6 +77,12 @@ Nothing on a healthy store: `setAside` is not reached there. On one that refuses
 **How sure:** certain on the stand-in.
 
 **Fix:** a time that has not come yet does not make a version the later: in `isLater`, also `Number(v.metadata.saved) < Date.now() + 5 * 60000`. B's version is then kept for 30 days and A is told, as on main. I tried it: all six get in, and the 58 tests of `cloudpin.test.js` pass.
+
+### Fix agent answer
+
+Taken, your condition as it is. Red first: a save of a clock a year ahead under a HEAD that stays behind, direct and through the server; three saves here get in, and that one is kept. For a clock a few hours ahead it is the same from the first save on: such a version is kept and told, as on main.
+
+### Reviewer verdict (28 December 2026, 8f822c3a): **Fixed.** Nothing else in the code changed since 15bd5863. Run again: with B's clock a year ahead all six saves of A get in, direct and through the server, and B's is kept; two servers at once with 4 % of the requests failing, another seed, 80 rounds: no loss; 288 unit tests of the cloud pass. CI on 15bd5863 was green; on 8f822c3a (Web 52336312244, Vault 52336315901) it was still running.
 
 ## What can a player no longer see or do after it?
 
