@@ -18,16 +18,16 @@ round trip guest, relay, host and back; the host's answer came 12 to 20 ms after
 |---|---|---|---|
 | A | types in a text box, then clicks Next once | the click only closes the box (the packet names the box, type word with bit 0x08); Next is lost when the press ends before the host's answer. Link 150 ms: Next worked 0 of 3 times (the beta, main 8f822c3: 0 of 3), link 45 ms: 3 of 3 | the original's, over any slow link |
 | B | clicks again before the answer to the last click | the press is lost, any button. Six squad tabs: link 150 ms, one each 250 ms: 6 of 6; link 300 ms: each 250 ms 3 of 6, each 350 ms 6 of 6. A contract's +: link 150 ms, each 200 ms 5 of 6; link 300 ms, each 300 ms 3 of 6 | the original's, over any slow link |
-| C | clicks twice within 200 ms where each click brings a new screen | all clicks reached the host, and our own filter (`createPlainClicks`, 18 December) held back every second one. Find's page arrow 8 times, 180 ms apart, link 45 and 90 ms: 4 pages | ours. Fixed here for the same button |
+| C | clicks twice within 200 ms where each click brings a new screen | all clicks reached the host, and our own filter (`createPlainClicks`, 18 December) held back every second one. Find's page arrow 8 times, 180 ms apart, link 45 and 90 ms: 4 pages | ours, kept (below) |
 
 No loss: single clicks more than a second apart on the squad and news tabs, news rows, menus, Back, about 60 and 72 in a
 row with 0.4 to 0.9 s between; the first click after another window had the focus (the game leaves full screen for a
 network game, 0x8aeeb7).
 
-C's fix: the loop never sends a held press again for the number it sent last (`cmp di, [esp+0x10]` at 0x7fdf2c), so a
-second click with the same number is a press of its own and passes. With the fix 8 pages of 8 at both links, and an arrow held
-0.9 s is still one page. Two different buttons within 200 ms still lose the second one (the six tabs each 160 to 190
-ms: half), because their packets look like one held press.
+C stays. A click with the same widget number as the last one is a press of its own (the loop never sends a held press
+again for the number it sent last, 0x7fdf2c), and letting it through made the page arrow 8 of 8. But Continue Game and
+Waiting For Players are one number (5) on two screens: a fast double click on Continue Game would then take it back,
+which the filter prevents today. Taken out again on 28 December 2026.
 
 A cannot be mended on the host's side: the wait is the way itself. An answer to the box's click (`01 00 00 00 09`) from
 nearer the guest, tried in the test's proxy, made Next work 3 of 3 times at a link of 150 ms, with the answer after 0, 40

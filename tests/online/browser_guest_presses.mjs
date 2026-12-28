@@ -1,10 +1,12 @@
 // A guest's presses of one button, the second while the host's answer to the first is on its way (a guest's report of
 // 28 December 2026: "double clicking at certain points"; docs/research/2026-12-28-guest-second-press.md), with the real
-// engine: a host page and a guest page through a local relay, the guest's link slowed to a round trip of --link ms.
-// On Select Nationality the guest presses one row six times, one each 250 ms: the host must get six clicks (opcode 6).
-// The answer to a click comes a little (10 to 50 ms on a machine with nothing else to do) after the link's round trip; the game takes one press for each answer, so
-// presses faster than that (--every 200) are not all clicks, with the fix too.
-// Then one long press must still be one click.
+// engine: a host page and a guest page through a local relay, both in a career, the guest's link slowed to a round trip
+// of --link ms.
+// - The + of a contract's weekly wage pressed six times, one each --every ms: the host must get six clicks (opcode 6).
+//   The answer comes a little (10 to 50 ms on a machine with nothing else to do) after the link's round trip, and the
+//   game takes one press for each answer, so presses faster than that are not all clicks, with the fix too.
+// - One long press of the + is one click.
+// - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //
 //   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--shots <folder>]
 //
@@ -41,12 +43,12 @@ relayBase = `http://127.0.0.1:${relay.server.address().port}`;
 
 // The guest's bytes: packets of a 4-byte length and a body, whose first byte is the opcode (6: a click,
 // Display::send_widget_click 0x568560). The first frame is the join check's text.
-let clicks = 0, bytes = Buffer.alloc(0);
+let clicks = 0, last = '', bytes = Buffer.alloc(0);
 function countClicks(d) {
   if (d.toString('latin1').startsWith('BOSMAN HELLO')) return;
   bytes = Buffer.concat([bytes, d]);
   while (bytes.length >= 4 && bytes.length >= 4 + bytes.readInt32LE(0)) {
-    if (bytes[4] === 6) clicks++;
+    if (bytes[4] === 6) { clicks++; last = bytes.subarray(4, 4 + bytes.readInt32LE(0)).toString('latin1'); }     // its text is in it
     bytes = bytes.subarray(4 + bytes.readInt32LE(0));
   }
 }
@@ -162,28 +164,65 @@ try {
   await click(joiner, 705, 572); await wait(5000);
   await shot(joiner, '3-after-next');
 
-  // ---- Select Nationality: one row, six presses, then a long one ----
-  const box = await joiner.page.locator('#canvas').boundingBox();
-  await joiner.page.mouse.move(box.x + 0.2 * box.width, box.y + (320 / 600) * box.height);
-  const press = async (ms) => { await joiner.page.mouse.down(); await wait(ms); await joiner.page.mouse.up(); };
+  // ---- both into the career: the guest takes its club first ----
+  const press = async (p, x, y, ms = 70) => {
+    const box = await p.page.locator('#canvas').boundingBox();
+    await p.page.mouse.move(box.x + (x / 800) * box.width, box.y + (y / 600) * box.height);
+    await p.page.mouse.down(); await wait(ms); await p.page.mouse.up();
+  };
+  const club = async (p, row) => {                     // Select Nationality: Next; the club's row; Take Control; Yes
+    await press(p, 705, 572); await wait(2000);
+    await press(p, 130, row); await wait(2000);
+    await press(p, 722, 13); await wait(2000);
+    await press(p, 705, 572); await wait(2000);
+  };
+  await club(joiner, 277);
+  await host.page.locator('#online button:has-text("Close")').first().click({ timeout: 3000 }).catch(() => {});
+  await press(host, 560, 246); await host.page.keyboard.type('Ann', { delay: 80 }); await wait(500);
+  await press(host, 560, 310); await wait(500); await host.page.keyboard.type('Two', { delay: 80 }); await wait(500);
+  await press(host, 560, 246); await wait(800);
+  await press(host, 705, 572); await wait(2000);
+  await club(host, 190);
+  await press(host, 705, 572); await press(joiner, 705, 572); await wait(8000);      // Manager Status: Finish
+  const squad = async () => { await press(joiner, 45, 162); await wait(800); await press(joiner, 100, 155); await wait(2000); };
+  await squad();
+  await shot(joiner, '4-squad');
+
+  // ---- Continue Game: a double click is one click ----
+  clicks = 0, last = '';
+  await press(joiner, 45, 120); await wait(100); await press(joiner, 45, 120); await wait(2000);
+  const first = [clicks, /Continue/.test(last)];
+  await shot(joiner, '5-double-click');
+  await press(joiner, 45, 120); await wait(1500);
+  // A transfer bid can wait for the guest's answer (the career is random): Continue Game then opens the bid.
+  if (/Waiting/.test(last)) check(first[0] === 1 && first[1], `a double click on Continue Game is one click (${first[0]}), and the guest waits`);
+  else if (first[0] > 1) check(false, `a double click on Continue Game is one click (${first[0]})`);
+  else console.log('note a news item kept the game back: Continue Game is not checked this time, run it again');
+
+  // ---- Offer Contract: the + of Weekly Wage ----
+  await press(joiner, 230, 227); await wait(2000);
+  await press(joiner, 722, 13); await wait(800);
+  await press(joiner, 735, 66); await wait(2000);
+  const plus = [691, 282.5];
   clicks = 0;
-  await press(70); await wait(1500);
-  check(clicks === 1, `one press is one click (${clicks})`);
+  await press(joiner, ...plus); await wait(1500);
+  check(clicks === 1 && /\+/.test(last), `one press of + is one click (${clicks})`);
   for (const ms of every) {
     const rounds = [];
     for (let r = 0; r < 3; r++) {
       clicks = 0;
       const start = Date.now();
-      for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * ms - Date.now())); await press(70); }
+      for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * ms - Date.now())); await press(joiner, ...plus); }
       await wait(1500);
       rounds.push(clicks);
+      await press(joiner, 727, 282.5); await wait(1500);   // the = beside it: the wage as it was
     }
-    check(rounds.every((n) => n === 6), `six presses of one row, one each ${ms} ms, are six clicks through a link of ${link} ms, three times (${rounds.join(', ')})`);
+    check(rounds.every((n) => n === 6), `+ six times, one each ${ms} ms, is six clicks through a link of ${link} ms, three times (${rounds.join(', ')})`);
   }
   clicks = 0;
-  await press(1200); await wait(1500);
-  check(clicks === 1, `a press held for 1.2 s is one click (${clicks})`);
-  await shot(joiner, '4-row');
+  await press(joiner, ...plus, 1200); await wait(1500);
+  check(clicks === 1, `+ held for 1.2 s is one click (${clicks})`);
+  await shot(joiner, '6-contract');
 } finally {
   await browser.close();
   relay.close();
