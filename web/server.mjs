@@ -613,11 +613,12 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   }
   if (path === '/api/admin/online-running' && req.method === 'GET') {
     // How many games a restart of online play's relay would end (onlinepass.mjs askRunning; the relay's deploy guard,
-    // web/deploy/online/deploy.sh). Counts only.
+    // web/deploy/online/deploy.sh). Counts only, and beside them what the cloud's store answered to the start's try of a move (cloud.mjs storeMoves).
     req.resume();
-    if (!onlineRunning) { json(res, 404, { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)' }); return; }
+    const moves = cloud?.storeMoves?.(), store = moves ? { store: moves } : {};
+    if (!onlineRunning) { json(res, 404, { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)', ...store }); return; }
     const r = await onlineRunning();
-    json(res, r.status, r.body);
+    json(res, r.status, { ...r.body, ...store });
     return;
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
@@ -1383,6 +1384,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     christmasLive: weekLive(channel, process.env),
     // The Career diary in the account (careers.mjs): off unless the app sets it, as the preview shares the live site's store.
     diarySync: process.env.CM_DIARY_SYNC === 'on' });
+  cloud?.tryMoves();                                       // what the store does with a move, in the log before the first upload needs it
   console.log(`the Career diary in the account: ${process.env.CM_DIARY_SYNC === 'on' ? 'on' : 'off (CM_DIARY_SYNC is not on)'}`);
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const coffee = coffeeFromEnv(process.env);

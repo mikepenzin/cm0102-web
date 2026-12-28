@@ -707,7 +707,7 @@ A change of the page alone brings no new engine: its counts stay with the versio
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
-token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
+token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only, and `store`, what the cloud's store does with a move; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, with up to 50 set to it that have left the list, `older: true`, `stats.mjs` `errorsOfState`; the report's window on the admin page shows its key, with Copy key; `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
@@ -1036,7 +1036,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   store refused its own version of a save (`doubt`, until the next upload that goes in as usual) do the times decide as well: a save here that is later than the cloud's, which the cloud has under
   no other name, is then kept beside it. Not on a healthy store: another device's clock may be slow. Tests: `test/cloudpin.test.js`.
   At its start the server tries the move on small files of its own (`renameHonours`, `meta/probe-rename-…`, deleted after): to a free name only, and over the version named, of a
-  file that was sent, moved or copied to its place; the log says yes or NO for each. With one NO it copies uploads to their place, as the site did before 2027. What the copy
+  file that was sent, moved or copied to its place; the log says yes or NO for each, and so does `store` in `GET /api/admin/online-running` ("sent yes, moved NO, copied yes"). With one NO it copies uploads to their place, as the site did before 2027. What the copy
   loses against the move: it asks no condition. On one server uploads of a name still wait their turn and nothing is lost; with two (a second machine, or the preview beside the
   main site) an upload of another device that lands between this server's look and its copy, a few requests to the store, is gone over unseen (`docs/investigations/cloud-save-race.md`).
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove

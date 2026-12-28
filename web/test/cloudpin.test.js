@@ -321,9 +321,10 @@ for (const later of ['A', 'B', 'own']) for (const holdBig of [true, false])
 // What the store does with its conditions once a file was moved or copied to its place is asked at the server's start, with small files.
 for (const which of ['moved', 'copied'])
   test(`a store that refuses the version of a file that was ${which} to its place: found out at the start, and a save is copied to its place`, async (t) => {
-    const logs = [], { store } = await site(t, 'direct', { logs, store: { refusesOver: which } }), a = device('A', []);
+    const logs = [], { store, cloud } = await site(t, 'direct', { logs, store: { refusesOver: which } }), a = device('A', []);
     for (const n of [1, 2, 3]) { a.save(fakeSaveBytes(n), T + n * 60000); await a.run({ force: true }); assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(n)), logs.join('\n')); }
     assert.ok(logs.some((l) => l.includes(`over a file that was ${which} there: NO`) && l.includes(`${which === 'moved' ? 'copied' : 'moved'} there: yes`)), logs.join('\n'));
+    assert.equal(cloud.storeMoves(), which === 'moved' ? 'sent yes, moved NO, copied yes' : 'sent yes, moved yes, copied NO');
     assert.deepEqual([...store.objects.keys()].filter((k) => k.startsWith('meta/probe-rename')), []);
   });
 

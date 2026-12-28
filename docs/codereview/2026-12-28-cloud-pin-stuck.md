@@ -2,7 +2,7 @@
 
 28 December 2026 (UTC). Against main 97b201d5; merges without a conflict.
 
-**Verdict on b3465afe (the merged head, last section): not ready. C607, C608 and C609 are fixed; C624 (P2) and C625 (P2) are new.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
+**Verdict on ef168781 (last section): ready, once CI is green. C607, C608, C609, C624 and C625 are fixed.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
 
 Read: `direct.js` `downDirect`, `cloud.mjs` `writeSave`, `setAside`, `placeUpload`, `writeOver`, `trimReplaced`, `renameHonours`, `deleteHonoursIfMatch`, the 409 answers, `s3.mjs` `rename`, `putFile`, `delete`; `account.js` `planSync`, `send`, `keepBoth` for what the page makes of it; the tests and the README.
 
@@ -177,6 +177,8 @@ Taken as proposed, both halves, red first.
 
 So a healthy store behaves as on main, and the question for the owner falls away. One exception, as you say in your answer 3: the same old bytes sent again by another device.
 
+### Reviewer verdict (28 December 2026, ef168781): **Fixed.** Six turns with a right clock and with one 2 h slow: each goes on from the last game, no copy, as on main.
+
 ## C625: HEAD and the conditions both behind: the place stays empty for good, and each sync makes one more copy
 
 **Where:** `web/cloud.mjs` `setAside`: `if (!r.etag && r.now.etag === current.etag)`, "the place may be empty".
@@ -195,6 +197,8 @@ So a healthy store behaves as on main, and the question for the owner falls away
 
 Taken, your line: the second look by a move runs there too, and my `putBack` in that place is gone. Red first: "HEAD and the conditions both stay behind", direct and through the server, three saves; each gets in and no copy is made.
 
+### Reviewer verdict (28 December 2026, ef168781): **Fixed.** All five kinds of a store that contradicts itself, own version or over another device's, direct and through the server: every save gets in, and no copy piles up.
+
 ## The author's three questions
 
 1. **Deleting on `mine`:** right. It deletes only what has the bytes of the version this device last had, and not when the upload goes `over` another device's. None lost in the rounds with fingerprints.
@@ -208,3 +212,27 @@ Taken, your line: the second look by a move runs there too, and my `putBack` in 
 ## What can a player no longer see or do after it?
 
 With C624 as it is: a player with a slow clock no longer gets the other device's later game under its own name. Otherwise nothing.
+
+# Third look: ef168781 (28 December 2026)
+
+**Read:** the change since b3465afe in `web/account.js`, `web/cloud.mjs` and `web/direct.js`.
+
+**Run:**
+- 250 random rounds with both servers on this head: 620 versions acknowledged, 126 moves, none lost. 160 rounds beside the live site's code (9e845b71), with deletes and a full cloud: 8 lost, all in rounds without a move before (the live code's own).
+- The author's random test with one more seed, 100 rounds: passes. 274 unit tests of the cloud and the account pass.
+- The turns of C624 and the five kinds of store of C625, again.
+- A store that refuses one version once and is healthy after that, with B's clock 2 h slow, eight turns (below).
+- CI was still running when this was written: Web 52286516548, Vault 52286520534.
+
+**Not run:** the real store, an iPhone.
+
+**`doubt`, set and cleared:**
+- It does not stay on. In the eight turns it was off again at the end each time. The next upload that goes in as usual clears it, and so does a download; and what it can cause (`both`) ends in an upload.
+- What it costs: where A met the refusal and B's clock was slow, A went on once from the game before, with one copy. Main, in the same run, goes on from the game before at up to five turns, since the refused save stays out.
+- By reading, it is not lost too early: the refusal, `settle`, `keepBoth` and `tooBig` carry it.
+
+**The random test asks for less:** right. An older version that this device never had cannot be told from a slow clock on a healthy store, and main lets it come down too.
+
+**Small point (no answer needed):** `knew` is ten versions long, so if another device puts one of those very versions back with its old time, this device stays on its later one (run: A stays on 4 where main goes to 2). I found no way on the page to do that: an upload gets the time of now (run: it comes down as it should), and a version brought back gets a name of its own.
+
+**What can a player no longer see or do after it?** Nothing that I found.

@@ -1845,7 +1845,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // named. Asked once on scratch keys: each refusal must leave both objects as they were, and each move that is allowed must
   // go through. A yes is kept for the server's life, a no is asked again after an hour.
   const ASK_AGAIN_MS = 3600e3;
-  let renames = null;
+  let renames = null, moves = null;                          // moves: its answers in words, for an admin (storeMoves)
   function renameHonours() {
     renames ??= (async () => {
       const from = `meta/probe-rename-${randomBytes(6).toString('hex')}`, to = `${from}-to`;
@@ -1858,6 +1858,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         const refused = async (cond) => await s3.rename(from, to, cond) === 'taken' && await is(from, a) && await is(to, b);
         ok = await refused() && await refused({ ifMatch: a }) && await s3.rename(from, to, { ifMatch: b }) === 'moved' && await is(to, a) && await is(from, null)
           && await s3.rename(to, from) === 'moved' && await is(from, a) && await is(to, null);
+        moves = `sent ${ok ? 'yes' : 'NO'}`;
         // A version that came to its place by a move (as each large save does) or by a copy (as those of the site before 2027) has to be known by its ETag too.
         const said = [];
         for (const [came, bring] of ok ? [['moved', async () => { await put(from, '3'); await s3.rename(from, to); }], ['copied', async () => { await put(from, '4'); await s3.copy(from, to); }]] : []) {
@@ -1865,12 +1866,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
           const there = (await s3.head(to))?.etag, c = await put(from, '5');
           const did = there ? await s3.rename(from, to, { ifMatch: there }) : 'not there', now = did === 'moved' && await is(to, c);
           said.push(`over a file that was ${came} there: ${now ? 'yes' : `NO (${did}, ${shortTag(there)})`}`);
+          moves += `, ${came} ${now ? 'yes' : 'NO'}`;
           if (!now) ok = false;
         }
         if (said.length) log(`cloud: the store moves a file over the version named: over a file that was sent there: yes; ${said.join('; ')}`);
         log(`cloud: the store ${ok ? 'moves a file only to a free name, or over the version named: no save goes over one that was not looked at, on any number of servers in one region'
           : 'does not move files on a condition: a save is copied to its place, in the turn of its name'} (the bucket's location: ${where})`);
       } catch (err) {
+        moves = 'not checked, the store failed';
         log(`cloud: the store's rename not checked (${err.message}): a save is copied to its place, in the turn of its name`);
       } finally { for (const k of [from, to]) await s3.delete(k).catch(() => {}); }
       return ok;
@@ -2221,6 +2224,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // (null: the configured one).
     isDirect: () => direct,
     linkName: () => linkName,
+    // Whether the store moves a file over the version named, of one that was sent, moved or copied to its place (renameHonours), or null before it was asked.
+    storeMoves: () => moves,
+    tryMoves: renameHonours,                       // at the server's start (server.mjs); else the first upload over a version asks
     // A link of the store at that address (a sent report's save, stats.mjs).
     presign: (method, key, opts) => links.presign(method, key, opts),
     reportSave,
