@@ -1031,9 +1031,10 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   is left tries at once, a phone's does not), so that it does not go up whole every minute, the page says so, and no copy is made of the cloud's.
   Data sets have no such way: theirs stays refused. Each 409 of a save leaves its reason in the server's log ("an upload refused before it was sent", "at its
   end", with the start of both ETags), and so does a move that is answered 404 (the upload, or the version it goes over, is not found).
-  A list that is behind must not bring an old version down over a later save: the page remembers the version its last upload went over (`wentOver`), and
-  when the list names that one again, older than the one sent, nothing changed; and a save here that is later by its own time than the cloud's, which the cloud has under no other
-  name, is never gone over by a download: both are kept. After three refused pins an older version does not come through the server either. Tests: `test/cloudpin.test.js`.
+  A list that is behind must not bring an old version down over a later save: the page remembers the last ten versions it had of the save or went over (`knew`), and
+  when the list names one of them again, older than the one here, nothing changed. After three refused pins an older version does not come through the server either. Only once the
+  store refused its own version of a save (`doubt`, until the next upload that goes in as usual) do the times decide as well: a save here that is later than the cloud's, which the cloud has under
+  no other name, is then kept beside it. Not on a healthy store: another device's clock may be slow. Tests: `test/cloudpin.test.js`.
   At its start the server tries the move on small files of its own (`renameHonours`, `meta/probe-rename-…`, deleted after): to a free name only, and over the version named, of a
   file that was sent, moved or copied to its place; the log says yes or NO for each. With one NO it copies uploads to their place, as the site did before 2027. What the copy
   loses against the move: it asks no condition. On one server uploads of a name still wait their turn and nothing is lost; with two (a second machine, or the preview beside the

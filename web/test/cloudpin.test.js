@@ -376,7 +376,7 @@ for (const way of ['direct', 'server']) {
 }
 test('a record of a page of before (it does not say what its upload went over): refused pins, and an older version does not come through the server over the save here', async (t) => {
   const { a, log } = await namesTheOld(t, 'direct'), file = '/user/.cloud-sync.json', state = JSON.parse(a.FS.readFile(file, { encoding: 'utf8' }));
-  delete state.saves[NAME].wentOver;
+  delete state.saves[NAME].knew;
   a.FS.writeFile(file, JSON.stringify(state));
   const again = device('A', log, [], { from: a });
   await again.run({ replace: true });
@@ -395,25 +395,49 @@ test('refused pins, and the cloud\'s is the later one: it comes through the serv
   assert.ok(a.read().equals(fakeSaveBytes(2)), log.join('\n'));
 });
 
-// Whatever the store says: a save here that is later by its own time than the cloud's is not gone over by a download, unless the cloud has it under another name.
+// A healthy store, and one device's clock is two hours slow: the clocks say nothing about which game is the last one (review C624).
+for (const slow of [0, 2 * 3600e3])
+  test(`two devices take turns: each goes on from the last game, and no copy is made (B's clock ${slow ? 'two hours slow' : 'right'}, review C624)`, async (t) => {
+    const log = [], { versions } = await site(t, 'direct'), d = [device('A', log), device('B', log)];
+    for (let n = 1; n < 8; n++) {
+      const i = n % 2 ? 0 : 1;
+      await d[i].run({ replace: true });
+      if (n > 1) assert.ok(d[i].read().equals(fakeSaveBytes(n - 1)), `turn ${n}:\n${log.join('\n')}`);
+      d[i].save(fakeSaveBytes(n), T + n * 1800e3 - (i ? slow : 0));
+      await d[i].run({ force: true });
+    }
+    assert.deepEqual([d[0].names(), d[1].names(), versions().length], [[NAME], [NAME], 1]);
+  });
+test('refused pins, and an older version that this device never had: the save here stays, both are kept once, and nothing piles up', async (t) => {
+  const log = [], { store } = await site(t, 'direct'), a = device('A', log);
+  a.save(fakeSaveBytes(2), T + 60000);
+  await a.run();
+  const [key, o] = inCloud(store), body = gzipSync(fakeSaveBytes(1));
+  store.stale.set(key, { ...o, body, etag: '"11111111111111111111111111111111"', meta: { ...o.meta, 'x-amz-meta-saved': String(T), 'x-amz-meta-sha256': createHash('sha256').update(fakeSaveBytes(1)).digest('hex') } });
+  await a.run({ replace: true });
+  assert.deepEqual([a.names(), a.read().equals(fakeSaveBytes(2))], [[NAME], true], log.join('\n'));
+  for (let i = 0; i < 4; i++) await a.run({ replace: true, force: true });
+  assert.ok(a.read().equals(fakeSaveBytes(2)), log.join('\n'));
+  assert.deepEqual(a.names(), [OTHER, NAME], log.join('\n'));
+  assert.ok(gunzipSync(store.objects.get(key).body).equals(fakeSaveBytes(2)));
+});
 for (const way of ['direct', 'server'])
-  test(`the cloud's version is older than the unchanged save here, which is nowhere else: both are kept (${way})`, async (t) => {
-    const log = [], { versions } = await site(t, way), a = device('A', log), b = device('B', log);
-    a.save(fakeSaveBytes(2), T + 60000);
-    await a.run();
-    await b.run({ replace: true });
-    b.save(fakeSaveBytes(1), T);                                    // gone back to an older one there
-    await b.run({ force: true });
-    for (let i = 0; i < 3; i++) await a.run({ replace: true });
-    assert.deepEqual(a.names(), [OTHER, NAME], log.join('\n'));
-    assert.ok(a.read().equals(fakeSaveBytes(2)) && a.read(OTHER).equals(fakeSaveBytes(1)));
-    const now = new Map(versions());
-    assert.ok(now.get(NAME).equals(fakeSaveBytes(2)) && now.get(OTHER).equals(fakeSaveBytes(1)));
-    await b.run({ replace: true });
-    assert.deepEqual([b.names(), b.read().equals(fakeSaveBytes(2)), b.read(OTHER).equals(fakeSaveBytes(1))], [[OTHER, NAME], true, true]);
+  test(`HEAD and the conditions both stay behind: each save gets in, and no copies pile up (${way}, review C625)`, async (t) => {
+    const { store, a, log, there } = await namesTheOld(t, way), [key] = inCloud(store);
+    odd(store);
+    store.faults.behind = /^saves\//;
+    for (const n of [3, 4, 5]) {
+      a.save(fakeSaveBytes(n), T + n * 60000);
+      await a.run({ force: true });
+      assert.ok(store.objects.has(key), `the place is not empty:\n${log.join('\n')}`);
+      assert.ok(there().equals(fakeSaveBytes(n)), `version ${n} is in the cloud:\n${log.join('\n')}`);
+      await a.run({ replace: true });
+      assert.ok(a.read().equals(fakeSaveBytes(n)));
+    }
+    assert.deepEqual(a.names(), [NAME], log.join('\n'));
   });
 
-// back: a sync put an older save over the later one here, which was then nowhere the player could get it. SEED and N for more of them (on main of 28 December
+// back: a sync put a version that this device had had before over the later one here, which was then nowhere the player could get it. SEED and N for more of them (on main of 28 December
 // 2026, bd51d86b: 59 times in 120 rounds).
 const KEY = `saves/${USER}/${Buffer.from(NAME).toString('base64url')}.gz`, all = Array.from({ length: 40 }, (_, i) => fakeSaveBytes(i)), id = (b) => all.findIndex((x) => x.equals(b));
 let seed = Number(process.env.SEED ?? 1); const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -423,6 +447,7 @@ test('two devices and a store that is behind for the file now and then, in rando
     const log = [], logs = [], { store, watch } = await site(t, rnd() < 0.5 ? 'direct' : 'server', { logs }), d = [device('A', log), device('B', log)];
     const T = Date.now() - 86400e3, past = [], from = new Map(), base = [null, null];
     let n = 0;
+    const had = [new Set(), new Set()];
     const trimmed = new Set();                                      // pushed out by the limit of three kept ones: as ever
     watch.before = async (op, k) => { if (op === 'delete' && k.includes('/replaced/') && [...store.objects.keys()].filter((x) => x.includes('/replaced/')).length > 3 && store.objects.has(k)) trimmed.add(id(gunzipSync(store.objects.get(k).body))); };
     for (let s = 0; s < 12; s++) {
@@ -432,9 +457,10 @@ test('two devices and a store that is behind for the file now and then, in rando
       if (rnd() < 0.3 && past.length > 1) { store.stale.set(KEY, past[Math.floor(rnd() * past.length)]); stales++; log.push(`-- stale: ${id(gunzipSync(store.stale.get(KEY).body))}`); }
       else if (rnd() < 0.3) { store.stale.clear(); log.push('-- right again'); }
       const here = () => { try { return id(d[i].read()); } catch { return -1; } }, mine = here();
+      had[i].add(mine);
       try { await d[i].run({ replace: x > 0.4, force: true }); } catch (e) { log.push('threw ' + e.message); }
       const now = d[i].names().map((f) => id(d[i].read(f))), others = [...store.objects].filter(([k]) => k !== KEY && /^(saves|backup)\//.test(k) && k.endsWith('.gz')).map(([, v]) => id(gunzipSync(v.body)));
-      if (here() < mine && !now.includes(mine) && !others.includes(mine)) back++;
+      if (here() < mine && had[i].has(here()) && !now.includes(mine) && !others.includes(mine)) back++;
     }
     store.stale.clear();
     for (let k = 0; k < 3; k++) for (const y of d) { try { await y.run({ replace: true, force: true }); } catch (e) { log.push('threw ' + e.message); } }
