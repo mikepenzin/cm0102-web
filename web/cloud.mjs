@@ -24,6 +24,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { cleanOptions, storedOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
 import { spool, unspool } from './spool.mjs';
 import { GOOGLE, SignInError, googleFinish, googleStart, readCookies, sealer, setCookie } from './auth.mjs';
 import { applyMembership, checkCoffeeSignature, memberKey, normalEmail, settleMembers } from './billing.mjs';
@@ -1275,40 +1276,62 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (aside && still(r)) {
       await new Promise((ok) => setTimeout(ok, settleMs));       // one region of the store may be behind another for a moment
       r = await tryIt(cond);
-      if (still(r)) return aside(() => tryIt({ ifAbsent: true }));
+      if (still(r)) return aside(tryIt);
     }
     return r.etag ? r : null;
   }
   // The store names a version (HEAD) and refuses that very version in a condition: a player's save stayed out of the cloud at every start (27 December
   // 2026). Which of the two is right is not known, so nothing is written over: what is there, whatever it is, is moved into the account's
-  // replaced versions in one step of the store (kept 30 days, as writeOver's), and the save goes to the free place. put(): that write.
+  // replaced versions in one step of the store (kept 30 days, as writeOver's), and the save goes to the free place. put(cond): that write.
   // Resolves as writeSave, with aside ({ at, saved }) when the version moved is not the one the page knew: the page tells the player.
   const setAside = (sub, name, current, over) => async (put) => {
     if (!await renameHonours()) return null;
     const key = saveKey(sub, name), at = bkStamp(Date.now()), to = `backup/${sub}/${at}/replaced/${key}`;
     log(`cloud: account ${sub}: the store refuses the version it names (${shortTag(current.etag)}): it is moved to the replaced versions, and the save goes to the free place`);
-    let failed = null;
+    let failed = null, was = null, r;
     try { await s3.rename(key, to); } catch (err) { failed = err; }
-    const was = await s3.head(to);                               // null: nothing was there (or the store failed before the move)
-    if (failed && !was) throw failed;
-    let r;
-    try { r = await put(); } catch (err) {
-      if (was) await s3.rename(to, key).catch(() => {});         // back, where the place is still free; else it stays kept
+    try {
+      was = await s3.head(to);                                   // null: nothing was there, or the store failed before the move
+      if (failed && !was) throw failed;
+      r = await put({ ifAbsent: true });
+      if (!r.etag && !r.now) {
+        // The free place is refused as well: the conditions are answered from a view that is behind (review C607). The store's own move, which asks nothing of
+        // this name, says whether anything is there: what is, is kept too. Then the write goes without a condition, right after that look.
+        const again = await s3.rename(key, `backup/${sub}/${bkStamp(Date.now() + 1)}/replaced/${key}`);
+        log(`cloud: account ${sub}: the store refuses the free place too (${again === 'moved' ? 'another version was there: kept as well' : 'nothing is there'}): the save is written without a condition`);
+        r = await put({});
+      }
+    } catch (err) {
+      await putBack(to, key).catch((e) => log(`cloud: account ${sub}: a version moved aside is not back in its place (${e.message}): it stays kept`));
       throw err;
     }
     if (!r.etag) { log(`cloud: account ${sub}: another device's save took the free place: it stays, and the one before it is kept`); return null; }
-    const known = was && !over && was.etag === current.etag && was.size === current.size && String(was.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
-    // The version this page went on from is gone over, as ever; but only that very one: the store's word on it is what is in doubt, so where it refuses the
-    // ETag again the copy stays (30 days).
-    if (known) await s3.delete(to, { ifMatch: was.etag }).catch(() => {});
+    // The version this page went on from is gone over, as ever; but its bytes say that it is that one, for the store's word on it is what is in doubt (review C608).
+    const same = Boolean(was) && !over && was.etag === current.etag && was.size === current.size && String(was.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
+    const sha = same ? shaOf(current.metadata.sha256) : null, proven = sha ? await unpackedSha(to).catch(() => null) : null;
+    if (sha && proven === sha) await s3.delete(to).catch(() => {});
     else if (was && !over) await trimReplaced(sub, name).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
-    return { ...r, ...(was && !known ? { aside: { at, saved: Number(was.metadata.saved) || null } } : {}) };
+    const told = was && !(same && (!proven || proven === sha));   // not to be proven (no fingerprint, a look that failed): kept, and nobody is told of another device
+    return { ...r, ...(told ? { aside: { at, saved: Number(was.metadata.saved) || null } } : {}) };
   };
+  // A version moved aside back to its place while that is empty. The move asks the condition that may be what fails, a copy does not (then the kept one stays too).
+  async function putBack(to, key) {
+    if (await s3.rename(to, key).catch(() => null) === 'moved' || await s3.head(key) || !await s3.head(to)) return;
+    await s3.copy(to, key);
+  }
+  // The SHA-256 of a save of the store as it is unpacked (null: there is none), read as it comes.
+  async function unpackedSha(key) {
+    const r = await s3.get(key), hash = createHash('sha256');
+    if (!r) return null;
+    await pipeline(r, createGunzip(), hash);
+    return hash.digest('hex');
+  }
   // An upload of the page (incoming/…) to its place, for writeSave: moved by the store in one step, or copied where the
   // store does not move on a condition.
   async function placeUpload(upload, key, h, current, aside) {
     if (!await renameHonours()) return placed(s3.copy(upload, key), h, key);
     return writeSave(key, h, current, async (cond) => {
+      if (!cond.ifMatch && !cond.ifAbsent) return s3.copy(upload, key);       // setAside: a move always asks a condition
       try { return await s3.rename(upload, key, cond) === 'moved' ? h.etag : null; } catch (err) {
         if (isSent(await s3.head(key).catch(() => null), h) && !(await s3.head(upload))) return h.etag;
         throw err;

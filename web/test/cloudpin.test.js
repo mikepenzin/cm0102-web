@@ -4,13 +4,17 @@
 // server, the stand-in store.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { fakeSaveBytes } from './fakes.mjs';
 import { NAME, USER, device, site } from './twodevices.mjs';
 
+// The page's fingerprints come from a worker (sha256.js), which Node has not.
+globalThis.Worker = class { async postMessage({ id, blob }) { const sha = createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex'); this.onmessage({ data: { id, sha } }); } };
 const T = Date.now() - 3600e3;
 const inCloud = (store) => [...store.objects].find(([k]) => k.startsWith(`saves/${USER}/`));
 const keptOnes = (store) => [...store.objects].filter(([k]) => k.startsWith(`backup/${USER}/`) && k.includes('/replaced/'));
+const behind = (store) => { odd(store); store.faults.behind = /^saves\//; };
 const odd = (store) => { inCloud(store)[1].real = '"0123456789abcdef0123456789abcdef"'; };
 
 test('a version whose pin the store refuses for good comes through the server, and the log says what was refused', async (t) => {
@@ -60,8 +64,7 @@ for (const way of ['direct', 'server']) {
     a.save(fakeSaveBytes(2), T + 1000);
     await a.run();
     assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(2)), log.join('\n'));
-    // The store still refuses its ETag: it may be another version than HEAD says, so it stays kept.
-    assert.deepEqual(keptOnes(store).map(([, o]) => gunzipSync(o.body).equals(fakeSaveBytes(1))), [true]);
+    assert.deepEqual(keptOnes(store), [], 'its bytes are those of the version this page went on from: gone over, as ever');
     assert.deepEqual(toasts.filter((x) => /another device/.test(x)), []);
   });
 
@@ -71,7 +74,6 @@ for (const way of ['direct', 'server']) {
     a.save(fakeSaveBytes(1), T);
     await a.run();
     const [key, was] = inCloud(store), unseen = { ...store.objects.get(key) };
-    const { gzipSync } = await import('node:zlib');
     odd(store);
     // The bytes and the ETag show once the object is moved: until then HEAD tells of the version before.
     watch.before = async (op, from, to) => {
@@ -84,19 +86,6 @@ for (const way of ['direct', 'server']) {
     assert.ok(toasts.some((x) => /also saved on another device/.test(x)));
   });
 }
-
-test('this device\'s own version, taken by the store again once it is moved: gone over as ever, no copy is kept', async (t) => {
-  const { store, watch } = await site(t, 'direct'), a = device('A', []);
-  a.save(fakeSaveBytes(1), T);
-  await a.run();
-  odd(store);
-  const [key] = inCloud(store);
-  watch.seen = async (op, from, to) => { if (op === 'rename' && from === key) store.objects.get(to).real = undefined; };
-  a.save(fakeSaveBytes(2), T + 1000);
-  await a.run();
-  assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(2)));
-  assert.deepEqual(keptOnes(store), []);
-});
 
 test('the player\'s report: both changed, the cloud\'s pin refused for good: one sync keeps the other version and sends the save here', async (t) => {
   const log = [], { store, versions } = await site(t, 'direct'), a = device('A', log), b = device('B', log);
@@ -143,7 +132,7 @@ test('another device\'s version goes in between the two steps: it stays, and thi
   a.save(fakeSaveBytes(1), T);
   await a.run();
   odd(store);
-  const { gzipSync } = await import('node:zlib'), [key, was] = inCloud(store);
+  const [key, was] = inCloud(store);
   let once = false;
   watch.seen = async (op, from) => {
     if (op !== 'rename' || from !== key || once) return;
@@ -169,4 +158,77 @@ test('a refused upload leaves the reason in the server\'s log: before it was sen
   const line = logs.find((l) => /refused before it was sent/.test(l));
   assert.ok(line?.includes(etag.slice(0, 6)) && !line.includes(etag.slice(0, 9)), logs.join('\n'));
   assert.ok(!line.includes('Career'), 'no save\'s name');
+});
+
+for (const way of ['direct', 'server'])
+  test(`conditions that stay behind: the free place is refused too, and the save still gets there, each time (${way}, review C607)`, async (t) => {
+    const log = [], logs = [], { store } = await site(t, way, { logs }), a = device('A', log), b = device('B', log);
+    a.save(fakeSaveBytes(1), T);
+    await a.run();
+    await b.run({ replace: true });
+    b.save(fakeSaveBytes(2), T + 1000);
+    await b.run();
+    behind(store);
+    for (const n of [3, 4, 5]) {
+      a.save(fakeSaveBytes(n), T + n * 60000);
+      await a.run({ force: true });
+      assert.ok(inCloud(store), `the cloud has a save of the name:\n${logs.join('\n')}`);
+      assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(n)), `version ${n}:\n${log.join('\n')}`);
+    }
+    assert.ok(keptOnes(store).some(([, o]) => gunzipSync(o.body).equals(fakeSaveBytes(2))), 'the other device\'s is kept');
+  });
+
+for (const [what, fails] of [['the look at the version moved', (op, key) => op === 'head' && key.startsWith('backup/')],
+  ['every write to the free place', (op, key, to) => (['rename', 'copy'].includes(op) && String(to).startsWith('saves/') && key.startsWith('incoming/'))]])
+  test(`conditions that stay behind, and ${what} fails: the version of before is back in its place (review C607)`, async (t) => {
+    const { store, watch } = await site(t, 'direct'), a = device('A', []);
+    a.save(fakeSaveBytes(1), T);
+    await a.run();
+    behind(store);
+    const [key] = inCloud(store);
+    let moved = false, met = 0;
+    watch.before = async (op, from, to) => {
+      if (op === 'rename' && from === key) moved = true;
+      else if (moved && met < (what.startsWith('the look') ? 1 : 9) && fails(op, from, to)) { met++; throw new Error('S3: no answer'); }
+    };
+    const post = (how, body) => fetch(`/api/saves/${encodeURIComponent(NAME)}?direct=${how}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-cm': '1', 'x-cm-game': 'A' }, body: JSON.stringify(body) });
+    const bytes = gzipSync(fakeSaveBytes(2)), base = inCloud(store)[1].etag;
+    const link = await (await post('put', { size: bytes.length, rawSize: fakeSaveBytes(2).length, saved: T + 1000, base })).json();
+    await fetch(link.url, { method: 'PUT', headers: link.headers, body: bytes });
+    const r = await post('done', { key: link.key, base });
+    assert.ok(met > 0, 'the step was met');
+    assert.ok(r.status >= 500, `not told as stored (${r.status})`);
+    assert.ok(inCloud(store) && gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(1)), 'the version of before');
+  });
+
+for (const deleteIfMatch of [true, false])
+  test(`the version moved aside has the ETag and size of this page's, and other bytes: it is kept, and told (If-Match on a DELETE: ${deleteIfMatch}, review C608)`, async (t) => {
+    const toasts = [], { store } = await site(t, 'direct', { store: { deleteIfMatch } }), a = device('A', [], toasts);
+    a.save(fakeSaveBytes(1), T);
+    await a.run();
+    odd(store);
+    const o = inCloud(store)[1], n = Array.from({ length: 200 }, (_, i) => i + 10).find((i) => gzipSync(fakeSaveBytes(i)).length === o.body.length), other = gzipSync(fakeSaveBytes(n));
+    o.body = other;
+    a.save(fakeSaveBytes(2), T + 1000);
+    await a.run();
+    assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(2)));
+    assert.deepEqual(keptOnes(store).map(([, v]) => gunzipSync(v.body).equals(fakeSaveBytes(n))), [true]);
+    assert.ok(toasts.some((x) => /also saved on another device/.test(x)));
+  });
+
+test('a store that always refuses: this device\'s own versions do not pile up, and another device\'s kept one stays (review of 7908920f)', async (t) => {
+  const { store } = await site(t, 'direct'), a = device('A', []), b = device('B', []);
+  a.save(fakeSaveBytes(1), T);
+  await a.run();
+  await b.run({ replace: true });
+  b.save(fakeSaveBytes(2), T + 1000);
+  await b.run();
+  behind(store);
+  for (let n = 3; n < 10; n++) {
+    a.save(fakeSaveBytes(n), T + n * 60000);
+    await a.run({ force: true });
+  }
+  for (let i = 0; i < 100 && keptOnes(store).length > 1; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(gunzipSync(inCloud(store)[1].body).equals(fakeSaveBytes(9)));
+  assert.deepEqual(keptOnes(store).map(([, o]) => gunzipSync(o.body).equals(fakeSaveBytes(2))), [true]);
 });

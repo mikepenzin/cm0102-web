@@ -24,8 +24,8 @@ after(() => { globalThis.fetch = realFetch; rmSync(tmp, { recursive: true, force
 // server of the same store. seen(op, key, arg, { server, r }) is told of each request once the store has answered: which server made it ('A',
 // 'B'), and the answer.
 // logs: the servers' log lines go there.
-export async function site(t, way, { logs = [] } = {}) {
-  const store = await fakeS3(), google = await fakeGoogle();
+export async function site(t, way, { logs = [], store: kind = {} } = {}) {
+  const store = await fakeS3(kind), google = await fakeGoogle();
   const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const watch = { seen: async () => {}, before: async () => {} };
   // before(op, key): each request before it goes; it may throw, as a store that fails.

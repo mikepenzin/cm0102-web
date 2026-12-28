@@ -30,8 +30,10 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // loseAnswers: the next n PUTs of keys that match loseMatch are done, and answered 500 (the store's answer lost on its way).
   // An object with real (an ETag, set by a test on the object itself): the store's conditions hold against that one, while HEAD, GET and the list
   // say etag (a store that contradicts itself: cloudpin.test.js). A move takes it along, a copy or a write does not.
+  // behind (a pattern of keys): conditions on such a key hold against what was there before the last move from it, for good (review C607).
   // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
-  const faults = { loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
+  const views = new Map();                    // faults.behind: key -> the ETag its conditions still see
+  const faults = { behind: null, loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
   const copies = [];                          // each copy made: { key, over, body: the ETag and bytes of what it went over, or null }
   const server = http.createServer(async (req, res) => {
@@ -104,20 +106,21 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
         return `<Contents><Key>${xmlEsc(k)}</Key><LastModified>${o.modified}</LastModified><ETag>${xmlEsc(o.etag)}</ETag><Size>${o.body.length}</Size></Contents>`;
       }).join('')}${more ? `<NextContinuationToken>${Buffer.from(String(start + pageSize)).toString('base64')}</NextContinuationToken>` : ''}</ListBucketResult>`);
     }
-    const o = objects.get(key), real = o?.real ?? o?.etag;
+    const o = objects.get(key), real = views.get(key) ?? o?.real ?? o?.etag;
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
     if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
     if (req.method === 'PUT' && 'renameObject' in query) {
       if (faults.rename === 'no') return error(400, 'InvalidRequest');
       const from = decodeURIComponent(req.headers['x-amz-rename-source'] ?? ''), src = objects.get(from);
       if (!src) return error(404, 'NoSuchKey');
-      if (req.headers['if-none-match'] === '*' && o && faults.rename !== 'blind') return error(412, 'PreconditionFailed');
+      if (req.headers['if-none-match'] === '*' && real && faults.rename !== 'blind') return error(412, 'PreconditionFailed');
       if (req.headers['if-match'] && faults.rename !== 'blind') {
         if (!o) return error(404, 'NoSuchKey');
         if (req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       }
       objects.set(key, src);
       objects.delete(from);
+      if (faults.behind?.test(from)) views.set(from, src.etag);
       return reply(200);
     }
     if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {
@@ -129,7 +132,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
-    if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && o) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && real) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));

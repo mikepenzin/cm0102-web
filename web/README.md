@@ -1015,7 +1015,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   `test/cloudrace.test.js`.
   A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a player's save stayed out of the cloud at
   every start, 27 December 2026). A save's upload then asks once more after 2 s, and after that writes over nothing: what is there is
-  moved to the replaced versions (kept 30 days), and the save goes to the free place (`setAside`; the log: "the store refuses the version it names").
+  moved to the replaced versions (kept 30 days), and the save goes to the free place (`setAside`; the log: "the store refuses the version it names"). Refused there too, it looks once more with a move,
+  and writes without a condition; on an error the version of before goes back. This device's own version of before is deleted only once its bytes have its fingerprint.
   Data sets have no such way: theirs stays refused. Each 409 leaves its reason in the server's log ("an upload refused before it was sent", "at its
   end", with the start of both ETags). Tests: `test/cloudpin.test.js`.
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove

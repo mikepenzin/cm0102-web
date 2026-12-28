@@ -99,7 +99,7 @@ export async function upDirect({ url, body, fields = {}, base, over = false, sig
 // every start), and the file comes through the server, whose one GET gives the bytes with their own ETag and fingerprint (cloud.mjs getSave).
 export const PINNED_TRIES = 3;
 // An ETag for the log: its form (length, quotes, W/) and its start, not all of it.
-export const shortTag = (e) => (e ? `${e.slice(0, 7)}… (${e.length})` : 'none');
+export const shortTag = (e) => (typeof e === 'string' && e ? `${e.slice(0, 7)}… (${e.length})` : 'none');
 export async function downDirect({ url, signal, log = () => {}, send = request }) {
   for (let i = 0; i < PINNED_TRIES; i++) {
     if (off) return null;
