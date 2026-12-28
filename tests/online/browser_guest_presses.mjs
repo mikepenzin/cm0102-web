@@ -199,10 +199,11 @@ try {
   check(/Waiting/.test(last), 'Continue Game, then a press of Waiting For Players takes it back');
   pressed = [];                                        // the second press comes before the host's answer (the link is 200 ms)
   await press(joiner, 45, 120); await wait(40); await press(joiner, 45, 120); await wait(2000);
-  const twice = pressed;
+  const twice = [...pressed];
   await shot(joiner, '5-double-click');
   await press(joiner, 45, 120); await wait(1500);
   check(twice.length === 1 && /Waiting/.test(last), `a double click on Continue Game is one click (${twice.length}), and the guest waits`);
+  await squad(joiner); await wait(1500);
 
   // ---- Offer Contract: the + of Weekly Wage ----
   await press(joiner, 230, 227); await wait(2000);
