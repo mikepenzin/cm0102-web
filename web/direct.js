@@ -8,10 +8,11 @@
 // link, the page goes through the server for the rest of the visit.
 
 // How long a request may stand still, in ticks of the page's own clock: a phone that sleeps has none meanwhile, so an upload is not given up
-// for the time it was asleep. still: an upload of which nothing more goes; answer: the answer, once all is sent, or to a request without a file;
-// unseen: an upload that tells nothing of its progress. A browser may never end a request whose connection died (Chromium and WebKit both stood
-// for 20 minutes), and every sync waits for the one before it: "Saving…" stood until the page was loaded again (27 December 2026).
-export const PATIENCE = { tick: 5000, still: 24, answer: 36, unseen: 360 };
+// for the time it was asleep. still: an upload of which nothing more goes; answer: the answer, once all is sent, or to a request without a file,
+// and the first of an upload to go (before a file the browser asks the store, a preflight, and tells nothing of it: review C606). A browser may
+// never end a request whose connection died (Chromium and WebKit both stood for 20 minutes), and every sync waits for the one before it:
+// "Saving…" stood until the page was loaded again (27 December 2026).
+export const PATIENCE = { tick: 5000, still: 24, answer: 36 };
 // Given up: as a lost connection (a TypeError, as fetch says it), so it is tried again.
 const stoodStill = () => new TypeError('the connection stood still');
 function patience(ticks, giveUp) {
@@ -28,7 +29,7 @@ export function sendFile(url, { body, headers = {}, signal } = {}) {
     const x = new XMLHttpRequest();
     const over = (f, v) => { wait.end(); signal?.removeEventListener('abort', stop); f(v); };
     const stop = () => { over(no, signal.reason); x.abort(); };
-    const wait = patience(PATIENCE.unseen, () => { over(no, stoodStill()); x.abort(); });
+    const wait = patience(PATIENCE.answer, () => { over(no, stoodStill()); x.abort(); });
     signal?.addEventListener('abort', stop);
     let sent = 0;
     x.open('PUT', url);

@@ -82,7 +82,7 @@ async function world() {
 }
 const soon = (p, ms = 4000) => Promise.race([p, wait(ms).then(() => 'still waiting')]);
 // The page's patience, in ticks (direct.js PATIENCE), short here.
-const quick = (t) => { const was = { ...direct.PATIENCE }; Object.assign(direct.PATIENCE, { tick: 10, still: 5, answer: 10, unseen: 50 }); t.after(() => Object.assign(direct.PATIENCE, was)); };
+const quick = (t) => { const was = { ...direct.PATIENCE }; Object.assign(direct.PATIENCE, { tick: 10, still: 5, answer: 10 }); t.after(() => Object.assign(direct.PATIENCE, was)); };
 
 test('a question to the server that gets no answer (the list, the link, the last step) does not hold up the syncs after it', async (t) => {
   if (direct.PATIENCE) quick(t);
@@ -214,12 +214,13 @@ test('an upload that is slow, not still, goes on for hours; one that was all sen
   assert.equal(o.how.headers.get('etag'), '"1"');
   assert.deepEqual(await o.how.json(), { etag: '1' });
 });
-test('one that says nothing of its progress is not taken for one that stands still at once', async (t) => {
+// Review C606: the browser's question to the store before the file (a preflight) on a connection that died: no progress is told, and none comes.
+test('one of which nothing goes at all is given up as soon as an answer that does not come', async (t) => {
   const xhr = byHand(), tick = ticking(t), P = direct.PATIENCE, o = ending(direct.sendFile('/x', { body: new Blob(['x']) }));
-  tick(P.unseen - 1);
+  tick(P.answer - 1);
   await wait(1);
   assert.equal(o.how, null);
-  tick(2);
+  tick(1);
   await wait(1);
   assert.ok(o.how instanceof TypeError && xhr().gone, 'as a lost connection: it is tried again');
 });
