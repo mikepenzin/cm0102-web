@@ -146,6 +146,17 @@ const CASES = [
   // known answer too (8 of 25 with every core busy, 26 December 2026; web/README.md, "How visits end"). A sudden stop is not.
   ['the browser closed as usual, the game on screen', async (b) => { await sleep(KEPT); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, ['nothing', 'away']],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
+  // The note's database refused: the report says that the note was not read, and why.
+  ['the tab killed on screen, and the next visit cannot open the note\'s database', async (b) => {
+    await b.killTabs(); await sleep(500);
+    const u = await b.tab();
+    await u.s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'cm0102-lastnote') throw new DOMException('made up', 'UnknownError'); return open.apply(this, a); }; }
+      { const real = window.fetch; window.fetch = function (x, o) { if (String(x).includes('/api/report')) window.__report = o.body; return real.apply(this, arguments); }; }` });
+    await u.s('Page.navigate', { url: site.BASE });
+    const body = await until(u, 'window.__report', 20000);
+    if (!/the last note was not read: failed \(UnknownError\)/.test(body ?? '')) throw new Error(`the report does not say it: ${String(body).slice(-200)}`);
+    return u;
+  }, 'stop'],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed after it came back from the background', async (b, t) => { await hide(b, t); await sleep(300); await show(t); await sleep(300); await b.killTabs(); await sleep(500); }, 'stop'],

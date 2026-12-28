@@ -46,6 +46,8 @@ const lastSeen = (m) => Math.max(Number(m.at) || 0, Number(m.seenAt) || 0);
 const NOTE_DB = 'cm0102-lastnote', NOTE_STORE = 's';
 export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.now() } = {}) {
   let db = null, opening = null, want = null;
+  let why = 'too slow';                                // why last() has no note: so until the reading has ended
+  const failed = (e) => { why = `failed${/^\w{1,40}$/.test(e?.name ?? '') ? ` (${e.name})` : ''}`; };
   // One opening at a time. Browsers close a page's database by themselves (WebKit in the background, Chrome on Android for
   // memory: diarystore.js, vault.js), so the next word opens it again (review C324).
   const open = () => (opening ??= new Promise((ok) => {
@@ -58,8 +60,8 @@ export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.no
         d.onclose = () => { if (db === d) db = null; };
         db = d; ok();
       };
-      r.onerror = (e) => { e?.preventDefault?.(); ok(); };
-    } catch { ok(); }
+      r.onerror = (e) => { e?.preventDefault?.(); failed(r.error); ok(); };
+    } catch (e) { failed(e); ok(); }
   }).then(() => { opening = null; }));
   // The newest word not yet written. again: the database may have closed without a word.
   const put = (again) => {
@@ -75,14 +77,19 @@ export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.no
   const opened = open();
   // The note as this page found it, read before the page writes one of its own.
   const found = opened.then(() => new Promise((ok) => {
+    if (!db) { if (why === 'too slow') failed(); ok(null); return; }      // refused, its reason kept; or closed again at once
     try {
       const r = db.transaction(NOTE_STORE).objectStore(NOTE_STORE).get('last');
-      r.onsuccess = () => ok(r.result ?? null);
-      r.onerror = () => ok(null);
-    } catch { ok(null); }
+      r.onsuccess = () => { why = r.result ? null : 'none there'; ok(r.result ?? null); };
+      r.onerror = () => { failed(r.error); ok(null); };
+    } catch (e) { failed(e); ok(null); }
   }));
+  let unread = null;
   return {
-    last: (ms = 1000) => Promise.race([found, new Promise((ok) => setTimeout(() => ok(null), ms))]),
+    last: (ms = 1000) => Promise.race([found, new Promise((ok) => setTimeout(() => ok(null), ms))]).then((n) => { unread = n ? null : why; return n; }),
+    // Why last() gave none: 'none there', 'failed (<the error's name>)' or 'too slow'; null when it gave one. Without the note a
+    // browser that was closed whole can look like a sudden stop, so the report says it.
+    unread: () => unread,
     say(id, how) { want = { id, how, at: now() }; put(true); },
   };
 }

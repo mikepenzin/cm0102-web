@@ -314,6 +314,18 @@ test('the last note: no database, or one that never answers, is no note', async 
     assert.equal(await note.last(20), null);
   }
 });
+test('the last note: why it was not read is told (none there, a failure by its name, too slow), and nothing when it was', async () => {
+  const named = (name) => Object.assign(new Error('x'), { name });
+  const fails = (what) => ({ open: () => { const r = {}; queueMicrotask(() => { if (what === 'open') { r.error = named('UnknownError'); r.onerror({}); } else { r.result = { transaction: () => { if (what === 'store') throw named('NotFoundError'); return { objectStore: () => ({ get: () => { const g = { error: named('DataError') }; queueMicrotask(() => g.onerror({})); return g; } }) }; } }; r.onsuccess(); } }); return r; } });
+  for (const [idb, want] of [[fakeIdb(), 'none there'], [null, 'failed (TypeError)'], [fails('open'), 'failed (UnknownError)'], [fails('store'), 'failed (NotFoundError)'], [fails('get'), 'failed (DataError)'], [{ open: () => ({}) }, 'too slow']]) {
+    const note = createLastNote({ idb });
+    assert.equal(await note.last(20), null, want);
+    assert.equal(note.unread(), want);
+  }
+  const idb = fakeIdb(); idb.kept.set('last', { id: 'a', how: 'here', at: 1 });
+  const note = createLastNote({ idb });
+  assert.equal((await note.last()).how, 'here'); assert.equal(note.unread(), null);
+});
 
 test('a later visit wrote its note after the mark was last alive: the mark is an old one on the disk, judged by that visit already', () => {
   const left = (more = {}) => { const s = store(); let t = 0; const a = mountVisitMark({ storage: s, id: 'a', now: () => t }); a.begin({ step: 'in the game', ...more }); t = 100; a.alive(['x']); return s; };
