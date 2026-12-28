@@ -1405,7 +1405,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const sha = shaOf(req.headers['x-save-sha256']);
     const metadata = { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) };
     const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }));
-    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, await changedAnswer(user.sub, name, other, current?.etag)); return; }
+    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) }); return; }
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
     send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(kept ? { replaced: kept } : {}) });
@@ -1485,7 +1485,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
           await s3.delete(upload).catch(() => {});
           const other = await s3.head(key);
           refusedLine(user.sub, 'at its end', current?.etag, other);
-          send(res, 409, await changedAnswer(user.sub, name, other, current?.etag));
+          send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) });
           return false;
         }
         await s3.delete(upload).catch(() => {});                   // left behind, it goes after a day (sweepIncoming)

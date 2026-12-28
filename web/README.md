@@ -1014,8 +1014,8 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   tactics are written on the same condition (`writeSave`, and the tactics' PUT): the live site has two machines. Tests:
   `test/cloudrace.test.js`.
   A store can name a version (HEAD) and refuse that very version in the condition; why is not known (a tester's save stayed out of the cloud at each
-  sync, 27 December 2026). The server asks once more after 2 s, on the same condition, then refuses (409). The page sees that the version is
-  the one its upload was made on: the save waits for the next sync, and no copy is made of the cloud's. Each 409 of a save leaves its reason in the
+  sync, 27 December 2026). The server asks once more after 2 s, on the same condition, then refuses (409, `refused`): on the page
+  the save waits for the next sync, and no copy is made of the cloud's. Each 409 of a save leaves its reason in the
   server's log ("an upload refused before it was sent", "at its end", with the start of both ETags). Tests: `test/cloudpin.test.js`.
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
