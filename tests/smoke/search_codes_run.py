@@ -8,7 +8,7 @@ Each game types its texts into Find, Player (or Non-Player) and reads the log of
 in other letters lists the same people in the same order as the code itself. A text that is a code and also part of a name lists
 the names. The option no_club_best (school_search.c): No Club lists the good players only;
 start.sav has none, so that part needs --later, a career past the end of the contracts (fixtures.py play with the steps of a
-holiday and --days 362). --before: a build without the change; the pictures of the lists of NAMES and of the codes as the original writes them
+holiday and --days 362, then loaded, back from the holiday and saved with Save Game: a save made on holiday goes on with it). --before: a build without the change; the pictures of the lists of NAMES and of the codes as the original writes them
 are the same.
 """
 import concurrent.futures
