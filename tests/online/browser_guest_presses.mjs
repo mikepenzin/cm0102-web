@@ -1,0 +1,185 @@
+// A guest's presses of one button, the second while the host's answer to the first is on its way (a guest's report of
+// 28 December 2026: "double clicking at certain points"; docs/research/2026-12-28-guest-second-press.md), with the real
+// engine: a host page and a guest page through a local relay, the guest's link slowed to a round trip of --link ms.
+// On Select Nationality the guest presses one row six times, one each 250 ms: the host must get six clicks (opcode 6).
+// Then one long press must still be one click.
+//
+//   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--shots <folder>]
+//
+// <game folder>, <build-web>: as browser_two_pages.mjs, whose start this is. About two minutes; by hand (needs the game files).
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createApp } from '../../web/server.mjs';
+import { createOnline as createRelay } from '../../web/online.mjs';
+import { signPass } from '../../web/onlinepass.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');     // NODE_PATH, as the web checks
+const args = process.argv.slice(2);
+const opt = (name, other) => (args.includes(name) ? args[args.indexOf(name) + 1] : other);
+const [gameDir, buildDir] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--'));
+const shots = resolve(opt('--shots', 'online-guest-presses')), link = Number(opt('--link', 200));
+if (!gameDir || !buildDir) { console.error('usage: browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--shots <folder>]'); process.exit(2); }
+mkdirSync(shots, { recursive: true });
+process.env.CM_WEB_SKIP_VERIFY = '1';                  // the clean files: their sizes are checked, not their hashes
+
+const SECRET = 'browser-guest-presses-test-secret';
+const PRESS_MS = 250;                                // from one press of the row to the next
+const fails = [];
+const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
+
+// The site first (its port names the relay's allowed origin), then the relay.
+let relayBase = '';
+const site = createApp({ gameDir: resolve(gameDir), buildDir: resolve(buildDir), asyncifyDir: null, log: () => {}, onlineUrl: null });
+await new Promise((r) => site.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${site.address().port}`;
+const relay = createRelay({ secret: SECRET, origins: [BASE], trustProxy: false, log: (t) => console.log(t) });
+await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
+relayBase = `http://127.0.0.1:${relay.server.address().port}`;
+
+// The guest's bytes: packets of a 4-byte length and a body, whose first byte is the opcode (6: a click,
+// Display::send_widget_click 0x568560). The first frame is the join check's text.
+let clicks = 0, bytes = Buffer.alloc(0);
+function countClicks(d) {
+  if (d.toString('latin1').startsWith('BOSMAN HELLO')) return;
+  bytes = Buffer.concat([bytes, d]);
+  while (bytes.length >= 4 && bytes.length >= 4 + bytes.readInt32LE(0)) {
+    if (bytes[4] === 6) clicks++;
+    bytes = bytes.subarray(4 + bytes.readInt32LE(0));
+  }
+}
+
+const browser = await chromium.launch({ args: ['--enable-features=WebAssemblyJSPromiseIntegration'] });
+async function openPage(name, path, level = 'legend') {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const lines = [];
+  // The engine's log lines (Module.print) to this script.
+  await ctx.addInitScript(() => {
+    let m;
+    Object.defineProperty(window, 'Module', { configurable: true, get: () => m, set: (v) => {
+      for (const k of ['print', 'printErr']) { const f = v[k]; v[k] = (t) => { console.log(`[engine] ${t}`); f?.(t); }; }
+      m = v;
+    } });
+  });
+  // A Club Legend (the early-access rule of this slice), and the relay's address in files.json.
+  await ctx.route('**/api/me', async (r) => {
+    const res = await r.fetch();
+    const me = await res.json();
+    // The host: a Club Legend (hosting is theirs while it is early, then every member's). A friend: a free player, for
+    // whom joining is free and hosting is not.
+    await r.fulfill({ response: res, json: { ...me, user: { email: `${name}@example.com`, level, cloud: level !== 'free' },
+      early: { ...(me.early ?? {}), legend: level === 'legend' } } });
+  });
+  await ctx.route('**/api/online/host-pass', (r) => r.fulfill({ json: { pass: signPass(SECRET, name), expireSeconds: 3600 } }));
+  await ctx.route('**/files.json', async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    await r.fulfill({ response: res, json: { ...body, online: relayBase } });
+  });
+  if (name === 'joiner') await ctx.routeWebSocket(/\/relay/, (ws) => {     // the guest's link, slower; its clicks counted
+    const up = ws.connectToServer(), late = (f) => (m) => setTimeout(() => f(m), link / 2);
+    const send = late((m) => up.send(m)), give = late((m) => ws.send(m));
+    ws.onMessage((m) => { if (typeof m !== 'string') countClicks(Buffer.from(m)); send(m); });
+    up.onMessage(give);
+  });
+  const page = await ctx.newPage();
+  page.on('console', (m) => { const t = m.text(); if (t.startsWith('[engine] ')) { lines.push(t.slice(9)); if (/lobby|net:|invite|relay/.test(t)) console.log(`${name}: ${t.slice(9)}`); } });
+  page.on('pageerror', (e) => console.log(`${name}: page error: ${e.stack ?? e.message}`));
+  await page.goto(`${BASE}${path}`);
+  const go = page.locator('#go');
+  await go.waitFor({ timeout: 120000 }).then(() => go.click()).catch(() => {});
+  // The first visit's tour (tour.js) sits over the game: skip it.
+  page.getByText('Skip the tour').click({ timeout: 240000 }).catch(() => {});
+  return { page, lines, name };
+}
+const until = async (f, ms, what) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); }
+  check(false, `${what} (waited ${Math.round(ms / 1000)} s)`);
+  return false;
+};
+// A click at the game's own position (the original's 800x600 screen, as tests/smoke/network_run.py gives them).
+async function click(p, x, y) {
+  const box = await p.page.locator('#canvas').boundingBox();
+  const size = await p.page.evaluate(() => { const c = document.getElementById('canvas'); return { w: c.width, h: c.height }; });
+  // The runtime scales the 800x600 screen to the mode's size (tests/smoke/smoke_run.py scaled_steps); the canvas's own
+  // size is the mode's, and the page shows it at the box's size.
+  await p.page.mouse.click(box.x + (x / 800) * box.width, box.y + (y / 600) * box.height);
+}
+const shot = (p, n) => p.page.screenshot({ path: `${shots}/${p.name}-${n}.png` });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// The first start of a user folder: the intro, then Game Settings (smoke_run.py START): Background Changes Off, Ok.
+async function firstStart(p) {
+  await wait(5000);
+  await click(p, 400, 300); await wait(6000);
+  await click(p, 522, 272); await wait(800);
+  await click(p, 662, 524); await wait(4000);
+}
+const running = (p) => p.lines.some((l) => /^recomp: /.test(l));
+
+try {
+  // ---- the host ----
+  const host = await openPage('host', '/');
+  await until(() => running(host), 240000, 'the host\'s engine runs');
+  await firstStart(host);
+  await shot(host, '0-start');
+  // The original's screens (tests/smoke/network_run.py, START and host_steps): Network Play, Start Network Game,
+  // the game's name, Next, Next, Select League(s): Next.
+  await click(host, 277, 346); await wait(3500);
+  await shot(host, '1-network-play');
+  await click(host, 277, 177); await wait(6000);
+  await host.page.keyboard.type('Sunday'); await wait(1000);
+  await click(host, 705, 572); await wait(1500);
+  await click(host, 705, 572); await wait(4000);
+  await shot(host, '2-leagues');
+  await click(host, 705, 572);
+  const open = await until(() => relay.counts().games === 1, 240000, 'the host\'s game is open in the lobby');
+  await shot(host, '3-host-name');
+  const code = open ? JSON.parse(relay.dump())[0].code : '';
+  check(/^[2-9A-Z]{8}$/.test(code), `the game's code ${code}`);
+
+  // ---- the joiner, from the invite ----
+  const joiner = await openPage('joiner', `/?join=${code}`, 'free');
+  await until(() => running(joiner), 240000, 'the joiner\'s engine runs');
+  await joiner.page.locator('#online-invite-close').click({ timeout: 5000 }).catch(() => {});   // the invite card
+  await firstStart(joiner);
+  await shot(joiner, '0-start');
+  await until(() => joiner.lines.some((l) => /invite/.test(l)), 60000, 'the joiner\'s game takes the invite');
+  await until(() => JSON.parse(relay.dump())[0]?.managers?.length === 1, 90000, 'the joiner is connected through the relay');
+  await wait(6000);
+  await shot(joiner, '1-enter-name');
+  await shot(host, '4-host-after-join');
+  // The joiner's screen is the host's Enter Name: drawn from the host's packets.
+  // The joiner types its names and presses Next: the host gets the clicks and sends Select Nationality.
+  await click(joiner, 560, 246); await wait(500);
+  await joiner.page.keyboard.type('Join'); await wait(1500);
+  await click(joiner, 560, 310); await wait(500);
+  await joiner.page.keyboard.type('Two'); await wait(1500);
+  await click(joiner, 560, 246); await wait(2500);
+  await shot(joiner, '2-typed');
+  await click(joiner, 705, 572); await wait(5000);
+  await shot(joiner, '3-after-next');
+
+  // ---- Select Nationality: one row, six presses, then a long one ----
+  const box = await joiner.page.locator('#canvas').boundingBox();
+  await joiner.page.mouse.move(box.x + 0.2 * box.width, box.y + (320 / 600) * box.height);
+  const press = async (ms) => { await joiner.page.mouse.down(); await wait(ms); await joiner.page.mouse.up(); };
+  clicks = 0;
+  await press(70); await wait(1500);
+  check(clicks === 1, `one press is one click (${clicks})`);
+  clicks = 0;
+  const start = Date.now();
+  for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * PRESS_MS - Date.now())); await press(70); }
+  await wait(1500);
+  check(clicks === 6, `six presses of one row, one each ${PRESS_MS} ms, are six clicks through a link of ${link} ms (${clicks})`);
+  clicks = 0;
+  await press(1200); await wait(1500);
+  check(clicks === 1, `a press held for 1.2 s is one click (${clicks})`);
+  await shot(joiner, '4-row');
+} finally {
+  await browser.close();
+  relay.close();
+  site.close();
+}
+console.log(fails.length ? `guest presses: ${fails.length} failed (shots in ${shots})` : 'guest presses: all ok');
+process.exit(fails.length ? 1 : 0);

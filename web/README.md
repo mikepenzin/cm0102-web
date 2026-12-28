@@ -3790,6 +3790,7 @@ them and sends clicks. In the browser the network under it is new:
   go). Untested on real phones; `test/phonehost-check.mjs` plays it with an emulated iPhone and Android phone.
 - **Checks**: `test/online.test.js`, `test/onlinepage.test.js`, `test/opengames.test.js` (the lobby's Open games and the list pass), `test/opengamespage.test.js` (the page's listing and finder), `test/phonehost.test.js` and `test/onlinerunning.test.js` (the running-games count and the relay's deploy guard, `web/deploy/online/deploy.sh`) (in `npm test`); `test/online-check.mjs` (the tab and its gates); `test/phonehost-check.mjs` (a phone hosts, leaves the page for a minute and comes back); `tests/online/browser_two_pages.mjs`
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
+  `tests/online/browser_guest_presses.mjs`: a guest's presses of one button faster than the host's answers all count (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
 
 ## How it works
