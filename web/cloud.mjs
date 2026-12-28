@@ -1274,6 +1274,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const cond = current ? { ifMatch: current.etag } : { ifAbsent: true }, still = (r) => !r.etag && current && r.now?.etag === current.etag;
     let r = await tryIt(cond);
     if (aside && still(r)) {
+      log(`cloud: account ${key.split('/')[1]}: the store refuses the version it names (${shortTag(current.etag)}): asked once more`);
       await new Promise((ok) => setTimeout(ok, settleMs));       // one region of the store may be behind another for a moment
       r = await tryIt(cond);
       if (still(r)) return aside(tryIt);
@@ -1283,8 +1284,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The store names a version (HEAD) and refuses that very version in a condition: a player's save stayed out of the cloud at every start (27 December
   // 2026). Which of the two is right is not known, so nothing is written over: what is there, whatever it is, is moved into the account's
   // replaced versions in one step of the store (kept 30 days, as writeOver's), and the save goes to the free place. put(cond): that write.
+  // When that fails too and the version of before is in its place, the upload is refused (null): the page waits 10 minutes with it (account.js).
   // Resolves as writeSave, with aside ({ at, saved }) when the version moved is not the one the page knew: the page tells the player.
-  const setAside = (sub, name, current, over) => async (put) => {
+  const setAside = (sub, name, current, over, mine = null) => async (put) => {
     if (!await renameHonours()) return null;
     const key = saveKey(sub, name), at = bkStamp(Date.now()), to = `backup/${sub}/${at}/replaced/${key}`;
     log(`cloud: account ${sub}: the store refuses the version it names (${shortTag(current.etag)}): it is moved to the replaced versions, and the save goes to the free place`);
@@ -1292,7 +1294,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     try { await s3.rename(key, to); } catch (err) { failed = err; }
     try {
       was = await s3.head(to);                                   // null: nothing was there, or the store failed before the move
-      if (failed && !was) throw failed;
+      if (failed && (!was || await s3.head(key))) throw failed;   // still in its place: what is at to is a kept copy of the same moment
       r = await put({ ifAbsent: true });
       if (!r.etag && !r.now) {
         // The free place is refused as well: the conditions are answered from a view that is behind (review C607). The store's own move, which asks nothing of
@@ -1303,15 +1305,24 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       }
     } catch (err) {
       await putBack(to, key).catch((e) => log(`cloud: account ${sub}: a version moved aside is not back in its place (${e.message}): it stays kept`));
-      throw err;
+      if ((await s3.head(key).catch(() => null))?.etag !== current.etag) throw err;
+      log(`cloud: account ${sub}: that failed (${err.message}): the version of before is in its place, and the upload is refused`);
+      return null;
+    }
+    if (!r.etag && r.now.etag === current.etag) {              // refused, and HEAD still names the version that was moved away: the place may be empty
+      await putBack(to, key).catch(() => {});
+      log(`cloud: account ${sub}: the store still names the version that was moved away: the upload is refused`);
+      return null;
     }
     if (!r.etag) { log(`cloud: account ${sub}: another device's save took the free place: it stays, and the one before it is kept`); return null; }
-    // The version this page went on from is gone over, as ever; but its bytes say that it is that one, for the store's word on it is what is in doubt (review C608).
-    const same = Boolean(was) && !over && was.etag === current.etag && was.size === current.size && String(was.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
-    const sha = same ? shaOf(current.metadata.sha256) : null, proven = sha ? await unpackedSha(to).catch(() => null) : null;
-    if (sha && proven === sha) await s3.delete(to).catch(() => {});
+    // The version this page went on from is gone over, as ever, once its bytes say that it is that one, for the store's word is what is in doubt (review C608):
+    // the one HEAD names, or the one this device sent last (mine: its fingerprint), of which a store that is behind tells nothing.
+    const same = Boolean(was) && was.etag === current.etag && was.size === current.size && String(was.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
+    const known = over ? [] : [same ? shaOf(current.metadata.sha256) : null, shaOf(mine)].filter(Boolean), its = was && known.length ? await unpackedSha(to).catch(() => null) : null;
+    const own = Boolean(its) && known.includes(its);
+    if (own) await s3.delete(to).catch(() => {});
     else if (was && !over) await trimReplaced(sub, name).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
-    const told = was && !(same && (!proven || proven === sha));   // not to be proven (no fingerprint, a look that failed): kept, and nobody is told of another device
+    const told = was && !own && (over || !same || Boolean(its));   // the same, and not to be proven (no fingerprint, a look that failed): kept, and nobody is told of another device
     return { ...r, ...(told ? { aside: { at, saved: Number(was.metadata.saved) || null } } : {}) };
   };
   // A version moved aside back to its place while that is empty. The move asks the condition that may be what fails, a copy does not (then the kept one stays too).
@@ -1332,7 +1343,15 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (!await renameHonours()) return placed(s3.copy(upload, key), h, key);
     return writeSave(key, h, current, async (cond) => {
       if (!cond.ifMatch && !cond.ifAbsent) return s3.copy(upload, key);       // setAside: a move always asks a condition
-      try { return await s3.rename(upload, key, cond) === 'moved' ? h.etag : null; } catch (err) {
+      try {
+        const r = await s3.rename(upload, key, cond);
+        if (r === 'gone') {                                       // no refused version: the store finds one of the two not at all
+          const there = await s3.head(upload).catch(() => null);
+          if (there || !isSent(await s3.head(key).catch(() => null), h))
+            log(`cloud: account ${key.split('/')[1]}: a move was answered 404: ${there ? 'the upload is there, so the store does not find the version it goes over' : 'the upload is not there'}`);
+        }
+        return r === 'moved' ? h.etag : null;
+      } catch (err) {
         if (isSent(await s3.head(key).catch(() => null), h) && !(await s3.head(upload))) return h.etag;
         throw err;
       }
@@ -1383,11 +1402,11 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     log(`cloud: account ${sub}: a save went over another device's, which is kept 30 days`);
     await trim();
   }
+  // A 409 leaves its reason in the log, with no name of a save: before the upload was sent, or at its end; base: the version it was made on; now: the cloud's.
+  const refusedLine = (sub, when, base, now) => log(`cloud: account ${sub}: an upload refused ${when}: made on the version ${shortTag(base === 'none' ? null : base)}, the cloud has ${shortTag(now?.etag)}`);
   // The answer to an upload whose save is another one in the cloud by now (409). replaced: the version that the page knew
   // (base, the ETag it had) was gone over and is kept: when the cloud's is the very upload that the page sends again (its
   // answer was lost), the page tells of it (account.js send, review C424).
-  // A 409 leaves its reason in the log, with no name of a save: before the upload was sent, or at its end; base: the version it was made on; now: the cloud's.
-  const refusedLine = (sub, when, base, now) => log(`cloud: account ${sub}: an upload refused ${when}: made on the version ${shortTag(base === 'none' ? null : base)}, the cloud has ${shortTag(now?.etag)}`);
   async function changedAnswer(sub, name, current, base) {
     const kept = (await replacedOf(sub).catch(() => [])).find((o) => o.etag === base && o.key.endsWith(`/${saveKey(sub, name)}`));
     return { error: 'changed', cloud: cloudOf(current), ...(kept ? { replaced: await stampOfKept(kept.key).catch(() => ({ at: kept.key.split('/')[2], saved: null })) } : {}) };
@@ -1455,8 +1474,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
     const metadata = { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) };
-    const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }), setAside(user.sub, name, current, Boolean(kept)));
-    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, await changedAnswer(user.sub, name, other, current?.etag)); return; }
+    const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }), setAside(user.sub, name, current, Boolean(kept), req.headers['x-mine-sha256']));
+    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) }); return; }
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
     send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(now.aside ?? kept ? { replaced: now.aside ?? kept } : {}) });
@@ -1531,12 +1550,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const over = body.over === true && typeof body.base === 'string' && body.base !== 'none';
       await writeOver(user.sub, name, over, async (kept) => {
         if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return false; }
-        const now = await placeUpload(upload, key, h, current, setAside(user.sub, name, current, Boolean(kept)));
+        const now = await placeUpload(upload, key, h, current, setAside(user.sub, name, current, Boolean(kept), body.mine));
         if (!now) {
           await s3.delete(upload).catch(() => {});
           const other = await s3.head(key);
           refusedLine(user.sub, 'at its end', current?.etag, other);
-          send(res, 409, await changedAnswer(user.sub, name, other, current?.etag));
+          send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) });
           return false;
         }
         await s3.delete(upload).catch(() => {});                   // left behind, it goes after a day (sweepIncoming)
@@ -1844,6 +1863,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         const refused = async (cond) => await s3.rename(from, to, cond) === 'taken' && await is(from, a) && await is(to, b);
         ok = await refused() && await refused({ ifMatch: a }) && await s3.rename(from, to, { ifMatch: b }) === 'moved' && await is(to, a) && await is(from, null)
           && await s3.rename(to, from) === 'moved' && await is(from, a) && await is(to, null);
+        // A version that came to its place by a move (as each large save does) or by a copy (as those of the site before 2027) has to be known by its ETag too.
+        const said = [];
+        for (const [came, bring] of ok ? [['moved', async () => { await put(from, '3'); await s3.rename(from, to); }], ['copied', async () => { await put(from, '4'); await s3.copy(from, to); }]] : []) {
+          await bring();
+          const there = (await s3.head(to))?.etag, c = await put(from, '5');
+          const did = there ? await s3.rename(from, to, { ifMatch: there }) : 'not there', now = did === 'moved' && await is(to, c);
+          said.push(`over a file that was ${came} there: ${now ? 'yes' : `NO (${did}, ${shortTag(there)})`}`);
+          if (!now) ok = false;
+        }
+        if (said.length) log(`cloud: the store moves a file over the version named: over a file that was sent there: yes; ${said.join('; ')}`);
         log(`cloud: the store ${ok ? 'moves a file only to a free name, or over the version named: no save goes over one that was not looked at, on any number of servers in one region'
           : 'does not move files on a condition: a save is copied to its place, in the turn of its name'} (the bucket's location: ${where})`);
       } catch (err) {

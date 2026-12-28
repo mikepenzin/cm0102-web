@@ -201,6 +201,14 @@ an iPhone kept a 446 MB cloud save in the tab's memory at the start, beside the 
 every start ("A problem repeatedly occurred", 18 November 2026; iOS gives a tab about 2 GB). The vault must keep the
 bytes, not a reference: Chromium's IndexedDB keeps only a reference to a Blob that comes from a file (an OPFS file, or
 one the player picked for Upload), which broke when the file went (a save uploaded from Downloads and deleted there).
+**Not in WebKit** (Safari, and every browser of an iPhone or iPad), since 28 December 2026: there `createWritable` writes into a file of WebKit's own
+temporary folder, copies it to its place at the end and leaves the first one for good, where no page can delete it (WebKitGTK 2.52.6: 10 tries
+to upload a save of 210 MB left 914 MB, also after a restart). It also counts each piece written with the file's whole length so far, so
+`navigator.storage.estimate()` told of 534 MB used after one such try, and "this browser allows about … more" in Saved games fell. So WebKit gets the
+packed file in parts of 4 MB in an IndexedDB of its own (`cm0102-tmp`), as the vault keeps saves; WebKit does not count those at all. The parts of a tab that was closed in
+the middle go at the next start (each tab holds a lock of the browser while it is open; without locks, after an hour).
+`estimate()` is a running count in WebKit: what is deleted comes off only when it measures again. The log has its two numbers when
+the game starts, and after a save when the room changed by 250 MB or more.
 The page finds out once per browser version which its storage does (a 16-byte file), and gives the vault a copy that
 the browser makes where it keeps references (`ownable`, `toStoredBlob`); the log says which. A cloud save whose download
 closed the tab is left in the cloud on that device at the next start (the sudden-stop mark names it), and Account
@@ -1013,12 +1021,23 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets and the
   tactics are written on the same condition (`writeSave`, and the tactics' PUT): the live site has two machines. Tests:
   `test/cloudrace.test.js`.
-  A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a player's save stayed out of the cloud at
-  every start, 27 December 2026). A save's upload then asks once more after 2 s, and after that writes over nothing: what is there is
-  moved to the replaced versions (kept 30 days), and the save goes to the free place (`setAside`; the log: "the store refuses the version it names"). Refused there too, it looks once more with a move,
-  and writes without a condition; on an error the version of before goes back. This device's own version of before is deleted only once its bytes have its fingerprint.
-  Data sets have no such way: theirs stays refused. Each 409 leaves its reason in the server's log ("an upload refused before it was sent", "at its
-  end", with the start of both ETags). Tests: `test/cloudpin.test.js`.
+  A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a tester's save stayed out of the cloud at
+  every sync, 27 December 2026): the ETag it names is not the one its conditions use, or HEAD tells of an older version than the one there. A save's
+  upload then asks once more after 2 s, and after that writes over nothing: what is there is moved to the replaced versions (kept 30 days), and the save goes
+  to the free place (`setAside`; the log: "the store refuses the version it names"). Refused there too, it looks once more with a move, and writes without a
+  condition; on an error the version of before goes back. This device's own version of before is deleted only once its bytes have its fingerprint (the page
+  sends that of the last version it had: `mine`, `X-Mine-SHA256`).
+  Where that fails too, the upload is refused (409, `refused`): on the page the save waits 10 minutes (`planSync` refused, of any size; a computer's tab that
+  is left tries at once, a phone's does not), so that it does not go up whole every minute, the page says so, and no copy is made of the cloud's.
+  Data sets have no such way: theirs stays refused. Each 409 of a save leaves its reason in the server's log ("an upload refused before it was sent", "at its
+  end", with the start of both ETags), and so does a move that is answered 404 (the upload, or the version it goes over, is not found).
+  A list that is behind must not bring an old version down over a later save: the page remembers the version its last upload went over (`wentOver`), and
+  when the list names that one again, older than the one sent, nothing changed; and a save here that is later by its own time than the cloud's, which the cloud has under no other
+  name, is never gone over by a download: both are kept. After three refused pins an older version does not come through the server either. Tests: `test/cloudpin.test.js`.
+  At its start the server tries the move on small files of its own (`renameHonours`, `meta/probe-rename-…`, deleted after): to a free name only, and over the version named, of a
+  file that was sent, moved or copied to its place; the log says yes or NO for each. With one NO it copies uploads to their place, as the site did before 2027. What the copy
+  loses against the move: it asks no condition. On one server uploads of a name still wait their turn and nothing is lost; with two (a second machine, or the preview beside the
+  main site) an upload of another device that lands between this server's look and its copy, a few requests to the store, is gone over unseen (`docs/investigations/cloud-save-race.md`).
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
   the other version back.

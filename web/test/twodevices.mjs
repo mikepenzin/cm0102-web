@@ -62,12 +62,13 @@ export async function site(t, way, { logs = [], store: kind = {} } = {}) {
   const versions = () => [...store.objects].filter(([k]) => k.startsWith(`saves/${USER}/`)).map(([k, o]) => [Buffer.from(k.split('/')[2].slice(0, -3), 'base64url').toString(), gunzipSync(o.body)]);
   return { store, watch, versions, base, cookie, s3, cloud, clouds };
 }
-export function device(id, log, toasts = []) {
-  const FS = memFS();
+// from: a device whose files this one goes on with (its page loaded again).
+export function device(id, log, toasts = [], { from = null, holdBig = true } = {}) {
+  const FS = from?.FS ?? memFS();
   const sync = createCloudSync({ FS, sync: () => {}, log: (l) => log.push(`${id}: ${l}`), toast: (text) => toasts.push(`${id}: ${text}`), account: 'two@example.com', device: { id: `device-${id}-0001`, name: id },
-    game: id });                                                   // the tab's release: here it tells the two devices' calls apart
+    holdBig, game: id });                                                   // the tab's release: here it tells the two devices' calls apart
   return {
-    sync,
+    sync, FS,
     save(bytes, time, name = NAME) { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, time, time); },
     run: (opts = {}) => sync.run({ replace: false, ...opts }),
     names: () => FS.readdir('/user').filter((n) => n.endsWith('.sav')).sort(),

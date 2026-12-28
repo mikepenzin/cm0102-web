@@ -112,3 +112,17 @@ Nothing by design. In the case of C607 the save is no longer in the cloud's list
 - **The same name in the same millisecond:** by reading: the move goes only to a free name; refused, the save stays where it was and the page gets 409.
 - **Past its limit:** C609.
 - **Deleted meanwhile:** on one server a delete waits for the end of the turn; with two it can fall between the steps (in the rounds above). The save played on since then goes up again as a new one, as on main.
+
+## After the merge with main bd51d86b (the author, 28 December 2026)
+
+The tester tried 31cf351e's code: the store refuses the upload too, so this branch is needed. New since 122631f7, each red first in `cloudpin.test.js`:
+
+- **The last resort:** when the way over the free place fails and the version of before is in its place, the server answers 409 `refused` in place of an error, so the page waits 10 minutes and does not send the whole file again each minute.
+- **A list that stays behind** (HEAD, GET and the list tell of an older version for good; the stand-in's `stale`): on main the next start took the old version down over the later save here. Now the page keeps the version its last upload went over (`wentOver`) and does not take it for news when the list names it again, older than the one sent; an older version does not come through the server after refused pins; and a save that is later by its own time, and that the cloud has under no other name, is kept beside the cloud's (`both`). 120 random rounds of two devices with a store that is behind now and then: 59 saves went back to an older one on main, none here.
+- **This device's own last version** is known to the server by its bytes (`mine`, its fingerprint, from the page): it goes as in any upload, is not called another device's, and pushes no kept one out.
+- **The server's start test** also moves over a file that was moved and over one that was copied to its place, and logs yes or NO for each. With a NO it copies, without a condition; what that loses is in web/README.md.
+- **A move answered 404** has a log line of its own.
+
+**What a player sees differently:** where another device went back to an older save of the same name, this one now keeps both, where the older one came down over the later without a word. A device whose clock is wrong can make such copies too. For the owner to decide.
+
+**Still open:** a device that never sent the save (no `wentOver`) and takes a list that is behind for a change is only guarded by the save's own time; and none of this was tried on the real store.

@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, roomNote, storageWarning, useVault } from './saves.js';
 import { accountKnown, accountSaidNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, saysNoEarly, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -1144,7 +1144,9 @@ async function startCloud(FS, { replace, onStep }) {
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
 // One that the browser's storage did not take from the cloud says that instead.
 const notSentText = () => t('Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.');
-const notYet = ({ failed: names, notStored = [], notSent = [] }) => (notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+const notYet = ({ failed: names, notStored = [], notSent = [], refused = [] }) => (refused.length && refused.length === names.length
+  ? t('Not in the cloud yet: the cloud did not take it. It is tried again within 10 minutes. To be safe, download the save now, in Saved games.')
+  : notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
   : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
@@ -2193,12 +2195,15 @@ let toldLowSpace = false, lowSpace = false;
 const lowSpaceTitle = () => { $('saves-open').title = notKeptLine() ?? (lowSpace ? t('Little room left in this browser for saves') : ''); };
 const markSavesButton = () => { $('saves-open').classList.toggle('low', lowSpace || keeper.list().length > 0); lowSpaceTitle(); };
 onLanguage(() => { if (lowSpace) lowSpaceTitle(); });
+let roomSaid = null;
 function checkSpace() {
   const FS = window.Module?.FS;
   if (!FS) return;
   spaceState(FS).then((sp) => {
     lowSpace = sp.low;
     markSavesButton();
+    const note = roomNote(sp.estimate, roomSaid);
+    if (note) { roomSaid = note.room; log(`page: ${note.line}; ${sp.count} saves and their older copies take ${mb(sp.bytes)}`); }
     if (sp.low && !toldLowSpace) {
       toldLowSpace = true;
       log(`page: little room left for saves: ${sp.estimate.quota - sp.estimate.usage} bytes allowed, the largest save has ${sp.biggest}`);

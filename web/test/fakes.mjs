@@ -15,9 +15,11 @@ function body(req) {
 
 // An S3 store, path style (http://127.0.0.1:<port>/<bucket>/<key>). objects: key -> { body, etag, type, meta, modified }.
 // deleteIfMatch: false makes a DELETE ignore If-Match (a store that does not honour it); the default honours it as S3 does.
-export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true } = {}) {
+export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true, refusesOver = null } = {}) {
+  // refusesOver: 'moved' or 'copied': an If-Match on a file that came to its key so is refused, whatever ETag it names (cloudpin.test.js).
+  // stale: key -> an object as it was: what HEAD, GET and the list say of that key, whatever is there. Conditions, moves and copies go by what is there.
   let deleteConflicts = 0;           // the next n DELETEs with If-Match answer 409 ConditionalRequestConflict (review C56)
-  const objects = new Map(), requests = [];
+  const objects = new Map(), requests = [], stale = new Map();
   // failPuts: the next n PUTs (of keys that match failMatch) answer 500 InternalError, as a store that has a bad moment.
   // noCors: the store takes no CORS rules (as one that does not have them), so a page cannot reach it directly.
   // corsGone: the rules it took no longer let any page in (as a bucket whose rules someone changed).
@@ -29,7 +31,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // with If-None-Match: * on the new key; 'no': a store without it (400); 'blind': one that does not look at the condition.
   // loseAnswers: the next n PUTs of keys that match loseMatch are done, and answered 500 (the store's answer lost on its way).
   // An object with real (an ETag, set by a test on the object itself): the store's conditions hold against that one, while HEAD, GET and the list
-  // say etag (a store that contradicts itself: cloudpin.test.js). A move takes it along, a copy or a write does not.
+  // say etag (a store that contradicts itself: cloudpin.test.js). A move takes it along, a copy or a write does not. With pin only a GET's condition does.
   // behind (a pattern of keys): conditions on such a key hold against what was there before the last move from it, for good (review C607).
   // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
   const views = new Map();                    // faults.behind: key -> the ETag its conditions still see
@@ -102,11 +104,11 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       const start = query['continuation-token'] ? Number(Buffer.from(query['continuation-token'], 'base64').toString()) : 0;
       const page = keys.slice(start, start + pageSize), more = start + pageSize < keys.length;
       return reply(200, `<?xml version="1.0"?><ListBucketResult><IsTruncated>${more}</IsTruncated>${page.map((k) => {
-        const o = objects.get(k);
+        const o = stale.get(k) ?? objects.get(k);
         return `<Contents><Key>${xmlEsc(k)}</Key><LastModified>${o.modified}</LastModified><ETag>${xmlEsc(o.etag)}</ETag><Size>${o.body.length}</Size></Contents>`;
       }).join('')}${more ? `<NextContinuationToken>${Buffer.from(String(start + pageSize)).toString('base64')}</NextContinuationToken>` : ''}</ListBucketResult>`);
     }
-    const o = objects.get(key), real = views.get(key) ?? o?.real ?? o?.etag;
+    const o = objects.get(key), real = refusesOver && o?.came === refusesOver ? 'refused' : views.get(key) ?? o?.real ?? o?.etag;
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
     if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
     if (req.method === 'PUT' && 'renameObject' in query) {
@@ -118,7 +120,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
         if (!o) return error(404, 'NoSuchKey');
         if (req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       }
-      objects.set(key, src);
+      objects.set(key, { ...src, came: 'moved' });
       objects.delete(from);
       if (faults.behind?.test(from)) views.set(from, src.etag);
       return reply(200);
@@ -128,7 +130,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       if (!src) return error(404, 'NoSuchKey');
       const replace = req.headers['x-amz-metadata-directive'] === 'REPLACE';
       copies.push({ key, over: o?.etag ?? null, body: o?.body ?? null });
-      objects.set(key, { ...src, real: undefined, modified: new Date().toISOString(),
+      objects.set(key, { ...src, came: 'copied', real: undefined, pin: undefined, modified: new Date().toISOString(),
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
@@ -147,8 +149,11 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       objects.delete(key);
       return reply(204);
     }
-    if (!o) return error(404, 'NoSuchKey');
-    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
+    if ((stale.get(key) ?? o) === undefined) return error(404, 'NoSuchKey');
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== (o?.pin ?? real)) return error(412, 'PreconditionFailed');
+    return said(stale.get(key) ?? o, req, res, corsHeaders, error);
+  }
+  function said(o, req, res, corsHeaders, error) {
     const range = req.method === 'GET' && /^bytes=0-(\d+)$/.exec(req.headers.range ?? '');
     if (range) {
       if (!o.body.length) return error(416, 'InvalidRange');
@@ -162,7 +167,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   }
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  return { server, objects, requests, copies, endpoint, bucket, faults, close: () => server.close(),
+  return { server, objects, stale, requests, copies, endpoint, bucket, faults, close: () => server.close(),
     conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };
