@@ -2,7 +2,7 @@
 
 28 December 2026 (UTC). Against main 97b201d5; merges without a conflict.
 
-**Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition.** The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
+**Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit.** The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
 
 Read: `direct.js` `downDirect`, `cloud.mjs` `writeSave`, `setAside`, `placeUpload`, `writeOver`, `trimReplaced`, `renameHonours`, `deleteHonoursIfMatch`, the 409 answers, `s3.mjs` `rename`, `putFile`, `delete`; `account.js` `planSync`, `send`, `keepBoth` for what the page makes of it; the tests and the README.
 
@@ -53,6 +53,20 @@ The same with B's version 2 in the cloud (A goes over it), and the same through 
 
 **Fix:** `if (known && await deleteHonoursIfMatch())`; else it stays, 30 days.
 
+## C609: the versions moved away are not limited to three of a save
+
+**Where:** `web/cloud.mjs` `setAside`: `if (known) … delete … else if (was && !over) await trimReplaced(…)`.
+
+**What goes wrong:** when the moved version is the one the page knew and the store refuses to delete it, nothing is trimmed: `trimReplaced` runs only for an unknown one. A store that refuses its ETags for good, the case of this branch, then keeps one more whole version at each upload, for 30 days, and all of them stand in the save's menu as "the other device's version".
+
+**Run:** seven uploads of one device, each refused so: 1, 2, 3, 4, 5, 6, 7 kept (the limit is 3 of a save, `REPLACED_OF_SAVE`). For a save of 90 MB packed that is 90 MB in the store for each upload.
+
+**Severity:** P3. Nothing is lost; it costs room in the store, until a save next goes over another device's.
+
+**How sure:** certain for the code.
+
+**Fix:** trim whenever the copy stays, not only for an unknown one. Mind what goes then: one's own versions push out another device's, for which the page promised 30 days. Keeping only the newest of one's own would avoid that.
+
 ## The author's four points
 
 1. **Between the two moves.** Another device that syncs then sees no save: it marks its own as not in the cloud, sends nothing, and gets the new one at its next start (seen). If it has changed its save, that goes into the free place, the first device is refused and keeps both. In the random rounds (301 versions that had reached the cloud, 51 moves) every one was in the cloud, kept, or had been played on from; one round had an empty place at the end of the faults, filled by the next sync.
@@ -62,9 +76,17 @@ The same with B's version 2 in the cloud (A goes over it), and the same through 
 
 ## Small points (no answer needed)
 
-- If the store refuses its ETags for good, each upload of one's own save leaves a kept version of itself. Three are kept of a save, so another device's version, for which the page promised 30 days, is pushed out by the third.
 - `shortTag` takes `base` from the request as it comes: a number or an object there now gives 500 where it gave 409. The page always sends text.
 
 ## What can a player no longer see or do after it?
 
 Nothing by design. In the case of C607 the save is no longer in the cloud's list.
+
+## The orchestrator's cases (28 December 2026, same head)
+
+- **The server killed between the two steps:** the place is empty and the old version kept. The device that was sending puts its save in at its next sync. With a full cloud another new save can take the place first: then the save here gets "the cloud holds … saves at most" and stays in its browser (run with a limit of 2). Another reason to put the version back wherever the server can (C607).
+- **The live site's code (9e845b71) on the same account at once:** device A on this head, device B with the page and the server of 9e845b71, one store, 480 random rounds with errors and lost answers, half of them with deletes and a full cloud: 73 moves, and no version was lost in a round that had a move before. 26 versions were lost in rounds without one. The same rounds with main in place of this head: 29. That is the live code, which writes with no condition (`s3.copy` after a look), known since the cloud race review; it ends when the live site has main's code. This branch makes it neither better nor worse.
+- **Who cleans up:** `purgeBackups` of both servers goes by the time in the key, and that is the moment of the move. Run on a moved version with both: there after 29.9 days, gone after 30.1. The live code has no other way that removes it, but for the deletion of the account. It does not list it either, so the player can bring it back on the preview only, until the live site has main's code.
+- **The same name in the same millisecond:** by reading: the move goes only to a free name; refused, the save stays where it was and the page gets 409.
+- **Past its limit:** C609.
+- **Deleted meanwhile:** on one server a delete waits for the end of the turn; with two it can fall between the steps (in the rounds above). The save played on since then goes up again as a new one, as on main.
