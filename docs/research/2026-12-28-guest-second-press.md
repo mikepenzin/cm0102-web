@@ -54,8 +54,27 @@ human manager; mouse and touch; the first click after the page lost the focus.
 
 `client_loop_new_press` in `src/recomp_rt/win/user32.c`, browser build only: the first poll of the client loop that sees
 a new press clears the loop's last widget, once for each press. A held press still clicks once (the rule of
-`2026-10-27-network-code-reading.md`, section 11). Presses that came faster than the answers still count one for each answer.
-Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
-its player had not seen when pressing (a second Continue Game, for example), so that is left for a decision.
+`2026-10-27-network-code-reading.md`, section 11). The game takes one press for each answer, so presses faster than the answers are still not all counted.
 
-Check: `tests/online/browser_guest_presses.mjs`.
+`tests/online/browser_guest_presses.mjs`, six presses of one row on Select Nationality, a link of 200 ms, three rounds,
+JSPI engines built from the same commit of main without and with the fix:
+
+| One press each | Without | With |
+|---|---|---|
+| 300 ms, 400 ms | 6, 6, 6 | 6, 6, 6 |
+| 250 ms | 3, 3, 3 (a second run 3, 4, 3) | 6, 6, 6 (twice) |
+| 200 ms (faster than the answers) | 3, 3, 3 | 5, 5, 5 |
+
+An earlier run at 250 ms with the fix gave 5 of 6 while the machine was also building an engine: the answers came later.
+On Offer Contract with the fix (link 200 ms), + six times each 250 ms and each 300 ms: 6 and 6, the wage up by 600 each time.
+
+What changes for a guest: a quick double click on one button is now two clicks, as it is at the host. "Continue Game" and
+"Waiting For Players" are one button that switches (seen at the host: a press on "Waiting For Players" gives "Continue
+Game" back), so a guest who double-clicks it can take the first click back. Not tried on a guest.
+
+Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
+its player had not seen when pressing, so that is left for a decision.
+
+The PC build does not change (the preprocessed `user32.c` is the same for Linux, Mac and Windows); its joiner has the
+same loop, so the same loss. Not tested: the Asyncify engine (Safari, iPhone), real phones, the deployed relay, the right
+button (`press_count` counts the left one only, so a quick second right click on one player is still lost).

@@ -2,9 +2,11 @@
 // 28 December 2026: "double clicking at certain points"; docs/research/2026-12-28-guest-second-press.md), with the real
 // engine: a host page and a guest page through a local relay, the guest's link slowed to a round trip of --link ms.
 // On Select Nationality the guest presses one row six times, one each 250 ms: the host must get six clicks (opcode 6).
+// The answer to a click comes a little (10 to 50 ms on a machine with nothing else to do) after the link's round trip; the game takes one press for each answer, so
+// presses faster than that (--every 200) are not all clicks, with the fix too.
 // Then one long press must still be one click.
 //
-//   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--shots <folder>]
+//   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--shots <folder>]
 //
 // <game folder>, <build-web>: as browser_two_pages.mjs, whose start this is. About two minutes; by hand (needs the game files).
 import { createRequire } from 'node:module';
@@ -19,12 +21,12 @@ const args = process.argv.slice(2);
 const opt = (name, other) => (args.includes(name) ? args[args.indexOf(name) + 1] : other);
 const [gameDir, buildDir] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--'));
 const shots = resolve(opt('--shots', 'online-guest-presses')), link = Number(opt('--link', 200));
-if (!gameDir || !buildDir) { console.error('usage: browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--shots <folder>]'); process.exit(2); }
+const every = opt('--every', '250').split(',').map(Number);        // ms from one press of the row to the next
+if (!gameDir || !buildDir) { console.error('usage: browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--shots <folder>]'); process.exit(2); }
 mkdirSync(shots, { recursive: true });
 process.env.CM_WEB_SKIP_VERIFY = '1';                  // the clean files: their sizes are checked, not their hashes
 
 const SECRET = 'browser-guest-presses-test-secret';
-const PRESS_MS = 250;                                // from one press of the row to the next
 const fails = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 
@@ -167,11 +169,17 @@ try {
   clicks = 0;
   await press(70); await wait(1500);
   check(clicks === 1, `one press is one click (${clicks})`);
-  clicks = 0;
-  const start = Date.now();
-  for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * PRESS_MS - Date.now())); await press(70); }
-  await wait(1500);
-  check(clicks === 6, `six presses of one row, one each ${PRESS_MS} ms, are six clicks through a link of ${link} ms (${clicks})`);
+  for (const ms of every) {
+    const rounds = [];
+    for (let r = 0; r < 3; r++) {
+      clicks = 0;
+      const start = Date.now();
+      for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * ms - Date.now())); await press(70); }
+      await wait(1500);
+      rounds.push(clicks);
+    }
+    check(rounds.every((n) => n === 6), `six presses of one row, one each ${ms} ms, are six clicks through a link of ${link} ms, three times (${rounds.join(', ')})`);
+  }
   clicks = 0;
   await press(1200); await wait(1500);
   check(clicks === 1, `a press held for 1.2 s is one click (${clicks})`);
