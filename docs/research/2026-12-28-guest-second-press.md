@@ -1,11 +1,53 @@
 # A guest's second press of the same button ("double clicking at certain points")
 
-28 December 2026. Report: a friend who joined an online game (the host on an iPhone, in the browser) said that all was
-fine, but at certain points the mouse needed a second click, and that the host did not seem to have it. Whether the
-friend played in the browser or on the standard PC game is not known. This note is about a guest in the browser; for a
-guest on the standard PC game see `2026-12-18-pc-joiner-clicks.md`.
+28 December 2026. Report: a friend who joined an online game (the host on an iPhone, in the browser, on the main site)
+said that all was fine, but at certain points the mouse needed a second click, and that the host did not seem to have
+it. The friend played on the standard PC game 3.9.68 (learned after the first part below was written). So:
 
-## Where a press is lost
+- "A guest on the standard PC game", next, is about this report.
+- The rest is about a guest in the browser: a real loss found on the way, with its own fix. It does nothing for this friend.
+
+## A guest on the standard PC game
+
+Run with the real program: cm0102.exe 3.9.68 (SHA-256 0c78e7da..., unchanged) under Wine 6.0.3, joined by its own Join
+Network Game through the relay app and its PC address (`onlinepc.mjs`) to a browser host with the main site's page and
+engine (9e845b71). A small TCP proxy between the game and the relay noted each packet and added the delay. "Link" is the
+round trip guest, relay, host and back; the host's answer came 12 to 20 ms after it, in one piece. Clicks of 60 to 90 ms.
+
+| | What the player does | What happens | Whose |
+|---|---|---|---|
+| A | types in a text box, then clicks Next once | the click only closes the box (the packet names the box, type word with bit 0x08); Next is lost when the press ends before the host's answer. Link 150 ms: Next worked 0 of 3 times (the beta, main 8f822c3: 0 of 3), link 45 ms: 3 of 3 | the original's, over any slow link |
+| B | clicks again before the answer to the last click | the press is lost, any button. Six squad tabs: link 150 ms, one each 250 ms: 6 of 6; link 300 ms: each 250 ms 3 of 6, each 350 ms 6 of 6. A contract's +: link 150 ms, each 200 ms 5 of 6; link 300 ms, each 300 ms 3 of 6 | the original's, over any slow link |
+| C | clicks twice within 200 ms where each click brings a new screen | all clicks reached the host, and our own filter (`createPlainClicks`, 18 December) held back every second one. Find's page arrow 8 times, 180 ms apart, link 45 and 90 ms: 4 pages | ours. Fixed here for the same button |
+
+No loss: single clicks more than a second apart on the squad and news tabs, news rows, menus, Back, about 60 and 72 in a
+row with 0.4 to 0.9 s between; the first click after another window had the focus (the game leaves full screen for a
+network game, 0x8aeeb7).
+
+C's fix: the loop never sends a held press again for the number it sent last (`cmp di, [esp+0x10]` at 0x7fdf2c), so a
+second click with the same number is a press of its own and passes. With the fix 8 pages of 8 at both links, and an arrow held
+0.9 s is still one page. Two different buttons within 200 ms still lose the second one (the six tabs each 160 to 190
+ms: half), because their packets look like one held press.
+
+A cannot be mended on the host's side: the wait is the way itself. An answer to the box's click (`01 00 00 00 09`) from
+nearer the guest, tried in the test's proxy, made Next work 3 of 3 times at a link of 150 ms, with the answer after 0, 40
+and 70 ms. It could live in `onlinepc.mjs` and in Link. Not built. Only the plain boxes may get it (the second word 0x0008, as on
+Enter Name; the host answers with opcode 9 alone). Find's search box has 0x0138, and the host answers with a new list. B must not get one: the host's
+opcode 6 case (0x565f84) does not ask which screen a click was made on. It copies the sent widget over its own of that number
+(0x566d14 on) and acts on it, so a click on an old screen could do something else.
+
+Seen once, not explained: in the first run a click on News, Injuries and Bans got no answer at all. The host page had read
+its bytes, the host went on working, and the friend's game stayed on "Contacting Server..." until it was stopped. About
+170 more clicks on the same tabs, 80 of them with the host on "Waiting For Players" as it was then, were all answered.
+
+What this does not prove: a real Windows, its mouse and its window (Wine stands in), Link, the deployed relay, a host on
+an iPhone, and which of A, B or C this friend met.
+
+To run it again: Ubuntu 22.04 with wine32, Xvfb 1024x768x16, a null ALSA device, and `wine explorer /desktop=cm,1024x768
+cm0102.exe`. The game needs its own network namespace (it opens port 6667 itself), and it minimises itself at Network
+Play: double-click its icon.
+
+## A guest in the browser: where a press is lost
 
 All addresses read in the clean 3.9.68 exe. The guest runs only `run_network_client` 0x7fdc00.
 
@@ -28,7 +70,7 @@ It is the original's own loop: there a press made and ended in the wait was lost
 few ms. Through the relay it is the round trip guest, relay, host and back, plus the host's own work, so a player meets it.
 The host and a single-player game have no such loop, and lose none of these.
 
-## Measured
+## Measured (browser guest)
 
 The live engine (9e845b71), two pages in Chromium through the relay app, the guest's link slowed. The same input code
 is on main. The host's answer came about 50 ms after the link's round trip (a round trip of 150 ms: 180 to 210 ms).
@@ -50,7 +92,7 @@ No difference between guest and host, with presses about a second apart (link 15
 and its tabs, a player's profile, tactics (tabs, menus, a right click), news and its tabs, the side bar while waiting for the other
 human manager; mouse and touch; the first click after the page lost the focus.
 
-## The fix
+## The fix (browser guest)
 
 `client_loop_new_press` in `src/recomp_rt/win/user32.c`, browser build only: the first poll of the client loop that sees
 a new press clears the loop's last widget, once for each press. A held press still clicks once (the rule of

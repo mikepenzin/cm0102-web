@@ -32,7 +32,9 @@ then the body; 0 or 50,000 and more is no packet of the game, 0x77ac30, and then
 both ways. A click (opcode 6) is held back when:
 
 - the host sent the channel a new screen (opcode 0) since the channel's last click, and
-- it came less than `PLAIN_HOLD_MS` (200 ms) after that last click.
+- it came less than `PLAIN_HOLD_MS` (200 ms) after that last click, and
+- (since 28 December 2026) it names another widget number than that last click: `2026-12-28-guest-second-press.md`, "A
+  guest on the standard PC game".
 
 Why that test, not the time since the screen alone: both clicks of one press leave the joiner's game one round trip
 apart (click, the host's screen, the resent click), and the second is only sent while the button is still down, so

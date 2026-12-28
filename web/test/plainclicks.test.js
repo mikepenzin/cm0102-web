@@ -152,6 +152,21 @@ test('a PC joiner\'s quick presses on new screens, each a press of its own, all 
   } finally { g.stop(); j.stop(); s.stop(); }
 });
 
+test('a PC joiner\'s quick presses of one button that brings a new screen each time (a page arrow) all act', async () => {
+  const s = await setup();
+  const j = pcJoiner(s.ws, { widgetAt: () => 133 });         // the same button, the same number on every screen
+  const g = hostGame(s.h, s.link);
+  try {
+    await until(() => j.ready);
+    const at = Date.now() - j.t0;
+    for (let i = 0; i < 4; i++) j.press(at + i * 170, 60);  // faster than PLAIN_HOLD_MS, slower than the round trip
+    await sleep(1300);
+    assert.equal(j.sent.length, 4);
+    assert.equal(g.clicks.length, 4, 'the standard game never sends a held press again for the widget it sent last (0x7fdf2c)');
+    assert.equal(g.screen, 5);
+  } finally { g.stop(); j.stop(); s.stop(); }
+});
+
 test('two clicks of one press with no new screen between (a text entry, then Next) both reach the host', async () => {
   const s = await setup();
   // The press ends the entry of the field (widget 11), and the next poll of the same press gives Next (widget 21).
@@ -225,6 +240,26 @@ test('the filter reads the original\'s framing across any split, and waits for t
   assert.equal(c.answers(), null, 'answered once');
   t += PLAIN_HOLD_MS + 1;                                                 // a person's click, later
   assert.equal(c.got(new Uint8Array(click)).length, click.length);
+});
+
+test('the same widget again is a press of its own, whatever way its bytes are cut; another widget is held back', () => {
+  const click = (w) => packet(6, w & 255, w >> 8, ...new Array(57).fill(0));
+  const whole = (c, p) => [...c.got(new Uint8Array(p))];
+  const bytewise = (c, p) => p.flatMap((b) => [...c.got(new Uint8Array([b]))]);
+  for (const give of [whole, bytewise]) {
+    let t = 1000;
+    const c = createPlainClicks(() => t);
+    assert.deepEqual(give(c, click(0x185)), click(0x185));
+    c.sent(new Uint8Array(packet(0, 2, 3)));
+    t += 100;
+    assert.deepEqual(give(c, click(0x185)), click(0x185), 'the same number: a new press');
+    c.sent(new Uint8Array(packet(0, 2, 3)));
+    t += 100;
+    assert.deepEqual(give(c, click(0x285)), [], 'only its low byte is the same: held back');
+    c.sent(new Uint8Array(packet(0, 2, 3)));
+    t += 100;
+    assert.deepEqual(give(c, click(0x285)), click(0x285), 'the held-back click is the joiner\'s last one too');
+  }
 });
 
 test('a stream that is not the game\'s framing is left alone', () => {

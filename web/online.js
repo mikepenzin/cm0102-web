@@ -58,16 +58,19 @@ export const HOST_FRAME = 1024 * 1024, MANAGER_FRAME = 64 * 1024;               
 // away is its time: it comes one round trip after the press's first click, less than a press lasts, with a new screen
 // sent between. A person's next click on a new screen comes after they have seen it, a round trip and more later.
 // So the host's page holds back a click of a plain link that comes within PLAIN_HOLD_MS of the link's previous click
-// when the host sent the link a new screen (opcode 0) between the two. The joiner's loop polls again only after the
-// host's answer (its ready flag, cleared by the send at 0x56948f, set by opcode 3 or 9 at 0x565ea6, 0x567470): the page
-// answers the click it held back with the host's own answer to a click, opcode 9 alone (5 bytes).
+// when the host sent the link a new screen (opcode 0) between the two, unless it names the same widget number: the loop
+// never sends a held press again for the number it sent last (0x7fdf2c), so that one is a new press (28 December 2026:
+// a page arrow pressed 8 times, 180 ms apart, moved 4 pages; docs/research/2026-12-28-guest-second-press.md). The
+// joiner's loop polls again only after the host's answer (its ready flag, cleared by the send at 0x56948f, set by
+// opcode 3 or 9 at 0x565ea6, 0x567470): the page answers the click it held back with the host's own answer to a click,
+// opcode 9 alone (5 bytes).
 // The screen that answers a plain link's click goes after QUIET_MS, not at the next 50 ms batch (PLAIN_REPLY_MS after
 // the click): the standard game loses a press made while it waits for that answer (0x7fdef1).
 export const PLAIN_HOLD_MS = 200, PLAIN_REPLY_MS = 1000;
 const MAX_PACKET = 50000;                                   // Network::send_packet 0x77ac30: 0 or 50,000 and more are no packet
 export function createPlainClicks(now = () => Date.now()) {
-  const inF = { len: [], body: 0, drop: false }, out = { len: [], body: 0 };
-  const c = { lastClick: -Infinity, newScreen: false, owed: 0, off: false, held: 0 };
+  const inF = { len: [], head: [], body: 0, drop: false }, out = { len: [], body: 0 };
+  const c = { lastClick: -Infinity, lastWidget: -1, newScreen: false, owed: 0, off: false, held: 0 };
   // The host's bytes to the joiner: where its packets start, and the new screens (opcode 0).
   c.sent = (bytes) => {
     if (c.off) return;
@@ -88,15 +91,18 @@ export function createPlainClicks(now = () => Date.now()) {
     const keep = [];
     for (let i = 0; i < bytes.length;) {
       if (inF.body) {
-        if (inF.len.length === 4) {                                     // the packet's first byte: its opcode
-          const t = now();
-          if (bytes[i] === 6) {
-            inF.drop = c.newScreen && t - c.lastClick < PLAIN_HOLD_MS;
-            c.lastClick = t, c.newScreen = false;
+        if (inF.len.length === 4) {                                     // the packet's first byte: its opcode; a click's next two: the widget's number
+          inF.head.push(bytes[i++]), inF.body--;
+          if (inF.head[0] === 6 && inF.head.length < 3 && inF.body) continue;
+          if (inF.head[0] === 6) {
+            const t = now(), widget = inF.head[1] | inF.head[2] << 8;
+            inF.drop = c.newScreen && widget !== c.lastWidget && t - c.lastClick < PLAIN_HOLD_MS;
+            c.lastClick = t, c.lastWidget = widget, c.newScreen = false;
             if (inF.drop) c.owed++, c.held++;
           } else inF.drop = false;
-          if (!inF.drop) keep.push(Uint8Array.from(inF.len));
-          inF.len = [];
+          if (!inF.drop) keep.push(Uint8Array.from([...inF.len, ...inF.head]));
+          inF.len = [], inF.head = [];
+          continue;
         }
         const k = Math.min(inF.body, bytes.length - i);
         if (!inF.drop) keep.push(bytes.subarray(i, i + k));
