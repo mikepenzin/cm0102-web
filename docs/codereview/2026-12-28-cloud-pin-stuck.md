@@ -2,7 +2,7 @@
 
 28 December 2026 (UTC). Against main 97b201d5; merges without a conflict.
 
-**Verdict on b3465afe (the merged head, last section): not ready. C607, C608 and C609 are fixed; C624 (P2) and C625 (P2) are new.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
+**Verdict on ef168781 (last section): ready, once CI is green. C607, C608, C609, C624 and C625 are fixed.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
 
 Read: `direct.js` `downDirect`, `cloud.mjs` `writeSave`, `setAside`, `placeUpload`, `writeOver`, `trimReplaced`, `renameHonours`, `deleteHonoursIfMatch`, the 409 answers, `s3.mjs` `rename`, `putFile`, `delete`; `account.js` `planSync`, `send`, `keepBoth` for what the page makes of it; the tests and the README.
 
@@ -129,7 +129,7 @@ The tester tried 31cf351e's code: the store refuses the upload too, so this bran
 - **The server's start test** also moves over a file that was moved and over one that was copied to its place, and logs yes or NO for each. With a NO it copies, without a condition; what that loses is in web/README.md.
 - **A move answered 404** has a log line of its own.
 
-**What a player sees differently:** where another device went back to an older save of the same name, this one now keeps both, where the older one came down over the later without a word. A device whose clock is wrong can make such copies too. For the owner to decide.
+**What a player sees differently:** where another device went back to an older save of the same name, this one now keeps both, where the older one came down over the later without a word. A device whose clock is wrong can make such copies too. For the owner to decide. (No more: see C624.)
 
 **Still open:** a device that never sent the save (no `wentOver`) and takes a list that is behind for a change is only guarded by the save's own time; and none of this was tried on the real store.
 
@@ -166,6 +166,19 @@ The tester tried 31cf351e's code: the store refuses the upload too, so this bran
 
 **Fix:** let what this device knows decide, not the clock. `wentOver` holds one version; with a short list (the last 10 ETags this device had or went over) an old version that the list names again is known as the past, and a version this device never saw comes down as ever. I tried it: the turns are right with both clocks, the cases of a store that is behind still go well, and 40 of 43 tests pass. The two "older than the unchanged save here" tests ask for the behaviour above. The random test fails for old versions of the other device that this one never saw. For those the guard by time could stay where there is a reason to doubt: a mark in the save's state once the store refused its own version. A healthy store would then behave as on main, and nothing is left for the owner to decide.
 
+### Fix agent answer
+
+Taken as proposed, both halves, red first.
+
+- `wentOver` is now `knew`, the last ten ETags this device had or went over.
+- The guard by time runs only with a mark in the save's state (`doubt`): set when the store refused its own version (a 409 `refused`, a save that went in by `setAside`, or three refused pins of an older version), gone with the next upload that goes in as usual or a download.
+- Tests: eight turns of two devices, B's clock right and two hours slow, each going on from the last game and without a copy; and an older version that this device never had, in doubt: kept beside once, nothing piles up. The two tests that asked for the old behaviour are gone.
+- The random test now counts a save that goes back to a version *this device had*. An older one it never had, through the server and without a mark, still comes down, as on main and on the live site: there is nothing to tell it from another device's slow clock.
+
+So a healthy store behaves as on main, and the question for the owner falls away. One exception, as you say in your answer 3: the same old bytes sent again by another device.
+
+### Reviewer verdict (28 December 2026, ef168781): **Fixed.** Six turns with a right clock and with one 2 h slow: each goes on from the last game, no copy, as on main.
+
 ## C625: HEAD and the conditions both behind: the place stays empty for good, and each sync makes one more copy
 
 **Where:** `web/cloud.mjs` `setAside`: `if (!r.etag && r.now.etag === current.etag)`, "the place may be empty".
@@ -180,6 +193,12 @@ The tester tried 31cf351e's code: the store refuses the upload too, so this bran
 
 **Fix:** take the second look by a move here too: `if (!r.etag && (!r.now || r.now.etag === current.etag))`. What is there after all is kept as well, as in the other case. I tried that line: every save gets in in all five kinds, and the 43 tests pass.
 
+### Fix agent answer
+
+Taken, your line: the second look by a move runs there too, and my `putBack` in that place is gone. Red first: "HEAD and the conditions both stay behind", direct and through the server, three saves; each gets in and no copy is made.
+
+### Reviewer verdict (28 December 2026, ef168781): **Fixed.** All five kinds of a store that contradicts itself, own version or over another device's, direct and through the server: every save gets in, and no copy piles up.
+
 ## The author's three questions
 
 1. **Deleting on `mine`:** right. It deletes only what has the bytes of the version this device last had, and not when the upload goes `over` another device's. None lost in the rounds with fingerprints.
@@ -193,3 +212,27 @@ The tester tried 31cf351e's code: the store refuses the upload too, so this bran
 ## What can a player no longer see or do after it?
 
 With C624 as it is: a player with a slow clock no longer gets the other device's later game under its own name. Otherwise nothing.
+
+# Third look: ef168781 (28 December 2026)
+
+**Read:** the change since b3465afe in `web/account.js`, `web/cloud.mjs` and `web/direct.js`.
+
+**Run:**
+- 250 random rounds with both servers on this head: 620 versions acknowledged, 126 moves, none lost. 160 rounds beside the live site's code (9e845b71), with deletes and a full cloud: 8 lost, all in rounds without a move before (the live code's own).
+- The author's random test with one more seed, 100 rounds: passes. 274 unit tests of the cloud and the account pass.
+- The turns of C624 and the five kinds of store of C625, again.
+- A store that refuses one version once and is healthy after that, with B's clock 2 h slow, eight turns (below).
+- CI was still running when this was written: Web 52286516548, Vault 52286520534.
+
+**Not run:** the real store, an iPhone.
+
+**`doubt`, set and cleared:**
+- It does not stay on. In the eight turns it was off again at the end each time. The next upload that goes in as usual clears it, and so does a download; and what it can cause (`both`) ends in an upload.
+- What it costs: where A met the refusal and B's clock was slow, A went on once from the game before, with one copy. Main, in the same run, goes on from the game before at up to five turns, since the refused save stays out.
+- By reading, it is not lost too early: the refusal, `settle`, `keepBoth` and `tooBig` carry it.
+
+**The random test asks for less:** right. An older version that this device never had cannot be told from a slow clock on a healthy store, and main lets it come down too.
+
+**Small point (no answer needed):** `knew` is ten versions long, so if another device puts one of those very versions back with its old time, this device stays on its later one (run: A stays on 4 where main goes to 2). I found no way on the page to do that: an upload gets the time of now (run: it comes down as it should), and a version brought back gets a name of its own.
+
+**What can a player no longer see or do after it?** Nothing that I found.
