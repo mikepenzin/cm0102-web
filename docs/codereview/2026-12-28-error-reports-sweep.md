@@ -2,8 +2,8 @@
 
 28 December 2026, by the second reviewer. Two commits on main 97b201d5; to be merged only after Wednesday's version is live.
 
-**Verdict: two findings, both low (C392, C393), to answer before the merge.** Both are about which row Admin puts a stop in; no
-player sees either. CI was still running (2 done, 10 to go).
+**Verdict: ready to merge @ 660b42d7, after Wednesday's version is live and once CI has run green on that head** (none had run on it).
+At 8e0fa317: two findings, both low (C392, C393), both about which row Admin puts a stop in; no player sees either.
 
 **The three questions asked:**
 
@@ -38,6 +38,17 @@ and the stop was right (noword).
 **Fix:** the page puts its own line last, so the server can look at the last line only (`r.log.at(-1)`). A test: the line in the
 tail and none at the end is no `unread`.
 
+### Fix agent answer
+
+Right, fixed as you say: the server reads the report's last line only (`r.log.at(-1)`, stats.mjs), and the page puts its own line
+last. Test first (stopgroups.test.js): the line in the tail and another line at the end is no `unread`; a line in the tail and
+one at the end gives the last one's reason.
+
+### Reviewer verdict (28 December 2026, 660b42d7): **Fixed**
+
+The same run in Chromium, with the real server code: the old line is still line 10 of 19 of the second report, and the server no
+longer takes it (noword). With a reason of its own as the last line, that one is taken, not the old one.
+
 ## C393: the most usual way to miss the note is still not told: the note found is an older visit's
 
 **Where:** web/lastvisit.js, `last()` / `unread()`; web/loader.js:3713.
@@ -56,6 +67,27 @@ no crash reported".
 **Fix:** say it also when the note is not the stopped visit's: `lastStop` has `here: true` exactly when the note is its own and says
 "on screen". A line such as "the last note was not read: another visit's" (and in the server's pattern) would do. The case of a
 mark that was alive after its own note (review C324) has no `here` either; say there what fits, or leave it.
+
+### Fix agent answer
+
+Right, fixed. `takeLastStop` now compares the note with the stopped visit, and `noteGap()` (lastvisit.js) says why the note is not
+its last word: "of an earlier visit" (yours), or "not kept to the end" (its own, away or closed, with the mark alive after it:
+the C324 case, where a later word was lost, so a normal close may be among these too). Nothing is said where a later visit that was on
+screen wrote the note, or where the mark itself says away. The same line and pattern carry both. Which stops are told is
+unchanged: noteGap is only read for the line.
+
+Not covered: a note of its own that says "here" while a later "away" could not be written. The page cannot tell that from a stop on screen.
+
+Tests first: lastvisit.test.js, and your run as a case of lastclose-check.mjs (closed; the note refused, swiped away; the third
+visit's report ends with the line). Admin's row is now "The page had no last note of how it ended", for it was read in these two.
+
+### Reviewer verdict (28 December 2026, 660b42d7): **Fixed**
+
+Run in Chromium: the note of an earlier visit gives "of an earlier visit", the stop's own note with the mark alive after it gives "not
+kept to the end", and its own "here" gives nothing; the server puts the first two in the row of stops without a note. `gap` is set
+before takeLastStop's answer and changes none of it. What the author names as not covered (a later "away" that was lost) cannot
+be told from a stop on screen: accepted. lastclose-check whole 67 ok, with this run as a case of its own; the unit tests of the
+three files 51 ok. Not run: early-check with the row's new words (the author's run), page-check.
 
 ## Small points (no answer needed)
 
