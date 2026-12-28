@@ -34,3 +34,54 @@ Tests, red first: another server's save while the bytes are on their way; one th
 ## What can a player no longer see or do after it?
 
 Nothing on a healthy store: `setAside` is not reached there. On one that refuses its own version, a save can wait where it went in before: while another server is at the same save, and while a later save of another device is there that HEAD does not tell of.
+
+# Review: claude/cloud-aside-race @ 15bd5863 (28 December 2026)
+
+**Verdict: ready once CI is green and C626 (P3) is answered. A and B are fixed as far as the store lets them be.**
+
+**Read:** the diff against main 41e7d707: `web/cloud.mjs`, README, the stand-ins and the tests; `s3.copy` and `s3.rename` in `web/s3.mjs`.
+
+**Run** (two devices, the real server code, the stand-in store):
+
+| Two servers at once, the author's random test | main 41e7d707 | 15bd5863 |
+|---|---|---|
+| 150 rounds, another seed: rounds with a loss | 11 | 0 |
+| the same with 4 % of the requests failing or their answers lost, 100 rounds: loss / place empty at the end | 0 / 26 | 0 / 14 |
+| the same with 12 %, 100 rounds | 0 / 32 | 0 / 17 |
+
+- 100 more rounds on this head with 4 % and another seed: no loss, 2 empty at the end. "Empty at the end": each device then takes the save for removed in the cloud and keeps its own; it goes up with the next save in the game, as on main.
+- 200 random rounds of my own with both servers on this head: 501 versions, 103 moves, none lost. 120 beside the older live code (9e845b71): 6 lost, all in rounds without a move before, as before.
+- The five kinds of store of C625 and the turns of C624, again: all go well. 294 unit tests pass.
+- CI: Vault 52332595611 green, Web 52332591861 still running when this was written.
+
+**Not run:** the real store, an iPhone.
+
+## The three questions
+
+1. **`putBack` deletes the kept version: never the only copy that I could find.** It does so only after `s3.copy` gave an ETag, and `s3.copy` throws on a 200 with an error in it. A copy whose answer was lost leaves the kept one. If another server's save lands on the place just before the copy, that one is gone over: the one request you name.
+2. **Can the save wait for ever?** Only with a wrong clock: C626. With right clocks it goes in as soon as it is the later (run).
+3. **`alonePass`:** no. A mark that stays counts for five minutes, and the page waits ten. If both step back, each tries again ten minutes after its own try. The mark is found by a list: on a store whose list is behind as well, two servers may miss each other, and it is then as on main.
+
+**The change in `fakes.mjs`** is right: it makes the stand-in harder, not easier.
+
+## C626: a save of a device whose clock is far ahead keeps the other device's saves out of the cloud for good
+
+**Where:** `web/cloud.mjs` `wayAside`, `isLater`.
+
+**What goes wrong:** on a store whose HEAD stays behind, device B, with a clock a year ahead, has its save in the cloud, and A never had that version. Every save of A is "earlier", so each goes back and is refused. A plays on for months and nothing of it reaches the cloud. The page cannot show B's save either, since HEAD does not tell of it.
+
+**Run:** six saves of A, half an hour apart: none gets in; on main all six do, with B's kept. With B's clock 3 h ahead, A's saves get in once they are later than B's time.
+
+**Severity:** P3. It needs a store that is behind and a clock that is wrong, and A's saves stay in its browser.
+
+**How sure:** certain on the stand-in.
+
+**Fix:** a time that has not come yet does not make a version the later: in `isLater`, also `Number(v.metadata.saved) < Date.now() + 5 * 60000`. B's version is then kept for 30 days and A is told, as on main. I tried it: all six get in, and the 58 tests of `cloudpin.test.js` pass.
+
+### Fix agent answer
+
+Taken, your condition as it is. Red first: a save of a clock a year ahead under a HEAD that stays behind, direct and through the server; three saves here get in, and that one is kept. For a clock a few hours ahead it is the same from the first save on: such a version is kept and told, as on main.
+
+## What can a player no longer see or do after it?
+
+On a healthy store nothing: this way is not reached. On a store that refuses its own version, a save can wait ten minutes or longer where main let it in, as the author says; C626 is the case where the wait does not end.

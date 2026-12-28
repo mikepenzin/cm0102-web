@@ -1025,7 +1025,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   every sync, 27 December 2026): the ETag it names is not the one its conditions use, or HEAD tells of an older version than the one there. A save's
   upload then asks once more after 2 s, and after that writes over nothing: what is there is moved to the replaced versions (kept 30 days), and the save goes
   to the free place (`setAside`; the log: "the store refuses the version it names"). What was moved may be another device's save that nobody saw: when it is
-  the later by its own time, and not this device's, it goes back to its place and the upload is refused; the save here goes in once it is the later. Refused at the free
+  the later by its own time (one that has not come yet does not count), and not this device's, it goes back to its place and the upload is refused; the save here goes in once it is the later. Refused at the free
   place too, the server looks once more with a move, and writes without a condition: one copy on the store, right after that look (an upload through the server
   waits in `incoming/` for it). On an error the version of before goes back. One server at a time goes this way for a save (`alonePass`: a mark in `incoming/`, five
   minutes at most); another one refuses its upload meanwhile. What is left: an upload over an empty or misread place that a second server writes in the usual way between

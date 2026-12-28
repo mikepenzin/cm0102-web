@@ -482,6 +482,17 @@ for (const way of ['direct', 'server']) for (const both of [false, true])
     assert.ok(keptOnes(store).some(([, v]) => bodyOf(v) === 7), 'the other device\'s is kept');
     assert.ok(toasts.some((x) => /also saved on another device/.test(x)), 'and told');
   });
+for (const way of ['direct', 'server'])
+  test(`HEAD stays behind, and the other device's save is of a clock a year ahead: the saves here get in, and that one is kept (${way}, review C626)`, async (t) => {
+    const { store, a, log, there } = await namesTheOld(t, way), [key, o] = inCloud(store);
+    store.objects.set(key, other(o, 7, Date.now() + 365 * 86400e3));
+    for (const n of [3, 4, 5]) {
+      a.save(fakeSaveBytes(n), T + n * 60000);
+      await a.run({ force: true });
+      assert.ok(there().equals(fakeSaveBytes(n)), `version ${n} is in the cloud:\n${log.join('\n')}`);
+    }
+    assert.ok(keptOnes(store).some(([, v]) => bodyOf(v) === 7), 'the other device\'s is kept');
+  });
 test('the save goes through the server, its last write asks nothing, and another server\'s save lands while the bytes are on their way: it is kept (finding B)', async (t) => {
   const log = [], { store, watch } = await site(t, 'server'), a = device('A', log);
   a.save(fakeSaveBytes(1), T);

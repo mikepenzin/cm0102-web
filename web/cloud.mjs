@@ -1313,7 +1313,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const key = saveKey(sub, name), stamp = Date.now(), keptAt = (n) => `backup/${sub}/${bkStamp(stamp + n)}/replaced/${key}`, to = keptAt(0), at = to.split('/')[2];
     log(`cloud: account ${sub}: the store refuses the version it names (${shortTag(current.etag)}): it is moved to the replaced versions, and the save goes to the free place`);
     const isCurrent = (v) => v.etag === current.etag && v.size === current.size && String(v.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
-    const isLater = (v) => Boolean(v) && !isCurrent(v) && Number(v.metadata.saved) > Number(sent.metadata.saved) && !(shaOf(mine) && shaOf(v.metadata.sha256) === shaOf(mine));
+    // A time that has not come yet is of a clock that is wrong: it would keep the saves here out until then (review C626).
+    const isLater = (v) => Boolean(v) && !isCurrent(v) && Number(v.metadata.saved) > Number(sent.metadata.saved) && Number(v.metadata.saved) < Date.now() + 5 * 60000 && !(shaOf(mine) && shaOf(v.metadata.sha256) === shaOf(mine));
     const goesBack = async (from, v) => {
       await putBack(from, key, [current.etag, v.etag], keptAt(2));
       log(`cloud: account ${sub}: the version moved aside is later than the upload, and not the one that was looked at (${shortTag(v.etag)}): it is back in its place, and the upload is refused`);
