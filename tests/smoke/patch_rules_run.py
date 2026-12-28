@@ -6,7 +6,7 @@ Usage:
     python3 tests/smoke/patch_rules_run.py <cm0102_recomp> <game folder> <check> [--days n] [--save <save>]
         [--jobs n] [--keep <folder>] [--before <program>]
 
-Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, positions, season, locked, before, old, match, online,
+Checks (CHECKS below): substitutes, squads, euro-button, signings, nations, manager, marking, tactics, positions, season, locked, before, older, old, match, online,
 online-rules, or all. Each check starts its games at the same time (--jobs, 3 by default) as
 new games (the steps of the smoke run, Arsenal, -seed 1, the test clock), plays --days game days on holiday and reads
 the log. --save adds a game loaded from that save: an old save has the rule off, whatever settings.txt says.
@@ -352,6 +352,31 @@ def before(o):
         ("20 days on, both builds write the same save", bool(a.parts) and not differ, differ[:5])]
 
 
+def older(o):
+    """A career with positions_only opened by a build that does not know the value (--before <program>) and then by this
+    one again: the older build plays it as off and its save keeps the value. Both careers are saved before a match is played,
+    so they are the same game but for the rule."""
+    if not o["before"]:
+        return [("--before <program> is given", False, "")]
+    env, old = {"RECOMP_PATCH_RULES_LOG": "1"}, dict(o, program=o["before"])
+    path = lambda n: os.path.join(o["work"], n, "user", smoke_run.SAVE_NAME)  # noqa: E731
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        made = dict(zip(("off", "positions_only"), pool.map(
+            lambda w: play(o, f"older-make-{w}", {"restricted_tactics": w}, days=0), ("off", "positions_only"))))
+        there = dict(zip(made, pool.map(lambda w: play(old, f"older-there-{w}", {}, save=path(f"older-make-{w}"), days=30), made)))
+    back = play(o, "older-back", {}, env=env, save=path("older-there-positions_only"), days=10)
+    byte = lambda n: smoke_run.save_files(path(n))["bosman_rules.dat"][0][8 + 53]  # noqa: E731  (its id in rules_list.h)
+    a, b = there["off"].parts, there["positions_only"].parts
+    differ = sorted(k for k in {*a, *b} if a.get(k) != b.get(k))
+    sides = SIDE.findall(back.log)
+    return ends({**{f"older-make-{w}": g for w, g in made.items()}, **{f"older-there-{w}": g for w, g in there.items()},
+                 "older-back": back}) + [
+        ("the older build plays it as off: 30 days on, the same save but for the rule itself", differ == ["bosman_rules.dat"], differ[:5]),
+        ("its save keeps the value", byte("older-make-positions_only") == byte("older-there-positions_only") == 2, ""),
+        ("this build then has the rule again", "loaded game: rule option restricted_tactics = positions_only" in back.log and
+         len(sides) > 50 and not any(int(x[1]) for x in sides), len(sides))]
+
+
 # A loaded game goes on with its holiday at the speed of the machine, so two runs from such a save are two games. These
 # steps come back from holiday and go on with Continue Game until the runtime saves: the match is played from that save.
 BACK = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait first-news")] + [
@@ -579,7 +604,7 @@ def online_rules(o):
 
 
 CHECKS = {"substitutes": substitutes, "squads": squads, "euro-button": euro_button, "signings": signings, "nations": nations, "manager": manager, "marking": marking,
-          "tactics": tactics, "positions": positions, "season": season, "locked": locked, "before": before,
+          "tactics": tactics, "positions": positions, "season": season, "locked": locked, "before": before, "older": older,
           "old": old, "match": match, "online": online, "online-rules": online_rules}
 
 

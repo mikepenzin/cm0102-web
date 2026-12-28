@@ -71,3 +71,17 @@ The host runs the game, so the host's rule holds for everybody: the joiner's scr
 - `locked` and `online-rules`: the value locked by the page, and a LAN game.
 
 `tests/options` and `tests/rules`: the words, the byte of the save, the lock of the third value alone.
+
+## A career with the value on a site that does not know it
+
+The older engine plays the career as with off (positions and all) and its save keeps the value, so the rule is back when
+an engine that knows it opens the career. `rules.c` counts an unknown id or value as off and writes its byte back. Proof:
+
+- main's build (41e7d707, knows the row with off and on): `patch_rules_run.py <program> <game> older --before <main's
+  program>`. Two careers saved before their first match, off and positions_only, 30 days in the older build: the same
+  save but for `bosman_rules.dat`, whose byte is still 2. Then 10 days in this build: 400 sides logged, none with a
+  moved slot.
+- The main site's own engine of 28 December 2026 (it has the rules part and not this row at all), by hand in Chromium:
+  10 days, the byte in its save is still 2, and this build then has the rule again (400 sides, none with a moved slot).
+
+The word `positions_only` in settings.txt is another matter: main's build says "unknown value" and uses off, for new games.
