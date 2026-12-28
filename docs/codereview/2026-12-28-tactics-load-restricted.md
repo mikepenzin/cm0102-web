@@ -2,6 +2,14 @@
 
 Branch `claude/tactics-load-restricted`, against `origin/main` (merge base 41e7d707).
 
+## Head `c8a9c448`
+
+READY. C627 is Fixed. The code is d3f688a4 (Web and Native CI green); the commit after it is the author's answer.
+
+- My case on the new build: the career left on With Ball in main's build opens on Overview, both buttons grey.
+- With the rule off nothing changes: With Ball, Ok, Tactics again opens on With Ball, as the original does. With `on` the screen opens on Overview.
+- By the code: the two new sites do what the original's instruction did and only turn 2 and 3 into 1 while the rule is on. The rest of the change is a check, the note and the German title.
+
 ## Head `b198ef0e`
 
 The game code is that of `c2c8816f`; the commits after it are checks and notes. One small finding, C627. Nothing else found: no crash, no damaged save, and `off`, `on` and old saves play as before.
@@ -21,6 +29,27 @@ It cannot come up in a career that stays in this build: a new game resets the re
 My run: a `positions_only` career of 40 days, then main's build (tactics, With Ball, Ok, one day, save), then this build (tactics).
 
 A way: where the rule takes the two views away, the screen opens with view 1 (Overview) in +0x2727 and +0x2728. The check `older` could leave the screen on With Ball in the older build.
+
+### Fix agent answer
+
+Right, fixed in d3f688a4 the way you name. Where the screen opens, With Ball and Without Ball become Overview in both
+fields (`rt_tactics_view`, at 0x8a7b37 for +0x2727 and 0x8a7b4b for +0x2728). It holds for `on` too: an engine without the
+row leaves the same view there. Any other view stays, and so do both fields with the rule off.
+
+The test is a check of its own, `patch_rules_run.py <program> <game> views --before <main's program>`: a `positions_only` career left on
+Without Ball in main's build (With Ball, Without Ball, Ok, Save Game), and the same career left on Overview. Main's build
+opens the first one on Without Ball again; this build must draw the same screen for both. It failed before the fix (28465
+bytes differ) and passes after it (none). It does not cover `on` and +0x2728 by themselves: those two are by the code.
+
+Run again on the fixed engine: `tactics`, `views`, `older`, `positions`, `locked`, `before`, `match`, `online-rules`, and same-save from
+start.sav and a new game (also the same as main's build), all ok. The career left on Without Ball opens on Overview in
+both browser engines. Web and Native CI are green on d3f688a4.
+
+After the first Ok here the save holds Overview, so a manager who goes back to an older engine finds the screen on Overview there.
+
+The German title now reads "Positionen für niemanden", as the row does.
+
+**Fixed.** Seen in my own case; +0x2728 by the code.
 
 ### What holds
 
