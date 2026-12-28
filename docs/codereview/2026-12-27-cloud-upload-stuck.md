@@ -2,7 +2,7 @@
 
 27 December 2026 (UTC). Against main 70fc8eb6; merges without a conflict.
 
-**Verdict at 17a1915b: C606 Fixed, no new findings; ready once CI Web 52192664685 is green (the last section).** At 7b10479f: one finding, C606 (P2). The three faults are real and their fixes hold. But one phase of an upload can still stand for 30 minutes, not 2 or 3, and it is a likely one on a phone.
+**Verdict at 97b201d5: C606 Fixed, no new findings; ready once CI Web 52193635998 is green (the last section).** At 7b10479f: one finding, C606 (P2). The three faults are real and their fixes hold. But one phase of an upload can still stand for 30 minutes, not 2 or 3, and it is a likely one on a phone.
 
 Read: `direct.js`, `account.js`, `datasets.js`, `server.mjs` `timeBody`, `cloud.mjs` `notDirect` and what they touch (`putSave`, `putSet`, `hold`, `directSave`, `retrying`, `packed`), the tests and the README.
 
@@ -70,3 +70,13 @@ Run also: `cloudstuck`, `memorypace`, `report`, `disk`, `sha256` and `account` t
 - The 5 minutes of the fingerprint are the clock's, not the page's ticks as in `direct.js`: a phone that slept meanwhile may lose a fingerprint. It costs only that.
 
 **What can a player no longer see or do?** Nothing.
+
+## 97b201d5: a stored file cut short is an error (28 December 2026)
+
+One line on 17a1915b, in `disk.js` `pieceStream`: the first small point above. **No findings.**
+
+A whole file always gives the pieces asked for, so nothing changes for it. Each place that reads through `pieceStream` has its answer to an error already: an upload to the cloud sends nothing and tries again later (`packed`: `again`, `notPacked`), so the good save in the cloud stays; a gzip or a zip says that it is damaged, in the page's language; storing an uploaded save stops with the reason in the log.
+
+Run: `memorypace`, `cloudstuck`, `upload`, `zip`, `saves` and `report` tests (93 pass); the Chromium run above again: right bytes and fingerprints, no stored Blob cut. CI on 17a1915b (52192664685) was cancelled by this push, so 52193635998 is the one that counts; it was still running.
+
+What can a player no longer see or do? Nothing.
