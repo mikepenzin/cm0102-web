@@ -28,6 +28,8 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // rename: 'yes' is Tigris's RenameObject (PUT ?renameObject, x-amz-rename-source: the key, URL-encoded, no bucket), one step,
   // with If-None-Match: * on the new key; 'no': a store without it (400); 'blind': one that does not look at the condition.
   // loseAnswers: the next n PUTs of keys that match loseMatch are done, and answered 500 (the store's answer lost on its way).
+  // An object with real (an ETag, set by a test on the object itself): the store's conditions hold against that one, while HEAD, GET and the list
+  // say etag (a store that contradicts itself: cloudpin.test.js). A move takes it along, a copy or a write does not. With pin only a GET's condition does.
   // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
   const faults = { loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
@@ -102,7 +104,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
         return `<Contents><Key>${xmlEsc(k)}</Key><LastModified>${o.modified}</LastModified><ETag>${xmlEsc(o.etag)}</ETag><Size>${o.body.length}</Size></Contents>`;
       }).join('')}${more ? `<NextContinuationToken>${Buffer.from(String(start + pageSize)).toString('base64')}</NextContinuationToken>` : ''}</ListBucketResult>`);
     }
-    const o = objects.get(key);
+    const o = objects.get(key), real = o?.real ?? o?.etag;
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
     if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
     if (req.method === 'PUT' && 'renameObject' in query) {
@@ -112,7 +114,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       if (req.headers['if-none-match'] === '*' && o && faults.rename !== 'blind') return error(412, 'PreconditionFailed');
       if (req.headers['if-match'] && faults.rename !== 'blind') {
         if (!o) return error(404, 'NoSuchKey');
-        if (req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+        if (req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       }
       objects.set(key, src);
       objects.delete(from);
@@ -123,12 +125,12 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       if (!src) return error(404, 'NoSuchKey');
       const replace = req.headers['x-amz-metadata-directive'] === 'REPLACE';
       copies.push({ key, over: o?.etag ?? null, body: o?.body ?? null });
-      objects.set(key, { ...src, modified: new Date().toISOString(),
+      objects.set(key, { ...src, real: undefined, pin: undefined, modified: new Date().toISOString(),
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
     if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && o) return error(412, 'PreconditionFailed');
-    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));
       const etag = `"${createHash('md5').update(data).digest('hex')}"`;
@@ -138,12 +140,12 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     if (req.method === 'DELETE') {
       if (faults.failDeletes > 0 && faults.failDeleteMatch.test(key)) { faults.failDeletes--; return error(500, 'InternalError'); }
       if (req.headers['if-match'] && deleteConflicts > 0) { deleteConflicts--; return error(409, 'ConditionalRequestConflict'); }
-      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       objects.delete(key);
       return reply(204);
     }
     if (!o) return error(404, 'NoSuchKey');
-    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== (o.pin ?? real)) return error(412, 'PreconditionFailed');
     const range = req.method === 'GET' && /^bytes=0-(\d+)$/.exec(req.headers.range ?? '');
     if (range) {
       if (!o.body.length) return error(416, 'InvalidRange');

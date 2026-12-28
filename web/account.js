@@ -15,7 +15,7 @@
 import { PartsFile } from './partsfile.js';
 import { openModal } from './modal.js';
 import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
-import { downDirect, request, upDirect } from './direct.js';
+import { downDirect, request, upDirect, shortTag } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
@@ -793,6 +793,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
           const u = job.beside ? await overCopy(job.name, job.beside, job.base, signal) : await up(job.name, job.base, signal, job.over);
+          // Refused over the very version that the cloud says it has: no other device's change, but a store that contradicts itself (27 December 2026).
+          // To keep both would fetch that version and make one more copy of it at each sync. The save here waits, and is sent again.
+          if (u.conflict && u.conflict.etag === job.base) throw Object.assign(new Error(`the cloud refused ${job.name} over the very version it has (${shortTag(job.base)})`), { again: true });
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal, replace);
         } else {
           await keepBoth(job.name, job.cloud, cloud.keys(), signal, replace);

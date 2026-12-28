@@ -23,7 +23,8 @@ after(() => { globalThis.fetch = realFetch; rmSync(tmp, { recursive: true, force
 // way: 'direct' (straight to the store), 'server' (through it); 'machines' and 'servers': the same two, device B on a second
 // server of the same store. seen(op, key, arg, { server, r }) is told of each request once the store has answered: which server made it ('A',
 // 'B'), and the answer.
-export async function site(t, way) {
+// logs: the servers' log lines go there.
+export async function site(t, way, { logs = [] } = {}) {
   const store = await fakeS3(), google = await fakeGoogle();
   const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
   const watch = { seen: async () => {}, before: async () => {} };
@@ -38,7 +39,7 @@ export async function site(t, way) {
   const clouds = [];
   const serve = async (server) => {
     cloud = createCloud({ s3: watched(server), clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'x'.repeat(40),
-      cloudFor: 'everyone', google: google.google, log: () => {}, direct: way.startsWith('server') ? false : 'given' });
+      cloudFor: 'everyone', google: google.google, log: (l) => logs.push(l), settleMs: 20, direct: way.startsWith('server') ? false : 'given' });
     clouds.push(cloud);
     assert.equal(await cloud.directReady, !way.startsWith('server'));
     const app = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud });

@@ -34,6 +34,7 @@ import { SAVE_HEADER, checkSave, otherDeviceName } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
+import { shortTag } from './direct.js';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
 import { careersCount, careersExport, careersPrefix } from './careerfiles.mjs';
@@ -164,7 +165,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, levels = coffee?.levels ?? null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
-  christmas = null, pretendOn = false, christmasLive = true, diarySync = false }) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false, settleMs = 2000 }) {
+  // settleMs: how long an upload waits before it asks again a store that refuses the version it names itself (writeSave).
   // diarySync: whether the Career diary's careers are kept in the account (careers.mjs); off: its page keeps them itself.
   // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
   // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
@@ -1261,10 +1263,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // resolves to the new ETag, or to null when the store refused. A try whose answer was lost may be what the next one is
   // refused for: then the file there is the one sent. { etag, size }, or null: another version is there.
   async function writeSave(key, sent, current, write) {
-    const etag = await write(current ? { ifMatch: current.etag } : { ifAbsent: true });
-    if (etag) return { etag, size: sent.size };
-    const now = await s3.head(key);
-    return isSent(now, sent) ? { etag: now.etag, size: sent.size } : null;
+    for (let again = false; ; again = true) {
+      const etag = await write(current ? { ifMatch: current.etag } : { ifAbsent: true });
+      if (etag) return { etag, size: sent.size };
+      const now = await s3.head(key);
+      if (isSent(now, sent)) return { etag: now.etag, size: sent.size };
+      // Refused, and the store still names the version that was looked at: it contradicts itself (a player's save, 27 December 2026; why is not known). One
+      // region of it may be behind another for a moment, so it is asked once more, on the same condition; then it is a refusal as any.
+      if (!current || now?.etag !== current.etag) return null;
+      log(`cloud: account ${key.split('/')[1]}: the store refuses the version it names (${shortTag(current.etag)})${again ? ' again: the upload is refused' : ': asked once more'}`);
+      if (again) return null;
+      await new Promise((ok) => setTimeout(ok, settleMs));
+    }
   }
   // An upload of the page (incoming/…) to its place, for writeSave: moved by the store in one step, or copied where the
   // store does not move on a condition.
@@ -1322,6 +1332,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     log(`cloud: account ${sub}: a save went over another device's, which is kept 30 days`);
     await trim();
   }
+  // A 409 leaves its reason in the log, with no name of a save: before the upload was sent, or at its end; base: the version it was made on; now: the cloud's.
+  const refusedLine = (sub, when, base, now) => log(`cloud: account ${sub}: an upload refused ${when}: made on the version ${shortTag(base === 'none' ? null : base)}, the cloud has ${shortTag(now?.etag)}`);
   // The answer to an upload whose save is another one in the cloud by now (409). replaced: the version that the page knew
   // (base, the ETag it had) was gone over and is kept: when the cloud's is the very upload that the page sends again (its
   // answer was lost), the page tells of it (account.js send, review C424).
@@ -1380,6 +1392,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (await newerOf(current)) { refuseNewer(res, current); return; }
     const base = req.headers['x-base-etag'];
     if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
+      refusedLine(user.sub, 'at its end', base, current);
       send(res, 409, await changedAnswer(user.sub, name, current, base));
       return;
     }
@@ -1392,7 +1405,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const sha = shaOf(req.headers['x-save-sha256']);
     const metadata = { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) };
     const now = await writeSave(key, { size: file.size, metadata }, current, (cond) => s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond }));
-    if (!now) { send(res, 409, await changedAnswer(user.sub, name, await s3.head(key), current?.etag)); return; }
+    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, await changedAnswer(user.sub, name, other, current?.etag)); return; }
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
     send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(kept ? { replaced: kept } : {}) });
@@ -1430,6 +1443,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       current = await s3.head(key);
       if (await newerOf(current)) { refuseNewer(res, current); return true; }
       if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
+        refusedLine(user.sub, how === 'put' ? 'before it was sent' : 'at its end', base, current);
         send(res, 409, await changedAnswer(user.sub, name, current, base));
         return true;
       }
@@ -1469,7 +1483,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         const now = await placeUpload(upload, key, h, current);
         if (!now) {
           await s3.delete(upload).catch(() => {});
-          send(res, 409, await changedAnswer(user.sub, name, await s3.head(key), current?.etag));
+          const other = await s3.head(key);
+          refusedLine(user.sub, 'at its end', current?.etag, other);
+          send(res, 409, await changedAnswer(user.sub, name, other, current?.etag));
           return false;
         }
         await s3.delete(upload).catch(() => {});                   // left behind, it goes after a day (sweepIncoming)

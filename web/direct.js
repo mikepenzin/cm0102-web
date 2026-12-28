@@ -94,10 +94,12 @@ export async function upDirect({ url, body, fields = {}, base, over = false, sig
 // The bytes are those of the version the link names: its GET carries If-Match with the link's ETag, so a version sent
 // by another device between the link and the GET is refused (412) rather than recorded with the older version's ETag
 // and fingerprint; a store that does not check If-Match still says the ETag of what it sends (the bucket's CORS rules
-// expose ETag), and another one is refused here too. Either way a new link is asked for, at most PINNED_TRIES times;
-// then the error has again (account.js retrying() tries later). The server's own way gives the ETag and fingerprint of
-// the very object it streams (cloud.mjs getSave: one GET).
+// expose ETag), and another one is refused here too. Either way a new link is asked for, at most PINNED_TRIES times.
+// Then it is no change on another device: the store refuses the very version it names (27 December 2026: a save stayed out of the cloud at
+// every start), and the file comes through the server, whose one GET gives the bytes with their own ETag and fingerprint (cloud.mjs getSave).
 export const PINNED_TRIES = 3;
+// An ETag for the log: its form (length, quotes, W/) and its start, not all of it.
+export const shortTag = (e) => (typeof e === 'string' && e ? `${e.slice(0, 7)}… (${e.length})` : 'none');
 export async function downDirect({ url, signal, log = () => {}, send = request }) {
   for (let i = 0; i < PINNED_TRIES; i++) {
     if (off) return null;
@@ -114,14 +116,14 @@ export async function downDirect({ url, signal, log = () => {}, send = request }
     const got = r.headers.get('etag');
     if (r.status === 412 || (r.ok && link.etag && got && got !== link.etag)) {
       await r.body?.cancel().catch(() => {});
-      log(`page: ${decodeURIComponent(url.split('/').pop())} changed in the cloud while it was fetched: a new link for the version there now`);
+      log(`page: ${decodeURIComponent(url.split('/').pop())} changed in the cloud while it was fetched: ${i + 1 < PINNED_TRIES ? 'a new link for the version there now' : 'through the server this time'} (HTTP ${r.status}; the link's ETag ${shortTag(link.etag)}, the store's ${shortTag(got)})`);
       continue;
     }
     if (r.status >= 500) return { response: r };
     if (!r.ok) { turnOff(log, `HTTP ${r.status}`); return null; }
     return { response: r, etag: link.etag, saved: link.saved, sha: link.sha ?? null };   // of the version the link is for
   }
-  throw Object.assign(new Error(`${decodeURIComponent(url.split('/').pop())} down: it kept changing in the cloud while it was fetched`), { again: true });
+  return null;
 }
 
 export const directOff = () => off;
