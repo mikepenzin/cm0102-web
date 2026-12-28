@@ -103,6 +103,8 @@ const GROUPS = () => [
     ['squad_columns', t('Squad columns'), t('In widescreen only; when a squad opens next'), [['two', t('Two')], ['three', t('Three')]]],
     ['uncapped_attributes', t('Attributes above 20'), t('When a profile opens next'), null, 'uncapped-attributes'],
     ['school_wonderkids', t('School: wonderkids only'), t('Find, Player: type School'), null, 'school-wonderkids'],
+    // The same search's code No Club (src/recomp_rt/win/school_search.c).
+    ['no_club_best', t('No Club: good players'), t('Find, Player: type No Club'), null, 'no-club-best'],
     ['any_club_finances', t("Any club's finances"), t('When a club screen opens next'), null, 'any-club-finances'],
     ['manager_attributes', t("Your manager's attributes"), t('When a profile opens next'), null, 'manager-attributes-own'],
     ['hidden_attributes', t('Hidden attributes column'), t('When a profile opens next'), null, 'hidden-attributes'],

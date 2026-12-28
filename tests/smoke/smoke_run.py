@@ -250,7 +250,7 @@ def with_set_keep(env):
 
 # The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
-PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
+PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,no_club_best,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
                  "squad_size_limit,contract_back,quick_result_button,substitutes,european_squad_30,"
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
@@ -268,7 +268,7 @@ SAME_SAVE_RUNS = [
              "match_columns": "off", "condition_colours": "off", "save_backups": "off", "remember_window": "off",
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off", "any_club_finances": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
-             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
+             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off", "no_club_best": "off",
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
@@ -303,6 +303,9 @@ SAME_SAVE_RUNS = [
     # School: wonderkids only (school_search.c): acts only on the search code School, which these runs never type.
     ("school-on", {"faster_days": "off", "school_wonderkids": "on"}),
     ("school-off", {"faster_days": "off", "school_wonderkids": "off"}),
+    # No Club: good players (school_search.c): the same for the code No Club.
+    ("no-club-on", {"faster_days": "off", "no_club_best": "on"}),
+    ("no-club-off", {"faster_days": "off", "no_club_best": "off"}),
     # Any club's finances (club_finances.c) and your manager's attributes (manager_attributes.c): only the club
     # screen's views and the staff profile change, screens these runs never open (tests/smoke/patch_options_run.py).
     ("finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -559,6 +562,8 @@ MATCH_RUNS = [
     ("uncap-off", {"uncapped_attributes": "off"}),
     ("school-on", {"school_wonderkids": "on"}),
     ("school-off", {"school_wonderkids": "off"}),
+    ("no-club-on", {"no_club_best": "on"}),
+    ("no-club-off", {"no_club_best": "off"}),
     ("finances-on", {"any_club_finances": "on"}),
     ("finances-off", {"any_club_finances": "off"}),
     ("manager-attr-on", {"manager_attributes": "on"}),

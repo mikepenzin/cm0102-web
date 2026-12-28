@@ -6,7 +6,7 @@ docs/research/2026-12-28-search-codes.md), by hand, about three minutes, from st
 
 Each game types its texts into Find, Player (or Non-Player) and reads the log of each search (RECOMP_SEARCH_LOG). A code
 in other letters lists the same people in the same order as the code itself. A text that is a code and also part of a name lists
-the names. --before: a build without the change; the pictures of the lists of NAMES and of the codes as the original writes them
+the names. The option no_club_best (school_search.c): No Club lists the good players only. --before: a build without the change; the pictures of the lists of NAMES and of the codes as the original writes them
 are the same.
 """
 import concurrent.futures
@@ -24,7 +24,7 @@ import smoke_run  # noqa: E402
 CODES = ["No Club", "Recurring", "School", "Retired", "Retiring", "Sedgeford", "awol", "skive", "big club", "contract",
          "dislikes", "homesick"]
 NAMES = ["Owen", "sch", "Skive", "club", "Schools", "No Clubs", " Owen", "Van "]
-LINE = re.compile(r'recomp: search "([^"]*)" (.+): (\d+) found, list (\w+)')
+LINE = re.compile(r'recomp: search "([^"]*)" (.+): (\d+) found, list (\w+), (\d+) good')
 MENU = {"player": 352, "non-player": 332}
 
 
@@ -34,6 +34,8 @@ def games():
     out = {f"codes-{i}": ("player", [t for c in CODES[i::3] for t in (c, *(f(c) for f in odd))]) for i in range(3)}
     out["non-player"] = ("non-player", ["Retired", "retired", "No Club", " no club"])
     out["names"] = ("player", NAMES)
+    out["best-player"] = ("player", ["No Club", "no club", "School", "Owen"])
+    out["best-non-player"] = ("non-player", ["No Club"])
     return out
 
 
@@ -53,7 +55,8 @@ def play(o, name, program):
     work = os.path.join(o["work"], name)
     user = os.path.join(work, "user")
     os.makedirs(user)
-    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("sound", "off")])
+    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("sound", "off")] +
+                            ([("no_club_best", "on")] if name.startswith("best") else []))
     shutil.copyfile(o["save"], os.path.join(user, "old.sav"))
     steps, t = list(fixtures.LOAD_STEPS), 0
     for i, text in enumerate(texts):
@@ -81,17 +84,20 @@ def main(argv):
         o = dict(game=os.path.abspath(argv[2]), save=os.path.abspath(argv[3]), work=os.path.abspath(arg("--keep") or tmp))
         jobs = {n: argv[1] for n in games()}
         if before:
-            jobs.update({f"before-{n}": before for n in games()})
+            jobs.update({f"before-{n}": before for n in games() if not n.startswith("best")})
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             got = dict(zip(jobs, pool.map(lambda n: play(o, n, os.path.abspath(jobs[n])), jobs)))
     rows = []
+    said = {(g, f[0]): f[2:] for g, x in got.items() for f in x[1]}         # (found, list, good)
     for name, (which, texts) in games().items():
         code, found, shots = got[name]
         rows.append((f"{name}: every text was searched", code == 0 and [f[0] for f in found] == texts, [f[0] for f in found]))
         if [f[0] for f in found] != texts:
             continue
+        if name.startswith("best"):
+            continue
         exact = None
-        for text, how, n, people in found:
+        for text, how, n, people, _ in found:
             if name == "names":
                 rows.append((f'"{text}": the names as today', how == "as typed", f"{n} found"))
             elif text in CODES:
@@ -105,6 +111,16 @@ def main(argv):
             if before and (name == "names" or text in CODES):
                 rows.append((f'{which} "{text}": the same screen as before the change', len(shots[text]) > 100000 and
                              shots[text] == got[f"before-{name}"][2][text], ""))
+    off, on = said.get(("codes-0", "No Club")), said.get(("best-player", "No Club"))
+    staff = said.get(("non-player", "No Club"))
+    rows += [("no_club_best: No Club lists the good players of the original's list and nobody else",
+              off and on and 0 < int(on[0]) < int(off[0]) and on[0] == on[2] == off[2], f"off {off}, on {on}"),
+             ("no_club_best: the same typed as no club", on and said.get(("best-player", "no club")) == on, ""),
+             ("no_club_best: its list is another screen", got["best-player"][2].get("No Club") != got["codes-0"][2].get("No Club"), ""),
+             ("no_club_best: School and a name find the same people as without it", said.get(("best-player", "School")) ==
+              said.get(("codes-2", "School")) and said.get(("best-player", "Owen")) == said.get(("names", "Owen")), ""),
+             ("no_club_best: the non-players without a club are the original's", staff and
+              said.get(("best-non-player", "No Club")) == staff, staff)]
     for what, good, detail in rows:
         print(f"{'ok  ' if good else 'FAIL'} {what}{f': {detail}' if detail else ''}")
         ok &= bool(good)

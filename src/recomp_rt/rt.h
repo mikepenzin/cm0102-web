@@ -400,6 +400,7 @@ uint32_t rt_squad_screen_list_bottom(void);
  * of the staff id under any nation, 0 for none, or 1 when the fix is off (the original's box). */
 uint32_t rt_discipline_ban_entry(uint32_t discipline, uint32_t staff);
 int rt_school_skip(uint32_t person, int adult);   /* the search code School (win/school_search.c) */
+int rt_no_club_skip(uint32_t person, int club, uint32_t non_players);   /* the search code No Club (the same) */
 int rt_manager_attributes(void);                  /* a human manager's own attributes (win/manager_attributes.c) */
 int rt_all_jobs(void);                            /* Job Information lists every nation's jobs (win/all_jobs.c) */
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */

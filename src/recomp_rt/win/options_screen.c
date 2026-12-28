@@ -275,6 +275,7 @@ static const Row rows[] = {
 #ifdef __EMSCRIPTEN__
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes above 20", "When a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
+    {4, OPT_NO_CLUB_BEST, ROW_SWITCH, "No Club: good players", "Find, Player: type No Club"},
     {4, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club's finances", "When a club screen opens next"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
@@ -294,6 +295,7 @@ static const Row rows[] = {
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
+    {4, OPT_NO_CLUB_BEST, ROW_SWITCH, "Free players", "Find, Player: type No Club\nlists good players only"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your attributes", "Your manager's profile\nWhen a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen", "A chairman's attributes\nWhen a profile opens next"},
@@ -500,7 +502,7 @@ static const uint8_t *row_weights(const Row *r)
 {
 #ifdef __EMSCRIPTEN__
     switch (r->id) {
-    case OPT_UNCAPPED_ATTRIBUTES: case OPT_SCHOOL_WONDERKIDS: case OPT_ANY_CLUB_FINANCES: case OPT_MANAGER_ATTRIBUTES:
+    case OPT_UNCAPPED_ATTRIBUTES: case OPT_SCHOOL_WONDERKIDS: case OPT_NO_CLUB_BEST: case OPT_ANY_CLUB_FINANCES: case OPT_MANAGER_ATTRIBUTES:
     case OPT_ALL_JOBS_TOGETHER: case OPT_CHAIRMAN_ATTRIBUTES: case OPT_BOARD_ALLOWS_ANY_FEE:
     case OPT_CONTRACT_BACK: return fork_weights;
     default: break;

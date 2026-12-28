@@ -135,6 +135,8 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each search (school_search.c): only the list of the search changes, never the game. */
     [OPT_SCHOOL_WONDERKIDS] = {"school_wonderkids", KIND_SWITCH, "off", NULL,
         "school_wonderkids = on makes the search code School (Find, Player) list wonderkids only: players aged 19 or younger with a potential ability of 180 or more. off lists every player under 18, as the original. The potential is a value the original hides; the game itself plays the same."},
+    [OPT_NO_CLUB_BEST] = {"no_club_best", KIND_SWITCH, "off", NULL,
+        "no_club_best = on makes the search code No Club (Find, Player) list good players only: players without a club with a current or potential ability of 150 or more. off lists every player without a club, as the original. The abilities are values the original hides; the game itself plays the same."},
     /* Read at each staff profile (manager_attributes.c): only what the profile shows changes, never the game. */
     [OPT_MANAGER_ATTRIBUTES] = {"manager_attributes", KIND_SWITCH, "off", NULL,
         "manager_attributes = on shows a human manager's own attributes on his profile, as the Human Manager Attributes patch (Xeno) did; the other managers' attributes show in the original too. These are values the original hides; the game itself plays the same."},

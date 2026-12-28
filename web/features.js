@@ -178,6 +178,9 @@ export const FEATURES = [
     title: 'Restricted tactics', where: 'patches',
     line: 'A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.' },
   // The third choice of Restricted tactics; Off and On are the key before (settings.js, the row's more; the engine's lock 2).
+  { key: 'no-club-best', name: 'Option: No Club, good players only',
+    title: 'No Club: good players', where: 'patches',
+    line: 'The search code No Club lists only good players without a club. Off by default.' },
   { key: 'tactics-positions-only', needs: ['restricted-tactics'], name: 'Option: restricted tactics, no positions for anyone',
     title: 'Restricted tactics: no positions for anyone', where: 'patches',
     line: 'No With Ball and Without Ball positions for you or for computer managers, and your own tactics still load, chosen for each new game. Off by default.' },

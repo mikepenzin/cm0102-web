@@ -6,7 +6,8 @@
  * typed. Only when that finds nobody and the text without its outer spaces is a code in other letters does it run again with
  * the code as the original writes it. So every search that finds somebody today finds the same people.
  *
- * RECOMP_SEARCH_LOG=1 (a test aid): a line for each search with the number of people and a sum over the list. */
+ * RECOMP_SEARCH_LOG=1 (a test aid): a line for each search with the number of people, a sum over the list and
+ * the number with a current or potential ability of 150 or more (no_club_best, school_search.c). */
 #include "win.h"
 #include "../rt.h"
 #include <stdio.h>
@@ -39,9 +40,13 @@ static uint32_t code_of(const char *text)
 
 static void log_search(uint32_t self, const char *text, const char *how)
 {
-    uint32_t n = rd32(g_mem, self + COUNT), list = rd32(g_mem, self + LIST), sum = 2166136261u;
-    for (uint32_t i = 0; i < n; i++) sum = (sum ^ (rd32(g_mem, list + 4 * i) - rd32(g_mem, PEOPLE))) * 16777619u;
-    fprintf(stderr, "recomp: search \"%s\" %s: %u found, list %08x\n", text, how, n, sum);
+    uint32_t n = rd32(g_mem, self + COUNT), list = rd32(g_mem, self + LIST), sum = 2166136261u, good = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t person = rd32(g_mem, list + 4 * i), player = rd32(g_mem, person + 0x61u);
+        sum = (sum ^ (person - rd32(g_mem, PEOPLE))) * 16777619u;
+        good += rt_readable(player) && ((int16_t)rd16(g_mem, player + 5) >= 150 || (int16_t)rd16(g_mem, player + 7) >= 150);
+    }
+    fprintf(stderr, "recomp: search \"%s\" %s: %u found, list %08x, %u good\n", text, how, n, sum, good);
 }
 
 void o_00805310(void);

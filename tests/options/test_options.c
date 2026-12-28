@@ -86,6 +86,7 @@ static void check_defaults(void)
     CHECK(options_enum(OPT_ATTRIBUTE_SCHEME) == 0 && !strcmp(options_string(OPT_ATTRIBUTE_SCHEME), "green"));
     CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_SCHOOL_WONDERKIDS) == 0);
+    CHECK(options_bool(OPT_NO_CLUB_BEST) == 0);
     CHECK(options_bool(OPT_MANAGER_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_HIDDEN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_ALL_JOBS_TOGETHER) == 0);
@@ -182,6 +183,7 @@ int main(void)
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);
     CHECK(strstr(get(), "uncapped_attributes = on shows a player's attributes above 20 on his profile") != NULL);
     CHECK(strstr(get(), "\nschool_wonderkids = off\n") != NULL);
+    CHECK(strstr(get(), "\nno_club_best = off\n") != NULL);
     CHECK(strstr(get(), "school_wonderkids = on makes the search code School") != NULL);
     CHECK(strstr(get(), "\nany_club_finances = on\n") != NULL);      /* the original's default (off in the browser build) */
     CHECK(strstr(get(), "any_club_finances = on shows the finances of any club") != NULL);

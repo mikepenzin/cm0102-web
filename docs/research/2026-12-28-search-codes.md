@@ -4,7 +4,7 @@
 
 ## The choice
 
-Names win. The search runs first as it always did. Only when it finds nobody, and the text without the spaces around it is a code in other letters, it runs once more with the code as the original writes it (`src/recomp_rt/win/search_codes.c`). So every search that finds somebody today finds the same people in the same order, and only an empty list can become a list. It is for everybody and has no option.
+Names win. The search runs first as it always did. Only when it finds nobody, and the text without the spaces around it is a code in other letters, it runs once more with the code as the original writes it (`src/recomp_rt/win/search_codes.c`). So every search that finds somebody today finds the same people in the same order, and only an empty list can become a list. It is for everybody and has no option (No Club has one for its list, below).
 
 Typed exactly as the original writes them, the codes do what they always did, with or without the option `school_wonderkids`.
 
@@ -21,6 +21,10 @@ In a career in which such a person or club has players, the text in other letter
 
 With another database there can be more names; the names win there as well.
 
+## No Club: good players (`no_club_best`)
+
+An option, off by default, asked for by the same player. The original's No Club (0x80546c to 0x80549f) lists every person of the searched kind whose club, [person+0x39], is 0. With the option on Find > Player lists only those with a current or potential ability of 150 or more (player record [person+0x61], 16 bits at +0x05 and +0x07); Find > Non-Player stays the original's. It is one jump, 0x805486 (`tools/recomp/school_search.py`, `src/recomp_rt/win/school_search.c`), as with [School](2026-12-01-school-search.md). The abilities are values the original hides: the list says who, no screen says how good, and the page's texts do not name the limit. As with School, what a search lists has a small effect on later days in the original too, so a career in which the code is typed goes on differently with the option on; one in which it is never typed is the same game.
+
 ## Proof
 
-`tests/smoke/search_codes_run.py`: each code as the original writes it, in other letters and with spaces around it, against the list of the exact code (the number and a sum over the people in order); six name searches; with `--before` a build without the change, whose pictures of these lists are the same.
+`tests/smoke/search_codes_run.py`: each code as the original writes it, in other letters and with spaces around it, against the list of the exact code (the number and a sum over the people in order); eight name searches; No Club with `no_club_best`, its number against the good ones in the original's list; with `--before` a build without the change, whose pictures of these lists are the same.
