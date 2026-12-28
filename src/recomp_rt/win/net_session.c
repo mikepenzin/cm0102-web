@@ -242,6 +242,33 @@ static void save_online(void)
 }
 #endif
 
+/* A manager takes a club while others are in the game: their screens are drawn again.
+ * "Yes" of Please Confirm (take_control_confirm_handle_input 0x822c50) makes the new manager's map of player knowledge
+ * (FOG_OF_WAR::add_manager_map 0x5afd70, call at 0x822e76, only with attribute masking on). That shows "Initialising game
+ * data" (0x5aff39) in the progress box of every channel (0x802f80 with channel -1), as a save does (web_save above), and
+ * its packet stops the clicks of the other human managers (0x56704d). The original draws only the screen of the manager who
+ * took the club, so a guest on Enter Name or looking at its squad stayed behind a full bar until something else drew its
+ * screen. Browser host only; the PC builds stay as the original (docs/research/2026-12-28-guest-stuck-loading.md). */
+#define TAKE_CONTROL_MAP 0x822e7bu  /* where the call at 0x822e76 returns */
+
+void o_005afd70(void);
+
+RT_WRAP(005afd70, add_manager_map)
+{
+    uint32_t ret = rd32(g_mem, cpu.esp);
+    o_005afd70();
+#ifdef __EMSCRIPTEN__
+    if (rt_unwinding || ret != TAKE_CONTROL_MAP || !net_session_hosting()) return;
+    Cpu saved = cpu;
+    cpu.ecx = SCREEN_MANAGER;
+    uint32_t redraw[2] = {1, 0};
+    rt_callback(REDRAW_SCREEN, 2, redraw);
+    if (!rt_unwinding) cpu = saved;
+#else
+    (void)ret;
+#endif
+}
+
 int net_session_screen_idle(void)
 {
 #ifdef __EMSCRIPTEN__

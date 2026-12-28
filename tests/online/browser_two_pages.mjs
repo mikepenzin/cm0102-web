@@ -139,6 +139,18 @@ try {
   await wait(6000);
   await shot(joiner, '1-enter-name');
   await shot(host, '4-host-after-join');
+  // The host takes its club while the joiner is on Enter Name: the box "Initialising game data" goes to every human
+  // manager (docs/research/2026-12-28-guest-stuck-loading.md), and the joiner must still be able to click after it.
+  await host.page.locator('#online button:has-text("Close")').first().click({ timeout: 3000 }).catch(() => {});
+  await click(host, 560, 246); await wait(500);
+  await host.page.keyboard.type('Ann', { delay: 80 }); await wait(500);
+  await click(host, 560, 310); await wait(500);
+  await host.page.keyboard.type('Two', { delay: 80 }); await wait(500);
+  await click(host, 560, 246); await wait(1000);
+  for (const [x, y] of [[705, 572], [705, 572], [130, 190], [722, 13], [705, 572]]) { await click(host, x, y); await wait(2000); }   // Next, Next, Barnsley, Take Control, Yes
+  await wait(2000);
+  await shot(host, '5-host-club');
+  await shot(joiner, '1b-host-took-its-club');
   // The joiner's screen is the host's Enter Name: drawn from the host's packets.
   // The joiner types its names and presses Next: the host gets the clicks and sends Select Nationality.
   await click(joiner, 560, 246); await wait(500);
