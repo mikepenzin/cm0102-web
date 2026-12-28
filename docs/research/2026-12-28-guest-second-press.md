@@ -38,7 +38,7 @@ opcode 6 case (0x565f84) does not ask which screen a click was made on. It copie
 
 Seen once, not explained: in the first run a click on News, Injuries and Bans got no answer at all. The host page had read
 its bytes, the host went on working, and the friend's game stayed on "Contacting Server..." until it was stopped. About
-170 more clicks on the same tabs, 80 of them with the host on "Waiting For Players" as it was then, were all answered.
+150 more clicks on the same tabs, 80 of them with the host on "Waiting For Players" as it was then, were all answered.
 
 What this does not prove: a real Windows, its mouse and its window (Wine stands in), Link, the deployed relay, a host on
 an iPhone, and which of A, B or C this friend met.
