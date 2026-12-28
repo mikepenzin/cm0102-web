@@ -249,19 +249,21 @@ static void save_online(void)
  * "Initialising game data" (0x5aff39) in the progress box of every channel, as a save does (web_save above), and its
  * packet stops the clicks of the other human managers (0x56704d). The original then draws only the screen of the manager
  * who took the club: a guest on Enter Name or on its squad stayed behind a full bar until something else drew its screen.
- * So the host's next poll after one more map does what a save does. The maps: sixteen pointers at [0xae2a60] (written at
+ * So the host's next poll after a new map does what a save does. The maps: sixteen pointers at [0xae2a60] (written at
  * 0x5afdc3, cleared at 0x5af63d), 0 with attribute masking off, when no box is shown. */
 #define FOG_OF_WAR_MAPS 0xae2a60u
 
 static void draw_after_new_manager(void)
 {
-    static int before;
+    static uint32_t before[16];
     uint32_t maps = rd32(g_mem, FOG_OF_WAR_MAPS);
-    int now = 0;
-    for (uint32_t i = 0; maps && i < 16; i++) now += rd32(g_mem, maps + i * 4) != 0;
-    int more = now > before;
-    before = now;
-    if (!more || rt_unwinding || !net_session_hosting()) return;
+    int added = 0;
+    for (uint32_t i = 0; i < 16; i++) {
+        uint32_t map = maps ? rd32(g_mem, maps + i * 4) : 0;
+        added |= map && map != before[i];
+        before[i] = map;
+    }
+    if (!added || rt_unwinding || !net_session_hosting()) return;
     Cpu saved = cpu;
     cpu.ecx = SCREEN_MANAGER;
     uint32_t redraw[2] = {1, 0};
