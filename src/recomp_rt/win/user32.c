@@ -1485,6 +1485,25 @@ RT_IMPORT(GetMessageA)
  * stops the replay before the poll, because the poll acts on the screen with the flag set (lists, entries). */
 #define CLIENT_LOOP_POLL 0x7fdf1cu
 static uint32_t replay_press;               /* the press that the client loop's poll ran once more */
+#ifdef __EMSCRIPTEN__
+/* A second press of the same button while the client loop waits for the host's answer (a guest's report of
+ * 28 December 2026: "double clicking at certain points"). The loop sends a widget only when it differs from the last
+ * one (cmp di, [esp+0x10] at 0x7fdf2c), and only a poll with no widget clears that one (0x7fe1e8). After a click it
+ * does not poll until the host's answer (the Display's flag +0x12f551, tested at 0x7fdef1), but it runs the pump. So a
+ * press that came in that time was the first thing the next poll saw, the same widget as the last one, and the loop
+ * dropped it: of six presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host,
+ * and in a single-player game, all six do. So the first poll that sees a new press clears the loop's last widget,
+ * once for each press: a held press still clicks once, by the rule above. */
+#define CLIENT_LOOP_LAST (4u + 0x10u)       /* from the poll's return address: the loop's last widget, a word */
+static uint32_t fresh_press;                /* the press that cleared it */
+static void client_loop_new_press(uint32_t poll_ret)
+{
+    if (poll_ret != CLIENT_LOOP_POLL || fresh_press == press_count || !(buttons & 1) || !rd32(g_mem, 0xb67a34u) ||
+        rd32(g_mem, 0xb67a3cu)) return;     /* 0xb67a3c: the wheel or a key holds the button flag, no press */
+    fresh_press = press_count;
+    wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
+}
+#endif
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
  * as when the original handles a click and its Auto Save. A host's quit saves there (net_session.c). */
 #define SCREEN_LOOP_POLL 0x7fcc19u
@@ -1715,6 +1734,9 @@ RT_WRAP(0055f620, input_poll)
         replay_press = press_count;
         wr32(g_mem, 0xb67a34u, 1);
     }
+#ifdef __EMSCRIPTEN__
+    client_loop_new_press(poll_ret);
+#endif
     uint32_t head_in = q_head;
     o_0055f620();
     if (replay) wr32(g_mem, 0xb67a34u, 0);
