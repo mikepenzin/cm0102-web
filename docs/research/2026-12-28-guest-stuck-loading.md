@@ -25,3 +25,27 @@ minutes. In a new career the host's Finish does not start the game either: it wa
 It is the original's own mistake, so a PC host has it too. The same box from a save is followed by a redraw for all
 (`redraw_screen` 0x802d00, at 0x7617ec and 0x762877), and our own online save does the same (`net_session.c` web_save).
 
+## Who meets it
+
+- The main site (engine 9e845b71) and main 8f822c3 both: the same test run fails on both engines.
+- A new career, the host quicker than the friend: likely in real play, because the host is on Enter Name first and the
+  friend comes while the host picks a club. Nothing frees it: the online save (every 5 minutes) waits for the career.
+- A running career: a friend who looks at the squad is stuck when a third player takes a club. Seen with four players. On
+  News the friend was not stuck, because the new manager's news draws that screen again. By the code the next
+  online save frees a stuck friend, so after 5 minutes at most (not waited for in a run).
+- Not when the friend waits on Manager Status, and not with attribute masking off (no map, no box).
+
+What the players can do without the fix: the friend reloads the page and opens the invite link again. Tried: when the
+friend's page closed, the host's career started at once, and the friend came back to Enter Name. Or the friend takes the club first.
+
+## The fix
+
+`draw_after_new_manager` in `src/recomp_rt/win/net_session.c`, browser hosts only: at the host's next screen loop poll after
+a new map, `redraw_screen` for every channel, as after a save. It is on the host's side, so it helps every kind of guest,
+the standard PC game too (it gets the original's own opcode 9; not tried with it). The PC build's code does not change
+(`gcc -E` of the file is the same as on main).
+
+Check: `tests/online/browser_two_pages.mjs` now lets the host take its club while the joiner is on Enter Name. Without
+the fix it fails at "the joiner's Next reached the host".
+It passes with the fix on the JSPI and the Asyncify engine (both in Chromium). In a career with four players the friend on
+its squad gets the redraw (opcode 9) after the box, and its next click works. Not tested: a real iPhone, the deployed relay.
