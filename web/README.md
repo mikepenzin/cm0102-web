@@ -3712,8 +3712,7 @@ them and sends clicks. In the browser the network under it is new:
   PC game by address". Tried and tested with a real 3.9.68 game (the owner, 21 December 2026).
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds
-  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between,
-  unless it names the same widget number as that one (then it is a new press; 28 December 2026):
+  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between:
   the standard game sends a press still down when the next screen arrives again, on that screen. It answers the click
   it held back with the host's own 5-byte answer (opcode 9), so the friend's game polls again. And for a second after
   a plain channel's click (`PLAIN_REPLY_MS`) the host's bytes to it go after 2 ms, not at the next 50 ms batch. Browser

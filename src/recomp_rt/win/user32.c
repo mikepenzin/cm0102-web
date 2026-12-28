@@ -1493,13 +1493,18 @@ static uint32_t replay_press;               /* the press that the client loop's 
  * press that came in that time was the first thing the next poll saw, the same widget as the last one, and the loop
  * dropped it: of six presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host,
  * and in a single-player game, all six do. So the first poll that sees a new press clears the loop's last widget,
- * once for each press: a held press still clicks once, by the rule above. */
+ * once for each press: a held press still clicks once, by the rule above.
+ * Only while no new host screen (opcode 0) came since the last click, as for a + or a -, whose answer changes a few
+ * widgets. A button that brings a new screen drops the second press of a double click as before: Continue Game and
+ * Waiting For Players are one widget (5) on two screens, and a double click counted twice takes Continue Game back. */
 #define CLIENT_LOOP_LAST (4u + 0x10u)       /* from the poll's return address: the loop's last widget, a word */
 static uint32_t fresh_press;                /* the press that cleared it */
+static uint64_t click_resets;
 static void client_loop_new_press(uint32_t poll_ret)
 {
     if (poll_ret != CLIENT_LOOP_POLL || fresh_press == press_count || !(buttons & 1) || !rd32(g_mem, 0xb67a34u) ||
-        rd32(g_mem, 0xb67a3cu)) return;     /* 0xb67a3c: the wheel or a key holds the button flag, no press */
+        rd32(g_mem, 0xb67a3cu) ||           /* 0xb67a3c: the wheel or a key holds the button flag, no press */
+        nc_resets_in() != click_resets) return;
     fresh_press = press_count;
     wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
 }
