@@ -133,6 +133,7 @@ export function pieceStream(blob, piece = 4 << 20) {
       if (at >= blob.size) { ctl.close(); return; }
       const end = Math.min(blob.size, at + piece);
       const bytes = new Uint8Array(await blob.slice(at, end).arrayBuffer());
+      if (bytes.length !== end - at) throw new Error('the file ends early');        // cut short on the disk: not a short save
       at = end;
       ctl.enqueue(bytes);
     },

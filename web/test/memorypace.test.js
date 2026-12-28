@@ -33,6 +33,11 @@ test('WebKit: a save is packed in pieces, each read when it is wanted', async (t
   assert.ok(gunzipSync(Buffer.from(await blob.arrayBuffer())).equals(bytes));
   assert.deepEqual([f.how.streams, Math.max(...f.how.cuts) <= 4 << 20], [0, true]);
 });
+test('a stored file that was cut short on the disk is not packed as a short save', async (t) => {
+  as(t, SAFARI);
+  const { steady, packed } = await import('../disk.js'), f = { ...kept(), size: bytes.length + 1000 };
+  await assert.rejects(packed(() => steady(f).pipeThrough(new CompressionStream('gzip'))), (e) => e.again && e.notPacked && /ends early/.test(e.message));
+});
 test('Chromium: it is packed from its own stream, never cut', async (t) => {
   as(t, CHROME);
   const { steady } = await import('../disk.js'), f = kept();
