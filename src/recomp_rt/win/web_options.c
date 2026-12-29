@@ -12,14 +12,15 @@
  * only (web/features.js, the option's key on its row in settings.js): locked, the option runs at its default, the
  * page's change and a click in the options box cannot set it, and the box leaves its row out (options_lock). An option
  * locked in part (pause_minor_injury: its first values were open to everyone before) keeps those values open, and only
- * the new ones wait (options_lock_open).
+ * the new ones wait (options_lock_open). locked is 2 for an option whose new values have a key of their own, when only
+ * those wait (restricted_tactics).
  *
  * rt_web_rules_this_game(open) is the page's word on the rules of the game in play (web/features.js 'rules-this-game',
  * rules.h): open, the Rules tab of the options box lets the player change six of them for the game in play. It only
  * opens or shuts a button of the box, so it takes effect at once.
  *
  * Test switches: RECOMP_TEST_WEB_OPTION=name=value holds that change at the start, as a call of the page would;
- * RECOMP_TEST_OPTION_LOCK=name,name locks those options at the start; RECOMP_TEST_RULES_THIS_GAME=0 or 1 shuts or
+ * RECOMP_TEST_OPTION_LOCK=name,name locks those options at the start (name:2 only its new values); RECOMP_TEST_RULES_THIS_GAME=0 or 1 shuts or
  * opens the rules of the game in play at the start; RECOMP_TEST_RULE_GAME=key=word sets one of them for the game in
  * play at the first wait of a running game, as Yes in the box's confirm would (only while they are open). */
 #include "win.h"
@@ -35,8 +36,8 @@
 static char held[OPT_COUNT][WORD_MAX];
 static int is_held[OPT_COUNT];
 static int any_held, test_read;
-static int lock_held[OPT_COUNT];
-static char rule_game_test[96];                  /* RECOMP_TEST_RULE_GAME, until a game runs */                 /* 1: lock, 2: unlock, when the game next waits */
+static int lock_held[OPT_COUNT];                 /* 1 + the lock (options_lock) to make when the game next waits, or 0 */
+static char rule_game_test[96];                  /* RECOMP_TEST_RULE_GAME, until a game runs */
 
 /* The lock is held as a change is (it lands when the game waits for the player), so an option never changes in the
  * middle of a day or a match. */
@@ -47,7 +48,7 @@ int web_option_lock(const char *name, int locked)
         fprintf(stderr, "recomp: settings: no option %s to lock\n", name ? name : "(none)");
         return 0;
     }
-    lock_held[id] = locked ? 1 : 2;
+    lock_held[id] = 1 + (locked == LOCK_NEW ? LOCK_NEW : locked ? LOCK_WHOLE : 0);
     any_held = 1;
     return 1;
 }
@@ -56,9 +57,8 @@ static void apply_locks(void)
 {
     for (int id = 0; id < OPT_COUNT; id++) {
         if (!lock_held[id]) continue;
-        int locked = lock_held[id] == 1;
+        int locked = lock_held[id] - 1, part = options_open_values((OptionId)id, locked);
         lock_held[id] = 0;
-        int part = options_open_values((OptionId)id);
         if (locked && !part) is_held[id] = 0;             /* a change held before the lock is not taken */
         if (options_lock((OptionId)id, locked))
             fprintf(stderr, "recomp: settings: %s %s (early access)\n", options_name((OptionId)id),
@@ -69,13 +69,15 @@ static void apply_locks(void)
 int web_option_hold(const char *name, const char *value)
 {
     int id = options_find(name);
-    int part = id >= 0 ? options_open_values((OptionId)id) : 0;
-    if (id >= 0 && (options_locked((OptionId)id) || (lock_held[id] == 1 && !part))) {
+    /* A lock that is held counts already: it lands before the change. */
+    int held_lock = id >= 0 && lock_held[id] ? lock_held[id] - 1 : -1;
+    int part = id >= 0 && held_lock > 0 ? options_open_values((OptionId)id, held_lock) : 0;
+    if (id >= 0 && (options_locked((OptionId)id) || (held_lock > 0 && !part))) {
         fprintf(stderr, "recomp: settings: %s is locked (early access): %s not taken\n", name, value ? value : "(none)");
         return 0;
     }
     if (id < 0 || !value || strlen(value) >= WORD_MAX || !options_check((OptionId)id, value) ||
-        (lock_held[id] == 1 && !options_open_value((OptionId)id, value))) {
+        (held_lock > 0 && !options_open_value((OptionId)id, value))) {
         fprintf(stderr, "recomp: settings: %s = %s not taken\n", name ? name : "(none)", value ? value : "(none)");
         return 0;
     }
@@ -94,7 +96,11 @@ void web_options_idle(void)
         if (locks) {
             char list[512], *save = NULL;
             snprintf(list, sizeof list, "%s", locks);
-            for (char *n = strtok_r(list, ",", &save); n; n = strtok_r(NULL, ",", &save)) web_option_lock(n, 1);
+            for (char *n = strtok_r(list, ",", &save); n; n = strtok_r(NULL, ",", &save)) {
+                char *part = strstr(n, ":2");
+                if (part) *part = 0;
+                web_option_lock(n, part ? LOCK_NEW : LOCK_WHOLE);
+            }
         }
         const char *g = getenv("RECOMP_TEST_RULES_THIS_GAME");
         if (g && (*g == '0' || *g == '1')) rules_this_game_open(*g == '1');

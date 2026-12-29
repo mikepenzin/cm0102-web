@@ -65,7 +65,7 @@ function hostGame(h, link, { answerOnly = () => false } = {}) {
 
 // The standard game's client loop 0x7fdc00 behind a slow link. presses: [[from, to] ms after start], the button held
 // between. widgetAt(screen, ms): the widget under the pointer.
-function pcJoiner(ws, { widgetAt = (s) => 100 + s } = {}) {
+function pcJoiner(ws, { widgetAt = (s) => 100 + s, click = (w) => packet(6, w, ...new Array(58).fill(0)) } = {}) {
   const j = { screen: 0, ready: false, last: -1, presses: [], sent: [], shownAt: [], t0: Date.now() };
   const feed = framer((body) => {
     if (body[0] === 0) { j.screen = body[1]; j.shownAt.push(Date.now()); }
@@ -80,7 +80,7 @@ function pcJoiner(ws, { widgetAt = (s) => 100 + s } = {}) {
     if (w === j.last) return;                                // 0x7fdf2c
     j.last = w, j.ready = false;                             // 0x56948f
     j.sent.push({ at: Date.now(), widget: w });
-    const p = new Uint8Array(packet(6, w, ...new Array(58).fill(0)));
+    const p = new Uint8Array(click(w));
     setTimeout(() => ws.send(p), LINK_MS);
   }, 5);
   j.press = (from, ms) => { j.presses.push([from, from + ms]); };
@@ -225,6 +225,56 @@ test('the filter reads the original\'s framing across any split, and waits for t
   assert.equal(c.answers(), null, 'answered once');
   t += PLAIN_HOLD_MS + 1;                                                 // a person's click, later
   assert.equal(c.got(new Uint8Array(click)).length, click.length);
+});
+
+// Clicks as the unchanged 3.9.68 sent them (28 December 2026; docs/research/2026-12-28-guest-second-press.md).
+const hex = (h) => { const b = [...Buffer.from(h, 'hex')]; return packet(...b); };
+const ARROW = hex('06850002000000e2027d00f602910000000030000000100010000c000000001ce702002b0000000400000000000000ffff00000000ffff');
+const LAST_PAGE = hex('06840002000000f8027d000c03910000000030000000100010000c000000001ce702002f0000000500000000000000ffff00000000ffff');
+const CONTINUE = hex('062600020000000500640055008f0000020021100000000000000c000000011ce70e00436f6e74696e75650a47616d65000000e8030000000000000b0000000000ffff');
+const WAITING = hex('060500020000000500640055008f0000020061100000000000000c000000011ce7140057616974696e670a466f7220506c6179657273000000e803000000000000010000000000ffff');
+const BACK_ARROW = hex('061e0002000000050037002c00620000010021100000000000000c00000000e0ff020028000000feffffff000000000c0000000000ffff');   // the side bar's, id -2
+const NEXT = hex('061500020000006b022b0216034e0201000030000000108410840c000000031ce705004e657874000000fdffffff00000000070000000000ffff');
+
+test('quick clicks on one page arrow all pass, however their bytes are cut; any button with words is held back as before', () => {
+  const whole = (c, p) => [...c.got(new Uint8Array(p))];
+  const bytewise = (c, p) => p.flatMap((b) => [...c.got(new Uint8Array([b]))]);
+  for (const give of [whole, bytewise]) {
+    // The second click comes 100 ms after the first, with a new screen between.
+    const twice = (a, b) => {
+      let t = 1000;
+      const c = createPlainClicks(() => t);
+      assert.deepEqual(give(c, a), a, 'a first click passes');
+      c.sent(new Uint8Array(packet(0, 2, 3)));
+      t += 100;
+      const got = give(c, b);
+      assert.deepEqual([...(c.answers() ?? [])], got.length ? [] : [1, 0, 0, 0, 9], 'a click held back is answered');
+      return got;
+    };
+    assert.deepEqual(twice(ARROW, ARROW), ARROW);
+    assert.deepEqual(twice(LAST_PAGE, LAST_PAGE), LAST_PAGE);
+    assert.deepEqual(twice(ARROW, LAST_PAGE), [], 'another arrow: it can be one held press');
+    assert.deepEqual(twice(CONTINUE, WAITING), [], 'the second click would take Continue Game back');
+    assert.deepEqual(twice(WAITING, CONTINUE), []);
+    assert.deepEqual(twice(CONTINUE, CONTINUE), [], 'the next day or news item, not seen yet');
+    assert.deepEqual(twice(BACK_ARROW, BACK_ARROW), [], 'the side bar\'s Back: one screen, not two');
+    assert.deepEqual(twice(NEXT, NEXT), [], 'the next screen, not seen yet');
+  }
+});
+
+test('a PC joiner turns four pages with four quick clicks on the arrow', async () => {
+  const s = await setup();
+  const j = pcJoiner(s.ws, { widgetAt: () => 0x85, click: () => ARROW });
+  const g = hostGame(s.h, s.link);
+  try {
+    await until(() => j.ready);
+    const at = Date.now() - j.t0;
+    for (let i = 0; i < 4; i++) j.press(at + i * 170, 60);     // faster than PLAIN_HOLD_MS, slower than the round trip
+    await sleep(1300);
+    assert.equal(j.sent.length, 4);
+    assert.equal(g.clicks.length, 4);
+    assert.equal(g.screen, 5);
+  } finally { g.stop(); j.stop(); s.stop(); }
 });
 
 test('a stream that is not the game\'s framing is left alone', () => {

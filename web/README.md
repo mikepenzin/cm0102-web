@@ -1588,6 +1588,8 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `foreign-limits-in` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `no_foreign_limits_in` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
 | `loans-end` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `loans_end_any_time` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
 | `restricted-tactics` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `restricted_tactics` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py tactics` |
+| `no-club-best` | Settings, Patches row; the game: Find, Player, "No Club" lists only good players without a club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/search_codes_run.py` ("no_club_best: No Club lists the good players") |
+| `tactics-positions-only` | Settings, Patches: the third choice of the row Restricted tactics (No positions for anyone), with the row's ⓘ; the game: the Rules tab's row `restricted_tactics` at Places, the tactics screen with With Ball and Without Ball grey and Load and the presets there | CI; by hand | `test/settings-check.mjs` ("the ⓘ says what each choice does", "its choices, badge or locked line"); `tests/smoke/patch_rules_run.py tactics`, `positions`, `match` and `online-rules` |
 | `manager-potential-200` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `manager_potential_200` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py manager` |
 | `marking-limit` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `marking_limit` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py marking` |
 | `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
@@ -2576,7 +2578,7 @@ levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that co
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
 its default, so the button stays), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
 group Game, docs/research/2026-12-22-patch-screens-2.md, and in the group Rules of a new game the rule options
-of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`; Restricted tactics has a second key for its third choice, `tactics-positions-only`, in the row's eighth field `more`: while that alone waits, the row is On and Off and the engine locks that value only, `rt_web_option_lock(name, 2)`, docs/research/2026-12-28-tactics-positions.md), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
@@ -3712,7 +3714,8 @@ them and sends clicks. In the browser the network under it is new:
   PC game by address". Tried and tested with a real 3.9.68 game (the owner, 21 December 2026).
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds
-  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between:
+  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between
+  (the very same click again on a page arrow passes: a quick second press, 28 December 2026):
   the standard game sends a press still down when the next screen arrives again, on that screen. It answers the click
   it held back with the host's own 5-byte answer (opcode 9), so the friend's game polls again. And for a second after
   a plain channel's click (`PLAIN_REPLY_MS`) the host's bytes to it go after 2 ms, not at the next 50 ms batch. Browser
@@ -3790,6 +3793,7 @@ them and sends clicks. In the browser the network under it is new:
   go). Untested on real phones; `test/phonehost-check.mjs` plays it with an emulated iPhone and Android phone.
 - **Checks**: `test/online.test.js`, `test/onlinepage.test.js`, `test/opengames.test.js` (the lobby's Open games and the list pass), `test/opengamespage.test.js` (the page's listing and finder), `test/phonehost.test.js` and `test/onlinerunning.test.js` (the running-games count and the relay's deploy guard, `web/deploy/online/deploy.sh`) (in `npm test`); `test/online-check.mjs` (the tab and its gates); `test/phonehost-check.mjs` (a phone hosts, leaves the page for a minute and comes back); `tests/online/browser_two_pages.mjs`
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
+  `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
 
 ## How it works
