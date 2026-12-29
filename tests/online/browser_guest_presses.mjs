@@ -6,7 +6,10 @@
 //   The answer comes a little (10 to 50 ms on a machine with nothing else to do) after the link's round trip, and the
 //   game takes one press for each answer, so presses faster than that are not all clicks, with the fix too.
 // - One long press of the + is one click.
+// - The - of the same row, and the arrow to the next page of Find's players: six presses, six clicks.
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
+//   Also when the host presses its own Continue Game at that moment: it then sends the guest an answer (opcode 9) that
+//   no click of the guest asked for (review C628).
 //
 //   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--asyncify] [--shots <folder>]
 //
@@ -44,13 +47,32 @@ relayBase = `http://127.0.0.1:${relay.server.address().port}`;
 
 // The guest's bytes: packets of a 4-byte length and a body, whose first byte is the opcode (6: a click,
 // Display::send_widget_click 0x568560). The first frame is the join check's text.
+let unasked = 0, hostWaits = false, guestIsWaiting = false;
 let clicks = 0, last = '', pressed = [], bytes = Buffer.alloc(0);
 function countClicks(d) {
   if (d.toString('latin1').startsWith('BOSMAN HELLO')) return;
   bytes = Buffer.concat([bytes, d]);
   while (bytes.length >= 4 && bytes.length >= 4 + bytes.readInt32LE(0)) {
-    if (bytes[4] === 6) { clicks++; last = bytes.subarray(4, 4 + bytes.readInt32LE(0)).toString('latin1'); pressed.push(last); }     // its text is in it
+    if (bytes[4] === 6) { clicks++; last = bytes.subarray(4, 4 + bytes.readInt32LE(0)).toString('latin1'); pressed.push(last);      // its text is in it
+      if (/Waiting\sFor/.test(last)) guestIsWaiting = false; else if (/Continue\sGame/.test(last)) guestIsWaiting = true; }
     bytes = bytes.subarray(4 + bytes.readInt32LE(0));
+  }
+}
+
+// The host's packets to the guest: its opcode 9s, and whether the host waits. When the host presses Continue Game or takes
+// it back, the guest's label Player Waiting comes or goes: 8 8 8 9, the text in an 8. (A new screen brings only the
+// widgets that changed, so a label that it does not name says nothing.)
+let hostBytes = Buffer.alloc(0), label = false;
+function readHost(d) {
+  hostBytes = Buffer.concat([hostBytes, d]);
+  while (hostBytes.length >= 4) {
+    const n = hostBytes.readInt32LE(0);
+    if (n <= 0 || n >= 50000) { hostBytes = Buffer.alloc(0); return; }                      // the join check's text
+    if (hostBytes.length < 4 + n) return;
+    const body = hostBytes.subarray(4, 4 + n);
+    hostBytes = hostBytes.subarray(4 + n);
+    if (body[0] === 8 && /Players?\sWaiting/.test(body.toString('latin1'))) label = true;
+    if (body[0] === 9) { unasked++; hostWaits = label; label = false; }
   }
 }
 
@@ -85,7 +107,7 @@ async function openPage(name, path, level = 'legend') {
     const up = ws.connectToServer(), late = (f) => (m) => setTimeout(() => f(m), link / 2);
     const send = late((m) => up.send(m)), give = late((m) => ws.send(m));
     ws.onMessage((m) => { if (typeof m !== 'string') countClicks(Buffer.from(m)); send(m); });
-    up.onMessage(give);
+    up.onMessage((m) => { if (typeof m !== 'string') readHost(Buffer.from(m)); give(m); });
   });
   const page = await ctx.newPage();
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[engine] ')) { lines.push(t.slice(9)); if (/lobby|net:|invite|relay/.test(t)) console.log(`${name}: ${t.slice(9)}`); } });
@@ -190,8 +212,30 @@ try {
   // News counts down from 5 and then goes on by itself, day after day: leave it at once, both, and it is still the first
   // day, with no transfer bid that would hold Continue Game back.
   const squad = async (p) => { await press(p, 45, 162); await wait(700); await press(p, 100, 155); await wait(700); };
-  await squad(joiner); await squad(host); await wait(1500);
-  await shot(joiner, '4-squad');
+  // Never both at once: the day would go on.
+  const guestStops = async () => { if (guestIsWaiting) { await press(joiner, 45, 120); await wait(1500); } check(!guestIsWaiting, 'the guest does not wait'); };
+  const hostWait = async (on) => {
+    for (let i = 0; i < 6 && hostWaits !== on; i++) { await press(host, 45, 120); await wait(1500); }
+    if (hostWaits !== on) await shot(host, '5-host-stuck');
+    check(hostWaits === on, `the host ${on ? 'waits' : 'does not wait'}`);
+  };
+  await squad(joiner); await squad(host);
+  // All news read, in short visits (Next Unread, grey when there is none): the label You Have News would stand in the
+  // place of the host's Player Waiting (below).
+  const read = async (p) => {                          // gives whether the guest's Next Unread sent a click
+    await press(p, 45, 162); await wait(700); await press(p, 110, 242); await wait(900);
+    pressed = [];
+    for (let i = 0; i < 2; i++) { await press(p, 719, 231); await wait(700); }
+    const more = pressed.some((t) => /Next Unread/.test(t));
+    await squad(p); await wait(300);
+    return more;
+  };
+  let more = true;
+  for (let i = 0; i < 8 && more; i++) more = await read(joiner);
+  check(!more, 'the guest has read its news');
+  await read(host); await read(host);
+  await guestStops(); await hostWait(true); await hostWait(false);      // seen, both ways
+  await shot(joiner, '4-squad'); await shot(host, '4-squad');
 
   // ---- Continue Game: a double click is one click ----
   // While there is news not read, Continue Game opens it. Then a press gives Waiting For Players, and one more takes it back.
@@ -203,13 +247,28 @@ try {
   await shot(joiner, '5-double-click');
   await press(joiner, 45, 120); await wait(1500);
   check(twice.length === 1 && /Waiting/.test(last), `a double click on Continue Game is one click (${twice.length}), and the guest waits`);
+  // The same while the host takes its own Continue Game back: the guest gets the host's label and an opcode 9 unasked.
+  const rounds = [];
+  // The host's press comes after the guest's first one, so its opcode 9 arrives after the second one. (Between the two
+  // presses it lets both through, as it always did: a poll with the button up clears the last widget, 0x7fe1e8.)
+  for (const ms of [0, 30, 60, 0, 30, 60]) {
+    await guestStops(); await squad(joiner); await hostWait(true); await wait(700);
+    pressed = [], unasked = 0;
+    const theirs = wait(ms).then(() => press(host, 45, 120, 50));
+    await press(joiner, 45, 120, 50); await wait(30); await press(joiner, 45, 120, 50);
+    await theirs; await wait(2000);
+    rounds.push(`${pressed.length}${unasked ? '' : ' (no opcode 9 of the host)'}`);
+    await shot(joiner, `5-host-too-${rounds.length}`);
+  }
+  check(rounds.length === 6 && rounds.every((n) => n === '1'), `a double click on Continue Game while the host presses its own is one click, six times (${rounds.join(', ')})`);
+  await guestStops(); await hostWait(false);
   await squad(joiner); await wait(1500);
 
   // ---- Offer Contract: the + of Weekly Wage ----
   await press(joiner, 230, 227); await wait(2000);
   await press(joiner, 722, 13); await wait(800);
   await press(joiner, 735, 66); await wait(2000);
-  const plus = [691, 282.5];
+  const plus = [691, 282.5], minus = [400, 282.5];
   clicks = 0;
   await press(joiner, ...plus); await wait(1500);
   check(clicks === 1 && /\+/.test(last), `one press of + is one click (${clicks})`);
@@ -225,10 +284,29 @@ try {
     }
     check(rounds.every((n) => n === 6), `+ six times, one each ${ms} ms, is six clicks through a link of ${link} ms, three times (${rounds.join(', ')})`);
   }
+  // The - of the same row: the wage up first, so that each - has something to take.
+  for (let i = 0; i < 7; i++) { await press(joiner, ...plus); await wait(500); }
+  clicks = 0;
+  const start = Date.now();
+  for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * every[0] - Date.now())); await press(joiner, ...minus); }
+  await wait(1500);
+  check(clicks === 6 && /-/.test(last), `- six times, one each ${every[0]} ms, is six clicks (${clicks})`);
   clicks = 0;
   await press(joiner, ...plus, 1200); await wait(1500);
   check(clicks === 1, `+ held for 1.2 s is one click (${clicks})`);
   await shot(joiner, '6-contract');
+
+  // ---- Find, all players: the arrow to the next page ----
+  await press(joiner, 300, 572); await wait(1500);     // Cancel
+  await press(joiner, 45, 294); await wait(1500);
+  await press(joiner, 114, 331); await wait(2500);
+  await press(joiner, 621, 135); await wait(1500);     // the first page
+  clicks = 0;
+  const from = Date.now();
+  for (let i = 0; i < 6; i++) { await wait(Math.max(0, from + i * (every[0] + 100) - Date.now())); await press(joiner, 748, 135); }
+  await wait(1500);
+  check(clicks === 6 && /\+/.test(last), `the page arrow six times, one each ${every[0] + 100} ms, is six clicks (${clicks})`);
+  await shot(joiner, '7-find');
 } finally {
   await browser.close();
   relay.close();

@@ -1486,27 +1486,22 @@ RT_IMPORT(GetMessageA)
 #define CLIENT_LOOP_POLL 0x7fdf1cu
 static uint32_t replay_press;               /* the press that the client loop's poll ran once more */
 #ifdef __EMSCRIPTEN__
-/* A second press of the same button while the client loop waits for the host's answer (a guest's report of
- * 28 December 2026: "double clicking at certain points"). The loop sends a widget only when it differs from the last
- * one (cmp di, [esp+0x10] at 0x7fdf2c), and only a poll with no widget clears that one (0x7fe1e8). After a click it
- * does not poll until the host's answer (the Display's flag +0x12f551, tested at 0x7fdef1), but it runs the pump. So a
- * press that came in that time was the first thing the next poll saw, the same widget as the last one, and the loop
- * dropped it: of six presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host,
- * and in a single-player game, all six do. So the first poll that sees a new press clears the loop's last widget,
- * once for each press: a held press still clicks once, by the rule above.
- * Only while no new host screen (opcode 0) came since the last click, as for a + or a -, whose answer changes a few
- * widgets. A button that brings a new screen drops the second press of a double click as before: Continue Game and
- * Waiting For Players are one widget (5) on two screens, and a double click counted twice takes Continue Game back. */
-#define CLIENT_LOOP_LAST (4u + 0x10u)       /* from the poll's return address: the loop's last widget, a word */
-static uint32_t fresh_press;                /* the press that cleared it */
-static uint64_t click_resets;
-static void client_loop_new_press(uint32_t poll_ret)
+/* A second press of a + or a - while the client loop waits for the host's answer (a guest's report of 28 December 2026:
+ * "double clicking at certain points"). The loop sends a widget only when it differs from the last one (cmp di,
+ * [esp+0x10] at 0x7fdf2c), and only a poll with no widget clears that one (0x7fe1e8). After a click it does not poll
+ * until the host's answer (the Display's flag +0x12f551, tested at 0x7fdef1), but it runs the pump. So a press that came
+ * in that time was the first thing the next poll saw, the same widget as the last one, and the loop dropped it: of six
+ * presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host, and in a single-player
+ * game, all six do. So a new press of a + or a - (a page arrow too: its icon is the same letter) clears the loop's last
+ * widget (the poll below).
+ * Not of any other button: Continue Game and Waiting For Players are one widget (5) on two screens, and a double click
+ * counted twice takes Continue Game back. That no new host screen (opcode 0) came does not tell them apart: the host
+ * also sends an opcode 9 unasked, when another manager presses Continue Game (review C628). */
+#define CLIENT_LOOP_LAST 0x10u              /* from esp after the poll: the loop's last widget, a word */
+static int plus_or_minus(uint32_t display, uint32_t widget)
 {
-    if (poll_ret != CLIENT_LOOP_POLL || fresh_press == press_count || !(buttons & 1) || !rd32(g_mem, 0xb67a34u) ||
-        rd32(g_mem, 0xb67a3cu) ||           /* 0xb67a3c: the wheel or a key holds the button flag, no press */
-        nc_resets_in() != click_resets) return;
-    fresh_press = press_count;
-    wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
+    const uint8_t *text = g_mem + display + 0xba95eu + widget * 0x18cu + 0x80u;    /* Guio::get_fields 0x5ee52b */
+    return (text[0] == '+' || text[0] == '-') && !text[1];
 }
 #endif
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
@@ -1739,9 +1734,6 @@ RT_WRAP(0055f620, input_poll)
         replay_press = press_count;
         wr32(g_mem, 0xb67a34u, 1);
     }
-#ifdef __EMSCRIPTEN__
-    client_loop_new_press(poll_ret);
-#endif
     uint32_t head_in = q_head;
     o_0055f620();
     if (replay) wr32(g_mem, 0xb67a34u, 0);
@@ -1761,6 +1753,10 @@ RT_WRAP(0055f620, input_poll)
     uint64_t resets = nc_resets_in();
     if (poll_ret == CLIENT_LOOP_POLL && press_count == click_press &&
         (widget == click_widget || resets != click_resets)) { cpu.eax |= 0xffffu; return; }
+#ifdef __EMSCRIPTEN__
+    if (poll_ret == CLIENT_LOOP_POLL && press_count != click_press && plus_or_minus(poll_display, widget))
+        wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
+#endif
     click_press = press_count, click_widget = widget, click_resets = resets;
     uint32_t top = rd32(g_mem, 0xb74450u + 0x7d4u + 0x0eu);   /* the screen node on top (waits.c) */
     if (press_count != last_press || widget != last_widget) {

@@ -57,9 +57,28 @@ on) and acts on it, so a click on an old screen could do something else.
   release of Link, which each friend must install. The relay in Amsterdam helps only a friend who is near it: with the
   address way the answer still takes the friend's own round trip to the relay. In Link it takes none.
 
-Seen once, not explained: in the first run a click on News, Injuries and Bans got no answer at all. The host page had read
-its bytes, the host went on working, and the friend's game stayed on "Contacting Server..." until it was stopped. About
-150 more clicks on the same tabs, 80 of them with the host on "Waiting For Players" as it was then, were all answered.
+### "Contacting Server..." for good, seen twice in the test, not explained
+
+Two clicks on News' tabs got no answer at all; the friend's game stayed on "Contacting Server..." until it was stopped, and
+the host went on working. The second time each place was read while it was stuck (the engine's memory, the page's
+objects, the sockets):
+
+| Place | What it had |
+|---|---|
+| The relay | 17,914 bytes in from the friend's game, and all written to the host page's socket |
+| The host page's code (`received`, online.js) | 17,848: 66 fewer, the lost click to the byte (4 + 62) |
+| The host's game | the click before it still in its receive buffer (`Network` +0x55a); waiting for the next one, nothing held back |
+
+So the game, our runtime and our filter did not lose it: it never came out of the host's browser to our page. In the test,
+Playwright (`routeWebSocket`, for the delay) stands just there, and it drops a failed delivery with no message (`.catch(() =>
+{})`), so the test itself is the first suspect. Not proven: about 2,200 more clicks, some with other work on the
+machine and some just after days and online saves, were all answered, with that message logged and never seen.
+
+What it shows for the product: a frame lost there leaves the friend waiting for good, as nothing on either side notices.
+A new connection of the host page asks the relay for the bytes after the ones it got, so a reload of that
+connection should bring the click back (read in the code, not tried). To look for in a player's report: the friend on
+"Contacting Server...", the host playing on. It is not the guest stuck on "Initialising game data"
+(`claude/guest-stuck-loading`): there the host's game does not send the screen.
 
 What this does not prove: a real Windows, its mouse and its window (Wine stands in), Link, the deployed relay, a host on
 an iPhone, and which of A, B or C this friend met.
@@ -83,7 +102,7 @@ Three ways to lose a press come from that:
 
 | | Press | Lost when | Fixed here |
 |---|---|---|---|
-| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes, while no new screen comes (a + or a -) |
+| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes, for a + or a - |
 | 2 | another button, before the answer | the answer comes more than 500 ms after the button went up (`PRESS_HOLD_LONGEST`, press_hold.h) | no |
 | 3 | one that ends a text entry and hits a button | the answer to the entry comes that late, and the pointer has moved since by one pixel (the replay in user32.c asks for the exact place) | no |
 
@@ -115,31 +134,31 @@ human manager; mouse and touch; the first click after the page lost the focus.
 
 ## The fix (browser guest)
 
-`client_loop_new_press` in `src/recomp_rt/win/user32.c`, browser build only: the first poll of the client loop that sees
-a new press clears the loop's last widget, once for each press, unless a new host screen (opcode 0) came since the last
-click. A held press still clicks once (the rule of
-`2026-10-27-network-code-reading.md`, section 11). The game takes one press for each answer, so presses faster than the answers are still not all counted.
+The input poll (`input_poll`) in `src/recomp_rt/win/user32.c`, browser build only: a new press of a button whose text is + or
+- clears the client loop's last widget. A held press still clicks once (the rule of `2026-10-27-network-code-reading.md`,
+section 11). The game takes one press for each answer, so presses faster than the answers are still not all counted.
 
-Why not after a new screen: Continue Game and Waiting For Players are one widget number on two screens. The first version
-of this fix had no such rule, and a guest's double click on Continue Game took it back 5 times of 5 (second press 220 to
-340 ms after the first, link 200 ms: `w36 Continue`, `w36 Waiting`). With the rule: one click, 5 times of 5, as before the fix.
-So a second press on a button that opens or redraws a screen is still dropped while the answer is on its way.
+Why only + and -: Continue Game and Waiting For Players are one widget number on two screens, and a second click takes
+Continue Game back. Two wider rules were tried and dropped:
 
-`tests/online/browser_guest_presses.mjs` has both: the + of Weekly Wage six times each 250 ms at a link of 200 ms, three
-rounds: 3, 3, 3 without the fix; 6, 6, 6 with it, on the JSPI and the Asyncify engine (each 300 ms too); + held for 1.2 s is one click;
-a double click on Continue Game is one click.
+- Any button: a guest's double click on Continue Game took it back 5 times of 5 (link 200 ms).
+- Any button while no new host screen (opcode 0) came: when the host presses its own Continue Game at that moment, it sends
+  the guest 8 8 8 9 (the label Player Waiting) unasked. That 9 looks like the answer to the guest's click, and the
+  double click took Continue Game back, 12 times of 12 (review C628).
 
-The first version, six presses of one row on Select Nationality, a link of 200 ms, three rounds, JSPI engines built from
-the same commit of main without and with it:
+An unasked 9 that comes between the two presses lets both clicks through on main too: a poll with the button up clears the
+last widget (0x7fe1e8). Not changed.
 
-| One press each | Without | With |
-|---|---|---|
-| 300 ms, 400 ms | 6, 6, 6 | 6, 6, 6 |
-| 250 ms | 3, 3, 3 (a second run 3, 4, 3) | 6, 6, 6 (twice) |
-| 200 ms (faster than the answers) | 3, 3, 3 | 5, 5, 5 |
+`tests/online/browser_guest_presses.mjs`, link 200 ms, on engines built from main, from the second rule and from this one:
 
-An earlier run at 250 ms with the fix gave 5 of 6 while the machine was also building an engine: the answers came later.
-On Offer Contract with the fix (link 200 ms), + six times each 250 ms and each 300 ms: 6 and 6, the wage up by 600 each time.
+| | main | no new screen | + and - only (JSPI; Asyncify) |
+|---|---|---|---|
+| + six times, each 250 ms, three rounds | 3, 3, 3 | 6, 6, 6 | 6, 6, 6; 6, 6, 6 |
+| - six times | 3 | 6 | 6; 6 |
+| Find's page arrow six times, each 350 ms | 6 | 6 | 6; 6 |
+| + held for 1.2 s | 1 | 1 | 1; 1 |
+| Double click on Continue Game | 1 | 1 | 1; 1 |
+| The same while the host presses its own, six times | 1 each | 2 (then the day went on) | 1 each; 1 each |
 
 Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
 its player had not seen when pressing, so that is left for a decision.
