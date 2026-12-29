@@ -1,5 +1,5 @@
-// The notes on staff in a save, as JSON, over the page's own reader of saves (web/savedit.js): keep_notes_run.py and
-// note_typing_check.mjs. notes.dat (Notes::save_notes 0x794f00): 16 managers, two lists each; a count, then its records (0x114 bytes
+// The notes on staff in a save, as JSON, over the page's own reader of saves (web/savedit.js): keep_notes_run.py.
+// notes.dat (Notes::save_notes 0x794f00): 16 managers, two lists each; a count, then its records (0x114 bytes
 // for a note on a person: the staff id at 0, the text at 4, the reason at 0x113; 0x10c for the second list).
 //   node keep_notes_save.mjs <save>
 import { readFileSync } from 'node:fs';
