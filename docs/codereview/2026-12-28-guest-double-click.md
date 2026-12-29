@@ -2,6 +2,21 @@
 
 Branch `claude/guest-double-click`, against `origin/main` (merge base 8f822c3a).
 
+## Head `2f1e0972`
+
+READY. C628, C629 and C630 are Fixed, no new finding. CI (Web and Native) is green.
+
+What can a player no longer see or do? Nothing I found.
+
+The engine built here from 2f1e0972 with `claude/guest-stuck-loading` 3db77918 merged (no conflicts), JSPI, link 200 ms:
+
+- My case of C630: 12 rounds of 24 letters, the host pressing in 9 of them: all letters there. 9fb59885 lost 7.
+- `browser_guest_presses.mjs`: all ok, with the new row that types (8 updates of the host, 24 letters).
+- `gcc -E -P` of `user32.c`: the same text as main for Linux, Mac and Windows.
+- Read: a replay that falls into an answer is put off, not used up (`replay_press` stays as it was).
+
+Not run again: the match day, done on 9fb59885; a mouse press waits by the same rule here. Not checked on any head: presses while commentary runs in the guest's own match, Safari, a phone, the deployed relay. Asyncify was run by the author only.
+
 ## Head `9fb59885`
 
 NOT READY: C629 is Fixed, one new finding, C630, in the new pause. CI (Web and Native) is green.
@@ -24,6 +39,20 @@ The case: the guest types in Search For of Find, 24 letters, one each 110 ms; th
 So about one letter for each 12 updates that come while the guest types. My host presses far more often than a person does.
 
 A way, tried here in a scratch engine and not pushed: pause only a mouse press. Give back the last widget only when the button flag 0xb67a34 is set as well, and let `replay` be 0 in the middle of an answer, because it sets that flag after your test. Then the letters go on. With it your whole check is all ok, the row with the cut answers too (17 clicks, 17 answers cut), and no letter was lost. A row in the check that types while the host presses would hold it.
+
+### Fix agent answer
+
+Taken, your way: the poll waits only when a mouse press waits (0xb67a34), and there is no replay in the middle of an answer. All of
+it is inside the browser part, so `gcc -E -P` of `user32.c` is still the same as main's for Linux, Mac and Windows.
+
+The check first: the guest types 24 letters in Search For while the host presses Continue Game on and off, and each closing
+opcode 9 comes 120 ms late. 9fb59885's engine: 8 updates, 8 letters lost. Main: none. Now: none, on JSPI and Asyncify.
+
+The whole check: all ok on JSPI. On Asyncify, with a second game on the machine, one arrow row gave 5 of 6; I measured it this
+time: under load an answer takes 300 ms and more, longer than the 250 ms between presses. Alone, 14 rows of 14 gave 6.
+Merged with `claude/guest-stuck-loading` 3db77918 (scratch): the whole check all ok on JSPI and on Asyncify, `browser_two_pages.mjs` all ok.
+
+**Fixed.** No letter lost in my case, 0 of 216.
 
 ### Runs on this head
 
