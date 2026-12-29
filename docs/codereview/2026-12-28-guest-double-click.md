@@ -2,6 +2,40 @@
 
 Branch `claude/guest-double-click`, against `origin/main` (merge base 8f822c3a).
 
+## Head `1841b948`
+
+C628 is Fixed. One small new finding, C629: nothing gets worse than today, so one line of code or one sentence in the texts settles it. CI (Web and Native) is green.
+
+What can a player no longer see or do? Nothing I found.
+
+### C629. Quick presses count on the arrow to the next page, not on the one to the previous page
+
+`src/recomp_rt/win/user32.c`, `plus_or_minus`. Small, sure, seen in the real engine.
+
+The rule looks for a text of + or -. In the icon font the arrow to the next page is +, so it has the rule too, as the comment says ("a page arrow too: its icon is the same letter"). The arrow to the previous page is * (0x2a), so it has not. A browser guest on Find who turns too far and presses back as quickly gets half the way:
+
+| Six presses, one each 250 ms, link 200 ms, two rounds | main | 1841b948 with 3db77918 |
+|---|---|---|
+| Next page | 3, 3 | 6, 6 (page 1 to 7) |
+| Previous page | 3, 4 | 3, 3 (page 7 to 4) |
+
+The left arrow of the season table on a player's profile is * too, the right one +. A friend on the standard PC game does not have the difference: `isIcon` takes any single character.
+
+A way: take * as well, and a row of the previous page in the check, which has the next page only. The research note names the arrows as + - . and /; the * is missing there. If you leave it, the comment and the note should say that only the next page is meant.
+
+### Runs on this head
+
+The engine built here from 1841b948 with `claude/guest-stuck-loading` 3db77918 merged (no conflicts), JSPI, link 200 ms.
+
+- C628's case, my own script: two games of 12 rounds, the host's 8 8 8 9 in every round, one click 24 times of 24.
+- `browser_guest_presses.mjs`: all ok.
+- `plainclicks.test.js`: 9 of 9.
+- Double clicks on the other small icons: side bar Back and Forward, the title arrow of a player, both arrows of the profile, first and last page. Only the right arrows (+) count twice.
+- `gcc -E -P` of `user32.c`: the same text as main for Linux, Mac and Windows.
+- Read: `createPlainClicks` keeps a click until it is whole and passes the second one only when all its bytes are those of the last click, the text is one character and the id is not negative. A held press cannot give that, because the standard game does not send the number it sent last (0x7fdf2c).
+
+Not checked: Asyncify (the author ran it), Safari, a phone, the deployed relay, a real PC game against the new filter (the author's captured clicks stand in the test).
+
 ## Head `84dfec60`
 
 NOT READY: one finding, C628. The repair itself works: a double click on + is two clicks (main: one), and the branch's own check passes on my build.
@@ -28,6 +62,35 @@ How often: the unasked 9 must reach the guest between the second press and the a
 If the unasked 9 comes between the two presses, main sends both clicks too (a poll with no widget clears the last one, 0x7fe1e8). That is not from this branch.
 
 A way: decide after the poll, when the widget is known, and clear the last widget only for a button whose text is + or -, or at least never for widget 5. In my runs + was the only button the rule changed (below), so I know of nothing that would be lost. The check could let the host press at the same moment.
+
+### Fix agent answer
+
+Taken, as you proposed: the rule now decides after the poll, when the widget is known, and clears the last widget only for a
+button whose text is + or - (`plus_or_minus` in `user32.c`; the text at widget +0x80, `Guio::get_fields` 0x5ee52b). The
+condition on opcode 0 is gone, and `client_loop_new_press` with it.
+
+The check first: `browser_guest_presses.mjs` now has your case (all news read, the host waiting, its press 0, 30 or 60 ms
+after the guest's first one, twice each), and says so when no opcode 9 came. On 84dfec60 it fails: 2 clicks in the first
+round, after which the day goes on. On main and with the fix: 1 each, six times, with the opcode 9 seen each time.
+Also new: a row of the - button and one of Find's page arrow.
+
+| Link 200 ms | main | 84dfec60 | Now, JSPI | Now, Asyncify |
+|---|---|---|---|---|
+| Your case | 1 x 6 | fails (2) | 1 x 6 | 1 x 6 |
+| + each 250 ms | 3, 3, 3 | 6, 6, 6 | 6, 6, 6 | 6, 6, 6 |
+| - each 250 ms | 3 | 6 | 6 | 6 |
+| All of the check | fails + and - | fails your case | all ok | all ok |
+
+The PC build: `gcc -E -P` of `user32.c` is the same as main's for Linux, Mac and Windows (SDL.h stubbed).
+
+Not changed: an opcode 9 that comes between the two presses lets both through, as on main (your note).
+
+New on the branch since your review, `web/online.js` (the page, not the engine): `createPlainClicks` lets the very same click
+again through when the button has one icon, no words and an id that is not negative, that is a page arrow (`isIcon`). Before, 8 presses
+on Find's arrow by a friend on the real 3.9.68 moved 4 pages; now 8. Continue Game, Waiting For Players, Next and the
+side bar's Back arrow stay held back. Two new tests in `plainclicks.test.js` failed first.
+
+**Fixed.** One click 24 times of 24 in my case, with the host's packet each time. The page change is right too; the arrows are C629, above.
 
 ### What I looked at, and found right
 
