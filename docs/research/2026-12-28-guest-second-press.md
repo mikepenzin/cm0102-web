@@ -25,7 +25,7 @@ row with 0.4 to 0.9 s between; the first click after another window had the focu
 network game, 0x8aeeb7).
 
 C's fix: a click is let through when it is the very same click again (all its bytes) on a button with one icon and no words.
-A page arrow is one: its text is one character (`+ - . /` in the game's icon font, so the same in every language) and its
+A page arrow is one: its text is one character (`+ * - . /` in the game's icon font, so the same in every language) and its
 action id is not negative. The loop never sends a held press again for the number it sent last (0x7fdf2c), so the same
 number is a press of its own. With the fix, the real game: 8 pages of 8 at links of 45 and 90 ms, and an arrow held 0.9 s is
 one page.
@@ -102,7 +102,7 @@ Three ways to lose a press come from that:
 
 | | Press | Lost when | Fixed here |
 |---|---|---|---|
-| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes, for a + or a - |
+| 1 | the same button again, before the answer | always: the first poll after the answer gives the last widget again | yes, for a +, a - or a page arrow |
 | 2 | another button, before the answer | the answer comes more than 500 ms after the button went up (`PRESS_HOLD_LONGEST`, press_hold.h) | no |
 | 3 | one that ends a text entry and hits a button | the answer to the entry comes that late, and the pointer has moved since by one pixel (the replay in user32.c asks for the exact place) | no |
 
@@ -134,11 +134,14 @@ human manager; mouse and touch; the first click after the page lost the focus.
 
 ## The fix (browser guest)
 
-The input poll (`input_poll`) in `src/recomp_rt/win/user32.c`, browser build only: a new press of a button whose text is + or
-- clears the client loop's last widget. A held press still clicks once (the rule of `2026-10-27-network-code-reading.md`,
-section 11). The game takes one press for each answer, so presses faster than the answers are still not all counted.
+The input poll (`input_poll`) in `src/recomp_rt/win/user32.c`, browser build only: a new press of a button whose text is
++, - or * clears the client loop's last widget. In the icon font + is also the arrow to the next page and * the one to the
+previous page (review C629; seen on Find and on a player's profile). Buttons with * are made at 0x4df7b1, 0x4dfc8a and
+0x4e3305; the other uses of that text (0x989ad8) that were read are a rating label (0x80d1dc) and texts to compare or to
+put in a list. A held press still clicks once (the rule of `2026-10-27-network-code-reading.md`, section 11). The game takes
+one press for each answer, so presses faster than the answers are still not all counted.
 
-Why only + and -: Continue Game and Waiting For Players are one widget number on two screens, and a second click takes
+Why only these: Continue Game and Waiting For Players are one widget number on two screens, and a second click takes
 Continue Game back. Two wider rules were tried and dropped:
 
 - Any button: a guest's double click on Continue Game took it back 5 times of 5 (link 200 ms).
@@ -151,14 +154,20 @@ last widget (0x7fe1e8). Not changed.
 
 `tests/online/browser_guest_presses.mjs`, link 200 ms, on engines built from main, from the second rule and from this one:
 
-| | main | no new screen | + and - only (JSPI; Asyncify) |
+| | main | no new screen | this one (JSPI; Asyncify) |
 |---|---|---|---|
 | + six times, each 250 ms, three rounds | 3, 3, 3 | 6, 6, 6 | 6, 6, 6; 6, 6, 6 |
 | - six times | 3 | 6 | 6; 6 |
-| Find's page arrow six times, each 350 ms | 6 | 6 | 6; 6 |
+| Find's arrow to the next page six times, each 250 ms | 3 | not run | 6; 6 |
+| Find's arrow to the previous page, the same | 4 | not run | 6; 6 |
 | + held for 1.2 s | 1 | 1 | 1; 1 |
 | Double click on Continue Game | 1 | 1 | 1; 1 |
 | The same while the host presses its own, six times | 1 each | 2 (then the day went on) | 1 each; 1 each |
+
+Open: in the check, the guest is now and then on "Withdraw Contract Offer" while it presses the wage's + and -, and the
+presses after that are lost ("- 5 of 6", "+ held: 0"). In the one miss with the clicks logged, the guest had sent no click
+for it. Seen on the JSPI and the Asyncify engine with this fix; not on main in 60 rounds, which is too few to say that main
+is free of it. The original opens it from the Cancel action of the contract screen (0x4e0462, 0x4e4730). Cause not known.
 
 Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
 its player had not seen when pressing, so that is left for a decision.

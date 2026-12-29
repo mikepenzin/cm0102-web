@@ -6,7 +6,7 @@
 //   The answer comes a little (10 to 50 ms on a machine with nothing else to do) after the link's round trip, and the
 //   game takes one press for each answer, so presses faster than that are not all clicks, with the fix too.
 // - One long press of the + is one click.
-// - The - of the same row, and the arrow to the next page of Find's players: six presses, six clicks.
+// - The - of the same row, and Find's arrows to the next and the previous page: six presses, six clicks each.
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //   Also when the host presses its own Continue Game at that moment: it then sends the guest an answer (opcode 9) that
 //   no click of the guest asked for (review C628).
@@ -296,16 +296,18 @@ try {
   check(clicks === 1, `+ held for 1.2 s is one click (${clicks})`);
   await shot(joiner, '6-contract');
 
-  // ---- Find, all players: the arrow to the next page ----
+  // ---- Find, all players: the arrows to the next page (+) and to the previous one (*, review C629) ----
   await press(joiner, 300, 572); await wait(1500);     // Cancel
   await press(joiner, 45, 294); await wait(1500);
   await press(joiner, 114, 331); await wait(2500);
   await press(joiner, 621, 135); await wait(1500);     // the first page
-  clicks = 0;
-  const from = Date.now();
-  for (let i = 0; i < 6; i++) { await wait(Math.max(0, from + i * (every[0] + 100) - Date.now())); await press(joiner, 748, 135); }
-  await wait(1500);
-  check(clicks === 6 && /\+/.test(last), `the page arrow six times, one each ${every[0] + 100} ms, is six clicks (${clicks})`);
+  for (const [name, x, icon] of [['next', 748, /\+/], ['previous', 674, /\*/]]) {
+    clicks = 0;
+    const from = Date.now();
+    for (let i = 0; i < 6; i++) { await wait(Math.max(0, from + i * every[0] - Date.now())); await press(joiner, x, 135); }
+    await wait(1500);
+    check(clicks === 6 && icon.test(last), `the arrow to the ${name} page six times, one each ${every[0]} ms, is six clicks (${clicks})`);
+  }
   await shot(joiner, '7-find');
 } finally {
   await browser.close();

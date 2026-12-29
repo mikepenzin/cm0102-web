@@ -1492,16 +1492,16 @@ static uint32_t replay_press;               /* the press that the client loop's 
  * until the host's answer (the Display's flag +0x12f551, tested at 0x7fdef1), but it runs the pump. So a press that came
  * in that time was the first thing the next poll saw, the same widget as the last one, and the loop dropped it: of six
  * presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host, and in a single-player
- * game, all six do. So a new press of a + or a - (a page arrow too: its icon is the same letter) clears the loop's last
- * widget (the poll below).
+ * game, all six do. So a new press of a +, a - or a page arrow (in the icon font the arrow to the next page is + and the
+ * one to the previous page *, review C629) clears the loop's last widget (the poll below).
  * Not of any other button: Continue Game and Waiting For Players are one widget (5) on two screens, and a double click
  * counted twice takes Continue Game back. That no new host screen (opcode 0) came does not tell them apart: the host
  * also sends an opcode 9 unasked, when another manager presses Continue Game (review C628). */
 #define CLIENT_LOOP_LAST 0x10u              /* from esp after the poll: the loop's last widget, a word */
-static int plus_or_minus(uint32_t display, uint32_t widget)
+static int plus_minus_or_arrow(uint32_t display, uint32_t widget)
 {
     const uint8_t *text = g_mem + display + 0xba95eu + widget * 0x18cu + 0x80u;    /* Guio::get_fields 0x5ee52b */
-    return (text[0] == '+' || text[0] == '-') && !text[1];
+    return (text[0] == '+' || text[0] == '-' || text[0] == '*') && !text[1];
 }
 #endif
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
@@ -1754,7 +1754,7 @@ RT_WRAP(0055f620, input_poll)
     if (poll_ret == CLIENT_LOOP_POLL && press_count == click_press &&
         (widget == click_widget || resets != click_resets)) { cpu.eax |= 0xffffu; return; }
 #ifdef __EMSCRIPTEN__
-    if (poll_ret == CLIENT_LOOP_POLL && press_count != click_press && plus_or_minus(poll_display, widget))
+    if (poll_ret == CLIENT_LOOP_POLL && press_count != click_press && plus_minus_or_arrow(poll_display, widget))
         wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
 #endif
     click_press = press_count, click_widget = widget, click_resets = resets;
