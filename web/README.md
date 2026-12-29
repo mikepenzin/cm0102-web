@@ -3714,7 +3714,8 @@ them and sends clicks. In the browser the network under it is new:
   PC game by address". Tried and tested with a real 3.9.68 game (the owner, 21 December 2026).
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds
-  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between:
+  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between
+  (the very same click again on a page arrow passes: a quick second press, 28 December 2026):
   the standard game sends a press still down when the next screen arrives again, on that screen. It answers the click
   it held back with the host's own 5-byte answer (opcode 9), so the friend's game polls again. And for a second after
   a plain channel's click (`PLAIN_REPLY_MS`) the host's bytes to it go after 2 ms, not at the next 50 ms batch. Browser
@@ -3792,6 +3793,7 @@ them and sends clicks. In the browser the network under it is new:
   go). Untested on real phones; `test/phonehost-check.mjs` plays it with an emulated iPhone and Android phone.
 - **Checks**: `test/online.test.js`, `test/onlinepage.test.js`, `test/opengames.test.js` (the lobby's Open games and the list pass), `test/opengamespage.test.js` (the page's listing and finder), `test/phonehost.test.js` and `test/onlinerunning.test.js` (the running-games count and the relay's deploy guard, `web/deploy/online/deploy.sh`) (in `npm test`); `test/online-check.mjs` (the tab and its gates); `test/phonehost-check.mjs` (a phone hosts, leaves the page for a minute and comes back); `tests/online/browser_two_pages.mjs`
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
+  `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
 
 ## How it works
