@@ -180,7 +180,8 @@ So while the last packet is an 8, the poll does not run, for any button, and the
 (`in_the_middle_of_an_answer`). All 4,054 answers logged with an 8 ended in a 9; a limit of 500 ms is for one that does not.
 
 The check cuts the host's answers just there and gives the rest 120 ms later, 18 presses of - each 130 ms: ddd48ffe's engine
-goes to Withdraw Contract Offer, main and the fix do not (JSPI; the fix on Asyncify too). A long run at the pace that showed the fault is not finished yet.
+goes to Withdraw Contract Offer, main and the fix do not (JSPI; the fix on Asyncify too). A long run at the pace that showed
+the fault about once in 30 rounds: 563 rounds (375 JSPI, 188 Asyncify), 3,351 clicks of -, all with the action 5.
 
 A row can also lose a press when the host saves the game by itself: no click is taken meanwhile (0x56704d), on main too.
 The check presses such a row again. With three games at once on the test machine one row on Asyncify gave 5 of 6: the
