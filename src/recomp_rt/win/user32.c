@@ -1503,6 +1503,23 @@ static int plus_minus_or_arrow(uint32_t display, uint32_t widget)
     const uint8_t *text = g_mem + display + 0xba95eu + widget * 0x18cu + 0x80u;    /* Guio::get_fields 0x5ee52b */
     return (text[0] == '+' || text[0] == '-' || text[0] == '*') && !text[1];
 }
+/* No press is read in the middle of an answer. The host changes a widget with small packets (opcode 8) and ends with an
+ * opcode 9, often two of them. The loop takes one packet each pass and polls after each when the ready flag is set. The
+ * second 9 sets that flag again after the next click went out, so a third quick press was read between the 8s of the next
+ * answer: there the - of a contract's wage has for a moment the action 2 (Cancel) in place of 5, and the guest landed on
+ * "Withdraw Contract Offer" (docs/research/2026-12-28-guest-second-press.md). So while the last packet is an 8, the poll
+ * does not run and gives the loop its last widget, which it then does not send and keeps (0x7fdf2c). The press waits
+ * for the next poll. All 4,054 answers logged with an 8 ended in a 9; the limit is for one that does not. */
+#define CLIENT_LOOP_PACKET 0xb77c4eu        /* the packet the loop got last (ScreenManager +0x37fe, read at 0x7fde5f) */
+#define UPDATE_LONGEST 500u                 /* ms */
+static int in_the_middle_of_an_answer(void)
+{
+    static uint64_t since;
+    uint32_t packet = rd32(g_mem, CLIENT_LOOP_PACKET);
+    if (!packet || g_mem[packet] != 8) { since = 0; return 0; }
+    if (!since) since = SDL_GetTicks64();
+    return SDL_GetTicks64() - since < UPDATE_LONGEST;
+}
 #endif
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
  * as when the original handles a click and its Auto Save. A host's quit saves there (net_session.c). */
@@ -1724,6 +1741,12 @@ RT_WRAP(0055f620, input_poll)
     keys_display = cpu.ecx;
     uint32_t poll_ret = rd32(g_mem, cpu.esp), poll_display = cpu.ecx;
     if (poll_ret == SCREEN_LOOP_POLL && net_session_screen_idle()) win_quit_now();
+#ifdef __EMSCRIPTEN__
+    if (poll_ret == CLIENT_LOOP_POLL && in_the_middle_of_an_answer()) {
+        rt_ret_stdcall(rd16(g_mem, cpu.esp + 4 + CLIENT_LOOP_LAST), 0);
+        return;
+    }
+#endif
     waits_poll();
     squad_numbers_test_poll();
     squad_size_poll();             /* the squad size limit: the first page back once its screen is left */

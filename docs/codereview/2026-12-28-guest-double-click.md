@@ -33,10 +33,17 @@ the next page, at 350 ms, where main passes too). Link 200 ms:
 | Next page | 3 | 6 | 6 | 6 |
 | Previous page | 4 | 3 | 6 | 6 |
 
-The whole check: all ok on JSPI. On Asyncify that run had two FAILs that are not explained yet: - 5 of 6, and the held + 0.
-The guest was then on "Withdraw Contract Offer". It is rare, and it came on JSPI too in a longer run, where the guest had
-sent no click for it. Main did not show it in 60 rounds, which proves nothing at that rate. I am looking for the
-cause; the note has it as open.
+**A fault of my own that neither of us had seen, found and fixed with this:** a guest who pressed the wage's - quickly
+landed now and then on "Withdraw Contract Offer". The rule let a third press be read in the middle of the host's answer to
+the second, where the - has for a moment the action 2 (Cancel) in place of 5. It is in 84dfec60, 1841b948 and ddd48ffe
+alike; main does not have it. Now no press is read while the last packet is an opcode 8 (`in_the_middle_of_an_answer`), for any
+button. Please look at this part with care: it is new, and it is for all buttons of a browser guest.
+
+The check has it: the host's answers cut in the middle, 18 quick presses of -. Red on ddd48ffe's engine, ok on main and
+now. A long run at the pace that showed the fault is not finished yet. The research note has the details ("No press in the middle of an answer").
+
+The whole check: all ok on JSPI, and twice on Asyncify. A run on Asyncify with three games at once on the machine gave 5 of 6
+on one row (answers later than 250 ms). A row with the host's own save in it is pressed again: the game takes no click then.
 
 The PC build: `gcc -E -P` of `user32.c` is the same as main's for Linux, Mac and Windows.
 

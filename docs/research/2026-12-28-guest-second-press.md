@@ -164,10 +164,27 @@ last widget (0x7fe1e8). Not changed.
 | Double click on Continue Game | 1 | 1 | 1; 1 |
 | The same while the host presses its own, six times | 1 each | 2 (then the day went on) | 1 each; 1 each |
 
-Open: in the check, the guest is now and then on "Withdraw Contract Offer" while it presses the wage's + and -, and the
-presses after that are lost ("- 5 of 6", "+ held: 0"). In the one miss with the clicks logged, the guest had sent no click
-for it. Seen on the JSPI and the Asyncify engine with this fix; not on main in 60 rounds, which is too few to say that main
-is free of it. The original opens it from the Cancel action of the contract screen (0x4e0462, 0x4e4730). Cause not known.
+### No press in the middle of an answer
+
+The rule alone had a fault of its own (ddd48ffe and before): a guest who pressed the wage's - quickly landed now and then on
+"Withdraw Contract Offer". Logged in the host's input (0x4e01e0): the click named the - (widget 34) with the action 2,
+Cancel, in place of 5.
+
+- The host answers a press with small packets (opcode 8), then an opcode 9, here two. For the - they give the action 2
+  (`08 22 00 09 02`) and a moment later 5 again.
+- The loop takes one packet each pass and polls after each when the ready flag is set. The second 9 of an answer sets the
+  flag again after the next click went out. A third quick press was then read between the 8s of the next answer.
+- On main the second press is dropped, so it does not come to that: none in 82 rounds at this pace.
+
+So while the last packet is an 8, the poll does not run, for any button, and the press waits for the next one
+(`in_the_middle_of_an_answer`). All 4,054 answers logged with an 8 ended in a 9; a limit of 500 ms is for one that does not.
+
+The check cuts the host's answers just there and gives the rest 120 ms later, 18 presses of - each 130 ms: ddd48ffe's engine
+goes to Withdraw Contract Offer, main and the fix do not (JSPI; the fix on Asyncify too). A long run at the pace that showed the fault is not finished yet.
+
+A row can also lose a press when the host saves the game by itself: no click is taken meanwhile (0x56704d), on main too.
+The check presses such a row again. With three games at once on the test machine one row on Asyncify gave 5 of 6: the
+answers came too late for 250 ms. Alone, two runs gave 6.
 
 Loss 2 and 3 need a press to wait longer than 500 ms for the host. A press kept for seconds would act on a screen that
 its player had not seen when pressing, so that is left for a decision.

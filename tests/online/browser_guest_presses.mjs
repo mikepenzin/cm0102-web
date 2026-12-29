@@ -7,6 +7,7 @@
 //   game takes one press for each answer, so presses faster than that are not all clicks, with the fix too.
 // - One long press of the + is one click.
 // - The - of the same row, and Find's arrows to the next and the previous page: six presses, six clicks each.
+// - The - pressed fast while each answer of the host comes in two parts: no press is read between them.
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //   Also when the host presses its own Continue Game at that moment: it then sends the guest an answer (opcode 9) that
 //   no click of the guest asked for (review C628).
@@ -62,7 +63,7 @@ function countClicks(d) {
 // The host's packets to the guest: its opcode 9s, and whether the host waits. When the host presses Continue Game or takes
 // it back, the guest's label Player Waiting comes or goes: 8 8 8 9, the text in an 8. (A new screen brings only the
 // widgets that changed, so a label that it does not name says nothing.)
-let hostBytes = Buffer.alloc(0), label = false;
+let hostBytes = Buffer.alloc(0), label = false, saves = 0;          // saves: packets of the progress box (opcode 7)
 function readHost(d) {
   hostBytes = Buffer.concat([hostBytes, d]);
   while (hostBytes.length >= 4) {
@@ -72,9 +73,16 @@ function readHost(d) {
     const body = hostBytes.subarray(4, 4 + n);
     hostBytes = hostBytes.subarray(4 + n);
     if (body[0] === 8 && /Players?\sWaiting/.test(body.toString('latin1'))) label = true;
+    if (/Withdraw/.test(body.toString('latin1'))) withdraw = true;
+    if (body[0] === 7) saves++;
     if (body[0] === 9) { unasked++; hostWaits = label; label = false; }
   }
 }
+
+// The host's answer to a press of the wage's + or -, cut in two on request, the second part 120 ms later: after the packet
+// that gives the - (widget 0x22) the action 2, Cancel, for a moment; a later one gives it 5 again.
+const HALF_MINUS = Buffer.from('080000000822000902000000', 'hex');
+let cutting = false, cuts = 0, withdraw = false;
 
 const browser = await chromium.launch({ args: ['--enable-features=WebAssemblyJSPromiseIntegration'] });
 async function openPage(name, path, level = 'legend') {
@@ -105,9 +113,16 @@ async function openPage(name, path, level = 'legend') {
   });
   if (name === 'joiner') await ctx.routeWebSocket(/\/relay/, (ws) => {     // the guest's link, slower; its clicks counted
     const up = ws.connectToServer(), late = (f) => (m) => setTimeout(() => f(m), link / 2);
-    const send = late((m) => up.send(m)), give = late((m) => ws.send(m));
+    const send = late((m) => up.send(m));
+    let last = 0;
+    const give = (m, more = 0) => { last = Math.max(last, Date.now() + link / 2 + more); setTimeout(() => ws.send(m), last - Date.now()); };
     ws.onMessage((m) => { if (typeof m !== 'string') countClicks(Buffer.from(m)); send(m); });
-    up.onMessage((m) => { if (typeof m !== 'string') readHost(Buffer.from(m)); give(m); });
+    up.onMessage((m) => { if (typeof m !== 'string') readHost(Buffer.from(m));
+      const at = cutting && typeof m !== 'string' ? Buffer.from(m).indexOf(HALF_MINUS) : -1;
+      if (at < 0) return give(m);
+      cuts++;
+      give(Buffer.from(m).subarray(0, at + HALF_MINUS.length)); give(Buffer.from(m).subarray(at + HALF_MINUS.length), 120);
+    });
   });
   const page = await ctx.newPage();
   page.on('console', (m) => { const t = m.text(); if (t.startsWith('[engine] ')) { lines.push(t.slice(9)); if (/lobby|net:|invite|relay/.test(t)) console.log(`${name}: ${t.slice(9)}`); } });
@@ -269,45 +284,61 @@ try {
   await press(joiner, 722, 13); await wait(800);
   await press(joiner, 735, 66); await wait(2000);
   const plus = [691, 282.5], minus = [400, 282.5];
+  // Clicks of a row of presses, one each ms. The host saves the game by itself every few minutes, and the game takes no
+  // click meanwhile (0x56704d; on main too), so a row with a save in it is made ready and pressed again.
+  const row = async (at, n, ms, hold, ready) => {
+    for (let t = 0; ; t++) {
+      await ready();
+      const before = saves, start = Date.now();
+      clicks = 0;
+      for (let i = 0; i < n; i++) { await wait(Math.max(0, start + i * ms - Date.now())); await press(joiner, ...at, hold); }
+      await wait(1500);
+      if (saves === before || t === 3) return clicks;
+      console.log(`a save during the presses (${clicks} clicks): once more`);
+      await wait(4000);
+    }
+  };
+  const asked = async () => { await press(joiner, 727, 282.5); await wait(1500); };      // the = beside it: the wage as it was
   clicks = 0;
   await press(joiner, ...plus); await wait(1500);
   check(clicks === 1 && /\+/.test(last), `one press of + is one click (${clicks})`);
   for (const ms of every) {
     const rounds = [];
-    for (let r = 0; r < 3; r++) {
-      clicks = 0;
-      const start = Date.now();
-      for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * ms - Date.now())); await press(joiner, ...plus); }
-      await wait(1500);
-      rounds.push(clicks);
-      await press(joiner, 727, 282.5); await wait(1500);   // the = beside it: the wage as it was
-    }
+    for (let r = 0; r < 3; r++) rounds.push(await row(plus, 6, ms, 70, asked));
     check(rounds.every((n) => n === 6), `+ six times, one each ${ms} ms, is six clicks through a link of ${link} ms, three times (${rounds.join(', ')})`);
   }
   // The - of the same row: the wage up first, so that each - has something to take.
-  for (let i = 0; i < 7; i++) { await press(joiner, ...plus); await wait(500); }
-  clicks = 0;
-  const start = Date.now();
-  for (let i = 0; i < 6; i++) { await wait(Math.max(0, start + i * every[0] - Date.now())); await press(joiner, ...minus); }
-  await wait(1500);
-  check(clicks === 6 && /-/.test(last), `- six times, one each ${every[0]} ms, is six clicks (${clicks})`);
-  clicks = 0;
-  await press(joiner, ...plus, 1200); await wait(1500);
-  check(clicks === 1, `+ held for 1.2 s is one click (${clicks})`);
+  const down = await row(minus, 6, every[0], 70, async () => {
+    await asked();
+    for (let i = 0; i < 7; i++) { await press(joiner, ...plus); await wait(500); }
+  });
+  check(down === 6 && /-/.test(last), `- six times, one each ${every[0]} ms, is six clicks (${down})`);
+  // The same - with the host's answers cut in the middle: no press is read there (it would be Cancel).
+  cutting = true;
+  const half = await row(minus, 18, 130, 50, async () => {
+    await asked();
+    for (let i = 0; i < 7; i++) { await press(joiner, ...plus); await wait(700); }
+    cuts = 0;
+  });
+  cutting = false;
+  check(cuts > 3 && half > 3 && !withdraw, `- pressed fast with the answers cut in the middle never is Cancel (${half} clicks, ${cuts} answers cut)`);
+  if (withdraw) { await press(joiner, 300, 572); await wait(1500); }      // No
+  const held = await row(plus, 1, 0, 1200, asked);
+  check(held === 1, `+ held for 1.2 s is one click (${held})`);
   await shot(joiner, '6-contract');
 
   // ---- Find, all players: the arrows to the next page (+) and to the previous one (*, review C629) ----
   await press(joiner, 300, 572); await wait(1500);     // Cancel
   await press(joiner, 45, 294); await wait(1500);
   await press(joiner, 114, 331); await wait(2500);
-  await press(joiner, 621, 135); await wait(1500);     // the first page
-  for (const [name, x, icon] of [['next', 748, /\+/], ['previous', 674, /\*/]]) {
-    clicks = 0;
-    const from = Date.now();
-    for (let i = 0; i < 6; i++) { await wait(Math.max(0, from + i * every[0] - Date.now())); await press(joiner, x, 135); }
-    await wait(1500);
-    check(clicks === 6 && icon.test(last), `the arrow to the ${name} page six times, one each ${every[0]} ms, is six clicks (${clicks})`);
-  }
+  const firstPage = async () => { await press(joiner, 621, 135); await wait(1500); };
+  const next = await row([748, 135], 6, every[0], 70, firstPage);
+  check(next === 6 && /\+/.test(last), `the arrow to the next page six times, one each ${every[0]} ms, is six clicks (${next})`);
+  const back = await row([674, 135], 6, every[0], 70, async () => {
+    await firstPage();
+    for (let i = 0; i < 7; i++) { await press(joiner, 748, 135); await wait(600); }
+  });
+  check(back === 6 && /\*/.test(last), `the arrow to the previous page six times, one each ${every[0]} ms, is six clicks (${back})`);
   await shot(joiner, '7-find');
 } finally {
   await browser.close();
