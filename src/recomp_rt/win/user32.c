@@ -1503,13 +1503,15 @@ static int plus_minus_or_arrow(uint32_t display, uint32_t widget)
     const uint8_t *text = g_mem + display + 0xba95eu + widget * 0x18cu + 0x80u;    /* Guio::get_fields 0x5ee52b */
     return (text[0] == '+' || text[0] == '-' || text[0] == '*') && !text[1];
 }
-/* No press is read in the middle of an answer. The host changes a widget with small packets (opcode 8) and ends with an
+/* No mouse press is read in the middle of an answer. The host changes a widget with small packets (opcode 8) and ends with an
  * opcode 9, often two of them. The loop takes one packet each pass and polls after each when the ready flag is set. The
  * second 9 sets that flag again after the next click went out, so a third quick press was read between the 8s of the next
  * answer: there the - of a contract's wage has for a moment the action 2 (Cancel) in place of 5, and the guest landed on
- * "Withdraw Contract Offer" (docs/research/2026-12-28-guest-second-press.md). So while the last packet is an 8, the poll
- * does not run and gives the loop its last widget, which it then does not send and keeps (0x7fdf2c). The press waits
- * for the next poll. All 4,054 answers logged with an 8 ended in a 9; the limit is for one that does not. */
+ * "Withdraw Contract Offer" (docs/research/2026-12-28-guest-second-press.md). So while the last packet is an 8 and the
+ * button flag 0xb67a34 is set, the poll does not run and gives the loop its last widget, which it then does not send and
+ * keeps (0x7fdf2c). The press waits for the next poll. All 4,054 answers logged with an 8 ended in a 9; the limit is for
+ * one that does not. With no press the poll runs: it must take a typed letter (0xb67a24) before the 9 draws the screen
+ * and clears it (0x567494, 0x55f332; review C630). */
 #define CLIENT_LOOP_PACKET 0xb77c4eu        /* the packet the loop got last (ScreenManager +0x37fe, read at 0x7fde5f) */
 #define UPDATE_LONGEST 500u                 /* ms */
 static int in_the_middle_of_an_answer(void)
@@ -1742,7 +1744,8 @@ RT_WRAP(0055f620, input_poll)
     uint32_t poll_ret = rd32(g_mem, cpu.esp), poll_display = cpu.ecx;
     if (poll_ret == SCREEN_LOOP_POLL && net_session_screen_idle()) win_quit_now();
 #ifdef __EMSCRIPTEN__
-    if (poll_ret == CLIENT_LOOP_POLL && in_the_middle_of_an_answer()) {
+    int middle = poll_ret == CLIENT_LOOP_POLL && in_the_middle_of_an_answer();
+    if (middle && rd32(g_mem, 0xb67a34u)) {
         rt_ret_stdcall(rd16(g_mem, cpu.esp + 4 + CLIENT_LOOP_LAST), 0);
         return;
     }
@@ -1753,6 +1756,9 @@ RT_WRAP(0055f620, input_poll)
     int replay = poll_ret == CLIENT_LOOP_POLL && click_press == press_count && replay_press != press_count &&
                  !(buttons & 1) && !rd32(g_mem, 0xb67a34u) && mouse_x == press_x && mouse_y == press_y &&
                  nc_resets_in() == click_resets;
+#ifdef __EMSCRIPTEN__
+    if (middle) replay = 0;        /* it would set the button flag */
+#endif
     if (replay) {
         replay_press = press_count;
         wr32(g_mem, 0xb67a34u, 1);

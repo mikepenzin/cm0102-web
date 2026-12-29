@@ -8,6 +8,7 @@
 // - One long press of the + is one click.
 // - The - of the same row, and Find's arrows to the next and the previous page: six presses, six clicks each.
 // - The - pressed fast while each answer of the host comes in two parts: no press is read between them.
+// - Letters typed while the host presses Continue Game on and off: none is lost (review C630).
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //   Also when the host presses its own Continue Game at that moment: it then sends the guest an answer (opcode 9) that
 //   no click of the guest asked for (review C628).
@@ -83,6 +84,9 @@ function readHost(d) {
 // that gives the - (widget 0x22) the action 2, Cancel, for a moment; a later one gives it 5 again.
 const HALF_MINUS = Buffer.from('080000000822000902000000', 'hex');
 let cutting = false, cuts = 0, withdraw = false;
+// Or cut before the opcode 9 that ends it, after an 8 (the label Player Waiting, below).
+const END = Buffer.from('0100000009', 'hex');
+let holdEnds = false, ends = 0;
 
 const browser = await chromium.launch({ args: ['--enable-features=WebAssemblyJSPromiseIntegration'] });
 async function openPage(name, path, level = 'legend') {
@@ -118,6 +122,11 @@ async function openPage(name, path, level = 'legend') {
     const give = (m, more = 0) => { last = Math.max(last, Date.now() + link / 2 + more); setTimeout(() => ws.send(m), last - Date.now()); };
     ws.onMessage((m) => { if (typeof m !== 'string') countClicks(Buffer.from(m)); send(m); });
     up.onMessage((m) => { if (typeof m !== 'string') readHost(Buffer.from(m));
+      if (holdEnds && typeof m !== 'string' && Buffer.from(m).subarray(-5).equals(END) && m.length > 5) {
+        ends++;
+        give(Buffer.from(m).subarray(0, -5)); give(Buffer.from(m).subarray(-5), 120);
+        return;
+      }
       const at = cutting && typeof m !== 'string' ? Buffer.from(m).indexOf(HALF_MINUS) : -1;
       if (at < 0) return give(m);
       cuts++;
@@ -340,6 +349,21 @@ try {
   });
   check(back === 6 && /\*/.test(last), `the arrow to the previous page six times, one each ${every[0]} ms, is six clicks (${back})`);
   await shot(joiner, '7-find');
+
+  // ---- Letters typed while the host presses Continue Game on and off (its label comes to the guest each time) ----
+  const letters = 'abcdefghijklmnopqrstuvwx';
+  await press(joiner, 299, 134); await wait(1000);     // Search For
+  holdEnds = true;
+  let typing = true;
+  const theirs = (async () => { let n = 0; while (typing || n % 2) { await press(host, 45, 120, 50); n++; await wait(280); } })();
+  for (const c of letters) { await joiner.page.keyboard.press(c); await wait(110); }
+  typing = false;
+  await theirs; await wait(1000);
+  holdEnds = false;
+  await shot(joiner, '8-typed');
+  await joiner.page.keyboard.press('Enter'); await wait(1500);
+  const typed = last.match(/[a-z]{3,}/i)?.[0] ?? '';
+  check(ends > 4 && typed === letters, `24 letters typed while the host presses all count (${typed}; ${ends} updates of the host)`);
 } finally {
   await browser.close();
   relay.close();
