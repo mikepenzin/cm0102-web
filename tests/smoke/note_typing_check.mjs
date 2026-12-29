@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createApp } from '../../web/server.mjs';
-import { SaveFile } from '../../web/savedit.js';
+import { readNotes } from './keep_notes_save.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const args = process.argv.slice(2);
@@ -28,20 +28,6 @@ const NOTES = [
   { y: 420, text: 'Regen of Cañizares, Müller é', how: 'a letter at a time' },
   { y: 468, text: 'Regen of Marc Overmars, bought from Ajax in 2004', how: 'in one go' },
 ];
-
-// notes.dat (Notes::save 0x794f00): 16 managers, two lists each; a count, then its records (0x114 bytes for a player's
-// note: the staff id at 0, the text at 4; 0x10c for the second list).
-function readNotes(bytes) {
-  const b = new SaveFile(bytes).read('notes.dat'), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
-  for (let list = 0, o = 0; list < 32; list++) {
-    const n = dv.getInt32(o, true);
-    o += 4;
-    for (let i = 0; i < n; i++, o += list % 2 ? 0x10c : 0x114) {
-      if (list % 2 === 0) out.push(Buffer.from(b.subarray(o + 4, b.indexOf(0, o + 4))).toString('latin1'));
-    }
-  }
-  return out;
-}
 
 const site = createApp({ gameDir: resolve(gameDir), buildDir: resolve(buildDir), asyncifyDir: asyncify ? `${resolve(buildDir)}-asyncify` : null, log: () => {} });
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
@@ -108,7 +94,7 @@ try {
       for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768));
       return btoa(t);
     });
-    if (b64) stored = readNotes(new Uint8Array(Buffer.from(b64, 'base64')));
+    if (b64) stored = readNotes(new Uint8Array(Buffer.from(b64, 'base64'))).map((n) => n.text);
   }
   for (const [i, n] of NOTES.entries()) check(stored[i] === n.text, `typed ${n.how}: "${n.text}" is stored whole ("${stored[i] ?? 'no note'}")`);
 } finally {

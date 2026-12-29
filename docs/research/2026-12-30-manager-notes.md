@@ -6,8 +6,9 @@
 
 1. **Yes, when the player joins your club.** The original deletes your note on a player when his transfer to your club is
    completed. It is the original's own behaviour, the same on the main site and the preview. This is the likeliest reason
-   for the report: a note is written on a regen at another club, and it goes on the day he is signed.
-2. **A small fault of ours, F210 (open).** On a phone, text that reaches the page in one go (dictation, a paste) goes to the
+   for the report: a note is written on a regen at another club, and it goes on the day he is signed. The player has since said
+   that the lost notes were all on players of their own club. **An option of ours keeps them now** (`keep_notes`, section 4).
+2. **A small fault of ours, F210 (section 2).** On a phone, text that reaches the page in one go (dictation, a paste) goes to the
    game a letter at a time. Confirm tapped while letters still wait stores only the letters that have arrived.
 3. No other loss was found in what was tested (below).
 
@@ -57,9 +58,12 @@ sideways, and reads the notes from the save:
 A note typed at a normal pace is stored whole with one tap on Confirm. How often players meet the fault is not known; it needs
 dictation, a paste, or a very quick Confirm.
 
-Proposed fix, **not built and not tested**: in `win_poll_events`, inside `#ifdef __EMSCRIPTEN__`, leave the SDL events in SDL's
-queue while letters wait (`web_head != web_tail`), so a tap comes after the text typed before it. The engine must be built for
-the browser to prove it; the check above must then pass on both engines, and Play, Find and the save's name be tried.
+The fix, inside `#ifdef __EMSCRIPTEN__` of `user32.c`: `web_push` keeps when the page gave each letter, and while a letter
+waits, or the last one is under 40 ms old, `web_text_first` leaves the events that came after it in SDL's queue. An event from
+before the letter still goes first, so a tap on an entry comes before what is typed in it. For that `win_poll_events` takes the events
+before it feeds a letter. **Written, not yet proved: no
+browser engine has been built with it.** The PC build is the same code (`gcc -E` of user32.c before and after, equal).
+
 The queue also holds 256 letters at most and drops the rest, and it skips letters outside Latin-1, such as the curly
 apostrophe ’ that an iPhone types.
 
@@ -79,16 +83,27 @@ Run:
 
 Seen on the screen but not read from a save: a tap elsewhere before Confirm, Cancel, and a text of 280 letters.
 
+The cloud: a save goes up and comes down as a whole file, notes in it. `web/test/cloud-check.mjs` (all ok) has two devices with one
+name: the later save goes over the earlier, whose version is kept 30 days; when the cloud's is the later, both are kept, the other
+as "(other device)", and a message says so. Not done with a real career, nor from the main site to the preview.
+
 Not tested: a real iPhone or Safari; the preview's engine; Auto Save (only the runtime's save and the Save Game screen);
-a cloud round trip; several managers; a loan; Create club, Create player and Add leagues; nicknames,
+several managers; a loan (also with the option on); Create club, Create player and Add leagues; nicknames,
 Squad Hub and squads over 50. The player's save was not looked at.
 
-## What could be offered (the owner's decision)
+## 4. The option "Keep notes when a player joins"
 
-- Keep the note when the player joins your club: an option of ours, for Club Legends first.
-- Remove the old note when a record becomes a new player, or say on it whom it was written about.
+`keep_notes` (`src/recomp_rt/win/keep_notes.c`), off by default as the original; features.js `keep-notes`, Settings, Patches.
 
-## Questions for the player
+- It acts on the one call at 0x8c97a4, which it knows by its return address 0x8c97a9. Delete on the note's screen and an edited
+  note go through as before. It works in a running career, for each signing from then on; a note that is gone does not come back.
+- What the delete was for: the reason Transfer Prospect (2) makes no sense for a player of your own club, and the note's screen
+  does not offer it there (`notes_is_reason_valid_for_staff` 0x796100, at 0x79612f). So a kept note with that reason gets the reason None. Its text
+  and its reminder stay. A note with that reason and no text goes, as in the original.
+- In an online game the host's setting holds for every manager, as `no_price_complaints`: the notes are in the host's game.
+- An old note on a new player (section 3) is left alone: an option that keeps notes should delete none, and that note may
+  be the only sign of whose regen he is.
 
-1. Were the lost notes on players you then signed, or also on players who were already at your club or never came to it?
-2. Do you type the note, or dictate or paste it? Right after Confirm, is it whole on the Contract tab of his profile?
+`tests/smoke/keep_notes_run.py` signs a player with a note, off and on, and reads the save: off, the note is gone; on, its text
+is there with the reason None. The monkey runs of section 1 with the option on: seed 1, 7 players joined, 7 notes kept, none
+lost; seed 2, 6 joined, 6 kept, none lost.

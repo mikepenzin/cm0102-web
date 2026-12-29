@@ -132,6 +132,8 @@ const GROUPS = () => [
     // An unsettled player of a human's club no longer complains about an asking price far above his value
     // (src/recomp_rt/win/price_complaints.c).
     ['no_price_complaints', t('No price complaints'), t('Your players accept any asking price you set'), null, 'no-price-complaints'],
+    // The original deletes a manager's note on a player when he joins the club (src/recomp_rt/win/keep_notes.c).
+    ['keep_notes', t('Keep notes when a player joins'), t('Your notes on a player you buy or loan; off deletes them, as the original'), null, 'keep-notes'],
     // A rule option of a new game (rules_list.h squad_size_limit; off is the original's 50): your club's squad may
     // hold more players (src/recomp_rt/win/squad_size.c).
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),

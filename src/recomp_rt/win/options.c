@@ -180,6 +180,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read each time the game looks at an unsettled player's asking price (price_complaints.c, price_complaints.py). */
     [OPT_NO_PRICE_COMPLAINTS] = {"no_price_complaints", KIND_SWITCH, "off", NULL,
         "no_price_complaints = on stops the players of your club getting upset about the asking price you set for them (Thinks the club's valuation of him is unrealistic): in the original an unsettled player does when the price is far above his value. One who complains about it already stops within days. Every other complaint stays, and so does a transfer request already made. off is the original's. This changes the game. In an online game the host's setting holds for every manager."},
+    /* Read when a transfer or loan to a human's club is completed (keep_notes.c). */
+    [OPT_KEEP_NOTES] = {"keep_notes", KIND_SWITCH, "off", NULL,
+        "keep_notes = on keeps your manager's note on a player when he joins your club, by a transfer or on loan. The original deletes it that day. A note with the reason Transfer Prospect then has the reason None, and one with that reason and no text goes. A note that is gone already does not come back. off is the original's. In an online game the host's setting holds for every manager."},
     /* Read at each build of a profile's Contract tab (any_squad_status.c, any_squad_status.py). */
     [OPT_ANY_SQUAD_STATUS] = {"any_squad_status", KIND_SWITCH, "off", NULL,
         "any_squad_status = on shows the squad status of a computer club's player on the Contract tab of his profile, as for your own players: what his club thinks of him. Nothing shows where his club has not judged him yet (small clubs of leagues that are not loaded), nor at the club of another human manager. off shows it for your own players only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
