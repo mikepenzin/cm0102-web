@@ -1,0 +1,48 @@
+# A browser guest's quick presses of + and - all count
+
+Branch `claude/guest-double-click`, against `origin/main` (merge base 8f822c3a).
+
+## Head `84dfec60`
+
+NOT READY: one finding, C628. The repair itself works: a double click on + is two clicks (main: one), and the branch's own check passes on my build.
+
+What can a player no longer see or do? One thing, in a narrow moment: a guest's double click on Continue Game no longer always stays one click (C628). Nothing else found.
+
+### C628. A guest's double click on Continue Game is taken back when another manager presses Continue Game at that moment
+
+`src/recomp_rt/win/user32.c:1503` (`client_loop_new_press`). No crash and no damaged save: the guest thinks they are waiting, but they are not, and the others wait for them until somebody notices. Sure, seen in the real engine: 12 of 12 on the branch, 0 of 12 on main.
+
+The rule trusts that an answer without a new screen (opcode 0) belongs to the guest's own click. The host also sends such packets unasked. When another manager presses Continue Game or takes it back, the label "Player Waiting" changes on the other screens, and the host sends 8 8 8 9 to them. That opcode 9 sets the guest's ready flag (+0x12f551) while the answer to the guest's own click is still on its way. The next poll sees the second press, no opcode 0 has come, so the last widget is cleared and the second click goes out. The host has the new screen by then, on which widget 5 is Waiting For Players. Main drops this press at 0x7fdf2c.
+
+The case: link 200 ms, the guest has no unread news (else the label does not change), nobody else is waiting afterwards. The guest double-clicks Continue Game (50 ms down, 30 ms up, 50 ms down), and the host, who was waiting, takes its own Continue Game back 0, 30 or 60 ms after the first press, four times each (so that the day does not go on). The host's press the other way, into waiting, sends the guest the same 8 8 8 9.
+
+| Same clicks, same 8 8 8 9 from the host | Clicks the host got | The guest's button after it |
+|---|---|---|
+| main 8f822c3a | 1, 12 times of 12 | Waiting For Players |
+| 84dfec60 | 2, 12 times of 12 | Continue Game |
+
+The packets of one round on the branch (ms after the first click passed the relay): click Continue 0, host 8 8 8 9 at 69, host 19 0 2 1 16 3 at 172, click 5 again at 252.
+
+How often: the unasked 9 must reach the guest between the second press and the answer to the first, here about 150 ms, more on a slower link. End of a day, when all press Continue Game, is when it happens, and every further manager adds a chance. Without another press at that moment it stays one click: 10 of 10 on the branch, gaps of 15 to 150 ms, five of them with the host's page slowed four times.
+
+If the unasked 9 comes between the two presses, main sends both clicks too (a poll with no widget clears the last one, 0x7fe1e8). That is not from this branch.
+
+A way: decide after the poll, when the widget is known, and clear the last widget only for a button whose text is + or -, or at least never for widget 5. In my runs + was the only button the rule changed (below), so I know of nothing that would be lost. The check could let the host press at the same moment.
+
+### What I looked at, and found right
+
+- The answer of the host, in the original: at the end of a click the loop sends opcode 9 only while no screen is due (`cmp [edx+ebp+0x7ea], ebx; jne` at 0x7fd513, call at 0x7fd520). So a button that opens or redraws a screen is not answered by a 9 before its opcode 0, also with a slow host.
+- `CLIENT_LOOP_LAST`: at the poll the return address is on the stack, so `esp + 4 + 0x10` is the loop's `[esp+0x10]` (0x7fdf2c, 0x7fe1e8).
+- PC build: `gcc -E -P` of `user32.c` gives the same text as main for Linux, Mac and Windows (SDL.h stubbed).
+
+### My runs
+
+JSPI engines built here from 84dfec60 and from the same tree with main's `user32.c`, two pages through the local relay, link 200 ms, Chromium.
+
+- `browser_guest_presses.mjs` on the branch: all ok (6, 6, 6).
+- Double click on 20 places of a career, both engines, all packets compared: squad pick box, position head, View, Transfers, Tactics, Training, Find, Game Options; on Offer Contract the tabs Bonuses and Clauses, a clause, + of Weekly Wage and Contract Expires, =, Contract Type, Offer. 12 of them send the host a click, the other 8 (menus and the like) send nothing on either engine. Only the two + differ from main (two clicks, main one): every other button is answered by a new screen. Offer followed by Yes on a double click is the same on main.
+- Branch only: double click on a nationality, a club, Next, Take Control and Yes: one click each on that button. After Yes the second press reached Finish on the next screen, another widget number, which the branch does not touch.
+- Enter Name, both engines: double click on First Name, then typing, keeps the box open and the text; double click on Next with a box open gives the box and one Next.
+- C628's case, above.
+
+Not checked: Asyncify (the author ran it), Safari, a phone, the deployed relay, the - button, more than one guest, a match, and what the second click does when the first one makes the day go on. No CI has run on this head.
