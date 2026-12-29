@@ -30,7 +30,7 @@ The engine built here from 1841b948 with `claude/guest-stuck-loading` 3db77918 m
 - C628's case, my own script: two games of 12 rounds, the host's 8 8 8 9 in every round, one click 24 times of 24.
 - `browser_guest_presses.mjs`: all ok.
 - `plainclicks.test.js`: 9 of 9.
-- Double clicks on the other small icons: side bar Back and Forward, the title arrow of a player, both arrows of the profile, first and last page. Only the right arrows (+) count twice.
+- Double clicks on the other small icons: side bar Back and Forward, the title arrow of a player, both arrows of the profile, first and last page. Of the same widget, only the right arrows (+) count twice. After the side bar's Back the second press reached another widget number (32) on the next screen; the rule does not touch that, and I did not compare it with main.
 - `gcc -E -P` of `user32.c`: the same text as main for Linux, Mac and Windows.
 - Read: `createPlainClicks` keeps a click until it is whole and passes the second one only when all its bytes are those of the last click, the text is one character and the id is not negative. A held press cannot give that, because the standard game does not send the number it sent last (0x7fdf2c).
 
