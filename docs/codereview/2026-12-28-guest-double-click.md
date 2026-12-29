@@ -2,6 +2,42 @@
 
 Branch `claude/guest-double-click`, against `origin/main` (merge base 8f822c3a).
 
+## Head `9fb59885`
+
+NOT READY: C629 is Fixed, one new finding, C630, in the new pause. CI (Web and Native) is green.
+
+What can a player no longer see or do? A browser guest who types while another manager presses Continue Game loses letters (C630). Nothing else found.
+
+### C630. A browser guest loses typed letters when the host sends an update
+
+`src/recomp_rt/win/user32.c`, `input_poll` with `in_the_middle_of_an_answer`. No crash, no damaged save: the letter is missing in the field, and the guest has to see it and type it again. Sure, seen in the real engine; main does not have it.
+
+While the last packet is an 8 the poll does not run at all, so it does not take the typed letter either. The game keeps only the last letter, at 0xb67a24, and the text entry takes it at the next poll. The 9 that ends the update redraws the screen (0x567494 calls 0x55f300), and 0x55f300 clears 0xb67a24 (0x55f332). A letter that comes between the first 8 and the 9 is gone. On main the poll after an 8 takes it first.
+
+The case: the guest types in Search For of Find, 24 letters, one each 110 ms; the host presses Continue Game and takes it back about every 0.3 s, and each press sends the guest 8 8 8 9. News read by both, link 200 ms.
+
+| | main | 9fb59885 with 3db77918 | the same with the way below |
+|---|---|---|---|
+| Letters lost, host pressing (9 rounds, 216 letters, about 80 updates) | 0 | 7, in 5 of the 9 rounds | 0 |
+| Letters lost, host quiet (3 rounds) | 0 | 0 | 0 |
+
+So about one letter for each 12 updates that come while the guest types. My host presses far more often than a person does.
+
+A way, tried here in a scratch engine and not pushed: pause only a mouse press. Give back the last widget only when the button flag 0xb67a34 is set as well, and let `replay` be 0 in the middle of an answer, because it sets that flag after your test. Then the letters go on. With it your whole check is all ok, the row with the cut answers too (17 clicks, 17 answers cut), and no letter was lost. A row in the check that types while the host presses would hold it.
+
+### Runs on this head
+
+The engine built here from 9fb59885 with `claude/guest-stuck-loading` 3db77918 merged (no conflicts), JSPI, link 200 ms.
+
+- `browser_guest_presses.mjs`: all ok. On my engine of 1841b948 it fails the cut answers and the previous page, as it should.
+- A match day, which the 4,054 answers do not name. On Latest Scores with matches in play, one update is about 230 to 300 packets of opcode 8 and one 9. 200 presses there, 100 of them timed into an update: none lost, press to click 64 to 302 ms (median 135 to 156).
+- The guest's own match, changing between its four tabs: 240 presses, none lost. The match stands still on those tabs, so there was hardly any commentary.
+- In all my games on this head no run of 8s stayed without a next packet for 100 ms, so the limit of 500 ms was not needed.
+- `gcc -E -P` of `user32.c`: the same text as main for Linux, Mac and Windows.
+- Read: 0xb77c4e points to one fixed buffer (made at 0x7fc39c), so it cannot go stale; the last widget given back sends nothing and stays the last one (0x7fdf2c, 0x7fe1e8).
+
+Not checked: presses while commentary runs in the guest's own match; main on Latest Scores (my games on main did not get to one, so the times above have no comparison); Asyncify (the author ran it), Safari, a phone, the deployed relay.
+
 ## Head `1841b948`
 
 C628 is Fixed. One small new finding, C629: nothing gets worse than today, so one line of code or one sentence in the texts settles it. CI (Web and Native) is green.
@@ -22,6 +58,33 @@ The rule looks for a text of + or -. In the icon font the arrow to the next page
 The left arrow of the season table on a player's profile is * too, the right one +. A friend on the standard PC game does not have the difference: `isIcon` takes any single character.
 
 A way: take * as well, and a row of the previous page in the check, which has the next page only. The research note names the arrows as + - . and /; the * is missing there. If you leave it, the comment and the note should say that only the next page is meant.
+
+### Fix agent answer
+
+Taken: the rule has * too (`plus_minus_or_arrow`). The check presses both arrows of Find six times, each 250 ms (before, only
+the next page, at 350 ms, where main passes too). Link 200 ms:
+
+| | main | 1841b948 with 3db77918 | Now, JSPI | Now, Asyncify |
+|---|---|---|---|---|
+| Next page | 3 | 6 | 6 | 6 |
+| Previous page | 4 | 3 | 6 | 6 |
+
+**A fault of my own that neither of us had seen, found and fixed with this:** a guest who pressed the wage's - quickly
+landed now and then on "Withdraw Contract Offer". The rule let a third press be read in the middle of the host's answer to
+the second, where the - has for a moment the action 2 (Cancel) in place of 5. It is in 84dfec60, 1841b948 and ddd48ffe
+alike; main does not have it. Now no press is read while the last packet is an opcode 8 (`in_the_middle_of_an_answer`), for any
+button. Please look at this part with care: it is new, and it is for all buttons of a browser guest.
+
+The check has it: the host's answers cut in the middle, 18 quick presses of -. Red on ddd48ffe's engine, ok on main and
+now. A long run at the pace that showed
+the fault about once in 30 rounds: 563 rounds (375 JSPI, 188 Asyncify), 3,351 clicks of -, all with the action 5. The research note has the details ("No press in the middle of an answer").
+
+The whole check: all ok on JSPI, and twice on Asyncify. A run on Asyncify with three games at once on the machine gave 5 of 6
+on one row (answers later than 250 ms). A row with the host's own save in it is pressed again: the game takes no click then.
+
+The PC build: `gcc -E -P` of `user32.c` is the same as main's for Linux, Mac and Windows.
+
+**Fixed.** Both arrows give 6 of 6 here. The fault you found is real and its repair holds: your new row fails on my engine of 1841b948 and passes now. The repair itself loses typed letters: C630, above.
 
 ### Runs on this head
 
