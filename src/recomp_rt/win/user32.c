@@ -97,13 +97,16 @@ static uint32_t mouse_lparam(void) { return ((uint32_t)mouse_y & 0xffff) << 16 |
 #define WEB_TYPED_MAX 256u
 #define WEB_TYPE_GAP_MS 40u
 #define WEB_KEY 0x10000u                            /* an entry with this bit is a key (its vk), else a character */
-static uint32_t web_typed[WEB_TYPED_MAX];
+static uint32_t web_typed[WEB_TYPED_MAX], web_typed_when[WEB_TYPED_MAX];   /* and when the page gave it, SDL's ms */
 static uint32_t web_head, web_tail;
 static uint64_t web_typed_at;
+static uint32_t web_last_when;                     /* web_typed_when of the letter fed last */
 
 static void web_push(uint32_t t)
 {
-    if (web_tail - web_head < WEB_TYPED_MAX) web_typed[web_tail++ % WEB_TYPED_MAX] = t;
+    if (web_tail - web_head >= WEB_TYPED_MAX) return;
+    web_typed_when[web_tail % WEB_TYPED_MAX] = SDL_GetTicks();
+    web_typed[web_tail++ % WEB_TYPED_MAX] = t;
 }
 
 /* Text in UTF-8; the Latin-1 range goes to the game in code page 1252, as SDL_TEXTINPUT does. */
@@ -130,6 +133,7 @@ static void web_feed(void)
     uint64_t now = SDL_GetTicks64();
     if (now - web_typed_at < WEB_TYPE_GAP_MS) return;
     web_typed_at = now;
+    web_last_when = web_typed_when[web_head % WEB_TYPED_MAX];
     uint32_t t = web_typed[web_head++ % WEB_TYPED_MAX];
     if (t & WEB_KEY) {
         uint32_t vk = t & 0xffu;
@@ -139,6 +143,22 @@ static void web_feed(void)
     } else {
         post(WM_CHAR, t, 1);
     }
+}
+
+/* A tap comes after the text typed before it (F210; docs/research/2026-12-30-manager-notes.md). Text that the page gives in
+ * one go (dictation, a paste) takes WEB_TYPE_GAP_MS a letter, and a tap on Confirm in that time stored a note cut off. So
+ * while such a letter waits, or the last one is not yet WEB_TYPE_GAP_MS old, the later events stay in SDL's queue; an event
+ * from before the letter goes on at once, so a tap on an entry still comes before what is typed in it. */
+static int web_text_first(void)
+{
+    SDL_Event e;
+    uint32_t when;
+    if (web_head != web_tail) when = web_typed_when[web_head % WEB_TYPED_MAX];
+    else if (web_typed_at && SDL_GetTicks64() - web_typed_at < WEB_TYPE_GAP_MS) when = web_last_when;
+    else return 0;
+    SDL_PumpEvents();
+    return SDL_PeepEvents(&e, 1, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT) > 0 &&
+           (int32_t)(e.common.timestamp - when) >= 0;
 }
 #endif
 
@@ -1376,9 +1396,6 @@ void win_poll_events(void)
     if (win_screen_dirty && now - last_present >= 16) present_now();
     if (now - last_poll < 2) return;              /* the game pumps very often; SDL needs less */
     last_poll = now;
-#ifdef __EMSCRIPTEN__
-    web_feed();                                   /* the page's keyboard (web/keyboard.js) */
-#endif
     if (net_session_quit_overdue()) win_quit_now();
     end_click_for_key();
     release_due_presses();
@@ -1388,8 +1405,15 @@ void win_poll_events(void)
         work_give(&work_list, &sync_later, sync_screen_mode_row, handle_event);
     }
     SDL_Event e;
+#ifdef __EMSCRIPTEN__
+    while (!web_text_first() && take_event(&e))
+#else
     while (take_event(&e))
+#endif
         handle_event(&e);
+#ifdef __EMSCRIPTEN__
+    web_feed();                                   /* the page's keyboard (web/keyboard.js), after the events before it */
+#endif
     if (!in_wait) win_play_poll();                /* not inside a wait for a held button (input_poll, below) */
     char link[128];
     if (host_link_take(link, sizeof link)) {        /* a link that a second copy gave (host/link_pass.c) */

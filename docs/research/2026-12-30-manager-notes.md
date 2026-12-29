@@ -46,7 +46,7 @@ too is read from the code only.
 per 40 ms at most, because the window procedure keeps only the last letter of a pass. Taps do not wait behind those letters:
 `win_poll_events` takes the SDL events in the same poll. So a tap on Confirm overtakes them.
 
-`tests/smoke/note_typing_check.mjs` (on the branch `claude/note-typing`) shows it with the main site's engine of 29 December 2026 in Chromium as an iPhone held
+`tests/smoke/note_typing_check.mjs` shows it with the main site's engine of 29 December 2026 in Chromium as an iPhone held
 sideways, and reads the notes from the save:
 
 | Handed over | JSPI | Asyncify |
@@ -58,8 +58,11 @@ sideways, and reads the notes from the save:
 A note typed at a normal pace is stored whole with one tap on Confirm. How often players meet the fault is not known; it needs
 dictation, a paste, or a very quick Confirm.
 
-The fault's row in `docs/faults/faults.tsv`, its check and a fix that is **not yet proved** (no browser engine has been built with it)
-are on the branch `claude/note-typing`.
+The fix, inside `#ifdef __EMSCRIPTEN__` of `user32.c`: `web_push` keeps when the page gave each letter, and while a letter
+waits, or the last one is under 40 ms old, `web_text_first` leaves the events that came after it in SDL's queue. An event from
+before the letter still goes first, so a tap on an entry comes before what is typed in it. For that `win_poll_events` takes the events
+before it feeds a letter. **Written, not yet proved: no
+browser engine has been built with it.** The PC build is the same code (`gcc -E` of user32.c before and after, equal).
 
 The queue also holds 256 letters at most and drops the rest, and it skips letters outside Latin-1, such as the curly
 apostrophe ’ that an iPhone types.
