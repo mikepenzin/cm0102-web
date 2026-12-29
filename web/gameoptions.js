@@ -10,7 +10,7 @@
 export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'condition_colours', 'foreign_colours',
   'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views',
   'full_player_search', 'faster_days', 'save_backups', 'changing_rules', 'squad_numbers_99', 'uncapped_attributes',
-  'school_wonderkids', 'any_club_finances', 'manager_attributes', 'hidden_attributes',
+  'school_wonderkids', 'no_club_best', 'any_club_finances', 'manager_attributes', 'hidden_attributes',
   'all_jobs_together', 'chairman_attributes', 'board_allows_any_fee', 'contract_back', 'squad_size_limit', 'history_appearances', 'pause_minor_injury',
   'quick_result_button', 'auto_save_own_file', 'substitutes', 'european_squad_30', 'bigger_national_squads', 'basque_clubs_any_player', 'no_foreign_limits_in', 'loans_end_any_time', 'restricted_tactics', 'manager_potential_200', 'marking_limit', 'compare_without_asking', 'attribute_display', 'clear_future_line', 'more_offer_amounts', 'tactics_positions', 'middle_scores', 'no_price_complaints', 'any_squad_status', 'facilities_number',
   'side_bar_text', 'rating_colours', 'card_icons', 'assist_icons', 'star_players', 'position_colours', 'key_attributes', 'clean_sheets',
