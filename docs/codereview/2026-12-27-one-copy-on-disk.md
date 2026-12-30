@@ -57,3 +57,12 @@ machine with less than about 4 GB free there is no such look, and the case would
 ## What can a player no longer see or do after it?
 
 Nothing on the screen. A download that the second copy saved comes again in the cases above.
+
+## The merge of main: 000071965 (30 December 2026)
+
+**Ready.** 785429dfb is 4cc188e98 with main 20eb69bd, and 000071965 puts one step of a workflow back.
+
+- **The merge against git's own:** it differs only in the two conflicts that the author names. `PAGE_FILES` has every file of both sides and nothing else. The paths of `vault-browsers.yml` have those of both sides, and its one-copy step is there again and ran.
+- **Main's changes since 6430bdcb** do not touch the download of the game files, `retry.js` or `sw.js`.
+- **Run on the head:** `onecopy-check.cjs` (Chromium, all ok), `onecopy.test.js` 7/7. CI: Web 52727912530 and Vault 52727909453 green on it.
+- **For whoever puts the beta together:** this branch and claude/tap-submenu 0a1c4b66 conflict in one place, `PAGE_FILES` in `web/server.mjs`. Both `onecopy.js` and `submenu.js` must be in it: `loader.js` imports them, so without one the page does not start.
