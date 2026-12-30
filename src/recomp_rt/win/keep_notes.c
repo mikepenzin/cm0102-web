@@ -1,9 +1,12 @@
 /* Keep notes when a player joins (option keep_notes, off by default; docs/research/2026-12-30-manager-notes.md).
  *
- * TRANSFER_MANAGER::move_player_to_club 0x8c9720, for a completed transfer or loan, calls Notes::remove_note 0x795660 (at
+ * TRANSFER_MANAGER::move_player_to_club 0x8c9720, for a completed transfer, calls Notes::remove_note 0x795660 (at
  * 0x8c97a4) with the new club's manager and the player: his note on the player goes. With the option on that one call
  * leaves the note. Every other call removes as before: Delete on the note's screen (0x796f2c) and an edited note, which is
  * removed and added again (0x7956df, 0x79571f).
+ *
+ * A loan does not come here: 0x8c2180 tests the offer's loan byte (+0x1f, 0x8c23e6) and signs it with 0x4d01e0 (0x8c2684), so
+ * the note stays whole, option on or off.
  *
  * The reason Transfer Prospect (2) is not one for a player of your own club: the note's screen does not offer it there
  * (notes_is_reason_valid_for_staff 0x796100, its case 2 at 0x79612f). So a kept note with it gets the reason None, and its reminder,

@@ -176,7 +176,7 @@ export const FEATURES = [
     line: 'Send back or recall a loan player at any time in France, Ireland, Finland, Germany and Italy too, chosen for each new game. Off by default.' },
   { key: 'keep-notes', name: 'Option: keep notes when a player joins',
     title: 'Keep notes when a player joins', where: 'patches',
-    line: 'Your notes on a player stay when he joins your club. The original deletes them. Off by default.' },
+    line: 'Your notes on a player stay when you buy him. The original deletes them. Off by default.' },
   { key: 'restricted-tactics', name: 'Option: restricted tactics',
     title: 'Restricted tactics', where: 'patches',
     line: 'A harder game: no With Ball and Without Ball positions and no loading of tactics, chosen for each new game. Off by default.' },

@@ -543,7 +543,7 @@ Option `no_price_complaints`: the players of a club a human manages no longer ge
 _Avoid_: valuation patch, happy players
 
 **Keep notes**:
-Option `keep_notes`: a manager's note on a player stays when he joins the manager's club, by a transfer or on loan. The original deletes it that day. Off by default. The page's row is "Keep notes when a player joins".
+Option `keep_notes`: a manager's note on a player stays when the manager's club buys him. The original deletes it on the day he joins. On loan the note stays either way. Off by default. The page's row is "Keep notes when a player joins".
 _Avoid_: save notes, note backup
 
 **Any squad status**:

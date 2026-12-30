@@ -37,8 +37,11 @@ with the monkey manager (`tests/seasons/monkey_run.py`, start.sav).
 Each lost note has its completed transfer to that club in the log on the same day. The text of every other note stayed right,
 through two season changes; the notes stayed when the manager lost his job and when he took the next one. A player his old club
 bought after he had left kept his note. Players who came to
-the club with no completed transfer in the log kept their notes. No player came on loan in these runs: that a loan deletes the note
-too is read from the code only.
+the club with no completed transfer in the log kept their notes. No player came on loan in these runs.
+
+A loan does not delete the note: when the player accepts, 0x8c2180 tests the offer's loan byte (+0x1f, 0x8c23e6) and signs the loan
+itself with 0x4d01e0 (0x8c2684), so 0x8c97a4 is not reached. The review's run (C631) shows it: the note and its reason stay whole, with
+the option off and on.
 
 ## 2. Text cut off by a quick Confirm (F210)
 
@@ -85,7 +88,7 @@ name: the later save goes over the earlier, whose version is kept 30 days; when 
 as "(other device)", and a message says so. Not done with a real career, nor from the main site to the preview.
 
 Not tested: a real iPhone or Safari; the preview's engine; Auto Save (only the runtime's save and the Save Game screen);
-several managers; a loan (also with the option on); Create club, Create player and Add leagues; nicknames,
+several managers; Create club, Create player and Add leagues; nicknames,
 Squad Hub and squads over 50. The player's save was not looked at.
 
 ## 4. The option "Keep notes when a player joins"
