@@ -18,8 +18,8 @@ Yes, in every case of real saves that I could look at. The headline, "first cup"
 | Brazil, Scotland, Turkey, January 2004 | 1292 | 85 | 0 |
 | Sweden, Russia, Korea, Poland, January 2004 | 437 | 47 | 2 |
 
-- I listed every cup or final that no season shows although its seasons are "known". The ones listed were all played outside the finished seasons that the career has: in the season that still runs, or in a year without a finish. None was missing from a season that says it is known.
-- The finals of two matches with the second one lost or drawn the wrong way (2, 5 and 5 rows in the three saves) are placed right.
+- For every cup and final (leagues left out) whose last match lies in a finished season of the career: where the seasons are all "known", they show it, as often as the history has it. No exception in the five saves.
+- The finals of two matches with the second one lost by the winner (2, 5 and 5 rows of a club in the three saves) count as placed, rightly.
 - What stays "not known" is careful, not wrong: Arsenal won the League Cup in March 2003 and met the same club again in the next one that November.
 
 **The careers of these clubs, with the story of main and of this branch:** a trophy without a number in 10 of 26, 10 of 61 and 10 of 30 careers before, in none now. Every cup known: 6, 32 and 10 careers before, 25, 61 and 28 now. The counts are the rows of the history.
