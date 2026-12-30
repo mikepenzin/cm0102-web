@@ -23,7 +23,7 @@ straight from the game folder inside the app:
 ```bash
 cd ~/Documents/Projects/cm0102-web
 git pull
-node web/deploy/stage.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game"
+web/deploy/on-github.sh HEAD && node web/deploy/stage.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game"
 ```
 
 `--game` names the folder that holds `cm0102.exe` and `Data`; a copy of it works too (`--game ~/cm0102-game`).
@@ -41,7 +41,8 @@ new fly.toml: run fly launch once (web/deploy/README.md)
 next: cd …/web/deploy/stage && fly deploy
 ```
 
-The folder holds the game files, so git ignores it.
+The folder holds the game files, so git ignores it. The stage stops when a file here is not as in the commit (below, "Source
+and licence"): then deploy nothing from the folder. `--try` stages all the same, to look at the image on this computer.
 
 **3. Create the app (first time only).**
 
@@ -79,8 +80,8 @@ cd ~/Documents/Projects/cm0102-web && git pull
 # only if the engine's code changed (no emsdk_env.sh needed: the build folder remembers the compiler):
 #   cmake --build build-web --target cm0102_recomp seasons_rules
 #   cmake --build build-web-asyncify --target cm0102_recomp      (when you have that build: both engines must match)
-node web/deploy/stage.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game"
-cd web/deploy/stage && fly deploy
+web/deploy/on-github.sh HEAD && node web/deploy/stage.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" &&
+  cd web/deploy/stage && fly deploy
 ```
 
 `web/deploy/release.sh` does all of it, and stops after the pull when HEAD is the commit of the last successful
@@ -766,8 +767,11 @@ The site hands every visitor the compiled engine, so it links to its source code
 names the commit that is served, with the copyright and the parts by others; `/licence` is the repository's `LICENSE`.
 
 - `stage.mjs` writes the commit into the image (`web/commit.txt`, `commitOf`), so a promoted or an earlier image names its
-  own. Files that differ from the commit: no commit, and `/source` links to the repository's front page.
-  `cloud-deploy.sh` stops when the stage names another commit than the one it deploys.
+  own. Files that differ from the commit (`sourceProblem`: a changed file, or a new one that git does not ignore)
+  stop the stage and say which; `stage.mjs --source` only asks. `release.sh` asks before the engines and again after
+  the stage; `cloud-deploy.sh` stages a fresh checkout. Both stop when the stage names another commit than the one they deploy.
+- `release.sh --no-build` cannot tell which commit the engines in `build-web` came from: only when no engine file changed
+  since they were built here.
 - `on-github.sh` stops a deploy of a commit that no branch on GitHub holds; `deploy/main` and `deploy/preview` keep it there after.
 - After a deploy `cloud-deploy.sh` looks that `/source` links to that commit and `/licence` answers (`check_source`).
 - Another part by others in what a browser gets (a library, a font, another Emscripten or SDL): its row in `source.html` and

@@ -3,7 +3,11 @@
 // the Dockerfile and fly.toml. `fly deploy` in that folder puts it on Fly.io.
 //
 //   node web/deploy/stage.mjs --game ~/cm0102-game [--build build-web] [--asyncify build-web-asyncify] [--out web/deploy/stage]
-//     [--jspi-only] [--no-deps] [--no-app | --live-app https://cm0102.app]
+//     [--jspi-only] [--no-deps] [--no-app | --live-app https://cm0102.app] [--try]
+//   node web/deploy/stage.mjs --source        only asks whether the files here are those of the commit; stages nothing
+//
+// It stops when they are not (sourceProblem): the site links to its commit as its source code. --try stages all the same, to
+// look at the image on this computer, never for a deploy.
 //
 // --asyncify is the folder of the Asyncify build, for browsers without JSPI (Safari before 27, every iPad and iPhone
 // browser before iPadOS and iOS 27: web/README.md, "Other browsers"). The stage stops when it holds no engine: a deploy
@@ -92,17 +96,30 @@ export async function liveApp(site, out, { log = console.log, pause = 5000 } = {
   return out;
 }
 
-// The commit of the files staged from root, or null: git does not know it, or a tracked file differs from it (then the
-// commit would not be the source of what is served). The server names it as the source code of this version (/source).
+// Why the files in root are not those of its commit, or null when they are. The site names that commit as the source code of
+// what it serves (/source, GPL-3.0): release.sh asks before its builds (--source), and the stage itself before it starts.
+// A new file that git does not ignore counts too: the commit may include or import it, and could not be built without it.
+export function sourceProblem(root) {
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let changed;
+  try {
+    git('rev-parse', 'HEAD');
+    changed = git('status', '--porcelain', '--untracked-files=all');
+  } catch { return 'no git, or no commit, in this folder: the site could not name its source code (/source).'; }
+  if (!changed) return null;
+  return `these files are not as in the commit, which the site names as its source code (/source):\n${changed}Commit them and push (a new file, ??: git add it first), or put them away (git stash -u), then run this again.`;
+}
+
+// The commit of the files staged from root, or null when they are not that commit's (sourceProblem).
 export function commitOf(root) {
-  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  try { return git('status', '--porcelain', '--untracked-files=no') ? null : git('rev-parse', 'HEAD'); } catch { return null; }
+  return sourceProblem(root) ? null : execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 }
 
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
     manifest: join(ROOT, 'tools/clean_files/manifest.tsv'), app: join(ROOT, 'web/app/dist') };
   for (let i = 0; i < argv.length; i += 2) {
+    if (argv[i] === '--try') { out.try = true; i--; continue; }
     if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
     if (argv[i] === '--no-deps') { out.deps = false; i--; continue; }
     if (argv[i] === '--no-app') { out.app = null; i--; continue; }
@@ -248,9 +265,15 @@ export async function stage(opts) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === '--source') {
+    const why = sourceProblem(ROOT);
+    if (why) console.error(why);
+    process.exit(why ? 1 : 0);
+  }
   let took = null;                                     // the live site's screens, only as long as the stage copies them
   try {
-    const opts = args(process.argv.slice(2));
+    const opts = args(process.argv.slice(2)), why = sourceProblem(ROOT);
+    if (why && !opts.try) throw new Error(`${why}\n(--try stages all the same, to look at it on this computer.)`);
     if (opts.liveApp) opts.app = await liveApp(opts.liveApp, took = mkdtempSync(join(tmpdir(), 'cm0102-live-app-')));
     else if (opts.app) buildApp();
     console.log(`staging ${opts.game} and ${opts.build} into ${opts.out}…`);
@@ -260,13 +283,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
     console.log(r.app ? `the Angular screens: ${r.app} files` : 'WITHOUT the Angular screens');
+    if (!r.commit && !opts.try) throw new Error(`a file changed while this ran: do not deploy this folder.\n${sourceProblem(ROOT) ?? ''}`);
     console.log(r.commit ? `the source code of this version: commit ${r.commit}`
-      : 'the commit is not known (changed files, or no git): /source links to the repository\'s front page');
+      : 'NOT FOR A DEPLOY (--try): the files are not those of a commit, and /source links to the repository\'s front page');
     console.log(r.deps.skipped ? 'no dependencies (--no-deps): the server runs without the year card\'s link preview'
       : r.deps.installed ? 'dependencies installed (npm ci, linux x64) into deps/node_modules' : 'dependencies as last time (the lock is unchanged)');
     console.log(r.keptToml ? 'kept the fly.toml of the stage folder' : 'new fly.toml: run fly launch once (web/deploy/README.md)');
     if (r.oldToml) console.log('your fly.toml has no health check and may have a 256 MB machine: web/deploy/README.md, "Size of the machine"');
-    console.log(`next: cd ${r.out} && fly deploy`);
+    if (!opts.try) console.log(`next: cd ${r.out} && fly deploy`);
   } catch (err) {
     console.error(`stage: ${err.message}`);
     process.exitCode = 1;
