@@ -45,6 +45,7 @@ day. The vacancies that began in play in Spain, Germany and Portugal:
   0x53ca90 does not look at them.
 - Not measured: what a human manager's moves cause. Once the state exists the fault is real: in 30 days of play the
   club stayed without a manager (docs/codereview/2026-12-30-apply-club-with-b-team.md).
+
 Computer clubs of a background league do not offer a job to a human without an application (0x69bd53), as in the original.
 
 The demotion (0x69f573): when a human takes a club in a background nation and no other human manages in the nation he leaves, that nation goes to the background. Its league plays on, but as a background league. The manager can apply there again with the option on.
