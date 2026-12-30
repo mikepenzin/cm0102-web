@@ -9,10 +9,11 @@
 // Its own Chromium for each case, over CDP: Playwright keeps every page visible, and a browser that is killed and
 // started again on the same profile is not its thing. Ends only the processes it started. About a minute.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { startDemoSite } from './demo-site.mjs';
 
 // The browser: the ready one of the cloud sessions, else Playwright's full Chromium (its headless shell has no tabs to hide).
@@ -59,7 +60,7 @@ async function launch(dir) {
       return { targetId, s, ev, front: () => send('Target.activateTarget', { targetId }) };
     };
     const killTabs = async () => { for (const x of (await send('SystemInfo.getProcessInfo')).processInfo) if (x.type === 'renderer') { try { process.kill(x.id, 'SIGKILL'); } catch { /* gone */ } } };
-    return { send, tab, kill, killTabs };
+    return { send, tab, kill, killTabs, dir };
   } catch (e) { kill(); throw e; }
 }
 const until = async (t, expression, ms = 30000) => {
@@ -92,9 +93,37 @@ const HOW = { stop: 'screen', away: 'background', nothing: 'closed' };
 const turned = async (t, hidden) => {
   if (!await t.ev(`new Promise((done) => { let n = 50; const look = () => { if (document.hidden === ${hidden}) done(true); else if (n-- <= 0) done(false); else setTimeout(look, 100); }; look(); })`)) throw new Error(`the page is ${hidden ? 'not' : 'still'} hidden`);
 };
-const hide = async (b, t) => { await (await b.tab()).front(); await turned(t, true); };
+// "Not hidden" came in about one CI run of thirty, with the page answering, and never here in thousands of tries (30 December 2026): the
+// message says what the page and the browser saw, for the cause.
+const hide = async (b, t) => {
+  await t.ev("window.__seen = [[document.visibilityState, Math.round(performance.now())]], document.addEventListener('visibilitychange', () => window.__seen.push([document.visibilityState, Math.round(performance.now())]))");
+  const from = Date.now(), u = await b.tab(), made = Date.now();
+  await u.front();
+  const front = Date.now();
+  try { await turned(t, true); } catch (e) {
+    const of = async (x) => `${(await b.send('Browser.getWindowForTarget', { targetId: x.targetId }).catch((err) => ({ windowId: err.message }))).windowId} ${await x.ev('JSON.stringify([document.visibilityState, document.hasFocus(), Math.round(performance.now()), window.__seen])').catch((err) => err.message)}`;
+    throw new Error(`${e.message} (the other tab made in ${made - from} ms, in front in ${front - made} ms; window and state of the page: ${await of(t)}; of the other tab: ${await of(u)})`);
+  }
+};
 const show = async (t) => { await t.front(); await turned(t, false); };
-const KEPT = 7000;                                     // a visit this long is on disk (localStorage goes there 5 s after a change)
+// A visit of 7 s, and what it has in localStorage is on the disk. Chrome writes it 5 s after a change, but after that write the next one waits up
+// to a minute: on a busy machine the visit before had used the first, and 7 s alone found nothing of this one there (30 December 2026). A
+// word of the check's own beside the page's: one write takes all that changed. Read in a copy, for the browser has the file open.
+let words = 0;
+const onDisk = (dir, word) => {
+  const copy = mkdtempSync(join(tmpdir(), 'cm0102-lastclose-ls-'));
+  try {
+    for (const f of ['LocalStorage', 'LocalStorage-wal']) if (existsSync(join(dir, 'Default', f))) copyFileSync(join(dir, 'Default', f), join(copy, f));
+    const db = new DatabaseSync(join(copy, 'LocalStorage'));
+    try { return db.prepare('SELECT value FROM map_entries').all().some((r) => Buffer.from(r.value).includes(word)); } finally { db.close(); }
+  } catch { return false; } finally { rmSync(copy, { recursive: true, force: true }); }   // copied in the middle of a write: the next look
+};
+const kept = async (b, t) => {
+  const word = `on-disk-${++words}-`;
+  await t.ev(`localStorage.setItem('cm0102-check', '${word}')`);
+  await sleep(7000);
+  for (const end = Date.now() + 90000; !onDisk(b.dir, word); await sleep(250)) if (Date.now() > end) throw new Error('the visit did not come to the disk');
+};
 
 // The mark and the note as a visit with a cloud save coming leaves them; a tab on another page of the site.
 async function seeded(b, played, how) {
@@ -144,7 +173,7 @@ const CASES = [
   ['an error box, then the tab closed', async (b, t) => { await t.ev('void window.Module.onAbort?.("made up")').catch(() => {}); if (!await until(t, "/stopped/i.test(document.getElementById('overlay')?.textContent ?? '')", 8000)) throw new Error('no error box'); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500); }, 'nothing'],
   // Chrome hides the page before it closes it, and on a busy machine the page's last word does not always reach the disk: "closed in the background" is a
   // known answer too (8 of 25 with every core busy, 26 December 2026; web/README.md, "How visits end"). A sudden stop is not.
-  ['the browser closed as usual, the game on screen', async (b) => { await sleep(KEPT); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, ['nothing', 'away']],
+  ['the browser closed as usual, the game on screen', async (b, t) => { await kept(b, t); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, ['nothing', 'away']],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   // The note's database refused: the report says that the note was not read, and why.
   ['the tab killed on screen, and the next visit cannot open the note\'s database', async (b) => {
@@ -156,13 +185,14 @@ const CASES = [
     if (!/the last note was not read: failed \(UnknownError\)/.test(body ?? '')) throw new Error(`the report does not say it: ${String(body).slice(-200)}`);
     return u;
   }, 'stop'],
+  // The first visit is long enough to use the quick write of localStorage (kept).
   // The note there is the first visit's: the second could not write its own, so its swiped-away browser is told as a stop, with the reason (review C393).
   ['closed, then a visit whose note is refused, and the whole browser killed 0.3 s after it went to the background', async (b, t) => {
-    await sleep(500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
+    await kept(b, t); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
     const u = await b.tab();
     await u.s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...a) { if (a[0] === 'cm0102-lastnote') throw new DOMException('made up', 'UnknownError'); return open.apply(this, a); }; }` });
     await u.s('Page.navigate', { url: site.BASE }); await u.front(); await play(u);
-    await sleep(KEPT); await hide(b, u); await sleep(300); b.kill(); return true;
+    await kept(b, u); await hide(b, u); await sleep(300); b.kill(); return true;
   }, 'stop', /the last note was not read: of an earlier visit"\]/],
   ['the tab killed in the background', async (b, t) => { await hide(b, t); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
   ['the tab killed while frozen in the background', async (b, t) => { await hide(b, t); await t.s('Page.setWebLifecycleState', { state: 'frozen' }); await sleep(300); await b.killTabs(); await sleep(500); }, 'away'],
@@ -174,11 +204,11 @@ const CASES = [
     if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
     await show(t); await sleep(7000); await b.killTabs(); await sleep(500);
   }, 'stop'],
-  ['the whole browser killed on screen', async (b) => { await sleep(KEPT); b.kill(); return true; }, 'stop'],
-  ['the whole browser killed 0.3 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(300); b.kill(); return true; }, 'away'],
+  ['the whole browser killed on screen', async (b, t) => { await kept(b, t); b.kill(); return true; }, 'stop'],
+  ['the whole browser killed 0.3 s after it went to the background', async (b, t) => { await kept(b, t); await hide(b, t); await sleep(300); b.kill(); return true; }, 'away'],
   // Chrome writes a site's localStorage at most 60 times an hour, and the mark changes every 5 s: after the first write
   // the next one waits up to a minute.
-  ['the whole browser killed 15 s after it went to the background', async (b, t) => { await sleep(KEPT); await hide(b, t); await sleep(15000); b.kill(); return true; }, 'away'],
+  ['the whole browser killed 15 s after it went to the background', async (b, t) => { await kept(b, t); await hide(b, t); await sleep(15000); b.kill(); return true; }, 'away'],
   // A cloud save was coming (cloudFile): the marks as such a visit leaves them, for the stand-in site has no cloud saves here.
   // The start box says that the save stays in the cloud in each of these; only a stop on screen is one.
   ...[['closed', 'closed'], ['away', 'away'], ['here', 'stop']].map(([how, want]) => [`a cloud save was coming, the last note says ${how}`, async (b, played) => {
@@ -189,17 +219,17 @@ const CASES = [
   }, want]),
   // A second visit soon after the first: the disk can still have the first one's mark, for the site's writes wait.
   ['played, reloaded and played again, then the whole browser killed 0.3 s after it went to the background', async (b, t) => {
-    await sleep(KEPT); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); await hide(b, t); await sleep(300); b.kill(); return true;
+    await kept(b, t); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); await hide(b, t); await sleep(300); b.kill(); return true;
   }, ['nothing', 'away']],
   ['played, reloaded and played again, then the whole browser killed 0.3 s after the tab closed', async (b, t) => {
-    await sleep(KEPT); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true;
+    await kept(b, t); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true;
   }, 'nothing'],
   ['played, reloaded and played again, then the whole browser killed on screen', async (b, t) => {
-    await sleep(KEPT); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); b.kill(); return true;
+    await kept(b, t); await t.s('Page.reload'); await sleep(500); await play(t); await sleep(1500); b.kill(); return true;
   }, 'stop'],
   // A cloud save was coming, so the next visit waits at its start box: the mark that it took off is still on the disk.
   ['a stop on screen, told by the next visit, then the whole browser killed at its start box: not told again', async (b, played) => {
-    const t = await seeded(b, played, 'here'); await sleep(KEPT);
+    const t = await seeded(b, played, 'here'); await kept(b, t);
     await t.s('Page.navigate', { url: site.BASE }); if (await told(t) !== 'stop') throw new Error('the stop was not told the first time');
     await sleep(1000); b.kill(); return true;
   }, 'closed'],
@@ -210,10 +240,10 @@ const CASES = [
     await t.ev("location.href = '/privacy'"); await sleep(1500); await t.ev('history.back()'); await sleep(2500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(500);
   }, 'nothing'],
   ['another page of the site, and the whole browser killed there', async (b, t) => {
-    await sleep(KEPT); await t.ev("location.href = '/privacy'"); await sleep(1000); b.kill(); return true;
+    await kept(b, t); await t.ev("location.href = '/privacy'"); await sleep(1000); b.kill(); return true;
   }, 'nothing'],
   ['Restart Game, the site\'s own reload, played on, then the whole browser killed 0.3 s after the tab closed', async (b, t) => {
-    await sleep(KEPT); if (!await t.ev("window.__before = true, typeof window.Module?.rtRestart === 'function'")) throw new Error('no Restart Game');
+    await kept(b, t); if (!await t.ev("window.__before = true, typeof window.Module?.rtRestart === 'function'")) throw new Error('no Restart Game');
     t.ev('void window.Module.rtRestart()').catch(() => {});
     if (!await until(t, '!window.__before', 15000)) throw new Error('the page did not load again');
     await play(t); await sleep(1500);
@@ -226,14 +256,14 @@ const CASES = [
     await sleep(1500); for (const x of [u, t]) await b.send('Target.closeTarget', { targetId: x.targetId }); await sleep(500);
   }, 'nothing'],
   ['the note\'s database closed while on screen, then the whole browser killed 0.3 s after it went to the background', async (b, t) => {
-    await sleep(KEPT); if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
+    await kept(b, t); if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
     await sleep(1500); await hide(b, t); await sleep(300); b.kill(); return true;
   }, 'away'],
   ['the note\'s database closed while on screen, then the whole browser killed 0.3 s after the tab closed', async (b, t) => {
-    await sleep(KEPT); if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
+    await kept(b, t); if (!await t.ev(`window.__noteDb ? (window.__noteDb.close(), window.__noteDb.dispatchEvent(new Event('close')), true) : false`)) throw new Error('no database of the note');
     await sleep(1500); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true;
   }, 'nothing'],
-  ['the whole browser killed 0.3 s after the tab closed', async (b, t) => { await sleep(KEPT); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true; }, 'nothing'],
+  ['the whole browser killed 0.3 s after the tab closed', async (b, t) => { await kept(b, t); await b.send('Target.closeTarget', { targetId: t.targetId }); await sleep(300); b.kill(); return true; }, 'nothing'],
 ].filter(([what]) => what.includes(process.argv[2] ?? ''));
 
 async function one([what, end, want, report = null]) {
