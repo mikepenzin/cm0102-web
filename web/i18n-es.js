@@ -1803,6 +1803,8 @@ export default {
   "Save your game first: Game Options, Save Game; then Game Options, Restart Game.": "Guarda primero tu partida: Game Options, Save Game; luego Game Options, Restart Game.",
   "On the start screen: Network Play, Restore Network Game, choose {name}, Next, Next, your latest save, Ok.": "En la pantalla de inicio: Network Play, Restore Network Game, elige {name}, Next, Next, tu última partida guardada, Ok.",
   "Your friends' link and code stay the same: they open it and type their manager passwords.": "El enlace y el código de tus amigos siguen siendo los mismos: lo abren y escriben las contraseñas de sus mánagers.",
+  "Your game has a new link: send it to your friends. The old one does not open it any more.": "Tu partida tiene un enlace nuevo: envíaselo a tus amigos. El antiguo ya no la abre.",
+  "This link opens no game now. Ask your friend to open the game again, or to send you the new link.": "Este enlace no abre ninguna partida ahora. Pide a tu amigo que vuelva a abrir la partida o que te envíe el enlace nuevo.",
   "This code was in Open games and your game is not listed now, so it gets a new code: send your friends the new link.": "Este código estuvo en Partidas abiertas y tu partida no está en la lista ahora, así que recibe un código nuevo: envía a tus amigos el enlace nuevo.",
   "Online now": "Online ahora",
   "This code was in Open games. Host it unlisted and it gets a new code.": "Este código estuvo en Partidas abiertas. Si la creas sin ponerla en la lista, recibe un código nuevo.",

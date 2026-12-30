@@ -1803,6 +1803,8 @@ export default {
   "Save your game first: Game Options, Save Game; then Game Options, Restart Game.": "Gem dit spil først: Game Options, Save Game; derefter Game Options, Restart Game.",
   "On the start screen: Network Play, Restore Network Game, choose {name}, Next, Next, your latest save, Ok.": "På startskærmen: Network Play, Restore Network Game, vælg {name}, Next, Next, dit seneste gemte spil, Ok.",
   "Your friends' link and code stay the same: they open it and type their manager passwords.": "Dine venners link og kode forbliver de samme: de åbner det og skriver deres managers adgangskoder.",
+  "Your game has a new link: send it to your friends. The old one does not open it any more.": "Dit spil har et nyt link: send det til dine venner. Det gamle åbner det ikke mere.",
+  "This link opens no game now. Ask your friend to open the game again, or to send you the new link.": "Dette link åbner intet spil nu. Bed din ven om at åbne spillet igen eller sende dig det nye link.",
   "This code was in Open games and your game is not listed now, so it gets a new code: send your friends the new link.": "Denne kode var i Åbne spil, og dit spil er ikke på listen nu, så det får en ny kode: send dine venner det nye link.",
   "Online now": "Online nu",
   "This code was in Open games. Host it unlisted and it gets a new code.": "Denne kode var i Åbne spil. Opretter du det uden for listen, får det en ny kode.",

@@ -191,7 +191,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   // an entry that such a reply made is deleted, so it neither stays in the lobby nor gives its code to the next game.
   const host = { state: STATE.NONE, code: '', token: '', refusal: '', game: null, sentPassword: null, sentPlain: null, sentPc: null,
     busy: false, retryAt: 0, beatMs: 30000, timer: null, closed: false, session: 0, listPass: null, pcPass: null, pcPassFresh: false, pcPassAsk: null,
-    beating: null, beatAgain: false };
+    beating: null, beatAgain: false, newLink: false };   // newLink: this career had another code before (the page tells the host)
   // Open games (features.js online-open-games). on: this hosted game is listed; at each new hosted game it is the
   // host's choice (choice, from the tick; it lasts until that game closes) or else cfg.listDefault(game) (the owner, 16
   // December 2026: listed by default; onlineui.js says when not). nick: optional, never an email; max: the limit of
@@ -230,6 +230,19 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     Object.assign(r, shown(g), { at: now() });
     try { storage?.setItem(CODES_STORE, JSON.stringify(all)); } catch { /* no storage */ }
   }
+  // The page reloads and the relay holds the game (stop({ reload: true })): a hosting of this career within that time is the
+  // same one going on, so it keeps its code even where it is not listed now (a new game is listed by default, the restored
+  // career with its managers is not: C170 gave it a new code, and the friends waited on the old one for nothing; 30 December
+  // 2026). As an untick during a hosting: the code stays, and the page says who may know it (listing.was).
+  function markLeft(g, code) {
+    const all = storedCodes(), r = all[careerKey(g)];
+    if (r?.code !== code) return;
+    r.left = now();
+    try { storage?.setItem(CODES_STORE, JSON.stringify(all)); } catch { /* no storage */ }
+  }
+  const heldNow = (r) => Number.isFinite(r?.left) && now() >= r.left && now() - r.left < RELOAD_HOLD_MS;
+  // The stored code a hosting of this career takes: C170's rule, but for a hosting that goes on after a reload.
+  const mayKeep = (r, listOn) => Boolean(r && CODE_RE.test(r.code) && typeof r.token === 'string' && (!r.listed || listOn || heldNow(r)));
   // The career's save file name (without .sav), as the engine's online save names it (net_session.c): a plain name only.
   function keepCareer(g, career) {
     if (typeof career !== 'string' || !career || career.length > 64 || /[\\/:*?"<>|]/.test(career)) return;
@@ -266,7 +279,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     clearTimeout(host.timer);
     Object.assign(host, { session: ++sessions, state: STATE.NONE, code: '', token: '', refusal: '', busy: false, retryAt: 0,
       closed: false, sentPassword: null, sentPlain: null, sentPc: null, timer: null, pcPassFresh: false, pcPassAsk: null,
-      beating: null, beatAgain: false });
+      beating: null, beatAgain: false, newLink: false });
   }
   function stateFields(g) {
     return { season: g.season, day: g.day, humanClubs: g.humanClubs, awayClubs: g.awayClubs ?? [], freeSeats: g.freeSeats,
@@ -312,8 +325,10 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       host.code = r.json.code, host.token = r.json.hostToken, host.state = STATE.OPEN, host.refusal = '';
       host.sentPassword = sent.password ?? '', host.sentPlain = sent.plainPc, host.sentPc = sent.pcAddress;
       host.beatMs = Math.min(60, Math.max(5, r.json.heartbeatSeconds | 0 || 30)) * 1000;
+      const before = storedCodes()[careerKey(g)]?.code;
+      if (before && before !== host.code) host.newLink = true;
       keepCode(g, host.code, host.token);
-      log(`online: the game is open as ${host.code}`);
+      log(`online: the game is open as ${host.code}${host.newLink ? ' (a new code: this career had another)' : ''}`);
       beatLater();
       sendListing();
     } else if (r.result === LH.FULL_TODAY || r.result === LH.UNAVAILABLE) {
@@ -462,7 +477,10 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     call('GET', `/v1/games/${c}`).then((r) => {
       if (n === asked[slot]) fetched[slot] = { result: r.result, body: r.result === LH.OK ? r.text : '' };
       // The invite's game is no longer in the list ("Unable To Join"): the page forgets the way back to it (invitenote.js).
-      if (c === cfg.invite && r.result === LH.API_ERROR && r.code === 'unknown_game') { try { cfg.onInviteGone?.(c); } catch { /* the page's own */ } }
+      if (c === cfg.invite && r.result === LH.API_ERROR && r.code === 'unknown_game') {
+        try { cfg.onInviteGone?.(c); } catch { /* the page's own */ }
+        try { cfg.onNoGame?.(c); } catch { /* the page's own */ }   // the page says what to do (onlineui.js): the game's box says Refresh
+      }
     });
   }
 
@@ -791,7 +809,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     // The hosted game's name and database (reloadpause.js: the name a resume types), or null.
     hostGame: () => (host.game && !host.closed ? { name: String(host.game.name ?? ''), database: String(host.game.database ?? '') } : null),
     // relayDown: the host's relay connection failed 3 times in a row: friends cannot reach the game (onlineui.js says so).
-    hostInfo: () => ({ state: host.state, code: host.code, refusal: host.refusal, offline: hostOff, session: host.session,
+    hostInfo: () => ({ state: host.state, code: host.code, refusal: host.refusal, offline: hostOff, session: host.session, newLink: host.newLink,
       relayDown: !relay.stopped && !relay.open && relay.fails >= 3 }),
     hostAway: () => [...links.values()].some((l) => l.kind === 'join' && !l.ended && l.hostAway),
     // online-reload-pause: the host's page reloaded (or closed); the game waits for it.
@@ -849,10 +867,10 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       }
     },
     // The code Host again gives this career (lobbyHost's rule, C170): 'same', or 'new' (none kept, or one that was in Open
-    // games for a hosting that is not listed).
+    // games for a hosting that is not listed and does not go on after a reload, mayKeep).
     hostAgainCode(key, listOn) {
       const kept = storedCodes()?.[key];
-      return kept && CODE_RE.test(kept.code) && typeof kept.token === 'string' && (!kept.listed || listOn) ? 'same' : 'new';
+      return mayKeep(kept, listOn) ? 'same' : 'new';
     },
     // Whether a game's host is online now (the lobby's relay-state): connected, away, not_connected, gone (no such game
     // in the lobby), or unknown (no answer).
@@ -891,9 +909,10 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
         try { listing.on = listing.choice ?? Boolean(cfg.listDefault(g)); } catch { listing.on = false; }
         // C170 (the owner, 16 December 2026): a code that was in Open games, which anyone could read, is not the code of
         // an unlisted hosting: that one gets a new code, which becomes the career's.
-        if (kept && CODE_RE.test(kept.code) && typeof kept.token === 'string' && (!kept.listed || listing.on)) host.code = kept.code, host.token = kept.token;
+        const keep = mayKeep(kept, listing.on);
+        if (keep) host.code = kept.code, host.token = kept.token;
         listing.n++;
-        listing.state = listing.on ? 'waiting' : 'off', listing.error = '', listing.was = false;
+        listing.state = listing.on ? 'waiting' : 'off', listing.error = '', listing.was = keep && !listing.on && Boolean(kept.listed);
       }
       const again = host.state === STATE.FULL_TODAY || host.state === STATE.UNAVAILABLE
         || (host.state === STATE.REFUSED && PASS_REFUSALS.has(host.refusal));     // the pass is asked again now and then
@@ -1037,6 +1056,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       if (reload && host.state === STATE.OPEN && host.code) {
         host.closed = true;
         clearTimeout(host.timer);
+        markLeft(host.game, host.code);
         log(`online: the page reloads: ${host.code} waits for it`);
       } else self.lobbyClose();
       self.relayHostStop(false, reload ? CLOSE_HOST_RELOAD : 1000);

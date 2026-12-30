@@ -39,7 +39,7 @@ memory and nowhere else.
    Network Play, Restore Network Game, the game's name, Next, Next, the save, Ok:
    `tests/online/browser_restore_host.mjs`) and the game registers. The code is the same as before when the browser
    kept it (`online.js` `keepCode` / `storedCodes`, `localStorage` `cm0102-online-codes`, one per `name|database`,
-   C170: not a code that was listed when this hosting is not), because the relay takes a code back with its token
+   C170: not a code that was listed when this hosting is not; since 30 December 2026 but for a host back within the hold), because the relay takes a code back with its token
    (`register`: the token is a keyed hash of the code).
 7. Everything since the last save is lost. The only saves made during online play today are the player's own, the
    game's own Auto Save option, the host's quit (a window close in the PC build, `net_session_defer_quit`) and a phone

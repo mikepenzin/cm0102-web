@@ -174,6 +174,59 @@ test('C170: a code that was listed is not kept for an unlisted hosting; a career
   } finally { s.stop(); }
 });
 
+test('a host back within the relay\'s hold keeps the code though the game is not listed now, and the friend who waits joins again', async () => {
+  const s = await setup();
+  try {
+    // A new game has no managers: listed by default. The restored career has some: not listed (onlineui.js listDefault).
+    const storage = memoryStorage(), listDefault = (g) => g.humanClubs.length <= 1;
+    const { h, code } = await host(s, { storage, listDefault }, { humanClubs: [] });
+    await until(() => h.listingInfo().state === 'on');
+    const friend = s.page({ account: 'g9' });
+    const j = friend.joinStart(code, 'r100', 'be-friend', '');
+    await until(() => friend.joinState(j).state === RJ.OK);
+    h.stop({ reload: true });
+    await until(() => friend.hostReloading());
+    const back = s.page({ storage, listDefault }), key = back.myGames().hosted[0].key;
+    assert.equal(back.hostAgainCode(key, false), 'same', 'what My games says');
+    back.lobbyHost(game({ gameId: 'save-web-0201', humanClubs: ['Arsenal', 'Bolton'] }));
+    await until(() => back.lobbyState().state === STATE.OPEN);
+    assert.equal(back.lobbyState().code, code, 'the same hosting goes on');
+    assert.equal(back.hostInfo().newLink, false);
+    assert.deepEqual([back.listingInfo().on, back.listingInfo().wasListed], [false, true], 'not listed, and the page says who may know the code');
+    back.relayHost(code, back.lobbyState().token);
+    let again = null;
+    await until(() => (again = friend.takeRejoin()), 8000);
+    assert.equal(again.code, code);
+    // Closed for good, then hosted unlisted: C170's new code, and the page knows that the link changed.
+    back.lobbyClose();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(back.hostAgainCode(key, false), 'new');
+    const later = s.page({ storage, listDefault });
+    later.lobbyHost(game({ gameId: 'save-web-0202', humanClubs: ['Arsenal', 'Bolton'] }));
+    await until(() => later.lobbyState().state === STATE.OPEN);
+    assert.notEqual(later.lobbyState().code, code);
+    assert.equal(later.hostInfo().newLink, true);
+  } finally { s.stop(); }
+});
+
+test('a host back after the hold: C170 as before, a new code; the page knows that the link changed', async () => {
+  const s = await setup();
+  try {
+    const storage = memoryStorage();
+    let t = Date.now();
+    const { h, code } = await host(s, { storage, listDefault: () => true, now: () => t });
+    await until(() => h.listingInfo().state === 'on');
+    assert.equal(h.hostInfo().newLink, false, 'a first hosting: no link before it');
+    h.stop({ reload: true });
+    t += 300001;
+    const back = s.page({ storage, now: () => t });
+    back.lobbyHost(game({ gameId: 'save-web-0203' }));
+    await until(() => back.lobbyState().state === STATE.OPEN);
+    assert.notEqual(back.lobbyState().code, code);
+    assert.equal(back.hostInfo().newLink, true);
+  } finally { s.stop(); }
+});
+
 test('one code for a career: hosting the same game again gives the same code, so an old invite still works', async () => {
   const s = await setup();
   try {

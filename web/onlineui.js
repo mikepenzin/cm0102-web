@@ -263,7 +263,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
       <p class="small">${esc(t('A game password is set in the game: Bosman Edition Options, Network tab.'))}</p>
       ${live ? '' : `<p class="small">${esc(t('A career you opened with Restore Saved Game is not hosted. To host it: Game Options, Save Game; then Game Options, Restart Game; then, on the start screen, Network Play, Restore Network Game.'))}</p>`}
       ${status}`;
-    const invite = live ? `<p class="row small"><span id="online-host-code">${esc(t('Code: {code}', { code: info.code }))}</span> ${copyIconButton('online-host-copy-code', t('Copy code'))}</p>
+    const invite = live ? `${info.newLink ? `<p class="small bad" id="online-new-link"><b>${esc(t('Your game has a new link: send it to your friends. The old one does not open it any more.'))}</b></p>` : ''}<p class="row small"><span id="online-host-code">${esc(t('Code: {code}', { code: info.code }))}</span> ${copyIconButton('online-host-copy-code', t('Copy code'))}</p>
         <p class="row"><span id="online-host-link" class="link-text" data-raw>${esc(inviteUrl(info.code))}</span>
         ${copyIconButton('online-host-copy', t('Copy link'))}
         <button type="button" class="primary" id="online-host-share">${esc(t('Share'))}</button></p>`
@@ -357,6 +357,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   try { nick = storage?.getItem(NICK_STORE) ?? ''; max = Number(storage?.getItem(MAX_STORE)) || 2; } catch { /* no storage */ }
   if (!(max >= 2 && max <= 16)) max = 2;
   const gamesState = () => earlyState(me(), GAMES_KEY);
+  // An invite whose game the lobby does not have: the game's own box says only to click Refresh.
+  online.configure({ onNoGame: () => toast(t('This link opens no game now. Ask your friend to open the game again, or to send you the new link.'), { kind: 'bad', ms: 12000 }) });
   online.configure({ listDefault: (g) => gamesState() !== 'locked' && (g?.humanClubs?.length ?? 0) <= 1 });
   online.setListing?.({ nick, max });
   function listHtml() {
@@ -373,7 +375,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   }
   function listText() {
     const l = online.listingInfo?.() ?? { state: 'off' };
-    if (l.state === 'off') return l.byDefault && l.reserved ? t('Not listed: this career keeps places for its human managers. Tick it to list the game anyway.')
+    if (l.state === 'off') return l.byDefault && l.reserved && !l.wasListed ? t('Not listed: this career keeps places for its human managers. Tick it to list the game anyway.')
       : l.wasListed ? t('Not listed now, but this game\'s code was in Open games: anyone who saw it can still join. For a private game, set a game password, or host again for a new code.')
         : t('Not listed: only friends with your link or code can join.');
     if (l.state === 'waiting') return t('Listed in Open games once your game is online.');
@@ -1061,7 +1063,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   setInterval(() => {
     const now = online.hostAway(), rl = online.hostReloading?.() ?? false;
     if (rl && !reloading) toast(t('The host\'s page reloaded or closed. The game waits up to {minutes} minutes for them.', { minutes: RESUME_MS / 60000 }), { ms: 9000 });
-    else if (now !== away && !(now && rl)) toast(now ? t('The host has paused the game. It goes on when they are back.') : online.rejoinWaiting?.() ? t('The host is back: joining the game again…') : t('The host is back.'));
+    // Away no more is "back" only while the link lives: it also ends when the host did not come back in time.
+    else if (now !== away && !(now && rl) && (now || online.rejoinWaiting?.() || online.joinedCode?.())) toast(now ? t('The host has paused the game. It goes on when they are back.') : online.rejoinWaiting?.() ? t('The host is back: joining the game again…') : t('The host is back.'));
     away = now, reloading = rl;
     const again = rejoining ? null : online.takeRejoin?.();
     if (again) {
@@ -1126,7 +1129,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     if (outcome !== lastOutcome) {
       lastOutcome = outcome;
       if (outcome === 'offline') toast(offlineText(), { kind: 'bad', ms: 9000 });
-      else if (outcome.startsWith('open:')) toast(t('Your game is open online: the Online button has the invite link.'), { ms: 6000 });
+      else if (outcome.startsWith('open:')) info.newLink ? toast(t('Your game has a new link: send it to your friends. The old one does not open it any more.'), { ms: 12000 })
+        : toast(t('Your game is open online: the Online button has the invite link.'), { ms: 6000 });
       else if (outcome) toast(outcomeText(info), { kind: 'bad', ms: 9000 });
     }
   }, 1000);

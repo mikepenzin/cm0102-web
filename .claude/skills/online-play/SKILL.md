@@ -24,7 +24,7 @@ play's relay". This skill is the map, the order of a deploy and the traps.
   link or code join up to 16.
 - **Open games.** Listing is on by default (not for a career with other human managers). The limit (2 to 16) counts
   only joiners with `via=open`. A code that was ever listed is kept only for a hosting that is listed too (C170): an
-  unlisted hosting gets a new code. Unticking stays "Removing…" until the lobby confirms (the 14 Dec lesson; retries
+  unlisted hosting gets a new code, but for a host back within the reload's 5 minutes (`mayKeep`). Unticking stays "Removing…" until the lobby confirms (the 14 Dec lesson; retries
   `UNLIST_RETRY_MS`); never show a state the server has not confirmed.
 - **Passwords:** the game's password and the managers' passwords are the game's own; a career's places stay its
   managers'.

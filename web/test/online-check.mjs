@@ -729,6 +729,51 @@ try {
     check('Host again on an engine with no walk: the guided steps', noWalk.walks === '[]' && /Restore Network Game, choose Cup Nights/.test(noWalk.row), noWalk.row);
     check('Host again: no page errors', !errors.length, errors.join('; '));
   }
+  // A link that changed (C170's new code), a friend whose link opens no game, and a host who did not come back in time.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME.legend) }));
+    await ctx.route('https://online.example.com/**', (r) => r.fulfill({ status: 404, contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-bosman-api', 'x-bosman-api': '1' }, body: '{"error":"unknown_game"}' }));
+    const p = await ctx.newPage(), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(site.BASE);
+    await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await p.goto(`${site.BASE}/?join=C2PN7GHT`);
+    await p.getByRole('button', { name: 'Got it' }).click({ timeout: 8000 }).catch(() => {});
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake && window.Module, null, { timeout: 30000 });
+    await p.waitForTimeout(800);
+    const said = () => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((e) => e.textContent).join(' | '));
+    await p.evaluate(() => window.Module.cmOnline.lobbyGameFetch(''));
+    await p.waitForTimeout(700);
+    check('a friend\'s link that opens no game: the page says to ask for the game or for the new link', /This link opens no game now\. Ask your friend to open the game again, or to send you the new link\./.test(await said()), await said());
+    // The host was away and the link ended: not "back"; and with the link alive: back.
+    const away = (live) => p.evaluate(async (alive) => {
+      const o = window.Module.cmOnline, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      window.__saw = []; const ob = new MutationObserver(() => { for (const e of document.querySelectorAll('#toasts .toast')) window.__saw.push(e.textContent); });
+      ob.observe(document.getElementById('toasts'), { childList: true, subtree: true });
+      o.hostAway = () => true; o.hostReloading = () => true; o.joinedCode = () => 'C2PN7GHT'; await wait(1600);
+      o.hostAway = () => false; o.hostReloading = () => false; o.joinedCode = () => (alive ? 'C2PN7GHT' : ''); await wait(11000);   // the messages wait for each other
+      ob.disconnect(); return window.__saw;
+    }, live);
+    const over = await away(false), back = await away(true);
+    check('the host did not come back in time: no word that they are back', over.some((x) => /reloaded or closed/.test(x)) && !over.some((x) => /^The host is back/.test(x)), over.join(' | '));
+    check('the host is back: said', back.some((x) => x === 'The host is back.'), back.join(' | '));
+    await p.evaluate(() => { const o = window.Module.cmOnline, info = o.hostInfo.bind(o); window.__saw = [];
+      new MutationObserver(() => { for (const e of document.querySelectorAll('#toasts .toast')) window.__saw.push(e.textContent); }).observe(document.getElementById('toasts'), { childList: true, subtree: true });
+      o.hostInfo = () => ({ ...info(), state: 2, code: 'D3QR8HJV', session: 78, newLink: true }); });
+    await p.waitForFunction(() => window.__saw.some((x) => /^Your game has a new link/.test(x)), null, { timeout: 15000 }).catch(() => {});
+    if (!(await p.evaluate(() => document.getElementById('online').open))) await p.click('#online-open');
+    if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-new-link.png') });
+    const line = await p.locator('#online-new-link').innerText().catch(() => ''), toasts = await p.evaluate(() => window.__saw);
+    check('a career that got a new code: the host is told to send the new link, over the game and beside the link',
+      /^Your game has a new link: send it to your friends\./.test(line) && toasts.some((x) => /^Your game has a new link/.test(x)) && !toasts.some((x) => /the Online button has the invite link/.test(x)), `${line} / ${toasts.join(' | ')}`);
+    check('the changed link: no page errors', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
   // A restored game that waits at the game's Manager Status (managerstatus.js): the Online window and the bar say what to do; and Play
   // on a network career's save says that it opens it for this player alone, and where Host again is.
   {

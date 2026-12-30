@@ -3678,7 +3678,11 @@ them and sends clicks. In the browser the network under it is new:
     browser (`cm0102-online-codes`, at most 20); hosting the same game name again registers with them, so a friend's
     old link or code works next time. A code another hosting holds now is refused (`code_in_use`) and the game gets
     a new one, as when the lobby does not know the token. A code that has been in Open games (C170) is kept only for
-    a hosting that is listed too: an unlisted hosting of that career gets a new code, which becomes its code. Unticked
+    a hosting that is listed too: an unlisted hosting of that career gets a new code, which becomes its code. The
+    exception is a host back within the relay's hold after a reload (`left`, `mayKeep` in online.js): the same hosting
+    goes on, so the code stays, unlisted, and the friends who wait join again (a new game is listed by default, the
+    restored career with its managers is not). A career that gets a new code says so to the host (`hostInfo().newLink`: a
+    message, and a line over the link), and a friend whose link opens no game is told to ask for the new one. Unticked
     during a hosting, the code stays that game's, and the line says that anyone who saw it can still join (a game
     password, or a new hosting, makes it private).
   - **Kick**: removing a joined player is the game's own Kick (Bosman Edition Options, Network tab), which Host a game
