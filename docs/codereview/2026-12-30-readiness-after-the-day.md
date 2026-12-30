@@ -11,7 +11,7 @@ merge of claude/code-review) on main 20eb69bd.
 - The version to go back to is 9e845b71: deploy/back's newest note names it, for the site and for the engine, and `way-back.sh read 9e845b71` gives its image.
   The note before it has 27 December, 19:18 UTC, as the page says.
 - 9e845b71 has no `/api/admin/tester` in web/server.mjs, so the step for the testers stands.
-- No command on the page names 2cc642fa any more; where it is left, it is the history of the trials.
+- No command of the way back names 2cc642fa any more; where it is left, it is history (the trials, and how the privacy text was compared).
 
 **The sentence asked about ("the trials hold for it, by reading"):** true for the older side. From 2cc642fa to 9e845b71 the server got the pages /source and
 /licence and the commit's name, the page its texts; nothing that keeps or reads a player's data. But the newer side has moved as well: the trials were with main of
