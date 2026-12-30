@@ -440,7 +440,6 @@ export default {
   "{path}: {got} of {size} bytes": "{path}: {got} von {size} Bytes",
   "the browser's cache no longer has the game file {path}: load the page again": "der Cache des Browsers hat die Spieldatei {path} nicht mehr: Lade die Seite neu",
   "the game was updated since this page loaded ({path}): load the page again": "das Spiel wurde aktualisiert, seit diese Seite geladen wurde ({path}): Lade die Seite neu",
-  "the browser's cache no longer has the game file {path}": "der Cache des Browsers hat die Spieldatei {path} nicht mehr",
   "A game file did not load": "Eine Spieldatei wurde nicht geladen",
   "{error}.": "{error}.",
   "The game stopped": "Das Spiel ist stehen geblieben",

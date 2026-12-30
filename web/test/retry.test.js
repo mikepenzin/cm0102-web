@@ -128,3 +128,12 @@ test('a program file or an HTTP 403: a filter on the way may have stopped it, no
   for (const e of [new Error('Data/staff.dat: HTTP 403'), Object.assign(new TypeError('network error'), { path: 'cm0102.exe' })]) assert.equal(stoppedOnTheWay(e), true);
   for (const e of [new Error('Data/staff.dat: HTTP 502'), Object.assign(new Error('Data/A.DLL: HTTP 502'), { path: 'Data/A.DLL' }), Object.assign(new TypeError('network error'), { path: 'Data/staff.dat' }), new Error('exe'), null]) assert.equal(stoppedOnTheWay(e), false);
 });
+
+test('a copy cut short in the cache is not the file: it comes from the server and replaces the copy', async () => {
+  const put = [], log = [], cache = { match: async () => new Response(new Uint8Array(3)), put: async (u, r) => put.push([u, (await r.blob()).size]) };
+  const b = await gameFileBlob({ cache: () => cache, reopen: async () => cache, get: async () => new Response(new Uint8Array(10)), log: (t) => log.push(t) }, '/game/x.dat?v=1', 'x.dat', 10);
+  assert.equal(b.size, 10);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(put, [['/game/x.dat?v=1', 10]]);
+  assert.match(log.join(), /3 of 10 bytes/);
+});

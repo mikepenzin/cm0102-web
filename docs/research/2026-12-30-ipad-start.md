@@ -24,14 +24,14 @@ the collector had not freed yet stayed. Chromium gives a response whose body is 
 Measured in WebKitGTK 2.52.6 on Linux with the real page and game files, as an iPad by its user agent, the memory that the tab's process had written (MB, the peak of
 the stage; in brackets the network process). It has no JSPI, so the engine is the Asyncify one: the stages with the engine are higher than on an iPad.
 
-| Start, all files here | before the start | reading the files | the engine loads | the game starts |
-|---|---|---|---|---|
-| a new browser, main | 633 to 636 (381 to 403) | 712 to 740 (366 to 401) | 745 to 860 | 980 to 1,164 |
-| a new browser, fixed | 213 to 218 (26) | 223 to 228 (26 to 28) | 572 | 1,149 to 1,206 |
-| a reload of the running game, main | 1,048 to 1,186 | 1,234 to 1,463 | 1,505 to 1,729 | 1,401 to 2,258 |
-| a reload of the running game, fixed | 715 to 973 | 536 to 795 | 843 to 1,055 | 1,058 to 1,475 |
+| Start, all files here | page opens to files ready | before the start | reading the files | the engine loads | the game starts |
+|---|---|---|---|---|---|
+| a new browser, main (5) | 7.6 to 8.1 s | 628 to 636 (356 to 406) | 712 to 969 (343 to 401) | 745 to 1,033 | 980 to 1,182 |
+| a new browser, fixed (5) | 4.5 to 4.7 s | 211 to 218 (26 to 27) | 223 to 230 (26 to 28) | 524 to 577 | 1,144 to 1,206 |
+| a reload of the running game, main (5) | 8.5 to 9.5 s | 1,047 to 1,186 | 1,234 to 1,466 | 1,505 to 1,729 | 1,396 to 2,420 |
+| a reload of the running game, fixed (4) | 4.8 to 5.0 s | 713 to 973 | 457 to 795 | 622 to 1,055 | 1,052 to 1,475 |
 
-Two starts of a new browser and two or three reloads each. The numbers of a reload vary with the moment the collector runs. In Chromium 160 the change
+In brackets after the kind of start: how many. The numbers of a reload vary with the moment the collector runs. In Chromium 160 the change
 makes no difference (227 and 255 MB before the engine).
 
 - **A reload is the worst case.** The engine of the page before is still in the process (`docs/web-port/ios-reload-memory.md`), and the two looks came on top of it.
@@ -46,6 +46,8 @@ device is not known. Three of the stops came after the reading, while the engine
 ## What changed
 
 1. The page asks for the list of addresses once per look (`inCache`: `cache.keys`). A large file is loaded when the game opens it, as before. Check: `end-check.mjs`.
+   What a list cannot tell is caught when the game opens the file (`retry.js` gameFileBlob): one that is listed and not given, or cut short (its size, new), is
+   downloaded again. The address holds the file's version, so a copy of an earlier release is not taken for this one's.
 2. The log of each start says "this page came by reload (or navigate), load n of the page in this tab" before the files. It is in the report of a sudden stop:
    if the stops go on, it says whether they come only on top of an earlier engine.
 

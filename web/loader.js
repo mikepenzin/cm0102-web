@@ -1579,7 +1579,8 @@ async function openCache(name = CACHE) {
 // The bytes of the listed files that are in the cache already.
 // Which files the page's cache has, by their addresses. Not cache.match: WebKit loads the file's whole body for its answer (DOMCache.cpp,
 // queryCache with ShouldRetrieveResponses::Yes; keys has No), and a look for all files was 468 MB in the tab, twice in the
-// first seconds of each start (an iPad's twelve stops there, 30 December 2026). A cache that gives no list is asked as before.
+// first seconds of each start (an iPad's twelve stops there, 30 December 2026). A cache that gives no list is asked as before. A file that is
+// listed but cannot be read, or was cut short, comes from the server when the game opens it (retry.js gameFileBlob).
 async function inCache(cache) {
   if (!cache) return () => false;
   const urls = await cache.keys().then((l) => new Set(l.map((r) => r.url)), () => null);
@@ -1783,9 +1784,7 @@ const lazyIo = {
 async function bringIn(files) {
   for (const [path, data] of files) {
     if (!isLazy(data)) continue;
-    const r = await gameCache?.match(data.url);
-    if (!r) throw Object.assign(new Error(`the browser's cache no longer has the game file ${path}`), { key: 'the browser\'s cache no longer has the game file {path}', vars: { path } });
-    files.set(path, new Uint8Array(await r.arrayBuffer()));
+    files.set(path, new Uint8Array(await (await gameFileBlob(lazyIo, data.url, path, data.size)).arrayBuffer()));
   }
 }
 

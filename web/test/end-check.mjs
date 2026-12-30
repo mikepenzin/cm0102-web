@@ -171,11 +171,14 @@ try {
       info.asyncifyReads = 'all';
       await r.fulfill({ response: res, json: info });
     });
-    await ctx.route((u) => u.pathname.endsWith('/large.dat'), (r) => r.fulfill({ status: 200, body: Buffer.alloc(200000, 1) }));
+    let asked = 0;
+    await ctx.route((u) => u.pathname.endsWith('/large.dat'), (r) => { asked++; return r.fulfill({ status: 200, body: Buffer.alloc(200000, 1) }); });
     await ctx.addInitScript(() => {
       window.__matched = 0;
       const real = Cache.prototype.match;
-      Cache.prototype.match = function (q, ...a) { if (String(q?.url ?? q).includes('large.dat') && !/files in/.test(document.getElementById('log')?.textContent)) window.__matched++; return real.call(this, q, ...a); };
+      Cache.prototype.match = function (q, ...a) { if (String(q?.url ?? q).includes('large.dat') && !/files in/.test(document.getElementById('log')?.textContent)) window.__matched++;
+        if (String(q?.url ?? q).includes('large.dat') && localStorage.getItem('no-large')) return Promise.resolve(undefined);
+        return real.call(this, q, ...a); };
     });
     const p = await ctx.newPage();
     const started = async () => {
@@ -189,6 +192,21 @@ try {
     await p.reload();
     const { matched, log } = await started();
     check('a start with the game files here loads no large one to see that it is here', matched === 0 && /files in [\d.]+ s: .* from this browser, 0\.0 MB downloaded/.test(log), `${matched} times; ${/page: \d+ files in.*/.exec(log)?.[0]}`);
+    // What the list of addresses cannot tell: a copy that the cache lists and does not give, one cut short, and one of an earlier
+    // release alone. Each is downloaded again, whole, and the game starts.
+    for (const [what, spoil] of [
+      ['listed, but not given', () => localStorage.setItem('no-large', '1')],
+      ['cut short', async () => { for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('large.dat')) await c.put(r, new Response(new Uint8Array(500))); } }],
+      ['only of an earlier release', async () => { for (const n of await caches.keys()) { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('large.dat')) { await c.put(r.url.replace(/v=[^&]*/, 'v=older'), await c.match(r)); await c.delete(r); } } }],
+    ]) {
+      await p.evaluate(spoil);
+      const before = asked;
+      await p.reload();
+      const ran = await started().then(() => true, () => false);
+      const size = ran && await p.evaluate(() => { try { return window.Module.FS.readFile('/game/Data/large.dat').length; } catch (e) { return String(e); } });
+      check(`a large file ${what}: downloaded again, and the game starts`, ran && asked === before + 1 && size === 200000, `${asked - before} downloads, ${size} bytes; ${ran ? '' : (await p.textContent('#overlay')).slice(0, 200)}`);
+      await p.evaluate(() => localStorage.removeItem('no-large'));
+    }
     check('the log says how the page came, for the report of a sudden stop', /page: this page came by reload, load 2 of the page in this tab/.test(log));
     await ctx.close();
   }

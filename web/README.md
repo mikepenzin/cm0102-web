@@ -241,7 +241,7 @@ fails. A canvas gives only the first kind of context, so the 2D one was null and
 one either, the page says so in a plain sentence. Do not ask the canvas for 2D early: that takes WebGL from everybody. Check: `end-check.mjs`.
 
 **A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
-through (HTTP 403, which the server never sends for a game file, or "network error"): the page names that as a possible reason. The start goes on without a
+through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
 program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
 
 **Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
