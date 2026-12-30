@@ -37,6 +37,7 @@ export interface Career {
   trophies(club: number, season: Season): Trophy[];
   readPeople(list: [number, number][], pause: () => Promise<void>): Promise<void>;
   reviewOf(season: Season): Omit<Reviewed, 'manager'>;
+  unplaced(club: number, season: Season, how?: { cups?: boolean }): string[];
   review(manager: number, year: number, club: number, half: number, n: number): Omit<Reviewed, 'manager'>;
 }
 

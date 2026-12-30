@@ -2683,6 +2683,7 @@ export default {
   "{n} league title in a row": {"one":"{n} competitietitel op rij","other":"{n} competitietitels op rij"},
   "{n} club": {"one":"{n} club","other":"{n} clubs"},
   "and {n} more trophy": {"one":"en nog {n} prijs","other":"en nog {n} prijzen"},
+  "Not every season's cups are known": "Niet van elk seizoen zijn alle bekers bekend",
   "and {n} more season": {"one":"en nog {n} seizoen","other":"en nog {n} seizoenen"},
   "Most league goals in a season: {name}, {n}": {"one":"Meeste competitiegoals in een seizoen: {name}, {n}","other":"Meeste competitiegoals in een seizoen: {name}, {n}"},
   "A career in Championship Manager 01/02": "Een carrière in Championship Manager 01/02",

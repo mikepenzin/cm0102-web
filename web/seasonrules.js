@@ -237,7 +237,8 @@ export const calendarSeason = (matches, year) => runsOf(matches).filter((r) => r
 // A row names a calendar year, and two editions of a cup can end in one (C230: won in March, out of the next in November).
 // ends: the last matches of the club's runs in the competition that ended in that year, by date. Of these the ones against
 // the other finalist; of several, those whose winner the row can name (none: a final of two matches; all stay); the earliest.
-// sure: exactly one fits. None against the finalist (a competition without a final): the year's only run, or the last
+// sure: exactly one fits; only: just one is against the other finalist, whoever won it (a final of two matches, the last
+// of them lost). None against the finalist (a competition without a final): the year's only run, or the last
 // (guess: it is not known which). start: firstSeason; a row of that year counts only with its final, and is the
 // database's without one (C262, C264).
 export function finalOf(row, club, ends, start, isFinal) {
@@ -245,5 +246,5 @@ export function finalOf(row, club, ends, start, isFinal) {
   const finals = ends.filter((m) => (m.home === other || m.away === other) && (!first || isFinal(m)));
   const fits = finals.filter((m) => { const d = (m.home === club ? 1 : -1) * (m.hg - m.ag); return won ? d >= 0 : d <= 0; });
   const match = fits[0] ?? finals[0] ?? (first ? undefined : ends.at(-1));
-  return match ? { match, sure: fits.length === 1, guess: !finals.length && ends.length > 1 } : null;
+  return match ? { match, sure: fits.length === 1, only: finals.length === 1, guess: !finals.length && ends.length > 1 } : null;
 }

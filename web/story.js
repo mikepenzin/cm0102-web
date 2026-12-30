@@ -58,8 +58,8 @@ export async function readFacts(career, manager, { pause, gone = () => false }) 
     await career.readPeople(list.map((s) => [s.club, s.year]), rest);
     for (const s of list) {
       await rest();
-      const { topScorer, playerOfSeason, signing, sale, unsure, unplaced, biggestWin, full, shared } = career.reviewOf(s);      // not the tables: forty of them are kept for nothing
-      facts.set(keyOf(s), { topScorer, playerOfSeason, signing, sale, unsure, unplaced, biggestWin, full, shared });
+      const { topScorer, playerOfSeason, signing, sale, unsure, biggestWin, full, shared } = career.reviewOf(s);      // not the tables: forty of them are kept for nothing
+      facts.set(keyOf(s), { topScorer, playerOfSeason, signing, sale, unsure, unplaced: career.unplaced(s.club, s, { cups: true }), biggestWin, full, shared });
     }
     return facts;
   } catch (err) { if (err === stop) return null; throw err; }
