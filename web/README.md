@@ -235,6 +235,18 @@ Chrome with less than about 4 GB of free disk refuses a download of 12 MB or mor
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
+**The picture when WebGL fails (`drawing.js`, 30 December 2026).** SDL asks the canvas for WebGL first and draws in 2D when its WebGL renderer
+fails. A canvas gives only the first kind of context, so the 2D one was null and the game stopped at the start (an iPhone:
+"SDL2.ctx.createImageData"). The 2D picture then goes on a second canvas (`#canvas-2d`) over the first, which keeps the keys and touches; without
+one either, the page says so in a plain sentence. Do not ask the canvas for 2D early: that takes WebGL from everybody. Check: `end-check.mjs`.
+
+**A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
+through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
+program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
+
+**Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
+whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,
