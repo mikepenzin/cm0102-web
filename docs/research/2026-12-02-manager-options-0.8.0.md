@@ -21,7 +21,7 @@ Why a club of a background league plays on:
 - 0x6b66a0 answers no for the match of a human's club (0x6b66fc..0x6b6797) before it reads any league flag.
 - After the appointment the nation is in the foreground, so the board, news and job code treat the club as any other.
 
-The Apply for Job button still shows only at a club with no manager (0x53ca90 at 0x482c9f).
+The Apply for Job button still shows only at a club with no manager (0x53ca90 at 0x482c9f; since F211 the club's own, +0xcf, so that the manager of its B team does not hide it).
 Computer clubs of a background league do not offer a job to a human without an application (0x69bd53), as in the original.
 
 The demotion (0x69f573): when a human takes a club in a background nation and no other human manages in the nation he leaves, that nation goes to the background. Its league plays on, but as a background league. The manager can apply there again with the option on.
