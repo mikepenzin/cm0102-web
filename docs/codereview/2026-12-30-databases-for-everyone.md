@@ -2,7 +2,7 @@
 
 30 December 2026, reviewer 2. One commit on main b84ac7ec, by the orchestrator. A light review: the admin form, a value of the admin tools, documents.
 
-**Verdict: the code is right. One finding, C634 (P3): players' e-mails still promise databases early.** CI: Web 52834260255 was still running.
+**Verdict on 8b3bfb78: ready. C634 is fixed, nothing is open; the merge waits for a green Web 52835341260.** On d41b70d8 it was: the code is right, one finding, C634 (P3).
 
 **Read:** the diff; what the server makes of an empty day (`library.mjs`: null, open to all); editing an old entry (it keeps its day); every other use of the helpers taken out; the admin tools that add a database (the day was optional there already); what players are told about early access.
 **Run:** `admin-mcp`, `library` and `early` tests 97 pass; `early-check.mjs` all ok. The live library's public list: 26 databases, none has a day, so none has to be opened.
@@ -16,6 +16,12 @@
 **Severity:** P3. **How sure:** certain (read).
 
 **Fix:** "New seasons and features before everyone else." and "Early access to new seasons and features ends with the prize.", in all ten languages (skill `web-languages`), and the tests that name the old words, if any. The words are for players, so the owner should see them; it takes a promise back that the decision has already ended.
+
+### Fix agent answer
+
+Fixed: "databases" is out of both e-mail sentences and their nine translations, and the comment in admin-mcp.test.js is corrected. The table checks, i18n (strict), draw and mail tests pass.
+
+### Reviewer verdict (30 December 2026, 8b3bfb78): **Fixed.** Both sentences and their eighteen translations read right without the word, and it is nowhere else in the page. Nothing else changed but the comment. Run: mails, draw, i18n and admin-mcp tests pass.
 
 ## Small points (no answer needed)
 
