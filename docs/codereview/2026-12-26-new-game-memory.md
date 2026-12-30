@@ -1,5 +1,13 @@
 # claude/new-game-memory: the club records without two whole copies
 
+## Head `f081aa4f5`
+
+READY stays. This is 4a2c39c90 with main 20eb69bd merged in and nothing by hand: git's own merge of the two gives the same tree (daa05b90). One file changed on both sides, `CMakeLists.txt`: each side adds a test of its own, in different places. CI (Web, Native, Vault in Firefox and WebKit, CM01/02.app Link) is green.
+
+What can a player no longer see or do? Nothing new: only main's own changes came in.
+
+I ran no game on this head. The six new games against main and the update from the live version in Chromium (JSPI and Asyncify) are the author's; Safari and a phone are not checked.
+
 ## Head `4a2c39c90`
 
 **READY, no finding.** Against main `9df26e4e`, which it holds. CI is green on this head (test, firefox, webkit).
