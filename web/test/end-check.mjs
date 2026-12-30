@@ -3,7 +3,10 @@
 // On the Asyncify engine (Firefox, and every browser without JSPI) a stop must be told as a stop, and Exit Game as the end.
 // BROWSER=firefox or webkit where Playwright has them (CI: vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/end-check.mjs
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 
 const require = createRequire(import.meta.url);
@@ -163,7 +166,9 @@ try {
   // A start with the game files here looks for them by their addresses: in WebKit (every iPhone and iPad) the cache's match loads a
   // file whole, and two looks a start were 2 x 468 MB in the tab's first seconds (docs/research/2026-12-30-ipad-start.md).
   {
-    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block' });
+    // A profile on the disk: Playwright's WebKit keeps nothing of the cache in a context without one.
+    const profile = mkdtempSync(join(tmpdir(), 'cm-end-'));
+    const ctx = await browserType.launchPersistentContext(profile, { viewport: { width: 1200, height: 800 }, serviceWorkers: 'block' });
     await ctx.route('**/files.json', async (r) => {
       const res = await r.fetch(), info = await res.json();
       info.files.push({ ...info.files[0], path: 'Data/large.dat', size: 200000 });
@@ -209,6 +214,7 @@ try {
     }
     check('the log says how the page came, for the report of a sudden stop', /page: this page came by reload, load 2 of the page in this tab/.test(log));
     await ctx.close();
+    rmSync(profile, { recursive: true, force: true });
   }
 } finally {
   await browser.close();
