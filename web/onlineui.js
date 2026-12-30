@@ -1065,6 +1065,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     if (rl && !reloading) toast(t('The host\'s page reloaded or closed. The game waits up to {minutes} minutes for them.', { minutes: RESUME_MS / 60000 }), { ms: 9000 });
     // Away no more is "back" only while the link lives: it also ends when the host did not come back in time.
     else if (now !== away && !(now && rl) && (now || online.rejoinWaiting?.() || online.joinedCode?.())) toast(now ? t('The host has paused the game. It goes on when they are back.') : online.rejoinWaiting?.() ? t('The host is back: joining the game again…') : t('The host is back.'));
+    if (online.takeWaitOver?.()) toast(t('The host did not come back in time. If they open the game again, its link may be a new one: ask them for it.'), { kind: 'bad', ms: 12000 });
     away = now, reloading = rl;
     const again = rejoining ? null : online.takeRejoin?.();
     if (again) {

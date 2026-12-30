@@ -17,7 +17,10 @@ the relay held for 5 minutes, and neither side was told. The page had promised t
 **Not a fault.** The online save asked at Manager Status is not taken there: the game takes it at the next human turn (net_session.c).
 
 **Fix.** web/online.js `mayKeep`: a host back within the relay's hold keeps the code. After that, or once the hosting was closed, C170 is as
-before, and the host is told that the link changed (`newLink`). "The host is back." is said only while the friend's link lives.
+before, and the host is told that the link changed (`newLink`). "The host is back." is said only while the friend's link lives;
+when the relay ends the wait (close 4000) the friend reads "The host did not come back in time. If they open the game again, its link
+may be a new one: ask them for it." The host's own tick or untick of Open games lasts over the reload too: before, an unticked game with
+one manager was listed again by default. A game that was listed only by default comes back unlisted when it has several managers.
 
 The runs that came before this one missed it: their site gave no list pass, so no game was ever listed.
 Not run: Firefox and Safari, a real phone, a friend on the PC game, the public relay.

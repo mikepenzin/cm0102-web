@@ -1805,6 +1805,7 @@ export default {
   "Your friends' link and code stay the same: they open it and type their manager passwords.": "Link und Code deiner Freunde bleiben gleich: Sie öffnen ihn und geben die Passwörter ihrer Manager ein.",
   "Your game has a new link: send it to your friends. The old one does not open it any more.": "Dein Spiel hat einen neuen Link: Schick ihn deinen Freunden. Der alte öffnet es nicht mehr.",
   "This link opens no game now. Ask your friend to open the game again, or to send you the new link.": "Dieser Link öffnet gerade kein Spiel. Bitte deinen Freund, das Spiel noch einmal zu öffnen oder dir den neuen Link zu schicken.",
+  "The host did not come back in time. If they open the game again, its link may be a new one: ask them for it.": "Der Host kam nicht rechtzeitig zurück. Wenn er das Spiel wieder öffnet, kann der Link neu sein: Frag ihn danach.",
   "This code was in Open games and your game is not listed now, so it gets a new code: send your friends the new link.": "Dieser Code war in Offene Spiele und dein Spiel ist jetzt nicht gelistet, also bekommt es einen neuen Code: Schick deinen Freunden den neuen Link.",
   "Online now": "Jetzt online",
   "This code was in Open games. Host it unlisted and it gets a new code.": "Dieser Code war in Offene Spiele. Ungelistet erstellt, bekommt das Spiel einen neuen Code.",

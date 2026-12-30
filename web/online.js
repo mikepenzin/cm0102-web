@@ -46,7 +46,7 @@ export const BEAT_TIMEOUT_MS = 20000;
 // that reloads closes its relay socket with CLOSE_HOST_RELOAD and sends no DELETE; the relay holds the game
 // RELOAD_HOLD_MS. A friend whose link ends with CLOSE_HOST_RESTARTED (the host is back with a fresh game) asks the
 // relay every REJOIN_POLL_MS whether the host is connected, then its page joins again (takeRejoin).
-export const CLOSE_HOST_RELOAD = 4005, CLOSE_HOST_RESTARTED = 4006, RELOAD_HOLD_MS = 300000, REJOIN_POLL_MS = 3000;
+export const CLOSE_HOST_LEFT = 4000, CLOSE_HOST_RELOAD = 4005, CLOSE_HOST_RESTARTED = 4006, RELOAD_HOLD_MS = 300000, REJOIN_POLL_MS = 3000;
 export const HOST_FRAME = 1024 * 1024, MANAGER_FRAME = 64 * 1024;                              // online.mjs caps
 
 // A plain link's clicks (a friend on the standard PC game 3.9.68: CM01/02.app Link or the server's PC address; report of
@@ -167,7 +167,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
   const cfg = { enabled: false, base, version, invite: '', plainPc: false, pcAddress: false, pendingLink: '', host: () => true, onHostRefused: () => {}, onJoinRefused: () => {},
     onSaved: () => {}, onOnlineSaved: () => {}, listDefault, testLine: (ms) => `Lobby reachable (${ms} ms)`,
     versionLine: () => VERSION_LINE };
-  let saveAsk = false, onlineSaveAsk = false, rejoin = null, hostOff = false, test = { state: NT.NONE, ms: 0 }, testTry = 0;
+  let saveAsk = false, onlineSaveAsk = false, rejoin = null, waitOver = false, hostOff = false, test = { state: NT.NONE, ms: 0 }, testTry = 0;
   const wsBase = () => cfg.base.replace(/^http/, 'ws').replace(/\/+$/, '');
   const api = (path) => `${cfg.base.replace(/\/+$/, '')}${path}`;
 
@@ -238,6 +238,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     const all = storedCodes(), r = all[careerKey(g)];
     if (r?.code !== code) return;
     r.left = now();
+    if (listing.choice === null) delete r.choice; else r.choice = listing.choice;   // the host's own tick goes on too
     try { storage?.setItem(CODES_STORE, JSON.stringify(all)); } catch { /* no storage */ }
   }
   const heldNow = (r) => Number.isFinite(r?.left) && now() >= r.left && now() - r.left < RELOAD_HOLD_MS;
@@ -725,6 +726,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
         if (j.state < 0) whyRefused(j);                // a browser cannot read why: the relay says (relay-state)
       } else if (!before) log(`online: join ${j.code}: the relay socket closed (code ${e.code})`);
       if (!before && e.code === CLOSE_HOST_RESTARTED) rejoinWhenBack(j);
+      // The relay ended the wait for a host who was away; not a link this page closed itself (linkClose).
+      if (!before && e.code === CLOSE_HOST_LEFT && (l.hostAway || l.hostReload) && links.get(l.id) === l) waitOver = true;
     };
     ws.onerror = () => { if (!l.open) ws.onclose({ code: 1006 }); };
   }
@@ -739,7 +742,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       const s = await call('GET', `/v1/games/${r.code}/relay-state`);
       if (rejoin !== r) return;
       if (s.result === LH.OK && s.json?.host === 'connected') { r.ready = true; return; }
-      if ((s.result === LH.API_ERROR && s.code === 'unknown_game') || now() >= r.until) { rejoin = null; log(`online: join ${r.code}: the host did not come back`); return; }
+      if ((s.result === LH.API_ERROR && s.code === 'unknown_game') || now() >= r.until) { rejoin = null; waitOver = true; log(`online: join ${r.code}: the host did not come back`); return; }
       setTimeout(ask, REJOIN_POLL_MS);
     };
     ask();
@@ -816,6 +819,8 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
     hostReloading: () => [...links.values()].some((l) => l.kind === 'join' && !l.ended && l.hostAway && l.hostReload),
     // The host is back from a reload and connected: { code, open } once, for the page to join again; else null.
     takeRejoin() { if (!rejoin?.ready) return null; const r = rejoin; rejoin = null; return { code: r.code, open: r.open }; },
+    // Once: the host a friend waited for did not come back in time (the page says what to do; onlineui.js).
+    takeWaitOver() { const w = waitOver; waitOver = false; return w; },
     rejoinWaiting: () => Boolean(rejoin),
     // The code of the game this page has joined while its relay link is live, else '' (invitenote.js joinWatcher).
     joinedCode() {
@@ -906,6 +911,7 @@ export function createOnline({ base = '', site = globalThis.location?.origin ?? 
       host.game = g;
       if (fresh) {
         const kept = storedCodes()[careerKey(g)];
+        if (listing.choice === null && heldNow(kept) && typeof kept.choice === 'boolean') listing.choice = kept.choice;
         try { listing.on = listing.choice ?? Boolean(cfg.listDefault(g)); } catch { listing.on = false; }
         // C170 (the owner, 16 December 2026): a code that was in Open games, which anyone could read, is not the code of
         // an unlisted hosting: that one gets a new code, which becomes the career's.

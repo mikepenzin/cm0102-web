@@ -752,14 +752,17 @@ try {
     // The host was away and the link ended: not "back"; and with the link alive: back.
     const away = (live) => p.evaluate(async (alive) => {
       const o = window.Module.cmOnline, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 40 && document.querySelector('#toasts .toast'); i++) await wait(500);      // one message at a time
       window.__saw = []; const ob = new MutationObserver(() => { for (const e of document.querySelectorAll('#toasts .toast')) window.__saw.push(e.textContent); });
       ob.observe(document.getElementById('toasts'), { childList: true, subtree: true });
       o.hostAway = () => true; o.hostReloading = () => true; o.joinedCode = () => 'C2PN7GHT'; await wait(1600);
-      o.hostAway = () => false; o.hostReloading = () => false; o.joinedCode = () => (alive ? 'C2PN7GHT' : ''); await wait(11000);   // the messages wait for each other
+      o.hostAway = () => false; o.hostReloading = () => false; o.joinedCode = () => (alive ? 'C2PN7GHT' : ''); await wait(13000);   // the messages wait for each other
       ob.disconnect(); return window.__saw;
     }, live);
+    await p.evaluate(() => { const o = window.Module.cmOnline; let left = false, told = false; o.takeWaitOver = () => { if (o.hostAway()) left = true; else if (left && !told && !o.joinedCode()) { told = true; return true; } return false; }; });
     const over = await away(false), back = await away(true);
     check('the host did not come back in time: no word that they are back', over.some((x) => /reloaded or closed/.test(x)) && !over.some((x) => /^The host is back/.test(x)), over.join(' | '));
+    check('the same: the friend is told that the link may be a new one, once', over.filter((x, i) => /^The host did not come back in time\. If they open the game again, its link may be a new one/.test(x) && x !== over[i - 1]).length === 1, over.join(' | '));
     check('the host is back: said', back.some((x) => x === 'The host is back.'), back.join(' | '));
     await p.evaluate(() => { const o = window.Module.cmOnline, info = o.hostInfo.bind(o); window.__saw = [];
       new MutationObserver(() => { for (const e of document.querySelectorAll('#toasts .toast')) window.__saw.push(e.textContent); }).observe(document.getElementById('toasts'), { childList: true, subtree: true });

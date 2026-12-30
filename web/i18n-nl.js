@@ -1805,6 +1805,7 @@ export default {
   "Your friends' link and code stay the same: they open it and type their manager passwords.": "De link en de code van je vrienden blijven hetzelfde: ze openen hem en typen de wachtwoorden van hun managers.",
   "Your game has a new link: send it to your friends. The old one does not open it any more.": "Je spel heeft een nieuwe link: stuur die naar je vrienden. De oude opent het niet meer.",
   "This link opens no game now. Ask your friend to open the game again, or to send you the new link.": "Deze link opent nu geen spel. Vraag je vriend het spel opnieuw te openen of je de nieuwe link te sturen.",
+  "The host did not come back in time. If they open the game again, its link may be a new one: ask them for it.": "De host kwam niet op tijd terug. Als die het spel opnieuw opent, kan de link nieuw zijn: vraag erom.",
   "This code was in Open games and your game is not listed now, so it gets a new code: send your friends the new link.": "Deze code stond in Open spellen en je spel staat nu niet in de lijst, dus het krijgt een nieuwe code: stuur je vrienden de nieuwe link.",
   "Online now": "Nu online",
   "This code was in Open games. Host it unlisted and it gets a new code.": "Deze code stond in Open spellen. Start je het zonder lijst, dan krijgt het een nieuwe code.",

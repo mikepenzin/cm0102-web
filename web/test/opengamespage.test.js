@@ -209,6 +209,54 @@ test('a host back within the relay\'s hold keeps the code though the game is not
   } finally { s.stop(); }
 });
 
+test('a host back within the hold keeps the tick of Open games they made: listed stays listed, unticked is not listed again', async () => {
+  for (const [tick, clubs, byDefault] of [[true, ['Arsenal', 'Bolton'], false], [false, ['Arsenal'], true]]) {
+    const s = await setup();
+    try {
+      const storage = memoryStorage();
+      const { h, code } = await host(s, { storage, listDefault: () => true });
+      await until(() => h.listingInfo().state === 'on');
+      h.setListing({ on: tick });
+      await until(() => h.listingInfo().state === (tick ? 'on' : 'off'));
+      h.stop({ reload: true });
+      await new Promise((r) => setTimeout(r, 100));        // the relay sees the host leave (a real page takes seconds)
+      const back = s.page({ storage, listDefault: () => byDefault });
+      back.lobbyHost(game({ gameId: 'save-web-0301', humanClubs: clubs }));
+      await until(() => back.lobbyState().state === STATE.OPEN);
+      assert.equal(back.lobbyState().code, code);
+      assert.equal(back.listingInfo().on, tick, `ticked ${tick}`);
+      assert.equal(back.listingInfo().byDefault, false, 'the host chose');
+      if (tick) await until(() => back.listingInfo().state === 'on');
+      back.lobbyClose();
+      await new Promise((r) => setTimeout(r, 100));
+      const next = s.page({ storage, listDefault: () => byDefault });
+      next.lobbyHost(game({ gameId: 'save-web-0302', humanClubs: clubs }));
+      assert.equal(next.listingInfo().on, byDefault, 'closed for good: the next hosting decides anew');
+    } finally { s.stop(); }
+  }
+});
+
+test('a friend whose host did not come back in time is told once; one who left themselves is not', async () => {
+  const s = await setup();
+  try {
+    const { h, code } = await host(s);
+    const pages = await Promise.all(['g8', 'g9'].map(async (account) => {
+      const p = s.page({ account }), j = p.joinStart(code, 'r100', 'be-friend', '');
+      let r;
+      await until(() => (r = p.joinState(j)).state === RJ.OK);      // the link is given once
+      return { p, link: r.link };
+    }));
+    h.stop({ reload: true });
+    for (const { p } of pages) await until(() => p.hostReloading());
+    pages[1].p.linkClose(pages[1].link);                   // left themselves
+    assert.equal(pages[0].p.takeWaitOver(), false, 'the wait goes on');
+    s.relay.close();                                        // the relay ends the wait
+    await until(() => pages[0].p.takeWaitOver());
+    assert.equal(pages[0].p.takeWaitOver(), false, 'once');
+    assert.equal(pages[1].p.takeWaitOver(), false);
+  } finally { s.stop(); }
+});
+
 test('a host back after the hold: C170 as before, a new code; the page knows that the link changed', async () => {
   const s = await setup();
   try {
