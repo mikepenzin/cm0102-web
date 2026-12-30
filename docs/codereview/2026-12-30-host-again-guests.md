@@ -1,4 +1,4 @@
-# Review: claude/host-again-guests @ 30c273a2
+# Review: claude/host-again-guests @ 30c273a2, then 7c950b24
 
 30 December 2026, by the second reviewer. Base: main b84ac7ec. One commit, the page only.
 
@@ -84,3 +84,27 @@ return (run).
 - `online-check.mjs`: 166 ok, all ok. Unit tests of online, opengames, reloadpause, invitenote and i18n: 167 pass, 0 fail.
 - CI on 30c273a2 when I last looked: 10 checks green, 2 still running, none failed.
 - Not run: the real game with this branch, Firefox, Safari, a phone, a PC friend, the public relay.
+
+## Second commit, 7c950b24 (30 December 2026)
+
+**Verdict: the added part is right, no new finding. C394 and C395 are still open on this head, so not ready yet.**
+
+What it adds: the host's own tick or untick of Open games goes on over a reload, and a friend whose wait ran out is told to
+ask for the link.
+
+- Run, a scratch test on the real relay with stand-in games (not kept): a career of two managers ticked by hand comes back
+  listed with the same code. Unticked, with one manager, it comes back unlisted, also after a second reload. After 301
+  seconds the default decides again, as on main. The nickname and the number of players are not in the record; the page
+  sets them from its own store (onlineui.js:363, by reading).
+- `online-check.mjs`: all ok, 167 ok. A first run was cut off by my own time limit of 280 seconds, not by a fault. Unit
+  tests of the same groups as above: 169 pass, 0 fail.
+- C394: unchanged, line 557 still says that an unlisted hosting gets a new code.
+- C395: narrower now. A host who ticked the listing comes back listed, so the number holds. It remains for a game listed
+  only by default that comes back with several managers, and for one the host unticked (as on main).
+- Not run: the real game with this commit (the author did not either), Firefox, Safari, a phone.
+
+Small points (no answer needed):
+- Between the reload and the hosting, the Online window shows the listing ticked (the default), though a stored untick will
+  make the hosting unlisted (run: `listingInfo()` gives `on: true` while idle). The window is right once the game is hosted.
+- The relay also ends a friend's link with 4000 when the host is back but that friend's channel cannot go on
+  (online.mjs:714, :757). The friend then reads that the host did not come back in time (by reading; rare).
