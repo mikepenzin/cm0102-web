@@ -27,9 +27,9 @@ import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
 import { careersCount } from './careerfiles.mjs';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
 
-// Whether testers (cloud.mjs setTester) are left out: not drawn, not invited, no news of the draw. Off until the rules (draw-rules.html,
-// "Who can join") say so, which are the owner's words; then true, in the same change.
-export const TESTERS_OUT = false;
+// Whether testers (cloud.mjs setTester) are left out: not drawn, not invited, no news of the draw, as the rules say (draw-rules.html,
+// "Who can join"; the owner's yes of 27 December 2026). The two change together only (test/tester.test.js).
+export const TESTERS_OUT = true;
 export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const GRACE_DAYS = 14;                // the original rules: a prize's cloud saves deleted this long after it ends
@@ -169,7 +169,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
     const can = [];
     for (const e of all.sort((a, b) => (a.sub < b.sub ? -1 : 1))) {
       if (recent.includes(e.sub)) continue;
-      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), or an admin (the
+      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), a tester, or an admin (the
       // rules: not open to us). A Club Legend given by an admin can win. A plan not read (the lookup threw, or a part of it was not read) could leave out a player who can
       // win: no draw now, the next hour tries again.
       let plan;
@@ -202,7 +202,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
   }
 
   // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
-  // the winner (the prize's email), nor to one who pays for Club Legend or is an admin, nor to one whose plan was not
+  // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin, nor to one whose plan was not
   // read. One email at a time (pace), in the background.
   let news = Promise.resolve();
   async function announce(month, w, list) {

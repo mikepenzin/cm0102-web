@@ -6,7 +6,7 @@ import { DATA_SET_FILES, DataSet } from './dataset.js';
 import { planSync } from './account.js';
 import { writeZip, zipBlobEntries, zipBlobEntry, zipEntries, zipRead } from './zip.js';
 import { isOtherDeviceName, isStored, otherDeviceName, readView, storedFirst } from './saves.js';
-import { downDirect, upDirect } from './direct.js';
+import { downDirect, request, upDirect } from './direct.js';
 import { t } from './i18n.js';
 
 export const FIRST_SEASON = 2001, LAST_SEASON = 2025;          // the seasons the game has (seasons_db.h)
@@ -246,12 +246,13 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     const body = await dataSetZip(FS, root, name);
     // Straight to the store (direct.js), or through the server when that is off.
     const r = (await upDirect({ url: at(name), body, base, log, fields: { saved: l.mtime } }))
-      ?? await fetch(at(name), { method: 'PUT', body, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(l.mtime) } });
+      ?? await request(at(name), { method: 'PUT', body, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(l.mtime) } });
     if (r.status === 409) return { conflict: true };
     if (r.status === 507 || r.status === 413) { if (!full) toast((await r.json()).error, { kind: 'bad', ms: 8000 }); full = true; return {}; }
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw new Error(`${name} up: HTTP ${r.status}`);
     const j = await r.json();
+    if (!j.etag) throw new Error(`${name} up: the answer does not say that it is in the cloud`);
     const mark = state.sets[name]?.unstored;
     state.sets[name] = { etag: j.etag, size: l.size, mtime: l.mtime, ...(mark ? { unstored: { ...mark, sent: true } } : {}) };
     touched.add(name);
@@ -263,7 +264,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
   // The cloud's version: { etag, saved, files }.
   async function fetched(name) {
     const link = await downDirect({ url: at(name), log });
-    const r = link?.response ?? await fetch(at(name), { cache: 'no-store' });
+    const r = link?.response ?? await request(at(name), { cache: 'no-store' });
     if (!r.ok) throw new Error(`${name} down: HTTP ${r.status}`);
     const etag = link?.etag ?? r.headers.get('etag'), saved = Number(link?.saved ?? r.headers.get('x-saved')) || Date.now();
     const [set] = await dataSetsInZip(new Uint8Array(await r.arrayBuffer()), name);
@@ -333,7 +334,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     if (stopped) return [];
     // Before the cloud is asked, for there may be no connection: an edit that is not stored yet gets its mark now.
     for (const n of local().keys()) if (!state.sets[n]?.unstored || touched.has(n)) await settled(n);
-    const r = await fetch('/api/datasets', { cache: 'no-store' });
+    const r = await request('/api/datasets', { cache: 'no-store' });
     if (r.status === 401 || r.status === 403) { stopped = true; changed(); return []; }
     if (!r.ok) throw new Error(`the cloud's data sets: HTTP ${r.status}`);
     const { sets, store } = await r.json();
@@ -394,7 +395,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     },
     async remove(name) {
       const l = local().get(name);                              // the version removed, as account.js remove
-      const r = await fetch(at(name), { method: 'DELETE', headers: CHANGE });
+      const r = await request(at(name), { method: 'DELETE', headers: CHANGE });
       if (!r.ok && r.status !== 404) throw new Error(`${name}: HTTP ${r.status}`);
       if (l) state.sets[name] = { etag: null, ...l, removed: true }; else delete state.sets[name];
       full = false;
@@ -403,7 +404,7 @@ export function createSetSync({ FS, root, sync, log, toast, account }) {
     },
     // A data set deleted here: out of the cloud too, so that it does not come back.
     async deleted(name) {
-      if (state.sets[name] && !state.sets[name].removed) await fetch(at(name), { method: 'DELETE', headers: CHANGE }).catch(() => {});
+      if (state.sets[name] && !state.sets[name].removed) await request(at(name), { method: 'DELETE', headers: CHANGE }).catch(() => {});
       delete state.sets[name];
       delete state.whole?.[name];
       keep();

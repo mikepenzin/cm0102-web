@@ -9,6 +9,7 @@ export { STYLES, cashLimit };
 
 const i32 = (b, o) => new DataView(b.buffer, b.byteOffset, b.byteLength).getInt32(o, true);
 const i16 = (b, o) => new DataView(b.buffer, b.byteOffset, b.byteLength).getInt16(o, true);
+const PLACES = 50;                                       // a club's squad list (dataset.js)
 const seedNow = () => Math.floor(Math.random() * 2 ** 31);
 // The CA percentiles of each style's best 11 and rest (clubgen.js STYLE), for the style's line; none for the youth.
 const BANDS = { pro: [75, 40], semi: [50, 20], amateur: [25, 10] };
@@ -52,11 +53,19 @@ export function firstDetails(ds, id, style) {
 const trimmed = (d) => { const name = d.name.trim(); return { ...d, name, short: d.short.trim() || name, stadium: d.stadium.trim() }; };
 
 // The squad is made (nothing is written by that), then the club taken over, which refuses before it writes, and the players added.
-// Gives { rows, squad, replaced, released }: the players' rows and what they were made of, the old club's name, how many left it.
+// The players of it whom the person created stay (dataset.js createdAt; a player's report, 19 December 2026); those only moved there leave.
+// Gives { rows, squad, replaced, released, kept }: the players' rows and what they were made of, the old club's name, how many left
+// it and how many stayed.
 export function makeClub(ds, id, { style, size, details, keys }) {
+  const keep = ds.createdAt(id);
+  if (keep.length + size > PLACES) {
+    throw Object.assign(new Error('the squad has no room for them'), { key: 'a club has {count} places: {kept} players you created and {size} new ones are too many', vars: { count: PLACES, kept: keep.length, size } });
+  }
   const squad = makeSquad(ds, id, { style, size, seed: seedNow(), attrs: ATTRIBUTES }), replaced = ds.clubName(id);
-  const { released } = ds.takeOver(id, trimmed(details), keys);
-  return { rows: squad.map((p) => ds.addMade(p)), squad, replaced, released: released.length };
+  const { released } = ds.takeOver(id, trimmed(details), keys, { keep });
+  const rows = squad.map((p) => ds.addMade(p));
+  for (const r of rows) ds.created.delete(r);
+  return { rows, squad, replaced, released: released.length, kept: keep.length };
 }
 
 // The details again: the club's fields only. Its squad stays, the made players and whoever joined it since.

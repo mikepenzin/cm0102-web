@@ -503,7 +503,7 @@ Creativity), marking and positioning not clamped (two clamps, 75 or 100), handli
 goalkeepers, keepers too strong; and a limit on which tactics the player may use.
 """,
          how="""
-**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md). `restricted_tactics` has a third value since 28 December 2026, `positions_only`: no With Ball and Without Ball positions for anyone, Load stays ([how](../../../research/2026-12-28-tactics-positions.md)).
 
 Every one changes matches. A fix of a real bug of the original could be for everyone, but it changes every result:
 Max's call for a release, with the match checks. Never a switch during a career.

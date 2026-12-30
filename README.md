@@ -1,37 +1,22 @@
-<p align="center">
-  <img src="https://maxevans60.github.io/cm0102-bosman-edition/assets/logo-readme.png" alt="CM 01/02 Bosman Edition" width="380">
-</p>
+# CM 01/02 in the Browser
 
-<h1 align="center">CM 01/02: Bosman Edition</h1>
+**This is a fork: the browser version of the CM 01/02 Bosman Edition, by Mike Penzin. It is not the Bosman Edition itself.**
 
-<p align="center">
-  Championship Manager 01/02, rebuilt to run natively on Mac, Windows and Linux.<br>
-  <a href="https://maxevans60.github.io/cm0102-bosman-edition/"><b>Download</b></a> ·
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/releases">All releases</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/milestones">Roadmap</a> ·
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/issues/new/choose">Report a problem</a>
-</p>
+- **The Bosman Edition is made by Max Evans**: [its site and downloads](https://maxevans60.github.io/cm0102-bosman-edition/), [its repository](https://github.com/maxevans60/cm0102-bosman-edition). For the game on a Mac, Windows or Linux computer, go there.
+- This fork is a separate project. Max Evans does not run, support or endorse it, or the site.
+- The browser version is played at [cm0102.app](https://cm0102.app/). How it is built: [Play in the browser](#play-in-the-browser) and [web/README.md](web/README.md).
+- A problem with the site or with this code: send it from the site, Help, "Send to the developer". Please do not send it to Max Evans.
+- Licence: [GNU General Public License v3.0](LICENSE). Copyright © 2026 Max Evans for the Bosman Edition; changes for the browser copyright © 2026 Mike Penzin, since 5 November 2026. See [Legal](#legal).
 
-<p align="center">
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/maxevans60/cm0102-bosman-edition?include_prereleases&label=release"></a>
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/maxevans60/cm0102-bosman-edition/total"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Steam%20Deck-blue">
-  <a href="https://github.com/maxevans60/cm0102-bosman-edition/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/maxevans60/cm0102-bosman-edition"></a>
-</p>
+The game code here is that of Bosman Edition 0.8.1 ([docs/web-port/bosman-base.txt](docs/web-port/bosman-base.txt)), with the browser's changes on top. The text below, except "Play in the browser", describes the Bosman Edition for computers and comes from its own README.
 
-<p align="center">
-  <img src="https://maxevans60.github.io/cm0102-bosman-edition/assets/post-060-choose-season.png" alt="The Choose Season screen, with a tile for each season" width="49%">
-  <img src="https://maxevans60.github.io/cm0102-bosman-edition/assets/s1@2x.png" alt="The squad screen in widescreen" width="49%">
-</p>
-
-## What it is
+## What the Bosman Edition is
 
 The 2002 game, version 3.9.68, translated function by function from the original Windows program into C and compiled for each platform. There is no emulator. The match engine, transfers and every game decision are the 2002 code.
 
-Each download is ready to play. It includes the game files from the free release Eidos published in 2008, with the last official patch. No CD and no Wine.
+Each download of the Bosman Edition, from [Max Evans's site](https://maxevans60.github.io/cm0102-bosman-edition/), is ready to play. It includes the game files from the free release Eidos published in 2008, with the last official patch. No CD and no Wine.
 
-## Features
+## Features of the Bosman Edition
 
 - macOS 11 or later (Apple silicon and Intel), Windows 10 and 11 (64-bit) and 64-bit Linux. The AppImage also runs on the Steam Deck in desktop mode.
 - Widescreen at 1280 × 800 in a resizable window with sharp scaling, or the original 800 × 600 layout.
@@ -50,7 +35,9 @@ Each download is ready to play. It includes the game files from the free release
 
 Every option has a row in Bosman Edition Options and a line in `settings.txt` in the save folder. In the base game (2001/02, 3.9.68, Changing rules off and every rule option off) no feature changes a match result. The [site](https://maxevans60.github.io/cm0102-bosman-edition/#questions) lists every setting and its default.
 
-## Install
+## Install the Bosman Edition on a computer
+
+The downloads are Max Evans's, on [the Bosman Edition's site](https://maxevans60.github.io/cm0102-bosman-edition/). This fork has none of them.
 
 | | |
 |---|---|
@@ -74,9 +61,9 @@ CM_GAME_DIR=$HOME/cm0102-game node web/server.mjs        # then open http://127.
 Every step, from the tools to the game files: [web/README.md](web/README.md). On the internet, on Fly.io:
 [web/deploy/README.md](web/deploy/README.md).
 
-## Roadmap
+## Releases
 
-The current release is 0.8.0. It is the last planned feature release. Bug fixes follow when needed. The [changelog](CHANGELOG.md) lists every release, and the [milestones](https://github.com/maxevans60/cm0102-bosman-edition/milestones) show what each version holds.
+The Bosman Edition's releases and plans are in [its repository](https://github.com/maxevans60/cm0102-bosman-edition/releases). The [changelog](CHANGELOG.md) here is the Bosman Edition's, up to the release this fork is based on. The site's own changes are in its What's new window.
 
 ## How it works
 
@@ -84,7 +71,7 @@ The original program is about 9,400 functions of 32-bit x86 code. The recompiler
 
 ## Build from source
 
-This section is for developers. To play, use the downloads above, which include everything.
+This section is for developers. To play, open [cm0102.app](https://cm0102.app/), or use the downloads of the Bosman Edition, which include everything.
 
 The source code in this repository holds no part of the original game, so a build from source needs your own copy of the 2008 free release (`CM0102.iso`) and the official 3.9.68 patch (`cm0102_3968.exe`).
 
@@ -99,14 +86,15 @@ The first command checks each file against [`tools/clean_files/manifest.tsv`](to
 
 ## Report a problem
 
-Open an [issue](https://github.com/maxevans60/cm0102-bosman-edition/issues/new/choose) with your computer, the game version and what you did before it happened. For a display problem, press Ctrl+Shift+D in the game (Cmd+Shift+D on a Mac) and paste the report it copies to the clipboard.
+- With the site or the browser version: on [cm0102.app](https://cm0102.app/), Help, "Send to the developer". Not to Max Evans.
+- With a download of the Bosman Edition on a computer: [Max Evans's repository](https://github.com/maxevans60/cm0102-bosman-edition/issues/new/choose) is the place. Check first that it happens there, not only in the browser.
 
 ## Credits
 
-Sports Interactive made Championship Manager 01/02. Eidos published it and made it free in 2008. The CM 01/02 Update Team at [champman0102.co.uk](https://champman0102.co.uk) makes the yearly databases, and the download includes 21 of them.
+Max Evans makes the Bosman Edition, on which this fork is built. Sports Interactive made Championship Manager 01/02. Eidos published it and made it free in 2008. The CM 01/02 Update Team at [champman0102.co.uk](https://champman0102.co.uk) makes the yearly databases, and the download of the Bosman Edition includes 21 of them.
 
 ## Legal
 
-The Bosman Edition is an unofficial fan project. It is not affiliated with or endorsed by Sports Interactive, SEGA, Eidos or Square Enix. Championship Manager is a trademark of Square Enix. The downloads include the game files from the 2008 free release.
+The Bosman Edition and this fork are two separate, unofficial fan projects. They are not affiliated with or endorsed by Sports Interactive, SEGA, Eidos or Square Enix. Championship Manager is a trademark of Square Enix. The downloads of the Bosman Edition include the game files from the 2008 free release.
 
-The code in this repository is released under the [GNU General Public License v3.0](LICENSE) from 0.6.0, and under CC0 1.0 up to 0.5.0. The licence covers only the code written for this project, not the original game, its data, its logo or the Update Team databases, which belong to their owners. The function map (`docs/research/function-map/`) and the data map (`docs/research/data-map/`) are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as in their own repository, [cm0102-function-map](https://github.com/maxevans60/cm0102-function-map).
+The code in this repository is released under the [GNU General Public License v3.0](LICENSE) from 0.6.0, and under CC0 1.0 up to 0.5.0. The licence covers only the code written for these projects, not the original game, its data, its logo or the Update Team databases, which belong to their owners. The function map (`docs/research/function-map/`) and the data map (`docs/research/data-map/`) are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as in their own repository, [cm0102-function-map](https://github.com/maxevans60/cm0102-function-map).

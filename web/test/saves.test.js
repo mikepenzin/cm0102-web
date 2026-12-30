@@ -1,7 +1,7 @@
 // Tests of the Saved games logic (web/saves.js): which files are saves, the check of an upload, its name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoNote, madeByAuto, newestAuto, ownerOfAuto, backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
+import { roomNote, autoNote, madeByAuto, newestAuto, ownerOfAuto, backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
 import { memFS } from './memfs.mjs';
 
 // A save container as tools/save/savfile.py reads it: version, count, the entries, then the parts.
@@ -124,6 +124,9 @@ test('space: what the saves take, the room left, and when it is low', () => {
   const GB = 2 ** 30, MB = 2 ** 20;
   assert.equal(spaceText({ usage: 3.3 * GB, quota: 15 * GB }, 2.76 * GB, 4), '4 saves, 2.8 GB · this browser allows about 11.7 GB more');
   assert.equal(spaceText(null, 46 * MB, 1), '1 save, 46 MB', 'a browser that does not tell');
+  const said = roomNote({ usage: 3.3 * GB, quota: 15 * GB });
+  assert.equal(said.line, 'the browser counts 3.3 GB used of the 15.0 GB it allows this site');
+  assert.deepEqual([roomNote({ usage: 3.4 * GB, quota: 15 * GB }, said.room), roomNote({ usage: 5 * GB, quota: 15 * GB }, said.room)?.room, roomNote(null)], [null, 10 * GB, null], 'for the log: again when it changed much');
   assert.equal(spaceText({ usage: 1 * GB, quota: 1.2 * GB }, 690 * MB, 1), '1 save, 690 MB · this browser allows about 205 MB more');
   assert.equal(lowOnSpace({ usage: 1 * GB, quota: 1.2 * GB }, 690 * MB), true, 'less than twice the largest save: the next save may not fit');
   assert.equal(lowOnSpace({ usage: 3.3 * GB, quota: 15 * GB }, 690 * MB), false);
