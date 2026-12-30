@@ -2,7 +2,8 @@
 
 28 December 2026, by the second reviewer. Two commits on main 97b201d5; to be merged only after Wednesday's version is live.
 
-**Verdict: ready to merge @ 660b42d7, after Wednesday's version is live and once CI has run green on that head** (none had run on it).
+**Verdict: ready to merge @ 510e7ead** (30 December: main 20eb69bd merged in, the branch's own change line for line that of 660b42d7, CI 14 of 14 green;
+Wednesday's version is live).
 At 8e0fa317: two findings, both low (C392, C393), both about which row Admin puts a stop in; no player sees either.
 
 **The three questions asked:**
