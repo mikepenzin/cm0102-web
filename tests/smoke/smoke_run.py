@@ -257,6 +257,7 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,no_club_best,any_club_fi
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
                  "restricted_tactics,manager_potential_200,marking_limit,compare_without_asking,attribute_display,"
                  "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,keep_notes,"
+                 "no_bids_on_loan,"
                  "auto_save_own_file,"
                  "any_squad_status,facilities_number")
 SAME_SAVE_RUNS = [
@@ -275,7 +276,7 @@ SAME_SAVE_RUNS = [
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
-             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "keep_notes": "off", "auto_save_own_file": "off",
+             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "keep_notes": "off", "no_bids_on_loan": "off", "auto_save_own_file": "off",
              "any_squad_status": "off", "facilities_number": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
@@ -364,6 +365,9 @@ SAME_SAVE_RUNS = [
     # (tests/smoke/keep_notes_run.py).
     ("keep-notes-on", {"faster_days": "off", "keep_notes": "on"}),
     ("keep-notes-off", {"faster_days": "off", "keep_notes": "off"}),
+    # No bids for players on loan (loan_bids.c) changes the transfers of computer clubs: on is another game than off
+    # (tests/smoke/no_bids_on_loan_run.py), so only off is here, and it is the original's.
+    ("no-bids-on-loan-off", {"faster_days": "off", "no_bids_on_loan": "off"}),
     # The Auto Save's own file (auto_save.c): these runs have Auto Save off, as a new game.cfg; auto_save_run.py has it on.
     ("auto-save-file-on", {"faster_days": "off", "auto_save_own_file": "on"}),
     ("auto-save-file-off", {"faster_days": "off", "auto_save_own_file": "off"}),
@@ -606,6 +610,8 @@ MATCH_RUNS = [
     ("price-complaints-off", {"no_price_complaints": "off"}),
     ("keep-notes-on", {"keep_notes": "on"}),
     ("keep-notes-off", {"keep_notes": "off"}),
+    # on changes the transfers of computer clubs (see SAME_SAVE_RUNS), so only off
+    ("no-bids-on-loan-off", {"no_bids_on_loan": "off"}),
     ("auto-save-file-on", {"auto_save_own_file": "on"}),
     ("auto-save-file-off", {"auto_save_own_file": "off"}),
     ("squad-status-on", {"any_squad_status": "on"}),

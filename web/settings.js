@@ -134,6 +134,8 @@ const GROUPS = () => [
     ['no_price_complaints', t('No price complaints'), t('Your players accept any asking price you set'), null, 'no-price-complaints'],
     // The original deletes a manager's note on a player he buys, not on one on loan (src/recomp_rt/win/keep_notes.c).
     ['keep_notes', t('Keep notes when a player joins'), t('Your notes on a player you buy; off deletes them, as the original'), null, 'keep-notes'],
+    // While a player is out on loan no club, a computer's or a person's, may bid for him (src/recomp_rt/win/loan_bids.c).
+    ['no_bids_on_loan', t('No bids for players on loan'), t('No club can bid until the loan ends; leaving free at the end of his contract stays possible'), null, 'no-bids-on-loan'],
     // A rule option of a new game (rules_list.h squad_size_limit; off is the original's 50): your club's squad may
     // hold more players (src/recomp_rt/win/squad_size.c).
     ['squad_size_limit', t('Squad size limit'), t('Your club only; a new game takes it and keeps it'),
