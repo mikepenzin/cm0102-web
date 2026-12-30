@@ -17,7 +17,7 @@ players after the middle of January.
 2. **Days planned on the preview are the exception:** they count from the main site's first minute. The steps before the deploy are in part 3, A.
 3. For everyone at once: 15 options of the game's own box also on the Settings page, safer saves with two devices, and the game's rules nearer to real life (part 1).
 4. The privacy texts have the owner's yes (part 2).
-5. The way back works: to `9e845b71`. In the trial, with `2cc642fa`, going back lost nothing (part 4). Testers need one step before it (part 4, How to go back).
+5. The way back works, and going back from `8f822c3a` to `9e845b71` lost nothing in the trial of 30 December (part 4). Testers need one step before it (part 4, How to go back).
 6. What to look at in the first hours, and when to go back: part 6.
 
 ## 1. What changes for a player
@@ -268,8 +268,8 @@ means that two machines can still, rarely, write over each other's direct upload
 days and the kept versions are there, byte for byte. After a full disk the cloud keeps the newest save and the newest data set too, for the live version has those fixes now. So the losses of
 `ba81dd92` in the table below no longer count; the table is of 24 December, for the versions it names.
 
-**Not tried with `9e845b71`,** which went live after these trials. From `2cc642fa` to it (`git diff 2cc642fa 9e845b71`) came only the credit to the Bosman Edition, the licence, the pages
-`/source` and `/licence`, and the deploy's checks for them: nothing that reads or writes what a player keeps. So the trials hold for it, by reading.
+**And on 30 December with the version that went live: `8f822c3a`, then back on `9e845b71`, then `8f822c3a` again: every line passed (34).** Run by the reviewer with the same script
+(Chromium; the engine, the store and the sign-in were stand-ins; `docs/codereview/2026-12-30-readiness-after-the-day.md`).
 
 ### What was tried
 
