@@ -729,6 +729,68 @@ try {
     check('Host again on an engine with no walk: the guided steps', noWalk.walks === '[]' && /Restore Network Game, choose Cup Nights/.test(noWalk.row), noWalk.row);
     check('Host again: no page errors', !errors.length, errors.join('; '));
   }
+  // A restored game that waits at the game's Manager Status (managerstatus.js): the Online window and the bar say what to do; and Play
+  // on a network career's save says that it opens it for this player alone, and where Host again is.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME.legend) }));
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(site.BASE);
+    await p.evaluate(() => {
+      localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31');
+      localStorage.setItem('cm0102-online-codes', JSON.stringify({ 'Cup Nights|3.9.68': { code: 'C2PN7GHT', token: 't2', listed: false, name: 'Cup Nights', database: '3.9.68', clubs: ['Leeds', 'Arsenal'], season: 2002, day: '2003-01-04', at: 1, career: 'Cup 02' } }));
+    });
+    await p.reload();
+    await p.getByRole('button', { name: 'Got it' }).click({ timeout: 8000 }).catch(() => {});
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake && window.Module, null, { timeout: 30000 });
+    await p.waitForTimeout(800);
+    // The host's game is open online, and its memory as the original has it: Manager Status, two managers Not Playing.
+    await p.evaluate(() => {
+      document.getElementById('whatsnew')?.close?.();
+      const o = window.Module.cmOnline, info = o.hostInfo.bind(o), v = new DataView(window.wasmMemory.buffer), top = 0xb0a000, humans = 0xb0a100;
+      window.__inGame = true;
+      window.__notPlaying = (n) => { v.setUint32(0xb74c32, top, true); v.setUint32(top, 0x81ff10, true); v.setUint32(0xb63c98, humans, true); v.setUint32(humans + 8, n, true); };
+      o.hostInfo = () => ({ ...info(), state: 2, code: 'C2PN7GHT', session: 77 });
+    });
+    const look = () => p.evaluate(() => { const e = document.getElementById('online-managers'); return { open: document.getElementById('online').open, box: e && !e.hidden && e.offsetParent ? e.innerText : '', said: [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).join('|') }; });
+    await p.waitForTimeout(1500);
+    const none = await look();
+    check('a hosted game with every manager in it: no word about managers', none.open && !none.box, JSON.stringify(none));
+    await p.evaluate(() => window.__notPlaying(2));
+    await p.waitForTimeout(1500);
+    const waits = await look();
+    if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers.png') });
+    check('a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works',
+      /click your own name, and type your manager password/.test(waits.box) && /Your friends open your invite link/.test(waits.box) && /Finish works once every row says Playing/.test(waits.box), waits.box);
+    await p.evaluate(() => { document.getElementById('online').close(); window.__saw = []; new MutationObserver(() => { const x = document.querySelector('#toasts .toast')?.textContent; if (x && window.__saw.at(-1) !== x) window.__saw.push(x); }).observe(document.getElementById('toasts'), { childList: true }); });
+    await p.waitForFunction(() => window.__saw.some((x) => /^Click your name/.test(x)), null, { timeout: 20000 }).catch(() => {});
+    if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers-message.png') });
+    await p.waitForTimeout(12000);
+    const saw = await p.evaluate(() => window.__saw);
+    check('the same, the window closed: a message over the game says it, once', saw.filter((x) => x === 'Click your name to take your team back. Finish works once every row says Playing.').length === 1, saw.join(' | '));
+    await p.click('#online-open');
+    await p.evaluate(() => window.__notPlaying(0));
+    await p.waitForTimeout(1500);
+    const gone = await look();
+    check('every manager is back: the words go', gone.open && !gone.box, JSON.stringify(gone));
+    // Play in Saved games.
+    await p.evaluate(() => { document.getElementById('online').close(); window.__inGame = false; window.__played = []; const F = window.Module.FS;
+      for (const n of ['Cup 02 (online).sav', 'Mine alone.sav']) F.writeFile(`/user/${n}`, new Uint8Array(2000).fill(1)); });
+    const play = async (name, yes) => { let asked = ''; const on = (d) => { asked = d.message(); yes ? d.accept() : d.dismiss(); }; p.on('dialog', on);
+      if (!(await p.locator('#saves[open]').count())) await p.click('#saves-open');
+      await p.locator('#saves-list tr', { hasText: name }).locator('button[data-play]').click(); await p.waitForTimeout(500); p.off('dialog', on);
+      return { asked, open: await p.locator('#saves[open]').count(), played: await p.evaluate(() => window.__played.slice()) }; };
+    const no = await play('Cup 02 (online).sav', false), alone = await play('Cup 02 (online).sav', true), own = await play('Mine alone.sav', true);
+    check('Play on a network career: asks, and says where Host again is; No opens nothing', /is a network game\. Play opens it for you alone.*Online, My games, Host again\./.test(no.asked) && !no.played.length && no.open === 1, JSON.stringify(no));
+    check('Play on a network career: Yes opens it as before', JSON.stringify(alone.played) === '["Cup 02 (online).sav"]', JSON.stringify(alone));
+    check('Play on another save: no question', own.asked === '' && own.played.length === 2, JSON.stringify(own));
+    check('Manager Status and Play: no page errors', !errors.length, errors.join('; '));
+    await ctx.close();
+  }
   // Settings has no Online tab: the bar's Online button is the one place (the owner, 16 December 2026).
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });

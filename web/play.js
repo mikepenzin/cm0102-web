@@ -35,8 +35,8 @@ function didNotOpen(name, code) {
 }
 
 // module(): the engine's Module; restart(): Restart Game's path (loader.js, rtRestart); isRunning(): the game runs
-// (not stopped, not restarting). Returns { can, play, resume }.
-export function mountPlay({ module, log, toast, restart, isRunning = () => true, ask = (q) => confirm(q) }) {
+// (not stopped, not restarting); networkNote(name): what to say of a network game's save, or '' (onlineui.js). Returns { can, play, resume }.
+export function mountPlay({ module, log, toast, restart, isRunning = () => true, ask = (q) => confirm(q), networkNote = () => '' }) {
   let asked = null;
   const M = () => module();
   const can = () => typeof M()?._rt_web_play === 'function' && typeof M()?.ccall === 'function';
@@ -71,8 +71,11 @@ export function mountPlay({ module, log, toast, restart, isRunning = () => true,
       return false;
     }
     if (!isRunning()) { toast(t('The game is not running now: it opens a save once it has started.'), { ms: 6000 }); return false; }
-    if (M()._rt_web_in_game?.()) {
-      if (!ask(t('Open {name}? The game in play closes: what you did since your last save is lost.', { name }))) return false;
+    // A network game opens like any save, for one player: the friends cannot join it. The player hears so, once, in the same question.
+    const note = networkNote(name), inGame = M()._rt_web_in_game?.();
+    if (note && !inGame && !ask(`${note} ${t('Open it for you alone?')}`)) return false;
+    if (inGame) {
+      if (!ask(`${note ? `${note} ` : ''}${t('Open {name}? The game in play closes: what you did since your last save is lost.', { name })}`)) return false;
       try { sessionStorage.setItem(PLAY_KEY, JSON.stringify({ name, at: Date.now() })); } catch (e) {
         toast(t('{name} cannot open from here now ({error}). Use Restore Saved Game on the game\'s start screen.', { name, error: e.message }), { ms: 6000 });
         return false;

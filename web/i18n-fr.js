@@ -1,5 +1,14 @@
 // French (fr): the page's text in French (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Cliquez sur votre nom pour reprendre votre équipe. Finish fonctionne quand chaque ligne indique Playing.",
+  "Your game waits for its managers": "Votre partie attend ses entraîneurs",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Fermez cette fenêtre. Dans le jeu, cliquez sur votre propre nom et tapez votre mot de passe d'entraîneur si le jeu le demande.",
+  "Your friends open your invite link and do the same with their names.": "Vos amis ouvrent votre lien d'invitation et font de même avec leurs noms.",
+  "Finish works once every row says Playing.": "Finish fonctionne quand chaque ligne indique Playing.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Un ami ne peut pas venir ? Cliquez vous-même sur son nom. Si son entraîneur a un mot de passe, il vous le faut.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} est une partie en réseau. Jouer l'ouvre pour vous seul : vos amis ne peuvent pas la rejoindre. Pour la créer en ligne : En ligne, Mes parties, Créer de nouveau.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} est une partie en réseau. Jouer l'ouvre pour vous seul : vos amis ne peuvent pas la rejoindre. Pour la créer en ligne : sur l'écran d'accueil, Network Play, Restore Network Game.",
+  "Open it for you alone?": "L'ouvrir pour vous seul ?",
   "An answer to your report": "Une réponse à votre signalement",
   "On {date} you sent this report:": "Le {date}, vous avez envoyé ce signalement :",
   "On {date} the game stopped, and this report came:": "Le {date}, le jeu s'est arrêté et ce signalement est arrivé :",

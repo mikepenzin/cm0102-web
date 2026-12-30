@@ -1,5 +1,14 @@
 // Danish (da): the page's text in Danish (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Klik på dit navn for at få dit hold tilbage. Finish virker, når der står Playing i alle rækker.",
+  "Your game waits for its managers": "Dit spil venter på sine managere",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Luk dette vindue. Klik på dit eget navn i spillet, og skriv din manageradgangskode, hvis spillet beder om den.",
+  "Your friends open your invite link and do the same with their names.": "Dine venner åbner dit invitationslink og gør det samme med deres navne.",
+  "Finish works once every row says Playing.": "Finish virker, når der står Playing i alle rækker.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Kan en ven ikke komme? Klik selv på vennens navn. Har vennens manager en adgangskode, skal du bruge den.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} er et netværksspil. Spil åbner det kun for dig: dine venner kan ikke være med. For at oprette det online: Online, Mine spil, Opret igen.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} er et netværksspil. Spil åbner det kun for dig: dine venner kan ikke være med. For at oprette det online: på startskærmen, Network Play, Restore Network Game.",
+  "Open it for you alone?": "Åbne det kun for dig?",
   "An answer to your report": "Svar på din rapport",
   "On {date} you sent this report:": "Den {date} sendte du denne rapport:",
   "On {date} the game stopped, and this report came:": "Den {date} stoppede spillet, og denne rapport kom:",

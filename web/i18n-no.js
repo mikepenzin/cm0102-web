@@ -1,5 +1,14 @@
 // Norwegian Bokmål (no): the page's text in Norwegian Bokmål (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Klikk på navnet ditt for å få laget ditt tilbake. Finish virker når det står Playing på alle radene.",
+  "Your game waits for its managers": "Spillet ditt venter på managerne sine",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Lukk dette vinduet. Klikk på ditt eget navn i spillet, og skriv managerpassordet ditt hvis spillet ber om det.",
+  "Your friends open your invite link and do the same with their names.": "Vennene dine åpner invitasjonslenken din og gjør det samme med navnene sine.",
+  "Finish works once every row says Playing.": "Finish virker når det står Playing på alle radene.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Kan ikke en venn komme? Klikk på navnet til vennen selv. Har manageren et passord, trenger du det.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} er et nettverksspill. Spill åpner det bare for deg: vennene dine kan ikke bli med. For å lage det på nett: Nett, Mine spill, Lag igjen.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} er et nettverksspill. Spill åpner det bare for deg: vennene dine kan ikke bli med. For å lage det på nett: på startskjermen, Network Play, Restore Network Game.",
+  "Open it for you alone?": "Åpne det bare for deg?",
   "An answer to your report": "Svar på rapporten din",
   "On {date} you sent this report:": "Den {date} sendte du denne rapporten:",
   "On {date} the game stopped, and this report came:": "Den {date} stoppet spillet, og denne rapporten kom:",

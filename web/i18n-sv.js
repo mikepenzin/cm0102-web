@@ -1,5 +1,14 @@
 // Swedish (sv): the page's text in Swedish (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Klicka på ditt namn för att ta tillbaka ditt lag. Finish fungerar när det står Playing på varje rad.",
+  "Your game waits for its managers": "Ditt spel väntar på sina managers",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Stäng det här fönstret. Klicka på ditt eget namn i spelet och skriv ditt managerlösenord om spelet frågar efter det.",
+  "Your friends open your invite link and do the same with their names.": "Dina vänner öppnar din inbjudningslänk och gör samma sak med sina namn.",
+  "Finish works once every row says Playing.": "Finish fungerar när det står Playing på varje rad.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Kan en vän inte komma? Klicka själv på vännens namn. Har vännens manager ett lösenord behöver du det.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} är ett nätverksspel. Spela öppnar det bara för dig: dina vänner kan inte vara med. För att skapa det online: Online, Mina spel, Skapa igen.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} är ett nätverksspel. Spela öppnar det bara för dig: dina vänner kan inte vara med. För att skapa det online: på startskärmen, Network Play, Restore Network Game.",
+  "Open it for you alone?": "Öppna det bara för dig?",
   "An answer to your report": "Svar på din rapport",
   "On {date} you sent this report:": "Den {date} skickade du den här rapporten:",
   "On {date} the game stopped, and this report came:": "Den {date} stannade spelet, och den här rapporten kom:",

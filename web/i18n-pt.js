@@ -1,5 +1,14 @@
 // Portuguese (pt): the page's text in Portuguese (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Clique no seu nome para retomar o seu time. Finish funciona quando todas as linhas dizem Playing.",
+  "Your game waits for its managers": "Sua partida espera pelos treinadores",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Feche esta janela. No jogo, clique no seu próprio nome e digite a sua senha de treinador se o jogo pedir.",
+  "Your friends open your invite link and do the same with their names.": "Seus amigos abrem o seu link de convite e fazem o mesmo com os nomes deles.",
+  "Finish works once every row says Playing.": "Finish funciona quando todas as linhas dizem Playing.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Um amigo não pode vir? Clique você no nome dele. Se o treinador dele tiver senha, você precisa dela.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} é uma partida em rede. Jogar abre só para você: seus amigos não podem entrar. Para criá-la online: Online, Minhas partidas, Criar de novo.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} é uma partida em rede. Jogar abre só para você: seus amigos não podem entrar. Para criá-la online: na tela inicial, Network Play, Restore Network Game.",
+  "Open it for you alone?": "Abrir só para você?",
   "An answer to your report": "Uma resposta ao seu relatório",
   "On {date} you sent this report:": "Em {date} você enviou este relatório:",
   "On {date} the game stopped, and this report came:": "Em {date} o jogo parou e este relatório chegou:",

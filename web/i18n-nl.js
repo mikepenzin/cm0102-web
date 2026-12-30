@@ -1,5 +1,14 @@
 // Dutch (nl): the page's text in Dutch (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Klik op je naam om je team terug te nemen. Finish werkt zodra op elke regel Playing staat.",
+  "Your game waits for its managers": "Je spel wacht op zijn managers",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Sluit dit venster. Klik in het spel op je eigen naam en typ je managerwachtwoord als het spel erom vraagt.",
+  "Your friends open your invite link and do the same with their names.": "Je vrienden openen je uitnodigingslink en doen hetzelfde met hun naam.",
+  "Finish works once every row says Playing.": "Finish werkt zodra op elke regel Playing staat.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Kan een vriend niet komen? Klik zelf op zijn naam. Heeft zijn manager een wachtwoord, dan heb je dat nodig.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} is een netwerkspel. Spelen opent het alleen voor jou: je vrienden kunnen niet meedoen. Om het online te starten: Online, Mijn spellen, Opnieuw starten.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} is een netwerkspel. Spelen opent het alleen voor jou: je vrienden kunnen niet meedoen. Om het online te starten: op het startscherm, Network Play, Restore Network Game.",
+  "Open it for you alone?": "Alleen voor jou openen?",
   "An answer to your report": "Een antwoord op je melding",
   "On {date} you sent this report:": "Op {date} heb je deze melding gestuurd:",
   "On {date} the game stopped, and this report came:": "Op {date} stopte het spel en kwam deze melding binnen:",

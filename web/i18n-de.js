@@ -1,5 +1,14 @@
 // German (de): the page's text in German (web/i18n.js). English is the key.
 export default {
+  "Click your name to take your team back. Finish works once every row says Playing.": "Klicke auf deinen Namen, um dein Team zurückzuholen. Finish geht, sobald in jeder Zeile Playing steht.",
+  "Your game waits for its managers": "Dein Spiel wartet auf seine Manager",
+  "Close this window. In the game, click your own name, and type your manager password if the game asks for it.": "Schließe dieses Fenster. Klicke im Spiel auf deinen eigenen Namen und gib dein Manager-Passwort ein, wenn das Spiel danach fragt.",
+  "Your friends open your invite link and do the same with their names.": "Deine Freunde öffnen deinen Einladungslink und machen dasselbe mit ihren Namen.",
+  "Finish works once every row says Playing.": "Finish geht, sobald in jeder Zeile Playing steht.",
+  "A friend cannot come? Click their name yourself. If their manager has a password, you need it.": "Ein Freund kann nicht kommen? Klicke selbst auf seinen Namen. Hat sein Manager ein Passwort, brauchst du es.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.": "{name} ist ein Netzwerkspiel. Spielen öffnet es nur für dich: Deine Freunde können nicht beitreten. Um es online zu erstellen: Online, Meine Spiele, Wieder erstellen.",
+  "{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.": "{name} ist ein Netzwerkspiel. Spielen öffnet es nur für dich: Deine Freunde können nicht beitreten. Um es online zu erstellen: auf dem Startbildschirm Network Play, Restore Network Game.",
+  "Open it for you alone?": "Nur für dich öffnen?",
   "An answer to your report": "Eine Antwort auf deine Meldung",
   "On {date} you sent this report:": "Am {date} hast du diese Meldung gesendet:",
   "On {date} the game stopped, and this report came:": "Am {date} ist das Spiel stehen geblieben, und diese Meldung kam an:",
