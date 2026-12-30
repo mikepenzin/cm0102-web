@@ -479,7 +479,10 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const aliveAt = ago != null ? t - Number(ago) * 60e3 : null;
     // Its page has the last note (loader.js): it counts no normal close. The list keeps no log, so this is kept beside it (C581).
     const noted = body.where === 'sudden stop' && r.log.some((l) => /^page: the last note says: /.test(l));
-    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...(noted ? { noted } : {}), cause, ...releaseIn(body, r.where), ...tagged };
+    // Or it has it and the note does not say how the visit ended, and why: a normal close may be among these. The last line only: one
+    // before it is of the stopped visit's own log, about the stop before (review C392).
+    const unread = body.where === 'sudden stop' ? /^page: the last note was not read: (none there|too slow|of an earlier visit|not kept to the end|failed(?: \(\w{1,40}\))?)$/.exec(r.log.at(-1))?.[1] : null;
+    const entry = { at: r.at, id, message: r.message, browser: r.browser, engine: r.engine, key, ...(aliveAt ? { aliveAt } : {}), ...(noted ? { noted } : {}), ...(unread ? { unread } : {}), cause, ...releaseIn(body, r.where), ...tagged };
     data.reports = lastReports([entry, ...data.reports]);
     counted();
     await reopen([entry]);

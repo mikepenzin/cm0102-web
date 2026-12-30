@@ -20,6 +20,9 @@ test('which group: a match or the box of a game that ran is a crash, a start tha
   assert.equal(stopOf(stop({ release: undefined, noted: true })), 'noword', 'no version, but the page has the last note: the corrected main site (C581)');
   assert.equal(stopOf(stop({ release: undefined, noted: true, browser: 'Safari 18 · iPhone' })), 'silent');
   assert.equal(stopOf(stop()), 'noword');
+  // A page with the last note that could not read it: a normal close may be told as a stop, whatever the version and the browser.
+  for (const x of [{}, { release: undefined }, { browser: 'Safari 18 · iPhone' }]) assert.equal(stopOf(stop({ unread: 'too slow', ...x })), 'unread');
+  assert.equal(stopOf(stop({ unread: 'too slow', chrome: 'oom' })), 'chrome', 'a match says more');
   for (const b of ['Safari 18 · iPhone', 'Chrome 159 · iPhone', 'other · iPad', 'Safari 18 · Mac', 'Firefox 146 · Windows', 'other · Linux']) assert.equal(stopOf(stop({ browser: b })), 'silent', b);
   for (const b of ['Edge 159 · Windows', 'Opera 120 · Mac', 'Chrome 159 · ChromeOS']) assert.equal(stopOf(stop({ browser: b })), 'noword', b);
 });
@@ -47,8 +50,14 @@ test('from the reports themselves: a Chrome crash near the stop, the version, th
   await report(1, { release: '0123456789ab' }); t += 3600e3;
   await report(2, { release: '0123456789ab' }); await report(3);
   await s.report({ anon: id(4), message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', 'page: the last note says: here'] }, null, UA);
+  await s.report({ anon: id(5), release: '0123456789ab', message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', 'page: the last note was not read: failed (UnknownError)'] }, null, UA);
+  // The line in the stopped visit's own log is of the stop before it: only the report's last line counts (C392).
+  const own = 'page: the last note was not read: ';
+  for (const [n, log] of [[6, [`${own}too slow`, 'page: memory at the last breadcrumb']], [7, [`${own}too slow`, `${own}of an earlier visit`]], [8, [`${own}not kept to the end`]], [9, [`${own}<b>`]]])
+    await s.report({ anon: id(n), release: '0123456789ab', message: 'sudden stop: the last visit stopped while in the game', where: 'sudden stop', log: ['page: the last visit was last alive 0 min ago', ...log] }, null, UA);
   const { stops, reports } = await s.summary();
-  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 2], ['old', 1]]);
+  assert.deepEqual(stops.rows.map((r) => [r.key, r.n]), [['chrome', 1], ['noword', 4], ['unread', 3], ['old', 1]]);
+  assert.deepEqual(reports.map((r) => r.unread).filter(Boolean).sort(), ['failed (UnknownError)', 'not kept to the end', 'of an earlier visit'], 'why, for the list');
   assert.equal(stops.visits, 3);
-  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'noword', 'old'], 'each report says its group, for the list');
+  assert.deepEqual(reports.map((r) => r.stop).sort(), ['chrome', 'noword', 'noword', 'noword', 'noword', 'old', 'unread', 'unread', 'unread'], 'each report says its group, for the list');
 });
