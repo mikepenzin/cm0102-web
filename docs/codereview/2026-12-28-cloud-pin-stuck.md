@@ -2,7 +2,7 @@
 
 28 December 2026 (UTC). Against main 97b201d5; merges without a conflict.
 
-**Verdict on ef168781 (last section): ready, once CI is green. C607, C608, C609, C624 and C625 are fixed.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
+**Verdict on 41e7d707 (last section): ready, once CI is green. C607, C608, C609, C624 and C625 are fixed.** On 7908920f it was: Verdict: not ready. C607 (P2): when the store refuses the free place as well, the save is gone from the cloud's list. C608 (P3): the moved version is deleted without knowing that the store looks at the condition. C609 (P3): the versions moved away have no limit. The page's half (`direct.js`) is right and is what the tester's log needs. No run lost a version for good.
 
 Read: `direct.js` `downDirect`, `cloud.mjs` `writeSave`, `setAside`, `placeUpload`, `writeOver`, `trimReplaced`, `renameHonours`, `deleteHonoursIfMatch`, the 409 answers, `s3.mjs` `rename`, `putFile`, `delete`; `account.js` `planSync`, `send`, `keepBoth` for what the page makes of it; the tests and the README.
 
@@ -236,3 +236,14 @@ With C624 as it is: a player with a slow clock no longer gets the other device's
 **Small point (no answer needed):** `knew` is ten versions long, so if another device puts one of those very versions back with its old time, this device stays on its later one (run: A stays on 4 where main goes to 2). I found no way on the page to do that: an upload gets the time of now (run: it comes down as it should), and a version brought back gets a name of its own.
 
 **What can a player no longer see or do after it?** Nothing that I found.
+
+# The small commit after it: 41e7d707 (28 December 2026)
+
+**Read:** the change since ef168781 (`web/cloud.mjs`, `web/server.mjs`, README, tests). How a save is written or fetched did not change. **Ready, once CI is green; no findings.**
+
+- **The support token and `store`:** fine. The field is one of a few fixed sentences ("sent yes, moved NO, copied yes"; "not checked, the store failed"): no name, key, ETag or account. Who may read the route did not change.
+- **The deploy guard:** by reading, `count()` in `web/deploy/online/deploy.sh` takes only the digits after `"running":`, and `store` cannot hold that. An answer without a count (404, 502) still gives none, with `store` beside it too, so the guard still refuses. Its tests pass.
+- **The start:** the try is not awaited and cannot throw, so a slow or failing store does not hold the server up.
+- **Run:** 282 unit tests of the online count, the cloud and the replaced versions pass. CI was still running: Web 52287706805, Vault 52287709558.
+
+**Small point (no answer needed):** a store that fails for a moment during the try is asked again only after an hour, and until then saves are copied without a condition (run). That was so before, at the first upload; now it is the moment of the deploy. So `store` = "not checked, the store failed" says nothing about the store's moves: restart the server or look again after an hour and an upload.

@@ -1,7 +1,7 @@
 # claude/own-club-added-player @ 7af71fd6 and 4fb06ad1: players put into a made club by hand are shown, and stay
 
 27 December 2026 (UTC). Reviewer 2. The branch moved on while I read: 4fb06ad1 is one more test and a merge of main 2a4039f2; the page's code is 7af71fd6's, unchanged. Read and run on both, the checks below on 4fb06ad1.
-**Verdict: one finding, C605 (P3), to answer before the merge** (fixed at 1510fbbf, below). What is written into the data set is right, in both formats.
+**Verdict: one finding, C605 (P3), to answer before the merge** (fixed at 1510fbbf; the rule then changed, and **70fc8eb6 is ready**, below). What is written into the data set is right, in both formats.
 
 Read: the whole diff, `dataset.js` (`write`, `joinClub`, `leaveClub`, `add`, `addMade`, `dropMade`, `takeOver`, `club`), `ownclub.js`, `own-club.ts`, `hub.js` `openSet`, `save`, `writeSet`, the nine tables' new lines, and in the original 0x542740, 0x4cbb60, 0x4cbd20, 0x4cc0f0 and the calls of 0x4cc0f0 in 0x83cb40.
 Run: `ownclub-check` whole (177 ok, formats 1, 2 and unknown), `ownclub-added`, `ownclub-writer`, `dataset`, `dataset-format2`, `hub` and `i18n` tests (81 pass), and my own runs on the checks' made-up data, below.
@@ -44,6 +44,17 @@ The real data that I did not have is the author's run: `ownclub-format2-real` on
 Whoever moved players into a club and then makes it new had them released until now; from now on they stay. The Club step says how many stay before the button is pressed, and who does not want them moves them out first. It follows from the player's report, but it is a change of what the button does.
 
 **The answer, as the orchestrator passed it on (27 December 2026):** only players the person created stay; existing players moved in by hand are released as before. So **1510fbbf is not merged**; the author changes the branch, and the new head gets another look.
+
+## 70fc8eb6: only the players the person created stay (27 December 2026)
+
+Read as new against main 2a4039f2, with the owner's rule as the orchestrator passed it on. **No findings. Ready at 70fc8eb6:** CI green on it (Web 52167781617, Vault 52167784009), no conflict with main.
+
+- **The rule holds.** `created` gets a row in `add` alone, after the write has succeeded (`addMade` goes through it), loses the made squad's rows in `makeClub` and a row that `dropMade` takes out, and goes on after Save. A move does not touch it, `write` is main's again, and C605 cannot come back: a created player stays wherever he has been, a player of the data set leaves.
+- **The numbers in the Club step** come from the same `createdAt` that the making uses. 300 random rounds of 50 steps for each format, with a count of my own of who was created: 1,383 clubs made; before each one the page's number of those who stay was mine, and afterwards the squad was exactly those
+  and the made ones, everyone else had no club, and `released` and `kept` were right. Exactly 50 is made; 51 is refused with every output file as before.
+- **The two texts** in the nine languages say "created", with the word each table uses, and no longer "put there". The heading over the list stays "The players you put there", which is right: it lists those moved there too.
+- Run: `ownclub-check` whole (177 ok, formats 1, 2 and unknown), `ownclub-added`, `ownclub-writer`, `dataset`, `dataset-format2`, `hub` and `i18n` tests (84 pass). The author's: real data sets of October 2024 and 2026, and a real game on sets written by this head in both formats, 40 days, saved, loaded, 5 more days, the squad of 26 still whole. That closes what was not run above.
+- **What a player can no longer do:** nothing against the live site. Players moved into a club by hand are released as there; new is only that created ones stay. The section for the owner above is settled by this.
 
 ## Small points (no answer needed)
 

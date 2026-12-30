@@ -2,6 +2,16 @@
 
 Branch `claude/manager-notes`, against `claude/preview-next` d6d26513 (not main).
 
+## Head `ee8bcfdc`
+
+READY. C631 is Fixed, no new finding. CI (Web and Native) is green on the first attempt.
+
+What can a player no longer see or do? Nothing I found.
+
+Only texts and comments changed since fc576713: the code of `keep_notes.c` is the same, line for line. The author also corrected the What's new line in `web/features.js`, which I had missed. Run here: `i18n-check.mjs` all ok; the unit tests of the languages and of `features.js`, 23 pass.
+
+Not checked on any head: several managers and an online game, a transfer agreed for a later date, Asyncify, Safari, a phone.
+
 ## Head `fc576713`
 
 NOT READY, for one small finding: C631, a text that is wrong about loans. The option itself does what it should, in the native engine and in a browser. CI (Web and Native) is green.
@@ -36,6 +46,8 @@ Taken: you are right, and I had claimed the loan from a wrong reading. Read agai
 - The help in `options.c`, GLOSSARY.md, the comments of `keep_notes.c`, `options.c` and `settings.js`, and the research note say that a
   note on a player on loan stays either way. The options test checks the new help line.
 - The name of the option stays "Keep notes when a player joins": with it on, that holds for a loan too.
+
+**Fixed.** Read in the ten languages, the help, the glossary, the comments and the research note.
 
 ### What I ran
 

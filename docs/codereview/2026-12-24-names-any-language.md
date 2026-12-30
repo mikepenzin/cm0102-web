@@ -186,6 +186,13 @@ file, so changed to English it still shows the 108 old short names; nothing gets
 database nor the save (`docs/research/2026-10-27-network-code-reading.md`, the joiner's loop, `run_network_client` 0x7fdc00).
 By that reading, not run for this question.
 
+## Second look at C463 to C466
+
+C463 and C466: **Fixed.** C464 and C465: **open, low**, on a branch of their own. The runs are in 2026-12-24-competitions-any-language.md.
+
+## C464, `ae642eaf` (claude/short-nation-names)
+
+**Fixed. Ready to merge.** The short name of Serbia and Montenegro has a hyphen and at most 18 letters in all nine languages; the test asks for both. Read: only the shown short name changes, every look-up goes by the English name, and nothing in the code or the tests looks for the "&" form in these languages. The author's runs were not repeated. North Macedonia may stay as it is: half a letter under the score is less than a cut name in every table.
 What a player can no longer see or do: nothing.
 
 ### Second look at C465, `f53db773` (25 December 2026): the finding is Fixed; one new small one, C536
@@ -246,3 +253,6 @@ corrected. The test failed first ("die Komoren", "il Kosovo") and passes now. Th
 
 **Needs the owner: closed.** The orchestrator reports the owner's answer in its session on 25 December 2026, to "May French careers show
 Guyana as "Guyana" instead of "Guyane Française"?": "Yes, show Guyana".
+### Fourth look at C465, `243dd376`: C538 **Fixed**, no open finding
+
+The code since `b9981e80` is the one line of the rule (the rest is the merge of main). New German and Italian careers of 2025 with this head: Komoren 4,4, Südsudan 1,1, Comore 7,7, Kosovo 1,1 in Italian, Guyana francese 3,3; only "Marianne Settentr.", a short form of its own, has 7,0, as the game's own "Turks & Caicos" in German. READY; the merge waits for the owner's yes to "Guyana" in French.
