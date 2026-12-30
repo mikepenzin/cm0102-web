@@ -102,7 +102,7 @@ try {
   // A filter on the way (HTTP 403, 28 December 2026): not for Cpuinf32.dll, which the game never loads; for a file it needs
   // the page says what may have stopped it.
   for (const [path, stops] of [['Data/Cpuinf32.dll', false], ['Data/filtered.dat', true]]) {
-    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block' });   // the worker's own requests pass ctx.route in Firefox and WebKit
     await ctx.route('**/files.json', async (r) => {
       const res = await r.fetch(), info = await res.json();
       info.files.push({ ...info.files[0], path, size: 100 });
