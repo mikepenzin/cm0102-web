@@ -235,6 +235,9 @@ Chrome with less than about 4 GB of free disk refuses a download of 12 MB or mor
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
+**Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
+whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,

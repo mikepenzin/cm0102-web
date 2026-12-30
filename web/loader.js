@@ -1573,10 +1573,19 @@ async function openCache(name = CACHE) {
 }
 
 // The bytes of the listed files that are in the cache already.
+// Which files the page's cache has, by their addresses. Not cache.match: WebKit loads the file's whole body for its answer (DOMCache.cpp,
+// queryCache with ShouldRetrieveResponses::Yes; keys has No), and a look for all files was 468 MB in the tab, twice in the
+// first seconds of each start (an iPad's twelve stops there, 30 December 2026). A cache that gives no list is asked as before.
+async function inCache(cache) {
+  if (!cache) return () => false;
+  const urls = await cache.keys().then((l) => new Set(l.map((r) => r.url)), () => null);
+  return urls ? (f) => urls.has(new URL(fileUrl(f), location.href).href) : async (f) => Boolean(await cache.match(fileUrl(f)));
+}
 async function cachedBytes(cache, files) {
   if (!cache) return 0;
   let n = 0;
-  for (const f of files) if (await cache.match(fileUrl(f))) n += f.size;
+  const here = await inCache(cache);
+  for (const f of files) if (await here(f)) n += f.size;
   return n;
 }
 
@@ -1612,10 +1621,11 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   const out = new Map();
   // Without a second copy in the browser's HTTP cache, where the page's cache is going to keep the file (onecopy.js): asked at the first
   // file that is not here.
-  let modes = null;
+  let modes = null, looked = null;
+  const here = async (f) => (await (looked ??= inCache(cache)))(f);
   const modeOf = async (f) => (await (modes ??= (async () => {
     const missing = [];
-    for (const x of files) if (!(await cache?.match(fileUrl(x)))) missing.push(x);
+    for (const x of files) if (!await here(x)) missing.push(x);
     return fetchModes(cache, missing);
   })().catch(() => () => 'default')))(f);
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
@@ -1644,8 +1654,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   async function oneFile(f) {
     {
       const url = fileUrl(f);
-      const kept = cache ? await cache.match(url) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
+      const kept = leave ? await here(f) : await cache?.match(url);
       let buf, refused = false;
       if (kept && leave) { onBytes(f.size, true, f); buf = lazyFile(f); }
       else if (kept) buf = await readAll(kept, f, true);
@@ -2710,7 +2720,6 @@ function runEngine(files, info) {
   // The browser refused the engine's memory: the page waits and makes the engine again (vault.js makeEngine) before it
   // says so. How this page came (a reload keeps the tab's process, and with it what the page before left) is in the log.
   const waiting = (n) => {
-    if (n === 1) log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}`);
     status(() => t('Waiting for the browser to free memory…'));
   };
   const plainInstantiate = (imports, receive) => makeEngine(wasmUrl, imports, { log, waiting }).then((r) => receive(r.instance)).catch(engineFailed);
@@ -3624,6 +3633,8 @@ async function start() {
   log(`page: the tab's memory in a sudden stop's report: ${tabMemoryHow()}`);   // breadcrumb.js tabMemory
   if (editorAlone) log(editorAlone.leagues ? `page: Add leagues on its own${leaguesCut ? `: the page was closed while ${leaguesCut.countries.join(', ')} went to ${leaguesCut.save}` : ''}: the game does not start in this visit`
     : `page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
+  // In the tail of the visit's mark too, so a sudden stop's report has it: after a reload WebKit may still hold the engine of the page before.
+  log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}, load ${tabLoads || '?'} of the page in this tab`);
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? `; chosen with ?engine=${info.chosen.forced}` : info.chosen.firefox ? '; Firefox gets the Asyncify build (its JSPI ended games with no error)' : hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (forcedEngine() && !info.chosen.forced) log(`page: ?engine=${forcedEngine()} asked for, but this server or browser cannot run that build: the normal engine runs`);
   if (info.missing.length) {
