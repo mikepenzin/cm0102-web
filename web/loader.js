@@ -9,7 +9,7 @@ import { onModal, openModal } from './modal.js';
 import { mountAppScreens } from './appscreens.js';
 import { KEY as INSTALL_KEY, mountInstall, shortcutOf, takeOpened, withoutShortcut } from './install.js';
 import { zipOfBlobs } from './zip.js';
-import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, storageWarning, useVault } from './saves.js';
+import { SAVE_DIR, allFiles, blobsOf, readSave, readBytes, storedBlob, saveLink, uploadSave, whenCell, zipParts, backupsOffOnce, download as downloadSave, backupsOn, listSaves, madeByAuto, mountSavesPanel, useLost, savesSignature, setStorageKept, skipWorkFiles, spaceState, roomNote, storageWarning, useVault } from './saves.js';
 import { accountKnown, accountSaidNo, createAccountTeller, forgetAccountNo, needsChoice, saidNo, saysNoEarly, setAccountStats, setStatsAllowed, startStats, statsCounted } from './stats.js';
 import { OUT_OF_MEMORY, createVault, isAway, makeEngine, savesInStorage, vaultNames } from './vault.js';
 import { namesIn, withoutNames } from './redact.js';
@@ -1145,7 +1145,9 @@ async function startCloud(FS, { replace, onStep }) {
 // The saves that the cloud did not take this time (the server or its store failed them): they go at the next sync.
 // One that the browser's storage did not take from the cloud says that instead.
 const notSentText = () => t('Not in the cloud yet: it could not be sent. It is tried again every minute. To be safe, download the save now, in Saved games.');
-const notYet = ({ failed: names, notStored = [], notSent = [] }) => (notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
+const notYet = ({ failed: names, notStored = [], notSent = [], refused = [] }) => (refused.length && refused.length === names.length
+  ? t('Not in the cloud yet: the cloud did not take it. It is tried again within 10 minutes. To be safe, download the save now, in Saved games.')
+  : notSent.length && notSent.length === names.length ? notSentText() : notStored.length ? t('Not downloaded: {why}', { why: `${notStored.join(', ')}. ${t('The browser\'s storage did not take it.')}` })
   : names.length === 1
   ? t('{name} is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.', { name: names[0] })
   : tn(names.length, { one: '{n} save is not in the cloud yet: the cloud did not take it this time. It goes up in a minute.',
@@ -1844,6 +1846,7 @@ async function keepCopyNow(info, withEngine, onlyAtStartBox, withoutApp = false)
   }
   await shell.delete(COPY_NEXT);
   navigator.serviceWorker.controller?.postMessage({ type: 'copied' });
+  if (was && was !== release) await windowsAfter(info);
 }
 // ---- The Angular screens' files in the copy (the owner, 22 December 2026), so that a screen opens without a connection too,
 // also one the player never opened: in the background once a game has run a while, never while the game loads or saves. On a
@@ -1872,6 +1875,21 @@ async function appFilesTaken(info, was) {
   if (list.appFiles?.length && await has(list.appFiles)) return false;
   // A window of the page's own: the older copy opens it, as a plain one or with its files, and the new one would not yet.
   return !(missing.some((url) => info.appMoved?.includes(url)) && await has(list.appMoved));
+}
+// The copy moved before a game was there (another game file): the files of the windows the page had before as plain ones follow at
+// once, as they came when they were page files, or those windows would be gone without a connection until a game has run a while.
+// After the pointer, never before it: the start removed the older game files, so until it moves no copy starts the game (review
+// C604). One that does not come, or 20 s in all: the rest come with keepAppFiles.
+async function windowsAfter(info) {
+  const files = hasAppScreens(info) ? await openCache(`${SHELL}-r-${info.release}`) : null, signal = timeoutSignal(20000);
+  for (const url of files ? info.appMoved ?? [] : []) {
+    if (await files.match(url)) continue;
+    try {
+      const r = await fetch(url, { priority: 'low', signal });
+      if (!r.ok) throw new Error(`it gave ${r.status}`);
+      await files.put(url, r);
+    } catch (e) { log(`page: the windows' files did not all follow the copy: ${url}: ${e?.message ?? e}`); return; }
+  }
 }
 // A file of a screen the player opens: from the server, and into the release's copy beside it.
 async function getAppFile(url) {
@@ -2186,12 +2204,15 @@ let toldLowSpace = false, lowSpace = false;
 const lowSpaceTitle = () => { $('saves-open').title = notKeptLine() ?? (lowSpace ? t('Little room left in this browser for saves') : ''); };
 const markSavesButton = () => { $('saves-open').classList.toggle('low', lowSpace || keeper.list().length > 0); lowSpaceTitle(); };
 onLanguage(() => { if (lowSpace) lowSpaceTitle(); });
+let roomSaid = null;
 function checkSpace() {
   const FS = window.Module?.FS;
   if (!FS) return;
   spaceState(FS).then((sp) => {
     lowSpace = sp.low;
     markSavesButton();
+    const note = roomNote(sp.estimate, roomSaid);
+    if (note) { roomSaid = note.room; log(`page: ${note.line}; ${sp.count} saves and their older copies take ${mb(sp.bytes)}`); }
     if (sp.low && !toldLowSpace) {
       toldLowSpace = true;
       log(`page: little room left for saves: ${sp.estimate.quota - sp.estimate.usage} bytes allowed, the largest save has ${sp.biggest}`);
@@ -2996,7 +3017,8 @@ function runEngine(files, info) {
         setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       }
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
-      const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
+      const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running,
+        networkNote: (name) => onlineUi?.networkNote(name) ?? '' });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? noStorageLine(),

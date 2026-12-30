@@ -163,7 +163,12 @@ wait.** It can stay so: a text that comes before the feature does no harm, the o
 - "… removes your account, all of your cloud saves, **your career diary in the account** and your account's usage statistics …", "The career diary is removed
   from the browser you delete the account in. In other browsers it stays until you clear the site's data there." *Why:* what the deletion does to the diary.
 
-The terms, refunds, pricing and draw rules pages do not change.
+**Testers** (approved by the owner, 27 December 2026)
+- Privacy, With an account: "If we made you a tester of the site, your account also keeps that and since when, until you delete the account." *Why:* the tester's role is kept with the account.
+- Draw rules, 3. Who can join: "Not open to testers of the site either: a player we made a tester has the Club Legend level free while they test, and is not drawn while they are one." *Why:* the prize would give them nothing.
+  The page's date is 30 December 2026.
+
+The terms, refunds and pricing pages do not change.
 
 ## 3. What the owner decides or does
 

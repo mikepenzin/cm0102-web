@@ -1,8 +1,8 @@
 # CM 01/02 in the Browser
 
-> Play the original Championship Manager 01/02 (the Bosman Edition) free in your web browser. Nothing to install. A fan project, not official.
+> Play the original Championship Manager 01/02 free in your web browser, based on the Bosman Edition by Max Evans. Nothing to install. A fan project, not official.
 
-CM 01/02 in the Browser runs the original Championship Manager 01/02 game, in its Bosman Edition, inside a browser tab at https://cm0102.app/. It is free to play, with no account and no payment. It works on a computer, a tablet and a phone, and the page is in ten languages: English, Spanish, Portuguese, Italian, French, German, Dutch, Danish, Norwegian and Swedish.
+CM 01/02 in the Browser runs the original Championship Manager 01/02 game inside a browser tab at https://cm0102.app/. It is based on the Bosman Edition by Max Evans, a separate project: Max Evans does not run, support or endorse this site. It is free to play, with no account and no payment. It works on a computer, a tablet and a phone, and the page is in ten languages: English, Spanish, Portuguese, Italian, French, German, Dutch, Danish, Norwegian and Swedish.
 
 ## Facts
 
@@ -13,7 +13,8 @@ CM 01/02 in the Browser runs the original Championship Manager 01/02 game, in it
 - Languages: English, Spanish, Portuguese, Italian, French, German, Dutch, Danish, Norwegian, Swedish.
 - Phones: works on phones, with touch controls.
 - Not official: an unofficial fan project, not affiliated with or endorsed by Sports Interactive, SEGA, Eidos or Square Enix. Championship Manager is a trademark of Square Enix.
-- Made by: Mike Penzin.
+- Made by: the browser version by Mike Penzin, based on the Bosman Edition by Max Evans (https://maxevans60.github.io/cm0102-bosman-edition/).
+- Source code and licence: the program is free software under the GNU General Public License, version 3. Source: https://cm0102.app/source. Licence: https://cm0102.app/licence. The licence covers the code, not the original game or its data.
 
 ## Pages
 
@@ -22,6 +23,8 @@ CM 01/02 in the Browser runs the original Championship Manager 01/02 game, in it
 - [Terms](https://cm0102.app/terms): terms of use
 - [Privacy](https://cm0102.app/privacy): what is stored and why
 - [Refunds](https://cm0102.app/refunds): the refund policy
+- [Source code](https://cm0102.app/source): the code of the version that runs now, the copyright and the parts by others
+- [Licence](https://cm0102.app/licence): the GNU General Public License, version 3
 - [Draw rules](https://cm0102.app/draw-rules): rules of the monthly draw for Club Legend
 
 ## FAQ
@@ -45,4 +48,4 @@ Q: Which languages does it speak?
 A: Ten: English, Spanish, Portuguese, Italian, French, German, Dutch, Danish, Norwegian and Swedish.
 
 Q: Is it official?
-A: No. It is an unofficial fan project that plays the original 01/02 game.
+A: No. It is an unofficial fan project that plays the original 01/02 game. It is based on the Bosman Edition by Max Evans, which is a separate project.

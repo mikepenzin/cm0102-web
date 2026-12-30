@@ -61,13 +61,24 @@ export const HOST_FRAME = 1024 * 1024, MANAGER_FRAME = 64 * 1024;               
 // when the host sent the link a new screen (opcode 0) between the two. The joiner's loop polls again only after the
 // host's answer (its ready flag, cleared by the send at 0x56948f, set by opcode 3 or 9 at 0x565ea6, 0x567470): the page
 // answers the click it held back with the host's own answer to a click, opcode 9 alone (5 bytes).
+// One such click passes: the very same click again on a button with no words, one icon (isIcon): a page arrow pressed 8
+// times, 180 ms apart, moved 4 pages. The loop never sends a held press again for the widget number it sent last
+// (0x7fdf2c), so the same number is a new press. A button with words stays held back: Continue Game and Waiting For
+// Players are one number, and a double click would take Continue Game back (2026-12-28-guest-second-press.md).
 // The screen that answers a plain link's click goes after QUIET_MS, not at the next 50 ms batch (PLAIN_REPLY_MS after
 // the click): the standard game loses a press made while it waits for that answer (0x7fdef1).
 export const PLAIN_HOLD_MS = 200, PLAIN_REPLY_MS = 1000;
 const MAX_PACKET = 50000;                                   // Network::send_packet 0x77ac30: 0 or 50,000 and more are no packet
+// A click whose widget's text is one character, the icon of a page arrow. The body: opcode, the widget's fields, at 33 the
+// text's length with its end (u16), the text, 18 bytes more: 0 (u16), the action id (4 bytes), ... The side bar's Back arrow
+// has a negative id (-2, 0x75e1f4): a double click on it would go back two screens, so it is not one of these.
+const CLICK_TEXT = 33, CLICK_REST = 18, MAX_CLICK = 1024;
+const isIcon = (b) => b.length === CLICK_TEXT + 4 + CLICK_REST && b[CLICK_TEXT] === 2 && b[CLICK_TEXT + 1] === 0 && b[CLICK_TEXT + 3] === 0
+  && b[CLICK_TEXT + 9] < 0x80;
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 export function createPlainClicks(now = () => Date.now()) {
-  const inF = { len: [], body: 0, drop: false }, out = { len: [], body: 0 };
-  const c = { lastClick: -Infinity, newScreen: false, owed: 0, off: false, held: 0 };
+  const inF = { len: [], body: 0, click: null, head: [], late: false }, out = { len: [], body: 0 };
+  const c = { lastClick: -Infinity, last: [], newScreen: false, owed: 0, off: false, held: 0 };
   // The host's bytes to the joiner: where its packets start, and the new screens (opcode 0).
   c.sent = (bytes) => {
     if (c.off) return;
@@ -89,17 +100,24 @@ export function createPlainClicks(now = () => Date.now()) {
     for (let i = 0; i < bytes.length;) {
       if (inF.body) {
         if (inF.len.length === 4) {                                     // the packet's first byte: its opcode
-          const t = now();
-          if (bytes[i] === 6) {
-            inF.drop = c.newScreen && t - c.lastClick < PLAIN_HOLD_MS;
+          if (bytes[i] === 6 && inF.body <= MAX_CLICK) {                // a click waits here until it is whole
+            const t = now();
+            inF.click = [], inF.late = c.newScreen && t - c.lastClick < PLAIN_HOLD_MS;
             c.lastClick = t, c.newScreen = false;
-            if (inF.drop) c.owed++, c.held++;
-          } else inF.drop = false;
-          if (!inF.drop) keep.push(Uint8Array.from(inF.len));
-          inF.len = [];
+          } else keep.push(Uint8Array.from(inF.len));
+          inF.head = inF.len, inF.len = [];
         }
         const k = Math.min(inF.body, bytes.length - i);
-        if (!inF.drop) keep.push(bytes.subarray(i, i + k));
+        if (!inF.click) keep.push(bytes.subarray(i, i + k));
+        else {
+          inF.click.push(...bytes.subarray(i, i + k));
+          if (k === inF.body) {
+            const click = inF.click;
+            if (inF.late && !(isIcon(click) && sameBytes(click, c.last))) c.owed++, c.held++;
+            else keep.push(Uint8Array.from([...inF.head, ...click]));
+            c.last = click, inF.click = null;
+          }
+        }
         inF.body -= k, i += k;
         continue;
       }

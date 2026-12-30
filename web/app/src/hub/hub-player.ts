@@ -7,7 +7,7 @@
 import { Component, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { Badge, Locked } from '../early';
 import { Account, PAGE } from '../page';
-import { language, t } from '../texts';
+import { language, t, tn } from '../texts';
 import { HubColours } from './colours';
 import { Form, HubChoice, HubDate, HubNumber, HubText, Shows, type Choices } from './fields';
 import { FormTabs, type FormTab } from './form-tabs';
@@ -312,7 +312,9 @@ export class PlayerFormBeside {
       const row = this.f().creating ? this.data.addMade({ ...f, names }) : this.data.add(f);
       this.hub.part.change(row);
       this.f().added(row);
-      this.hub.part.say(() => t('Added. Save the data set to keep the changes.'));
+      const club = f.club! >= 0 ? this.data.club(f.club!) : null;
+      this.hub.part.say(() => (club ? tn(club.squad.length, { one: 'Added to {club}: {n} player in its squad now. Save the data set to keep the changes.', other: 'Added to {club}: {n} players in its squad now. Save the data set to keep the changes.' }, { club: club.name })
+        : t('Added. Save the data set to keep the changes.')));
     } catch (err) { this.refused(err); }
   }
 }

@@ -10,7 +10,7 @@ import { memberKey } from '../billing.mjs';
 import { createBackgrounds } from '../backgrounds.mjs';
 import { createCloud } from '../cloud.mjs';
 import { createCloudEnd } from '../cloudend.mjs';
-import { createDraw } from '../draw.mjs';
+import { createDraw, TESTERS_OUT } from '../draw.mjs';
 import { createEarly } from '../early.mjs';
 import { FEATURES, RELEASED_BEFORE } from '../features.js';
 import { insights } from '../insights.mjs';
@@ -276,17 +276,35 @@ test('the admin\'s lists and statistics: a tester is said, and is no paying memb
   assert.deepEqual([last({ level: 'legend', ownLevel: 'free', tester: { since: null } }), last({ level: 'legend', ownLevel: 'squad', tester: { since: null } }), last({ level: 'legend', ownLevel: 'legend' })], [0, 1, 1]);
 });
 
-test('the draw: a tester is left out only once the rules say so (TESTERS_OUT)', async () => {
+// The rules (draw-rules.html, "Who can join") and the switch (draw.mjs TESTERS_OUT) are one change: neither is true without the other.
+test('the draw: the rules and the privacy page say what the server does with a tester', () => {
+  const page = (name) => readFileSync(new URL(`../${name}.html`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  const said = page('draw-rules').includes('Not open to testers of the site either: a player we made a tester has the Club Legend level free while they test, and is not drawn while they are one.');
+  assert.equal(TESTERS_OUT, said);
+  assert.equal(TESTERS_OUT, true);
+  assert.ok(page('privacy').includes('If we made you a tester of the site, your account also keeps that and since when, until you delete the account.'));
+});
+
+test('the draw: a tester is not drawn and gets no news of it; no tester any more, they can win again, with no new entry', async () => {
+  const boss = await signIn(BOSS), p = await signIn(), other = await signIn(), third = await signIn();
+  assert.ok(p.sub < other.sub && other.sub < third.sub);     // the draw's order: the pick below is the first who can win, so p whenever they can
   const fakeDraw = await fakeS3(), store = createS3({ endpoint: fakeDraw.endpoint, bucket: fakeDraw.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+  let now = Date.parse('2027-01-15T12:00:00Z');
+  const mails = [], drawn = (month) => JSON.parse(fakeDraw.objects.get(`draws/${month}.json`).body.toString());
+  const draw = createDraw({ s3: store, cloud, mail: { on: true, send: async (m) => { mails.push(m.to); return true; } }, now: () => now, first: '2027-01', site: 'https://cm0102.app', newsToken: (sub) => sub, pace: 0, pick: () => 0 });
   try {
-    for (const sub of ['1', '2']) await store.put(`draw/entries/${sub}.json`, Buffer.from(JSON.stringify({ sub, email: `${sub}@example.com`, name: 'A B', shown: 'A B.', joined: '2026-12-01', lang: 'en' })), {});
-    const plans = { 1: { tester: { since: null }, level: 'legend', ownLevel: 'free' }, 2: { level: 'free', ownLevel: 'free' } };
-    const make = (more) => createDraw({ s3: store, cloud: { planOfSub: async (sub) => plans[sub], accounts: async () => [{ sub: '1' }, { sub: '2' }] }, now: () => Date.parse('2027-02-01T01:00:00Z'), first: '2027-01', pick: () => 0, ...more });
-    assert.equal((await make().state({ sub: '1' })).testersOut, undefined, 'as the rules are now: nothing changes');
-    const out = make({ testersOut: true });
-    assert.equal((await out.state({ sub: '1' })).testersOut, true);
-    await out.tick();
-    const drawn = JSON.parse(fakeDraw.objects.get('draws/2027-01.json').body.toString());
-    assert.deepEqual([drawn.entries, drawn.winner.sub], [1, '2']);
+    for (const x of [p, other, third]) assert.ok((await draw.join({ sub: x.sub, email: x.email, name: 'A Player' }, { notItaly: true, adult: true, showName: true, news: true, lang: 'en' })).ok);
+    assert.equal((await draw.state({ sub: p.sub })).testersOut, true, 'the page asks this before it invites a tester (drawui.js)');
+    await tester(boss, p.sub);
+    now = Date.parse('2027-02-01T01:00:00Z');
+    await draw.tick();
+    await draw.newsSent();
+    assert.deepEqual([drawn('2027-01').entries, drawn('2027-01').winner.sub], [2, other.sub]);
+    assert.deepEqual([mails.includes(p.email), mails.includes(third.email)], [false, true], 'the news of the draw: not to a tester');
+    assert.equal((await draw.state({ sub: p.sub })).joined, true, 'the entry stays');
+    await tester(boss, p.sub, false);
+    now = Date.parse('2027-03-01T01:00:00Z');
+    await draw.tick();
+    assert.deepEqual([drawn('2027-02').entries, drawn('2027-02').winner.sub], [2, p.sub], 'drawn again (the winner of January sits out)');
   } finally { fakeDraw.close(); }
 });

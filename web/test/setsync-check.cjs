@@ -35,6 +35,7 @@ const WHICH = process.env.BROWSER || 'chromium';
     const ctx = await playwright[WHICH].launchPersistentContext(dir), page = await ctx.newPage();
     if (process.env.LOG) page.on('console', (m) => console.log('     ', m.text()));
     await page.goto(url);
+    await page.evaluate(require('./xhroverfetch.cjs'));
     await page.evaluate((base64) => {
       const base = Object.fromEntries(Object.entries(base64).map(([f, b]) => [f, Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]));
       const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });

@@ -179,6 +179,13 @@ export function spaceText(estimate, bytes, count, t = englishT, tn = englishTn) 
   const head = { key: '{n} save, {size}', other: '{n} saves, {size}', n: count, vars: { size: size(bytes) } }, room = roomLeft(estimate);
   return textOf(room === null ? head : { key: '{saves} · this browser allows about {room} more', vars: { saves: head, room: size(room) } }, t, tn);
 }
+// The browser's two numbers for the log, once and then when the room changed by 250 MB or more; else null. said: the room of the last line.
+// Players' reports: the room on an iPhone went from 39 to 23 GB while it held 242 MB of saves (28 December 2026).
+export function roomNote(estimate, said = null) {
+  const room = roomLeft(estimate);
+  if (room === null || (said !== null && Math.abs(room - said) < 250 * 2 ** 20)) return null;
+  return { room, line: `the browser counts ${size(estimate.usage ?? 0)} used of the ${size(estimate.quota)} it allows this site` };
+}
 // Low: less room than two saves of the largest size (a save is written beside the one it replaces), or than 300 MB.
 export function lowOnSpace(estimate, biggest) {
   const room = roomLeft(estimate);

@@ -242,10 +242,42 @@ static void save_online(void)
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+/* A manager takes a club while others are in the game: every screen is drawn again
+ * (docs/research/2026-12-28-guest-stuck-loading.md). "Yes" of Please Confirm (take_control_confirm_handle_input 0x822c50)
+ * makes the new manager's map of player knowledge (FOG_OF_WAR::add_manager_map 0x5afd70, call at 0x822e76). That shows
+ * "Initialising game data" (0x5aff39) in the progress box of every channel, as a save does (web_save above), and its
+ * packet stops the clicks of the other human managers (0x56704d). The original then draws only the screen of the manager
+ * who took the club: a guest on Enter Name or on its squad stayed behind a full bar until something else drew its screen.
+ * So the host's next poll after a new map does what a save does. The maps: sixteen pointers at [0xae2a60] (written at
+ * 0x5afdc3, cleared at 0x5af63d), 0 with attribute masking off, when no box is shown. */
+#define FOG_OF_WAR_MAPS 0xae2a60u
+
+static void draw_after_new_manager(void)
+{
+    static uint32_t before[16];
+    uint32_t maps = rd32(g_mem, FOG_OF_WAR_MAPS);
+    int added = 0;
+    for (uint32_t i = 0; i < 16; i++) {
+        uint32_t map = maps ? rd32(g_mem, maps + i * 4) : 0;
+        added |= map && map != before[i];
+        before[i] = map;
+    }
+    if (!added || rt_unwinding || !net_session_hosting()) return;
+    Cpu saved = cpu;
+    cpu.ecx = SCREEN_MANAGER;
+    uint32_t redraw[2] = {1, 0};
+    rt_callback(REDRAW_SCREEN, 2, redraw);
+    if (!rt_unwinding) cpu = saved;
+}
+#endif
+
 int net_session_screen_idle(void)
 {
 #ifdef __EMSCRIPTEN__
     web_save_over();
+    draw_after_new_manager();
+    if (rt_unwinding) return 0;
     /* A host in a browser that left the page (switched apps on a phone, docs/research/2026-12-14-browser-online-play.md,
      * section 10): the same save as a host's quit, at the same poll, and the game goes on. Single-player never gets
      * here with an ask: the page asks only while this game hosts, and leave_save_may() checks it again. Only inside the

@@ -388,6 +388,12 @@ async function newRelease() {
     await loadGame(p);
     return { at, ctx, p };
   };
+  // The first release is the copy, with its screens' files. A visit closed before that (a slow machine) leaves none, and the next release
+  // is then rightly the copy at once: the cases below would say something else than they mean.
+  const isCopy = async (p, what) => {
+    const kept = await keptLog(p, 90000), c = await copies(p);
+    check(`${what}: the first release is the copy before the new one comes`, kept && Boolean(c.copy) && c[c.copy] > 0, JSON.stringify(c));
+  };
   // A visit of the new release that ends in the game's first menu, after the copy was made there.
   const onlyMenu = async (at, ctx) => {
     const { p } = await visit(at, { ctx });
@@ -397,7 +403,7 @@ async function newRelease() {
   };
   const same = async () => {
     const { at, ctx, p } = await firstRelease();
-    await keptLog(p);
+    await isCopy(p, 'the same screens');
     await p.close();
     at.release = 'r2'; at.asked.length = 0;
     const q = await onlyMenu(at, ctx), c = await copies(q);
@@ -408,7 +414,7 @@ async function newRelease() {
   };
   const changed = async () => {
     const { at, ctx, p } = await firstRelease();
-    await keptLog(p);
+    await isCopy(p, 'other screens');
     const one = (await copies(p)).copy;
     await p.close();
     at.release = 'r2'; at.changed = true; at.asked.length = 0;
@@ -433,9 +439,9 @@ async function newRelease() {
   // first one's files come in the background all the same, as a plain window is in the copy from the first start.
   const saving = async () => {
     const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
-    const its = filesFor('sample'), logged = (q, what) => q.waitForFunction((w) => /data saving is on/.test(document.getElementById('log').textContent) && document.getElementById('log').textContent.includes(w), what, { timeout: 30000 }).then(() => true, () => false);
+    const its = filesFor('sample'), logged = (q, what) => q.waitForFunction((w) => /data saving is on/.test(document.getElementById('log').textContent) && document.getElementById('log').textContent.includes(w), what, { timeout: 90000 }).then(() => true, () => false);
     await logged(p, 'kept for a start without a connection: release');
-    check('with data saving on only the files of a window the page had before are fetched in the background', await keptLog(p) && eachOnce(at.asked, its), namesOf(at.asked));
+    check('with data saving on only the files of a window the page had before are fetched in the background', await keptLog(p, 90000) && eachOnce(at.asked, its), namesOf(at.asked));
     const [there, what] = await offline(at, ctx, p);
     check('so that window, never opened, opens without a connection', there, what);
     const second = async (q) => { await q.evaluate(() => document.getElementById('sample2-open').click()); return drawn(q, 'sample2').then(() => true, () => false); };
@@ -477,7 +483,7 @@ async function newRelease() {
   // The same without the new screen ever opened: the older copy has only the window's files, and still waits for the new ones.
   const savingNeverOpened = async () => {
     const { at, ctx, p } = await firstRelease(() => { Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true }) }); });
-    await keptLog(p);
+    await isCopy(p, 'data saving');
     const one = (await copies(p)).copy;
     await p.close();
     at.release = 'r2'; at.changed = true; at.asked.length = 0;
@@ -491,12 +497,21 @@ async function newRelease() {
   // (review C317). The game goes before the screens: the copy moves at once, and the screens' files come once a game runs.
   const gameToo = async () => {
     const { at, ctx, p } = await firstRelease();
-    await keptLog(p);
+    await isCopy(p, 'another game file');
     await p.close();
-    at.release = 'r2'; at.changed = true; at.gameFile = true;
-    let q = await onlyMenu(at, ctx);
-    const c = await copies(q);
-    check('with another game file the copy moves at once, before the new screens are there', c.copy === 'r2', JSON.stringify(c));
+    at.release = 'r2'; at.changed = true; at.gameFile = true; at.asked.length = 0;
+    // The start removed the older game file already: the copy waits for none of the screens' files (review C604).
+    let come;
+    at.held = new Promise((r) => { come = r; });
+    let q = await onlyMenu(at, ctx), c = await copies(q);
+    check('with another game file the copy moves at once, before any file of a screen is there', c.copy === 'r2' && c.r2 === 0, JSON.stringify(c));
+    come();
+    // Then the files of the windows the page had before (sample), as when they were page files; the new screens' files come later.
+    const its = filesFor('sample');
+    for (let i = 0; i < 50 && c.r2 < its.size; i++) { await q.waitForTimeout(100); c = await copies(q); }
+    await q.waitForTimeout(500);
+    c = await copies(q);
+    check('then the files of the windows the page had before come, and no others', c.copy === 'r2' && c.r2 === its.size && at.asked.length === its.size, JSON.stringify([c, at.asked.length]));
     const withoutConnection = async () => {
       await emptyBrowserCache(ctx, q);
       await q.close();
@@ -506,6 +521,7 @@ async function newRelease() {
       return [runs, why];
     };
     check('so the game starts without a connection', ...await withoutConnection());
+    check('and such a window opens, though no game was there since the update', await opens(q));
     await q.close();
     at.down = false;
     ({ p: q } = await visit(at, { ctx }));
@@ -516,7 +532,22 @@ async function newRelease() {
     check('and its screens open', await opens(q));
     await ctx.close();
   };
-  await Promise.all([same(), changed(), saving(), savingNeverOpened(), gameToo()]);
+  // The same, and the windows' files do not come: the copy moves without them, for the game goes before a screen.
+  const gameWithout = async () => {
+    const { at, ctx, p } = await firstRelease();
+    await isCopy(p, 'another game file, no windows\' files');
+    await p.close();
+    at.release = 'r2'; at.changed = true; at.gameFile = true; at.gone = /^\/app\//;
+    const q = await onlyMenu(at, ctx), c = await copies(q);
+    check('another game file, the windows\' files give 404: the copy moves all the same', c.copy === 'r2' && c.r2 === 0, JSON.stringify(c));
+    await emptyBrowserCache(ctx, q);
+    await q.close();
+    at.down = true;
+    const { p: r } = await visit(at, { ctx });
+    check('and the game starts without a connection', await toGame(r).then(() => true, () => false));
+    await ctx.close();
+  };
+  await Promise.all([same(), changed(), saving(), savingNeverOpened(), gameToo(), gameWithout()]);
 }
 
 // A browser that refuses its cache (review C308).
