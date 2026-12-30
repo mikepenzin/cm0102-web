@@ -99,7 +99,7 @@ function rowsOf(kit, story, chapter) {
 // The picture's own blocks, at the page's width. The cabinet has every trophy: smaller where there are very many.
 function cover(kit, story) {
   const top = head(kit, story, totalsOf(story, kit.art)), won = wonOf(story, kit.art), lines = best(kit, story, 4), most = BOTTOM / K - M - top.h - 90 - (lines.h ? lines.h + 44 : 0) - 32;
-  const forms = [[1, {}], [1, { small: true }], [0.8, { small: true, columns: 3 }], [0.62, { small: true, columns: 4 }]].map(([k, how]) => () => { const b = cabinet(kit, won, { ...how, room: ROOM / k, shelves: Infinity }); return { h: b.h * k, ops: scaled(b.ops, k) }; });
+  const forms = [[1, {}], [1, { small: true }], [0.8, { small: true, columns: 3 }], [0.62, { small: true, columns: 4 }]].map(([k, how]) => () => { const b = cabinet(kit, won, { ...how, sure: story.sure, room: ROOM / k, shelves: Infinity }); return { h: b.h * k, ops: scaled(b.ops, k) }; });
   let shelf = null;
   for (const form of forms) { shelf = form(); if (shelf.h <= most) break; }
   const ops = [];

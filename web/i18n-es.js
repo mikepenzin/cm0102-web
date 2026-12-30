@@ -2683,6 +2683,7 @@ export default {
   "{n} league title in a row": {"one":"{n} título de liga seguido","many":"{n} títulos de liga seguidos","other":"{n} títulos de liga seguidos"},
   "{n} club": {"one":"{n} club","many":"{n} clubes","other":"{n} clubes"},
   "and {n} more trophy": {"one":"y {n} trofeo más","many":"y {n} trofeos más","other":"y {n} trofeos más"},
+  "Not every season's cups are known": "No se conocen las copas de todas las temporadas",
   "and {n} more season": {"one":"y {n} temporada más","many":"y {n} temporadas más","other":"y {n} temporadas más"},
   "Most league goals in a season: {name}, {n}": {"one":"Más goles en liga en una temporada: {name}, {n}","many":"Más goles en liga en una temporada: {name}, {n}","other":"Más goles en liga en una temporada: {name}, {n}"},
   "A career in Championship Manager 01/02": "Una carrera en Championship Manager 01/02",

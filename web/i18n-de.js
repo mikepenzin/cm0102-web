@@ -2683,6 +2683,7 @@ export default {
   "{n} league title in a row": {"one":"{n} Meistertitel in Folge","other":"{n} Meistertitel in Folge"},
   "{n} club": {"one":"{n} Verein","other":"{n} Vereine"},
   "and {n} more trophy": {"one":"und {n} weitere Trophäe","other":"und {n} weitere Trophäen"},
+  "Not every season's cups are known": "Nicht von jeder Saison sind alle Pokale bekannt",
   "and {n} more season": {"one":"und {n} weitere Saison","other":"und {n} weitere Saisons"},
   "Most league goals in a season: {name}, {n}": {"one":"Meiste Ligatore in einer Saison: {name}, {n}","other":"Meiste Ligatore in einer Saison: {name}, {n}"},
   "A career in Championship Manager 01/02": "Eine Karriere in Championship Manager 01/02",

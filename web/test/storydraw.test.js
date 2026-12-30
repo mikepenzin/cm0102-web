@@ -51,6 +51,14 @@ test('every season has a card, whole on one page and with its words inside; no c
   } finally { await setLanguage('en', { keep: false }); }
 });
 
+test('the cover’s cabinet says how often each trophy was won, also while a season’s cups are not known, and then says so', () => {
+  for (const known of [true, false]) {
+    const said = texts(layPages(story(TEN.map((s, i) => (i ? s : { ...s, known }))), kit)[0].ops).map((op) => op[3]);
+    assert.equal(said.filter((x) => /^×\d+$/.test(x)).length, 7);
+    assert.equal(said.includes("Not every season's cups are known"), !known);
+  }
+});
+
 test('the PDF has everything of every season; of titles one after another only how many it came to', () => {
   for (const list of [EIGHT, BARE, TEN, many(40), hops(12)]) {
     const s = story(list), said = layPages(s, kit).map((p) => texts(p.ops).map((op) => op[3]).join(' ')).join(' ').replace(/\s+/g, ' ');

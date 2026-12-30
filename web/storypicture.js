@@ -116,13 +116,13 @@ function byWeight(story) {
 /** @param {any} story @param {any} kit */
 export function layPicture(story, kit) {
   const all = totalsOf(story, kit.art), top = head(kit, story, all), won = wonOf(story, kit.art), end = foot(kit), seasons = new Set(story.stops.filter((s) => !s.gap)), GAP = 34;
-  let shelf = cabinet(kit, won);
+  let shelf = cabinet(kit, won, { sure: story.sure });
   const around = (bests) => M + top.h + (shelf.h ? GAP + shelf.h + 32 : 0) + GAP + (bests.h ? GAP + bests.h : 0) + 24 + end.h + 36;
   const forms = FORMS.map((f) => lister(kit, story, f)), every = forms.map((of) => of?.(seasons)).filter(Boolean), last = every.at(-1);
   let bests = best(kit, story, 4), left = 0, rows = every.find((r) => around(bests) + r.h <= TALLEST) ?? null;
   if (!rows) {
     // A smaller cabinet, then a highlight less, before a season is left out.
-    shelf = cabinet(kit, won, { small: true });
+    shelf = cabinet(kit, won, { sure: story.sure, small: true });
     if (around(bests) + last.h > TALLEST) bests = best(kit, story, 3);
     if (around(bests) + last.h <= TALLEST) rows = last;
   }

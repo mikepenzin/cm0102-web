@@ -2683,6 +2683,7 @@ export default {
   "{n} league title in a row": {"one":"{n} ligatitel i træk","other":"{n} ligatitler i træk"},
   "{n} club": {"one":"{n} klub","other":"{n} klubber"},
   "and {n} more trophy": {"one":"og {n} trofæ mere","other":"og {n} trofæer mere"},
+  "Not every season's cups are known": "Ikke alle sæsoners pokaler er kendt",
   "and {n} more season": {"one":"og {n} sæson mere","other":"og {n} sæsoner mere"},
   "Most league goals in a season: {name}, {n}": {"one":"Flest ligamål på en sæson: {name}, {n}","other":"Flest ligamål på en sæson: {name}, {n}"},
   "A career in Championship Manager 01/02": "En karriere i Championship Manager 01/02",

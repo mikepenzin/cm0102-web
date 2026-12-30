@@ -6,7 +6,8 @@ import { openCareer } from '../career.js';
 import { careerView } from '../diary.js';
 import { chapterYears, cupsText, eventText, eventsOf, fromCareer, fromDiary, letters, MOST, readFacts, storyOf, totalsOf, yearsText, praiseOf } from '../story.js';
 import * as art from '../trophyart.js';
-import { careerSave } from './career-fake.mjs';
+import { wonOf } from '../storyblocks.js';
+import { careerSave, CUP, JUVE, LEAGUE, MANAGER, OTHER, RIVAL } from './career-fake.mjs';
 import { career as diaryOf, HARTLEY, long } from './diarybook-fake.mjs';
 import { ALMENDRAL, BARE, CL, EIGHT, FA, FIRST, LIGA, NORBRIDGE, PREM, many, seasonOf } from './story-fake.mjs';
 
@@ -130,4 +131,27 @@ test('the seasons of a save: at once the places and trophies, then the players a
 test('names in the Windows letters of the game', () => {
   assert.equal(letters('\u008aevčenko \u009ei\u009eek'), 'Ševčenko žižek');
   assert.equal(letters('Lebrón'), 'Lebrón');
+});
+
+test('league titles and second places do not make a season’s cups unknown; a cup with no match in the save does', async () => {
+  const F = [[139, 2002, 1, JUVE, LEAGUE], [140, 2003, 2, JUVE, LEAGUE], [140, 2004, 3, JUVE, LEAGUE]], titles = [[LEAGUE, 2002, JUVE, RIVAL], [LEAGUE, 2003, RIVAL, JUVE]];
+  const league = [2002, 2003, 2004].flatMap((y) => [[LEAGUE, JUVE, RIVAL, 1, 0, y, 120], [LEAGUE, OTHER, JUVE, 1, 0, y, 130]]);
+  const of = async (winners, games = []) => {
+    const career = await openCareer(new Blob([await careerSave({ finishes: F, winners: [...titles, ...winners], games: [...league, ...games] })]));
+    return fromCareer(career, MANAGER, await readFacts(career, MANAGER, { pause: async () => {} }));
+  };
+  const seen = (l) => l.map((s) => [s.year, s.known, s.won.map((x) => x.name).join()]);
+  assert.deepEqual(seen(await of([])), [[2001, true, 'Serie A'], [2002, true, ''], [2003, true, '']]);
+  assert.deepEqual(seen(await of([[CUP, 2003, JUVE, RIVAL]], [[CUP, RIVAL, JUVE, 0, 3, 2003, 100], [CUP, JUVE, RIVAL, 0, 1, 2003, 107]])), [[2001, true, 'Serie A'], [2002, true, 'Coppa Italia'], [2003, true, '']], 'a final of two matches, the second lost');
+  assert.deepEqual((await of([[CUP, 2003, JUVE, RIVAL]])).map((s) => s.known), [true, false, false], 'no match of it: the year touches two seasons');
+  assert.deepEqual((await of([[CUP, 2003, JUVE, RIVAL]], [[CUP, RIVAL, JUVE, 2, 0, 2003, 310]])).map((s) => s.known), [true, false, false], 'only a match lost to that club: no final won');
+  assert.equal(totalsOf(storyOf('A', await of([[CUP, 2003, JUVE, RIVAL]], [[CUP, JUVE, RIVAL, 1, 0, 2003, 107]]), art), art).cups, 1);
+});
+
+test('the picture’s cabinet counts as the Careers screen does', () => {
+  for (const { rec } of [diaryOf(HARTLEY), long(40)]) {
+    const view = careerView(rec), names = (l) => l.map((x) => `${x.id}|${x.league}|${x.n}`).sort();
+    assert.ok(view.won.length);
+    assert.deepEqual(names(wonOf(storyOf('T', fromDiary(view), art), art)), names(view.won));
+  }
 });
