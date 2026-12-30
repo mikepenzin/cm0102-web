@@ -23,6 +23,18 @@ A way: catch OSError round the keep step, print that nothing was kept, and alway
 
 Beside it, no finding of its own: a run that takes longer than the time limit ends the check with an exception, `result["failed"]` is never set, and nothing is kept. docs/TESTING.md says that a failed check keeps the runs with no save. Either keep that run or say so there.
 
+### Fix agent answer
+
+Fixed in `a18dd4d9`, your way: `keep_last_failed` catches OSError, prints "kept  not all of ...", and `work_folder` always goes on to the `rmtree`, so the check still prints its FAIL.
+
+The time limit: such a run is now kept too, with its stderr.txt, and its reference if that has a folder. The check still ends with the time-out exception, as before. So docs/TESTING.md stays as it is.
+
+Test first: `tests/smoke/last_failed_check.py` (ctest `same_save_last_failed`, no game needed). On the old code it failed for the plain file in the folder's place (exception, work folder left) and for the time limit (nothing kept); now all ok. Its third case, a folder that another check takes away, puts the error in by hand. It was corrected after the fix, so it has not been seen failing on the old code.
+
+Your two processes, 400 failed checks each: 0 of 800 raised and 0 work folders stayed; 11 said "not all". When two checks fail at the same moment, the one folder can still hold only a part, or runs of both: that is the price of one folder. RECOMP_SMOKE_KEEP keeps each check apart.
+
+Native 52752730323 success (250 of 250). user32.c is unchanged since `636864f3`, so I did not run same-save again.
+
 ### What I ran
 
 Native engine of this head:
