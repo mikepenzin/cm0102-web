@@ -1,8 +1,8 @@
-# Review: claude/host-again-guests @ 30c273a2, then 7c950b24 and 2758c016
+# Review: claude/host-again-guests @ 30c273a2, then 7c950b24, 2758c016 and 6262fcf9
 
 30 December 2026, by the second reviewer. Base: main b84ac7ec. One commit, the page only.
 
-**Verdict on 2758c016: ready to merge once its CI is green; C394 and C395 are Fixed (last section).** On the first commit it was: the change is right; not ready until the two small findings below (C394, C395) are answered. No crash, no
+**Verdict on 6262fcf9: ready to merge once its CI is green; C394 and C395 are Fixed, no other finding (last sections).** On the first commit it was: the change is right; not ready until the two small findings below (C394, C395) are answered. No crash, no
 save and no payment is touched. The exception to C170 holds: apart from the return within 5 minutes, I found no way for
 an unlisted hosting to keep a code that was in Open games.
 
@@ -149,3 +149,39 @@ are taken and that a friend with the host's link can still join. Friends by link
 Run here: the scratch tests named under C395; `online-check.mjs` all ok (168 ok); the unit tests of online, opengames, reloadpause,
 invitenote and i18n: 170 pass, 0 fail. CI when I last looked: still running, none failed. Not run: the real game with the
 second and third commits (nor did the author), Firefox, Safari, a phone, a PC friend, the public relay.
+
+## Fourth commit, 6262fcf9 (30 December 2026)
+
+**Verdict: ready to merge once CI on this head is green. No new finding.** CI on 2758c016 ended green (14, and 1 skipped).
+
+The page now also holds a game that is reloaded at Manager Status, for a career it restored itself (`restored`,
+web/reloadpause.js).
+
+**The question asked: can `restored` offer to resume a career other than the one being hosted?** Run on the real
+`createReloadPause` with a stand-in for the hosting:
+
+| Case | Resume offers |
+| --- | --- |
+| Restored, hosted, reloaded | that career |
+| Another game name is hosted | nothing, the game ends as before |
+| The hosting closed, then one of the same name opened | nothing |
+| The online save names another career than the restored one | the one the online save names |
+| Career A restored, never opened online, then career B restored and hosted | B |
+| Career A restored but never opened online, then another game **of the same name** opened by hand in the same page | **A**, until the first online save |
+
+So only the last case, and it is narrow. The walk also ends well when the saves' window closes after Ok, or when any game is
+made meanwhile (src/recomp_rt/win/play.c:272, :311), so it does not prove that this save was opened. No save is
+written or lost by it: the Resume box names the files, and the host can answer Not now. Small, no answer needed. If wanted: drop
+`back` too when a hosting that never opened closes.
+
+Small point (no answer needed): `back` is also dropped when the hosting is only registering again (after a relay restart), seen at
+one tick of the page's clock (run). A reload at Manager Status after that ends the game as it does today.
+
+What can a player no longer see or do after it: a host who closes the page for good at Manager Status, in a career the page
+restored, no longer ends the game for the friends at once; they wait up to 5 minutes, as they do later in the game.
+
+Run here: the cases above; `online-check.mjs` all ok (168 ok); unit tests of online, opengames, reloadpause, invitenote and i18n: 171 pass, 0
+fail. By the author's report, played in the real game with a local relay: the return of a guest from the list and of a friend by
+code, the refused stranger, the return at Manager Status, the wait running out, and the new code later. I did not repeat that.
+Not run by anyone: Firefox, Safari, a real phone, a friend on the PC game, the public relay. CI on this head when I last looked: 10
+running, 2 green.
