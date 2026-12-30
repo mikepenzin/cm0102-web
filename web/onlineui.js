@@ -39,7 +39,8 @@ import { KEY as PHONE_KEY, createPhoneHost } from './phonehost.js';
 import { KEY as RELOAD_KEY, RESUME_MS, createReloadPause, restoreNetworkGame } from './reloadpause.js';
 import { openModal } from './modal.js';
 import { browserStorage } from './online.js';
-import { newestAuto } from './saves.js';
+import { managersToTakeBack } from './managerstatus.js';
+import { newestAuto, ownerOfAuto } from './saves.js';
 import { waitingHtml } from './ui.js';
 
 export const KEY = 'online-play';
@@ -278,13 +279,43 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     const three = `<div class="online-box"><b>${esc(t('In a browser'))}</b><p class="small">${esc(t('Friends open the link and join free.'))}</p></div>
       <div id="online-pc-box">${pcBoxHtml()}</div>`;
     const phoneIntro = phone ? `<p class="small">${esc(t('Hosting from a phone is an experiment. Your friends play while this page stays open on your phone.'))}</p>` : '';
-    return `<h3>${esc(t('Host a game'))}${early}${experimental}</h3>${phoneIntro}
+    return `<h3>${esc(t('Host a game'))}${early}${experimental}</h3>${phoneIntro}${live ? managersHtml() : ''}
       <ol class="online-steps" id="online-host-steps">
         ${stepHtml('online-host-step-1', 1, t('Start a network game'), one, { state: steps[0][0] })}
         ${stepHtml('online-host-step-2', 2, t('Invite your friends'), two, { state: steps[1][0], wait: steps[1][1] })}
         ${stepHtml('online-host-step-3', 3, t('How your friends join'), three, { state: steps[2][0], wait: steps[2][1] })}
       </ol>
       ${live ? `<p class="small">${esc(t('To remove a player from your game: Bosman Edition Options, Network tab, Kick.'))}</p>` : ''}`;
+  }
+
+  // A restored game waits at the game's Manager Status, where Finish is grey with no word why (managerstatus.js): what to do.
+  // toldManagers: the hosting (online.js session) that had the message: once each, for the game's password box is another screen.
+  let toTakeBack = 0, toldManagers = null;
+  const managersHtml = () => `<div class="online-box" id="online-managers" role="status"${toTakeBack ? '' : ' hidden'}><b>${esc(t('Your game waits for its managers'))}</b>
+      <ol class="small"><li>${esc(t('Close this window. In the game, click your own name, and type your manager password if the game asks for it.'))}</li>
+        <li>${esc(t('Your friends open your invite link and do the same with their names.'))}</li>
+        <li>${esc(t('Finish works once every row says Playing.'))}</li></ol>
+      <p class="small">${esc(t('A friend cannot come? Click their name yourself. If their manager has a password, you need it.'))}</p></div>`;
+  function managersTick() {
+    const info = hosted();
+    toTakeBack = info ? managersToTakeBack(engine()) : 0;
+    if ($('online-managers')) $('online-managers').hidden = !toTakeBack;
+    if (!toTakeBack || toldManagers === info.session || document.querySelector('dialog[open]')) return;
+    toldManagers = info.session;
+    log(`page: online: the game waits at Manager Status for ${toTakeBack} of its managers`);
+    toast(t('Click your name to take your team back. Finish works once every row says Playing.'), { ms: 9000 });
+  }
+
+  // Play on a network career (play.js): it opens for one player, unhosted. Known: the save's name of the online save, or a career of
+  // My games. '' for any other save, and for a player who may not host.
+  function networkNote(name) {
+    if (access() !== 'ok' || gone(KEY)) return '';
+    const stem = String(ownerOfAuto(name) ?? name).replace(/\.sav$/i, ''), career = stem.replace(/ \(online\)$/i, '').toLowerCase();
+    const mine = (online.myGames?.().hosted ?? []).some((g) => g.career?.toLowerCase() === career);
+    if (!mine && !/ \(online\)$/i.test(stem)) return '';
+    return mine && mineState() !== 'locked' && !gone(MINE_KEY)
+      ? t('{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: Online, My games, Host again.', { name })
+      : t('{name} is a network game. Play opens it for you alone: your friends cannot join. To host it: on the start screen, Network Play, Restore Network Game.', { name });
   }
 
   // The line under "Friends on the PC game may join": drawn again alone when the box changes (the rest of the panel,
@@ -1081,7 +1112,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     reloadPause.tick();
     offerResume();
     againAfterRestart();
-    syncHostCard();
+    syncHostCard();                                   // it may open the window: then the message waits until it is closed
+    managersTick();
     const info = online.hostInfo();
     const key = `${info.state}:${info.refusal ?? ''}:${info.offline ? 1 : 0}:${info.relayDown ? 1 : 0}`;
     if (document.activeElement !== $('online-nick')) showListState();
@@ -1105,5 +1137,5 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   drawJoin();
   drawTip();
   inviteCard();
-  return { draw, hostAccess: access, phoneHost, reloadPause, open: openPanel };
+  return { draw, hostAccess: access, phoneHost, reloadPause, networkNote, open: openPanel };
 }

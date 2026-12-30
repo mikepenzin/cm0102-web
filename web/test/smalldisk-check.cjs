@@ -220,6 +220,7 @@ function cloudKit() {
         await p.goto(url);
         await p.evaluate(kit);
         await p.evaluate(cloudKit);
+        await p.evaluate(require('./xhroverfetch.cjs'));
         await p.evaluate(async () => { window.v = await visit(); });
       };
       await start();

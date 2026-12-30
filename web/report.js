@@ -5,7 +5,7 @@
 // live site failed so, 13 November 2026), it goes through the server (saveBody). The admin page lists the report.
 import { openModal } from './modal.js';
 import { SAVE_HEADER, listSaves, readSave } from './saves.js';
-import { packed } from './disk.js';
+import { packed, steady } from './disk.js';
 import { onLanguage, t } from './i18n.js';
 
 export const REPORT_LOG_LINES = 2000;
@@ -62,7 +62,7 @@ export function pack(blob, onBytes = () => {}) {
   return packed(() => {
     let done = 0;
     const count = new TransformStream({ transform(chunk, c) { done += chunk.byteLength; onBytes(done); c.enqueue(chunk); } });
-    return blob.stream().pipeThrough(count).pipeThrough(new CompressionStream('gzip'));
+    return steady(blob).pipeThrough(count).pipeThrough(new CompressionStream('gzip'));
   });
 }
 

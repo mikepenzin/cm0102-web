@@ -198,9 +198,9 @@
   window.__options = { display: 'widescreen', text_size: 'normal', sharp_picture: 'on', sound: 'on', attribute_colours: 'bosman', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
     squad_views: 'on', full_player_search: 'off', faster_days: 'on', save_backups: 'on', changing_rules: 'on', online_play: 'on',
-    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', auto_save_own_file: 'off', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', load_all_players: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off',
+    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', no_club_best: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', auto_save_own_file: 'off', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', load_all_players: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off',
     side_bar_text: 'normal', rating_colours: 'off', card_icons: 'normal', assist_icons: 'off', star_players: 'off', position_colours: 'off', key_attributes: 'off', clean_sheets: 'off',
-    scout_rating: 'off', plan_injured: 'off', hide_grey: 'off', squad_columns: 'two', goal_difference: 'off', any_squad_status: 'off', facilities_number: 'off' };
+    scout_rating: 'off', plan_injured: 'off', hide_grey: 'off', squad_columns: 'two', goal_difference: 'off', keep_notes: 'off', any_squad_status: 'off', facilities_number: 'off' };
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);
@@ -226,7 +226,7 @@
     M._rt_web_save_loaded = () => window.__saveLoaded ?? 0;     // web.c: the size of the save the game loaded, 0: none
     // The engine's memory, where the real one has it: a global of its script, no view of it on Module (visitend.js gameFacts). Two of five nations have
     // leagues, the day is in October 2003.
-    window.wasmMemory = { buffer: new ArrayBuffer(177 * 65536) };   // no WebAssembly.Memory: page-check counts those of the page
+    window.wasmMemory = { buffer: new ArrayBuffer(224 * 65536) };   // no WebAssembly.Memory: page-check counts those of the page
     { const v = new DataView(window.wasmMemory.buffer), table = 0xb00000;
       v.setUint32(0xae23a8, table, true); v.setUint32(0xae2350, 5, true); v.setInt16(0xae2c90, 290, true); v.setInt16(0xae2c92, 2003, true);
       for (const i of [0, 3]) v.setUint8(table + i * 0x122 + 0x11c, 2); }

@@ -33,6 +33,7 @@ test('every option of Settings follows the player, but Display mode, Text size a
   assert.ok(rows.includes('pause_minor_injury') && rows.includes('sound'), rows.join());
   assert.deepEqual(rows.filter((r) => !['display', 'text_size', 'load_all_players'].includes(r) && !KEPT_OPTIONS.includes(r)), []);
   assert.deepEqual(cleanOptions({ pause_minor_injury: 'every_knock' }), { pause_minor_injury: 'every_knock' });
+  assert.deepEqual(cleanOptions({ restricted_tactics: 'positions_only' }), { restricted_tactics: 'positions_only' });
 });
 
 test('only kept options with the engine\'s words', () => {

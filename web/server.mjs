@@ -60,7 +60,7 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
+export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'managerstatus.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // The source code's page, with the copyright, and the licences of the parts by others (web/deploy/README.md, "Source and licence").
   'source.html', 'third-party-licences.txt',
@@ -613,11 +613,12 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   }
   if (path === '/api/admin/online-running' && req.method === 'GET') {
     // How many games a restart of online play's relay would end (onlinepass.mjs askRunning; the relay's deploy guard,
-    // web/deploy/online/deploy.sh). Counts only.
+    // web/deploy/online/deploy.sh). Counts only, and beside them what the cloud's store answered to the start's try of a move (cloud.mjs storeMoves).
     req.resume();
-    if (!onlineRunning) { json(res, 404, { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)' }); return; }
+    const moves = cloud?.storeMoves?.(), store = moves ? { store: moves } : {};
+    if (!onlineRunning) { json(res, 404, { error: 'online play is not set up on this site (CM_ONLINE_SECRET, CM_ONLINE_URL)', ...store }); return; }
     const r = await onlineRunning();
-    json(res, r.status, r.body);
+    json(res, r.status, { ...r.body, ...store });
     return;
   }
   if (path === '/api/admin/members' && req.method === 'GET') {
@@ -825,7 +826,27 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   return { store, clients };
 }
 
-export function createApp({ commit = commitIn(HERE), answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+// How long a request's body may take. Node cuts every request after 5 minutes: a large save from a phone (90 MB at 2 Mbit/s: 6 minutes) never
+// arrived when it went through this server, and began again from nothing each time (27 December 2026). A file has SLOWEST (the largest save, 400 MB,
+// at 1 Mbit/s takes 56 minutes) as long as something comes: one that stands still for idle ms is let go, with its room on the disk. Any other
+// request has limit ms in all, as before.
+const SLOWEST = 2 * 3600e3;
+const sendsFile = (req) => (req.method === 'PUT' && /^\/api\/(saves|datasets)\//.test(req.url)) || /^\/api\/report\/save-body\b/.test(req.url);
+function timeBody(req, { idle = 120e3, limit = 300e3 } = {}) {
+  if (!(Number(req.headers['content-length']) > 0) && !req.headers['transfer-encoding']) return;
+  const file = sendsFile(req), { socket } = req;
+  let had = socket.bytesRead;
+  const t = setInterval(() => {
+    if (req.complete) { clearInterval(t); return; }
+    if (file && socket.bytesRead !== had) { had = socket.bytesRead; return; }
+    clearInterval(t);
+    socket.destroy();
+  }, file ? idle : limit);
+  t.unref();
+  req.once('close', () => clearInterval(t));
+}
+
+export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, polls = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
@@ -847,7 +868,8 @@ export function createApp({ commit = commitIn(HERE), answerMail = null, adminMcp
       // answers 503, logged once here; the rest of the site is not affected.
       .catch((e) => { log(`admin MCP: not started (${e.message}): check CM_ADMIN_MCP_CLIENTS and CM_PUBLIC_URL`); throw e; });
   }
-  return http.createServer((req, res) => {
+  return http.createServer({ requestTimeout: SLOWEST, headersTimeout: 60e3 }, (req, res) => {
+    timeBody(req, bodyTimes);
     try {
       // The preview is no page to find: its address is given by hand. A header, not robots.txt: a crawler kept off a page
       // never reads that it is not to be listed.
@@ -1362,6 +1384,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     christmasLive: weekLive(channel, process.env),
     // The Career diary in the account (careers.mjs): off unless the app sets it, as the preview shares the live site's store.
     diarySync: process.env.CM_DIARY_SYNC === 'on' });
+  cloud?.tryMoves();                                       // what the store does with a move, in the log before the first upload needs it
   console.log(`the Career diary in the account: ${process.env.CM_DIARY_SYNC === 'on' ? 'on' : 'off (CM_DIARY_SYNC is not on)'}`);
   const someSet = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'BUCKET_NAME'].some((k) => process.env[k]);
   const coffee = coffeeFromEnv(process.env);

@@ -15,11 +15,11 @@
 import { PartsFile } from './partsfile.js';
 import { openModal } from './modal.js';
 import { SAVE_DIR, heldInCloud, isOtherDeviceName, listSaves, otherDeviceName, madeByAuto, ownerOfCopy, readBlobNow, removeOrphanCopies, saveName, storeSaveStream, storedFirst, dropSave, isStored, outOfRoom, comesIn } from './saves.js';
-import { downDirect, upDirect } from './direct.js';
+import { downDirect, request, upDirect, shortTag } from './direct.js';
 import { fingerprint } from './sha256.js';
 import { setPretend } from './christmas.js';
 import { hiddenKeys, rememberFeatures, withNoDays } from './early.js';
-import { packed } from './disk.js';
+import { packed, steady } from './disk.js';
 import { pageRemoved, pageWrote } from './midsave.js';
 import { writeZip } from './zip.js';
 import { language, onLanguage, priceText, t, tn } from './i18n.js';
@@ -49,7 +49,7 @@ const PAUSES = [3000, 10000];   // the pauses before a request of the cloud save
 const ROOM_PAUSES = [2000, 5000, 8000];            // downInstead
 // A save packed for the cloud, and a cloud save unpacked: through a file on the browser's disk (disk.js), not whole in the
 // page's memory. { blob, done, onDisk }; done() once the bytes are kept elsewhere.
-const gzip = (blob) => packed(() => blob.stream().pipeThrough(new CompressionStream('gzip')));
+const gzip = (blob) => packed(() => steady(blob).pipeThrough(new CompressionStream('gzip')));
 
 // Cloud saves that this device does not bring down by itself: the tab closed during the last try (an iPhone, 18 November 2026:
 // iOS closed it while a 446 MB save came at the start, and again at each start after). The next start leaves such a
@@ -123,6 +123,7 @@ export function mainSiteName(name, taken) {
 // the save waited and the other device played the older copy (docs/research/2026-12-06-cloud-save-copies.md).
 export const BIG_SAVE = 100 << 20;
 export const BIG_EVERY_MS = 10 * 60000;
+const recentlyRefused = (e, now = Date.now()) => Boolean(e?.refused) && now >= e.refused.at && now - e.refused.at < BIG_EVERY_MS;
 const SMALL_SAVE = 20 << 20;      // goes up before anything comes down (planSync)
 
 // v (a version of a save here) is the cloud's version c: by fingerprints when both have one, else the same length and the
@@ -137,7 +138,7 @@ const isTheSame = (c, v) => {
 // both here and in the cloud: the one here goes up over the cloud's when it is the newer (its time against the cloud's
 // saved); else both are kept, the cloud's as "… (other device)".
 // local: Map name -> { size, mtime, sha }, cloud: Map name -> { etag, rawSize, saved, sha }, state: name -> { etag, size,
-// mtime, sha, removed, upAt, sending }. held: the large saves that wait (BIG_EVERY_MS). Each job has why, for the log.
+// mtime, sha, removed, upAt, sending, refused }. refused: the saves that the cloud refused over its own version a while ago ({ etag, at }), below. held: the large saves that wait (BIG_EVERY_MS). Each job has why, for the log.
 //
 // sha: the fingerprint of a save, the SHA-256 of its bytes (hex). The cloud keeps it with each save sent since
 // December 2026 (metadata, beside raw-size and saved); here it is known for a version once worked out (fingerprints).
@@ -177,10 +178,20 @@ const isTheSame = (c, v) => {
 // beside (state, and the job): the copy "… (other device)" here that holds the cloud's version, while it is not in the cloud itself (overCopy).
 // unreadable: the saves here that the browser can no longer read (vault.js, unreadable: name -> { size, mtime }). Not in
 // local, but their records stay, and the failure may pass (review C45).
+// knew (state): the ETags of the last ten versions that this device had of the save, or went over. A list that names one of them again, older than the one here,
+// tells of the past (a store that is behind for one file: it may be what a player's save met, 27 December 2026): no change made elsewhere, and it does not
+// come down over the save here. A later one is another device's, that sent the same bytes again (the same bytes have the same ETag).
+// doubt (state): the store refused the version of this save that it names itself, at this device's last upload or download of it. Only then the clock speaks against an
+// older version that this device never had: on a healthy store another device's clock may just be slow (review C624).
+const KNOWS = 10;
+const carried = (e, etag, over = null) => {
+  const knew = [...new Set([over, e?.etag, ...(e?.knew ?? [])])].filter((x) => x && x !== 'none' && x !== etag).slice(0, KNOWS);
+  return { ...(knew.length ? { knew } : {}), ...(e?.doubt ? { doubt: true } : {}) };
+};
 // The same version of a file ({ size, mtime, sha }): its fingerprints decide where both are known. A name says nothing: another career can have it by now.
 const isVersion = (v, was) => Boolean(v && was) && v.size === was.size && v.mtime === was.mtime && !(v.sha && was.sha && v.sha !== was.sha);
 export function planSync(local, cloud, state, { replace = true, now = Date.now(), force = false, hold = true, unreadable = new Map(), sentNow = new Set(), places = Infinity } = {}) {
-  const jobs = [], settle = {}, forget = [], held = [];
+  const jobs = [], settle = {}, forget = [], held = [], refused = [];
   const record = (etag, l, sha = l.sha) => (sha ? { etag, size: l.size, mtime: l.mtime, sha } : { etag, size: l.size, mtime: l.mtime });
   for (const name of new Set([...local.keys(), ...cloud.keys(), ...Object.keys(state)])) {
     const l = local.get(name), c = cloud.get(name), e = state[name];
@@ -221,9 +232,10 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       continue;
     }
     // The cloud's etag changed but not its bytes (the same save sent again): not a change made elsewhere.
-    const resent = c.etag !== e.etag && Boolean(c.sha && e.sha) && c.sha === e.sha;
+    const past = c.etag !== e.etag && Boolean(e.knew?.includes(c.etag)) && c.saved < e.mtime;
+    const resent = c.etag !== e.etag && !past && Boolean(c.sha && e.sha) && c.sha === e.sha;
     if (resent) settle[name] = { ...e, etag: c.etag };
-    const cloudChanged = c.etag !== e.etag && !resent;
+    const cloudChanged = c.etag !== e.etag && !resent && !past;
     if (cloudChanged && isCopyOf(l)) { settle[name] = record(c.etag, l, l.sha ?? c.sha); continue; }
     const sentOlder = !sentNow.has(name) && cloudChanged && isCopyOf(e.sending) ? e.sending.older : null;
     const behind = Boolean(older || sentOlder);
@@ -240,7 +252,15 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
       continue;
     }
     if (!localChanged && !cloudChanged) continue;
-    if (!localChanged) { if (replace) jobs.push({ do: 'down', name, why: 'changed in the cloud, not here' }); continue; }
+    if (!localChanged) {
+      if (!replace) continue;
+      // In doubt (above), and the one here is the later by its own time and in the cloud under no other name (keepBoth's two uploads leave it as "… (other
+      // device)"): it may be in this browser only, and a download would end it. Both are kept.
+      const elsewhere = () => [...cloud].some(([n, v]) => n !== name && isTheSame(v, l));
+      if (e.doubt && l.mtime > (c.saved ?? Infinity) && !elsewhere()) jobs.push({ do: 'both', name, cloud: c, why: 'the store contradicts itself, and the cloud\'s is older than the save here, which is nowhere else' });
+      else jobs.push({ do: 'down', name, why: 'changed in the cloud, not here' });
+      continue;
+    }
     if (!cloudChanged) {
       if (!force && hold && l.size >= BIG_SAVE && e.upAt && now >= e.upAt && now - e.upAt < BIG_EVERY_MS) { held.push(name); continue; }
       jobs.push({ do: 'up', name, base: c.etag, ...(!e.beside ? {} : isVersion(local.get(e.beside), e.besideAs) ? { beside: e.beside } : { over: true }), why: resent ? 'changed here (the cloud has the same bytes under a new etag)' : 'changed here' });
@@ -254,12 +274,19 @@ export function planSync(local, cloud, state, { replace = true, now = Date.now()
     if (kept) { jobs.push({ do: 'up', name, base: c.etag, beside: kept, why: `changed here and in the cloud; the cloud's is kept here already as ${kept}` }); continue; }
     jobs.push({ do: 'both', name, cloud: c, why: 'changed here and in the cloud; the cloud\'s is the newer' });
   }
+  // Refused over the very version that the cloud says it has (send): the whole file would go again at each sync, once a minute. It is tried again after
+  // BIG_EVERY_MS, of any size, and when a computer's tab is left; on a phone (hold: false) that is each look at another app (review C623).
+  for (const j of jobs.filter((x) => x.do === 'up')) {
+    if ((force && hold) || state[j.name]?.refused?.etag !== j.base || !recentlyRefused(state[j.name], now)) continue;
+    jobs.splice(jobs.indexOf(j), 1);
+    refused.push(j.name);
+  }
   const size = (j) => local.get(j.name).size, ups = jobs.filter((j) => j.do === 'up').sort((a, b) => size(a) - size(b)), copies = new Set(ups.map((j) => j.beside));
   const twice = jobs.filter((j) => j.do === 'both' || j.do === 'aside'), isNew = (j) => j.do === 'down' && !local.has(j.name);
   const fresh = jobs.filter((j) => j.do === 'up' && j.base === 'none').sort((a, b) => copies.has(b.name) - copies.has(a.name));
   const late = new Set(fresh.slice(Math.max(places - twice.length, 0))), going = ups.filter((j) => !late.has(j)), small = (j) => size(j) < SMALL_SAVE;
   return { jobs: [...going.filter(small), ...jobs.filter((j) => (j.do === 'down' && !isNew(j)) || j.do === 'copy'), ...twice, ...going.filter((j) => !small(j)), ...jobs.filter(isNew), ...ups.filter((j) => late.has(j))],
-    settle, forget, held };
+    settle, forget, held, refused };
 }
 
 // This device, as the account's other devices name it in a note of a save not in the cloud yet (leaveNotes): its kind and
@@ -303,7 +330,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (Object.keys(names).length) { state.lost = names; state.inherited = Object.fromEntries(Object.keys(names).map((n) => [n, 1])); }
     }
   } catch { /* the first sync on this browser */ }
-  let chain = Promise.resolve(), busy = new Set(), held = new Set(), stopped = false, full = false, last = null, count = null, max = null;
+  let chain = Promise.resolve(), busy = new Set(), held = new Set(), saidRefused = new Set(), stopped = false, full = false, last = null, count = null, max = null;
   let limits = { packed: 0, raw: 0 };            // what the cloud takes of one save (the saves list), 0: not told
   let notes = [];                                 // the list's notes of saves not in the cloud yet (cloud.mjs, ?unsent)
   let replacedOnes = [];                          // the versions that a later save went over, kept 30 days: { name, at, saved }
@@ -322,7 +349,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const call = async (url, opts = {}) => {
     if (paused) throw Object.assign(new Error(PAUSED), { paused: true, key: 'Cloud sync waits for a reload of the page.' });
     const own = typeof url === 'string' && url.startsWith('/');
-    const r = await fetch(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
+    const r = await request(url, own && game ? { ...opts, headers: { ...(opts.headers ?? {}), 'x-cm-game': game } } : opts);
     if (own && r.status === 409) {
       const j = await r.clone().json().catch(() => null);
       if (j?.error === 'reload') {
@@ -390,7 +417,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     for (let i = 0; ; i++) {
       try {
         const r = await request();
-        if (r.status >= 500 && r.status !== 507 && i < pauses.length) throw fail(what, r);      // 507: no place left, which a second try does not change
+        if (r?.status >= 500 && r.status !== 507 && i < pauses.length) throw fail(what, r);      // 507: no place left, which a second try does not change
         return r;
       } catch (err) {
         const again = err.again || err instanceof TypeError;    // TypeError: fetch lost the connection
@@ -416,7 +443,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       toast(notKept() ?? t('{name} is too large for Cloud Saves ({why}): it stays in this browser. Download it in Saved games to keep a copy.', { name, why: shown }), { kind: 'bad', ms: 12000 });
       log(`page: cloud saves: ${name} is too large for the cloud (${why}): it stays here`);
     }
-    state.saves[name] = { etag: e?.etag ?? null, size: before.size, mtime: before.mtime, tooBig: true, ...(e?.beside ? { beside: e.beside, besideAs: e.besideAs } : {}) };
+    state.saves[name] = { etag: e?.etag ?? null, size: before.size, mtime: before.mtime, tooBig: true, ...carried(e, e?.etag), ...(e?.beside ? { beside: e.beside, besideAs: e.besideAs } : {}) };
     return { tooBig: true };
   }
 
@@ -458,8 +485,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       return tooBig(name, before, `${mb(body.size)} packed; the cloud takes ${mb(limits.packed)}`, t('{size} packed; the cloud takes {most}', { size: mb(body.size), most: mb(limits.packed) }));
     }
     // This version is in the cloud under etag.
-    const settled = (etag, replaced) => {
-      state.saves[name] = { etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...(sha ? { sha } : {}), ...(before.older ? { older: before.older } : {}) };
+    const settled = (etag, replaced, doubt = false) => {
+      state.saves[name] = { etag, size: rawSize, mtime: before.mtime, upAt: Date.now(), ...carried({ ...state.saves[name], doubt }, etag, base), ...(sha ? { sha } : {}), ...(before.older ? { older: before.older } : {}) };
       sentNow.add(name);
       for (const e of Object.values(state.saves)) if (e.beside === name && isVersion(state.saves[name], e.besideAs)) delete e.beside;      // that version is in the cloud
       // The cloud's was another device's, and an earlier one: the server kept it (one of before says nothing, and no line then).
@@ -470,19 +497,24 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       }
     };
     // Straight to the store (direct.js), or through the server when that is off.
+    // mine: the fingerprint of the version this device last had of the cloud, so that the server knows it by its bytes (cloud.mjs setAside).
+    const mine = state.saves[name]?.sha ?? null;
     let way = 'through the server';                              // for the log: which way the file went
     const r = await retrying(`${name} up`, async () => {
-      const d = await upDirect({ url: at(name), body, base, over, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
+      const d = await upDirect({ url: at(name), body, base, over, mine, signal, log, send: call, fields: { rawSize, saved: before.mtime, ...(sha ? { sha256: sha } : {}) } });
       way = d ? 'straight to the store' : 'through the server';
       return d ?? call(at(name), { method: 'PUT', body, signal, headers: { ...CHANGE, 'x-base-etag': base, 'x-save-time': String(before.mtime),
-        ...(sha ? { 'x-save-sha256': sha } : {}), ...(over ? { 'x-over': '1' } : {}) } });
+        ...(sha ? { 'x-save-sha256': sha } : {}), ...(over ? { 'x-over': '1' } : {}), ...(mine ? { 'x-mine-sha256': mine } : {}) } });
     }, signal);
     if (r.status === 409) {
       const j = await r.json();
       // The cloud's save is of a newer release (the preview's, preview.mjs): never sent over; the next sync sets this aside.
       if (j.error === 'newer') { log(`page: cloud saves: ${name}: the cloud's is of a newer release (${j.game}): not sent over it`); return { newer: j.game }; }
       // The cloud's is the very file sent here: this upload, whose answer was lost, and no other device's (review C424).
-      if (!isTheSame(j.cloud, { size: rawSize, mtime: before.mtime, sha })) return { conflict: j.cloud };
+      if (!isTheSame(j.cloud, { size: rawSize, mtime: before.mtime, sha })) {
+        if (j.refused === true) { state.saves[name] = { ...state.saves[name], doubt: true, refused: { etag: base, at: Date.now() } }; keep(); }
+        return { conflict: j.cloud, refused: j.refused === true };
+      }
       settled(j.cloud.etag, j.replaced);
       log(`page: cloud saves: ${name} is in the cloud: it had arrived before`);
       return { up: true };
@@ -499,8 +531,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     if (r.status === 401 || r.status === 403) { stopped = true; return {}; }
     if (!r.ok) throw fail(`${name} up`, r);
     const j = await r.json();
+    if (!j.etag) throw new Error(`${name} up: the answer does not say that it is in the cloud`);     // the next sync sends it
     log(`page: ${name} is in the cloud (${(j.size / 1048576).toFixed(1)} MB compressed, ${way})`);
-    settled(j.etag, j.replaced);
+    settled(j.etag, j.replaced, j.doubted === true);
     return { up: true };
   }
 
@@ -518,15 +551,17 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const done = comesIn(file), why = done ? other() : 'a save of that name is being stored here';
     try {
       if (why) { log(`page: ${name} from the cloud waits for the next sync: ${why}`); return null; }
-      return await fetched(name, file, signal, other);
+      return await fetched(name, file, signal, other, was);
     } finally { done?.(); }
   }
-  async function fetched(name, file, signal, refuse) {
+  async function fetched(name, file, signal, refuse, was) {
     let link = null;                                            // the store's link, its ETag and time (direct.js)
     const r = await retrying(`${name} down`, async () => {
-      link = await downDirect({ url: at(name), signal, log, send: call });
+      link = await downDirect({ url: at(name), signal, log, send: call, here: was?.mtime });
+      if (link?.older) return null;
       return link?.response ?? call(at(name), { cache: 'no-store', signal });
     }, signal);
+    if (link?.older) { if (state.saves[name]) state.saves[name].doubt = true; log(`page: cloud saves: ${name}: the store refuses the version it names, which is older than the save here: the save here stays`); return null; }
     // The cloud's save is of a release this site holds (the preview sent it after the list, or its preview was
     // withdrawn): never into the user folder (review C30). The next list marks it, and planSync leaves it there.
     if (r.status === 409) {
@@ -631,7 +666,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     // has no state until it is in the cloud: a cut first upload sends it at the next sync (not "removed from the cloud").
     if (waiting && !instead) (state.outdated ??= {})[waiting] = { ...state.saves[name].besideAs, later: { name: other, size: theirs.size, mtime: theirs.mtime, sha: theirs.sha } };
     const e = state.saves[name];
-    state.saves[name] = { ...(e ?? {}), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other, besideAs: { size: theirs.size, mtime: theirs.mtime, ...(theirs.sha ? { sha: theirs.sha } : {}) } };
+    state.saves[name] = { ...(e ?? {}), ...carried(e, theirs.etag ?? cloudNow?.etag), etag: theirs.etag ?? cloudNow?.etag ?? null, sha: theirs.sha, beside: other, besideAs: { size: theirs.size, mtime: theirs.mtime, ...(theirs.sha ? { sha: theirs.sha } : {}) } };
     delete state.saves[name].older; delete state.saves[name].sending;
     if (!e) state.saves[name].size = -1;                        // never synced here: the save here counts as changed
     if (!state.saves[name].sha) delete state.saves[name].sha;
@@ -750,7 +785,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     for (const job of plan.jobs) log(`page: cloud saves: ${job.name}: ${job.do === 'both' ? 'kept twice' : job.do} (${job.why})`);
     for (const n of Object.keys(plan.settle)) if (state.saves[n]?.etag !== plan.settle[n].etag && !plan.settle[n].removed) log(`page: cloud saves: ${n}: the cloud has this very file (sent from here), nothing to move`);
     held = new Set(plan.held);
-    Object.assign(state.saves, plan.settle);
+    for (const n of plan.refused) if (!saidRefused.has(n)) log(`page: cloud saves: ${n}: the cloud refused it a while ago: it is tried again ${BIG_EVERY_MS / 60000} minutes after that`);
+    saidRefused = new Set(plan.refused);
+    for (const [n, v] of Object.entries(plan.settle)) state.saves[n] = { ...carried(state.saves[n], v.etag), ...v };
     // A save the cloud had, now in neither place (the account's cloud files were dropped, or another device removed it): its record
     // goes, but the name stays in state.lost, so its older copies here are not taken for the copies of a deleted save (a cloud
     // deletion never removes the browser's files). A name is cleared when the save is here again, when the player removes it in
@@ -768,7 +805,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     pruneMarks();
     if (JSON.stringify(state.deleted ?? {}) !== marked) keep();
     let i = 0;
-    const failed = [], notStored = [], notSent = [], kept = [], keptHere = keptInCloud();
+    const failed = [...plan.refused], notStored = [], notSent = [], kept = [], keptHere = keptInCloud();
     // A waiting copy goes up with its save (overCopy), not by itself: a later version may take its place first (keepBoth).
     const withTheirs = new Set(plan.jobs.map((j) => j.beside ?? (j.do === 'both' ? waitingCopy(j.name) : null)));
     for (const job of plan.jobs) {
@@ -783,7 +820,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       try {
         if (job.do === 'down') {
           const got = job.instead ? await downInstead(job.name, signal, local.get(job.name)) : await down(job.name, job.name, signal, local.get(job.name));
-          if (got) state.saves[job.name] = { etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
+          if (got) state.saves[job.name] = { ...carried({ ...state.saves[job.name], doubt: false }, got.etag), etag: got.etag, size: got.size, mtime: got.mtime, ...(got.sha ? { sha: got.sha } : {}) };
         } else if (job.do === 'aside') {
           await setAside(job.name, cloud, signal);
         } else if (job.do === 'copy') {
@@ -792,6 +829,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (await down(job.name, other, signal)) log(`page: cloud saves: ${job.name} cannot be read here: the cloud's copy is kept as ${other}, beside it`);
         } else if (job.do === 'up') {
           const u = job.beside ? await overCopy(job.name, job.beside, job.base, signal) : await up(job.name, job.base, signal, job.over);
+          // Refused over the very version that the store says it has (cloud.mjs writeSave): no other device's change, but a store that contradicts itself (27 December 2026).
+          // To keep both would fetch that version and make one more copy of it at each sync. The save here waits, and is sent again.
+          if (u.conflict && u.refused) throw Object.assign(new Error(`the cloud refused ${job.name} over the very version it has (${shortTag(job.base)}): it is tried again in ${BIG_EVERY_MS / 60000} minutes`), { again: true, refused: true });
           if (u.conflict) await keepBoth(job.name, u.conflict, cloud.keys(), signal, replace);
         } else {
           await keepBoth(job.name, job.cloud, cloud.keys(), signal, replace);
@@ -800,7 +840,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         // One save that did not go (the server or the store failed it, after the tries; or the browser's storage did not
         // take it: notStored): the others still go, and it waits for the next sync. A lost connection or a stop ends the sync.
         if (err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError || !(err.again || err.notStored)) throw err;
-        log(`page: cloud saves: ${err.message}; it goes at the next sync`);
+        log(`page: cloud saves: ${err.message}${err.refused ? '' : '; it goes at the next sync'}`);
         failed.push(job.name);
         if (err.notPacked) notSent.push(job.name);
         if (err.notStored) {
@@ -820,9 +860,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     last = Date.now();
     if (plan.jobs.some((j) => j.do !== 'down')) count = null;     // the count changed; the next list tells it
     changed();
-    // failed: the names that go at the next sync; notStored: those of them that the browser's storage did not take; notSent: those that could not be read or packed here; held: the large saves that wait their time (BIG_EVERY_MS); kept: the
+    // failed: the names that go at the next sync; notStored: those of them that the browser's storage did not take; notSent: those that could not be read or packed here; held: the large saves that wait their time (BIG_EVERY_MS); refused: those of failed that the cloud refused, which wait as long; kept: the
     // cloud saves left in the cloud on this device (keepInCloud)
-    return Object.assign(plan.jobs.filter((j) => !kept.includes(j.name)), { failed, notStored, notSent, held: plan.held, kept });
+    return Object.assign(plan.jobs.filter((j) => !kept.includes(j.name)), { failed, notStored, notSent, held: plan.held, refused: failed.filter((n) => recentlyRefused(state.saves[n])), kept });
   }
 
   let noConnection = false;                                     // why the last sync that failed as a whole did
