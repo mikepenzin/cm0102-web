@@ -289,19 +289,21 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   }
 
   // A restored game waits at the game's Manager Status, where Finish is grey with no word why (managerstatus.js): what to do.
-  let toTakeBack = 0, toldManagers = false;           // toldManagers: the message over the game came, once for each wait
+  // toldManagers: the hosting (online.js session) that had the message: once each, for the game's password box is another screen.
+  let toTakeBack = 0, toldManagers = null;
   const managersHtml = () => `<div class="online-box" id="online-managers" role="status"${toTakeBack ? '' : ' hidden'}><b>${esc(t('Your game waits for its managers'))}</b>
       <ol class="small"><li>${esc(t('Close this window. In the game, click your own name, and type your manager password if the game asks for it.'))}</li>
         <li>${esc(t('Your friends open your invite link and do the same with their names.'))}</li>
         <li>${esc(t('Finish works once every row says Playing.'))}</li></ol>
       <p class="small">${esc(t('A friend cannot come? Click their name yourself. If their manager has a password, you need it.'))}</p></div>`;
   function managersTick() {
-    const n = hosted() ? managersToTakeBack(engine()) : 0;
-    if (Boolean(n) !== Boolean(toTakeBack)) log(`page: online: ${n ? `the game waits at Manager Status for ${n} of its managers` : 'the game waits for no manager now'}`);
-    toTakeBack = n;
-    if ($('online-managers')) $('online-managers').hidden = !n;
-    if (!n) toldManagers = false;
-    else if (!toldManagers && !document.querySelector('dialog[open]')) { toldManagers = true; toast(t('Click your name to take your team back. Finish works once every row says Playing.'), { ms: 9000 }); }
+    const info = hosted();
+    toTakeBack = info ? managersToTakeBack(engine()) : 0;
+    if ($('online-managers')) $('online-managers').hidden = !toTakeBack;
+    if (!toTakeBack || toldManagers === info.session || document.querySelector('dialog[open]')) return;
+    toldManagers = info.session;
+    log(`page: online: the game waits at Manager Status for ${toTakeBack} of its managers`);
+    toast(t('Click your name to take your team back. Finish works once every row says Playing.'), { ms: 9000 });
   }
 
   // Play on a network career (play.js): it opens for one player, unhosted. Known: the save's name of the online save, or a career of
@@ -1110,8 +1112,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     reloadPause.tick();
     offerResume();
     againAfterRestart();
+    syncHostCard();                                   // it may open the window: then the message waits until it is closed
     managersTick();
-    syncHostCard();
     const info = online.hostInfo();
     const key = `${info.state}:${info.refusal ?? ''}:${info.offline ? 1 : 0}:${info.relayDown ? 1 : 0}`;
     if (document.activeElement !== $('online-nick')) showListState();

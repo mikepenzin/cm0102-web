@@ -753,6 +753,7 @@ try {
       document.getElementById('whatsnew')?.close?.();
       const o = window.Module.cmOnline, info = o.hostInfo.bind(o), v = new DataView(window.wasmMemory.buffer), top = 0xb0a000, humans = 0xb0a100;
       window.__inGame = true;
+      window.__screen = (a) => v.setUint32(top, a, true);
       window.__notPlaying = (n) => { v.setUint32(0xb74c32, top, true); v.setUint32(top, 0x81ff10, true); v.setUint32(0xb63c98, humans, true); v.setUint32(humans + 8, n, true); };
       o.hostInfo = () => ({ ...info(), state: 2, code: 'C2PN7GHT', session: 77 });
     });
@@ -769,7 +770,11 @@ try {
     await p.evaluate(() => { document.getElementById('online').close(); window.__saw = []; new MutationObserver(() => { const x = document.querySelector('#toasts .toast')?.textContent; if (x && window.__saw.at(-1) !== x) window.__saw.push(x); }).observe(document.getElementById('toasts'), { childList: true }); });
     await p.waitForFunction(() => window.__saw.some((x) => /^Click your name/.test(x)), null, { timeout: 20000 }).catch(() => {});
     if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers-message.png') });
-    await p.waitForTimeout(12000);
+    await p.waitForTimeout(10000);
+    await p.evaluate(() => window.__screen(0x822ec0));                      // the game's password box, then Manager Status again
+    await p.waitForTimeout(1500);
+    await p.evaluate(() => window.__screen(0x81ff10));
+    await p.waitForTimeout(2500);
     const saw = await p.evaluate(() => window.__saw);
     check('the same, the window closed: a message over the game says it, once', saw.filter((x) => x === 'Click your name to take your team back. Finish works once every row says Playing.').length === 1, saw.join(' | '));
     await p.click('#online-open');
