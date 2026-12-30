@@ -489,6 +489,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
     const said = (text, steps = false) => { againWalk[g.key] = { text, steps }; againOpen = g.key; drawMine(); };
     const code = restoreNetworkGame({ module: engine(), career: g.career, game: g.name, onEnd: (end) => {
       log(`page: online: host again: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
+      if (!end) reloadPause.restored({ career: g.career, game: g.name });
       if (end) { said(againText(end, g), end !== 3 && end !== 8); toast(againText(end, g), { kind: 'bad', ms: 9000 }); }
     } });
     log(`page: online: host again: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
@@ -1095,7 +1096,8 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
       reloadPause.clear();
       const failed = () => toast(t('Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.'), { kind: 'bad', ms: 9000 });
       const code = restoreNetworkGame({ module: globalThis.Module, career: r.career, game: r.game,
-        onEnd: (end) => { log(`page: online: resume: ${end ? `the walk stopped (${end})` : 'the game loads it'}`); if (end) failed(); } });
+        onEnd: (end) => { log(`page: online: resume: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
+          if (end) failed(); else reloadPause.restored({ career: r.career, game: r.game }); } });
       log(`page: online: resume: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
       if (code === -1) toast(t('Opening {name}…', { name: r.game }));
       else failed();

@@ -5,6 +5,7 @@
 // - Every ONLINE_SAVE_EVERY_MS the page asks the engine for the online save (online.js askOnlineSave): at the next human
 //   turn the game writes "<career> (online).sav" beside the career's own save, which it never overwrites (the owner's
 //   decision D2, win/net_session.c). The first ask comes as soon as the game is open online.
+//   A career this page restored (Resume, Host again) is held before that too, from the saves it was restored from.
 // - When the page goes (pagehide: a reload or a closed tab, the browser does not say which), it keeps a note in the
 //   browser (RESUME_STORE: the career's file name, the game's name, the code, the time) and lets the relay hold the
 //   game for RESUME_MS (online.js stop({ reload: true }): no DELETE, close 4005). The friends see "the host's page
@@ -27,6 +28,9 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
   visible = () => globalThis.document?.visibilityState ?? 'unknown' }) {
   // lastAsk: null until the first ask of a hosting. waiting: the time of an ask the engine has not answered, or null.
   const state = { lastAsk: null, files: null, waiting: null };
+  // back: the career this page restored to host it ({ career, game }), until that hosting closes. At the original's Manager
+  // Status no human turn comes, so no online save either, and a reload there ended the game for the friends (30 December 2026).
+  let back = null, backOpen = false;
   const hostingOpen = () => online.hostInfo().state === 2 && Boolean(online.hostInfo().code);
   const read = () => { try { return JSON.parse(storage?.getItem(RESUME_STORE) ?? 'null'); } catch { return null; } };
   // true only when the note is really stored: written, then read back (a full or blocked storage throws, or drops it silently).
@@ -43,6 +47,7 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
 
   // Once a second (onlineui.js): the online save's ask while an open game hosts.
   function tick() {
+    if (hostingOpen()) backOpen = Boolean(back); else if (backOpen) back = null, backOpen = false;
     if (!hostingOpen()) { state.lastAsk = null; state.files = null; state.waiting = null; return; }
     on = isOn();
     if (!on || (state.lastAsk !== null && now() - state.lastAsk < ONLINE_SAVE_EVERY_MS)) return;
@@ -61,13 +66,16 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
     if (!ok || !files?.career) return;
     state.files = files;
   }
+  // The walk of restoreNetworkGame ended well: its saves are there, so the next page can offer Resume from them.
+  function restored({ career, game }) { back = { career, game }; backOpen = false; }
   // pagehide: true when the game waits for this page (the relay holds it); else the game ends as before.
   function pageHide() {
     const info = online.hostInfo(), game = online.hostGame?.();
-    if (isOn() && info.state === 2 && info.code && state.files?.career && game?.name) {
+    const career = state.files?.career ?? (back && back.game === game?.name ? back.career : '');
+    if (isOn() && info.state === 2 && info.code && career && game?.name) {
       // The hold only when the next page can offer Resume: else friends would wait RESUME_MS for nothing, so the game ends
       // as a normal leave (friends see the host left at once).
-      if (write({ career: state.files.career, game: game.name, database: game.database ?? '', code: info.code, left: now() })) {
+      if (write({ career, game: game.name, database: game.database ?? '', code: info.code, left: now() })) {
         online.stop({ reload: true });
         return true;
       }
@@ -84,7 +92,7 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
     if (!(now() - r.left < RESUME_MS) || r.left > now() + 60000) { clear(); return null; }
     return r;
   }
-  return { tick, saved, pageHide, pending, clear, state, on: () => on };
+  return { tick, saved, restored, pageHide, pending, clear, state, on: () => on };
 }
 
 // Host a saved career again (the shared entry point: Resume your online game here, My games' "Host again",

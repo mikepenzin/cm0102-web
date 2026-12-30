@@ -69,6 +69,34 @@ test('pagehide without the feature, or with no online save yet: the game ends as
   assert.equal(store.m.has(RESUME_STORE), false);
 });
 
+test('a career this page restored, still at Manager Status (no online save can come there): a reload is a pause too', () => {
+  const online = fakeOnline(), store = memStore();
+  const page = () => createReloadPause({ online, allowed: () => true, storage: store, now: () => 7000 });
+  const rp = page();
+  online.info = { state: 0, code: '' };
+  rp.restored?.({ career: 'Sunday', game: 'Sunday' });
+  rp.tick();                                          // the walk's seconds, before the game is open
+  online.info = { state: 2, code: 'ABCDEFGH' };
+  rp.tick();
+  assert.equal(rp.pageHide(), true);
+  assert.deepEqual(online.stops.at(-1), { reload: true });
+  assert.equal(rp.pending().career, 'Sunday');
+  rp.clear();
+  // Another game hosted, or that hosting closed and one of the same name opened: not that career.
+  const other = page();
+  other.restored({ career: 'Sunday', game: 'Another' });
+  assert.equal(other.pageHide(), false);
+  const closed = page();
+  closed.restored({ career: 'Sunday', game: 'Sunday' });
+  closed.tick();
+  online.info = { state: 6, code: '' };
+  closed.tick();
+  online.info = { state: 2, code: 'JKLMNPQR' };
+  closed.tick();
+  assert.equal(closed.pageHide(), false);
+  assert.equal(store.m.has(RESUME_STORE), false);
+});
+
 test('C171: storage that throws: no note, no throw, and the game ends as a normal leave (no hold)', () => {
   const bad = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); }, removeItem: () => { throw new Error('denied'); } };
   const online = fakeOnline();

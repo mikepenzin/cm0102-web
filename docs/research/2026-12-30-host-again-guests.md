@@ -16,6 +16,11 @@ the relay held for 5 minutes, and neither side was told. The page had promised t
 
 **Not a fault.** The online save asked at Manager Status is not taken there: the game takes it at the next human turn (net_session.c).
 
+**A reload at Manager Status** ended the game for everyone at once: the page held a game only after an online save of its own, and none can
+come at Manager Status. No wait, no Resume, no word to the friends. A host who sees only Restart and Exit there may well reload again.
+The page now remembers the career it restored (`restored`, web/reloadpause.js) and holds that game too; Resume opens the newest of the same
+saves. A career restored by hand on the game's own screens is not known to the page: there a reload before the first online save still ends it.
+
 **Fix.** web/online.js `mayKeep`: a host back within the relay's hold keeps the code. After that, or once the hosting was closed, C170 is as
 before, and the host is told that the link changed (`newLink`). "The host is back." is said only while the friend's link lives;
 when the relay ends the wait (close 4000) the friend reads "The host did not come back in time. If they open the game again, its link
