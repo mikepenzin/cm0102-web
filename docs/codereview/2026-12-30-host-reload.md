@@ -2,7 +2,7 @@
 
 30 December 2026, reviewer 2. Base: claude/manager-notes ee8bcfdc (reviewed on its own); only the diff against it was read.
 
-**Verdict: ready once C632 (P3, one line) is fixed and CI is green.**
+**Verdict on 20eb69bd: ready. C632 is fixed, nothing is open.** The Web workflow has not run on this head. On 22ff5409 it was: ready once C632 (P3, one line) is fixed and CI is green.
 
 **Read:** `web/managerstatus.js`, `web/onlineui.js`, `web/play.js`, `web/loader.js`, the callers of Play, the tests, the README, the research note, and the German, Dutch, French and Spanish texts. In cm0102.exe: 0x81fea0, 0x81ff10 (the rows, Finish), 0x5fd210, 0x5fde40, 0x838c00, 0x8387e0, 0x81ba8d, the callers of 0x81fea0.
 
@@ -23,6 +23,21 @@
 **How sure:** certain by the code of the original and the function; not seen in the real game.
 
 **Fix:** after the check of the screen, `if (u32(0xdd7118)) return 0;`. I tried it: the case gives 0, and both checks pass. The made-up memories are too small for that address: `managerstatus.test.js` needs 0xe00000 bytes, `fake-emscripten.js` 224 pages. (With the smaller ones the read throws and the answer is 0, so the tests show it.)
+
+### Fix agent answer
+
+Fixed, as proposed: `managersToTakeBack` gives 0 once `[0xdd7118]` is set. The code of the original read again: 0x8205d9..0x8205e2, 0x81ba8d,
+0x76409b. The only write with that address in it is the 1 at 0x81ba8d; Host again and Restart Game load the page anew, so a restored game starts
+from 0 and the words come as before.
+
+Test first: "Manager Status in a running game: a friend with a password who dropped holds nothing (C632)" in `managerstatus.test.js` gave 1 and
+gives 0 now. The made-up memories are larger, as you say.
+
+Seen in the real game (JSPI, local relay): a guest with a password took their team, Finish, the guest's page closed, the host opened Game
+Options, Manager Status: the guest On Holiday, no Finish. On that same memory the function of 22ff5409 gives 1, the new one 0; no box and no
+message. Before it, in the same run, the restored game gave 3, then 1, then 0 as the teams were taken.
+
+### Reviewer verdict (30 December 2026, 20eb69bd): **Fixed.** The rest of `web/` is as in 22ff5409, but for the tests and their memory. Run: my case gives 0, `managerstatus.test.js` and `online-check.mjs` pass. CI: Vault 52703633971 green; Web was green on 22ff5409 (52700507009). On a branch without a pull request it runs only when started by hand, and it was not started on 20eb69bd.
 
 ## The author's two questions
 
