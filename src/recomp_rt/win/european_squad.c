@@ -12,6 +12,7 @@
 #include "win.h"
 #include "rules.h"
 #include "patch_rules_test.h"
+#include "squad_size.h"
 #include "../rt.h"
 
 #include <stdio.h>
@@ -46,7 +47,7 @@ static uint32_t contract(uint32_t function, uint32_t staff)
 
 /* As 0x85ab61..0x85aba5: a real player, whose contract is not of type 5, who is not on loan here (or whose loan lets
  * him play, rule_loans.c), and who is eligible. */
-static int can_register(uint32_t staff)
+int european_squad_can_register(uint32_t staff)
 {
     if (rd32(g_mem, staff) >= rd32(g_mem, STAFF_COUNT) || g_mem[staff + EURO_STATE]) return 0;
     if (!rt_readable(rd32(g_mem, staff + PLAYER_DATA))) return 0;
@@ -72,10 +73,21 @@ static int registered(uint32_t squad, int already)
 
 /* select_euro_registered_players 0x85aae0, thiscall (club, stage, 1 for the human's button), ret 0xc: al = the count */
 void o_0085aae0(void);
+static void euro_choice(uint32_t club, int stage, int auto_pick);
+
+/* The original reads the 50 slots: for a club above 50 they hold those registered and the best of the others for it
+ * (squad_size.c, F208). */
 RT_WRAP(0085aae0, euro_players)
 {
-    uint32_t club = rt_arg(0);
-    int stage = (int8_t)rt_arg(1), auto_pick = rt_arg(2) != 0;
+    uint32_t club = rt_arg(0), keep[SQUAD_SLOTS + SQUAD_EXTRA];
+    int stage = (int8_t)rt_arg(1), auto_pick = rt_arg(2) != 0, moved = squad_size_euro_before(club, keep);
+    if (rt_unwinding) return;
+    euro_choice(club, stage, auto_pick);
+    if (moved && !rt_unwinding) squad_size_euro_after(club, keep);
+}
+
+static void euro_choice(uint32_t club, int stage, int auto_pick)
+{
     if (!rule_on(RULE_EUROPEAN_SQUAD_30)) {
         o_0085aae0();
         return;
@@ -100,7 +112,7 @@ RT_WRAP(0085aae0, euro_players)
         int most = -1;
         for (uint32_t i = 0; i < SQUAD_ROOM && !rt_unwinding; i++) {
             uint32_t p = rd32(g_mem, squad + 4 * i);
-            if (!p || (back ? rd32(g_mem, p) >= rd32(g_mem, STAFF_COUNT) || g_mem[p + EURO_STATE] != 4 : !can_register(p))) continue;
+            if (!p || (back ? rd32(g_mem, p) >= rd32(g_mem, STAFF_COUNT) || g_mem[p + EURO_STATE] != 4 : !european_squad_can_register(p))) continue;
             int ability = (int16_t)rd16(g_mem, rd32(g_mem, p + PLAYER_DATA) + 5u);
             if (ability > most) most = ability, best = p;
         }

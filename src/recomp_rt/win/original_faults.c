@@ -386,8 +386,8 @@ RT_WRAP(00598800, get_transfer_budget)
         mark = infl_open();
         infl_hold_budget(finance, INFL_INCOME);
         if (rt_arg(1))      /* the values of the listed players count (0x598877) */
-            for (uint32_t i = 0; i < 50u; i++) {
-                uint32_t staff = rd32(g_mem, club + 0xd7u + 4u * i);
+            for (uint32_t i = 0; i < rt_squad_slots(club); i++) {     /* the extra slots' players too (F207) */
+                uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
                 if (staff && rd32(g_mem, staff) < staff_count) infl_hold32(staff + 0x52u, INFL_INCOME);
             }
     }
