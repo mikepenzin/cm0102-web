@@ -14,7 +14,7 @@ const index = read('index.html');
 const head = index.slice(0, index.indexOf('</head>'));
 const meta = (re) => re.exec(head)?.[1];
 const LANGS = ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
-const PAGES = ['pricing', 'privacy', 'terms', 'refunds', 'draw-rules'];
+const PAGES = ['pricing', 'privacy', 'terms', 'refunds', 'draw-rules', 'source'];
 let tmp, server, base;
 
 before(async () => {
@@ -188,9 +188,55 @@ test('About is hidden only while loading, and stays in the served HTML', () => {
   assert.match(index, /<section id="about"/);
 });
 
-test('the Bosman Edition and Max Evans are credited, with a link, in About and in Help (the owner, 27 December 2026)', () => {
+test('About and Help say whose the Bosman Edition is, that this site is separate, and link the source and the licence (27 December 2026)', () => {
   const part = (from, to) => index.slice(index.indexOf(from), index.indexOf(to, index.indexOf(from)));
   for (const [name, html] of [['About', part('<section id="about"', '</section>')], ['Help', part('<dialog id="help"', '</dialog>')]]) {
-    assert.match(html, /<p[^>]* data-credit data-t-html>[^\n]*href="https:\/\/maxevans60\.github\.io\/cm0102-bosman-edition\/"[^\n]*Bosman Edition<\/a> by Max Evans/, name);
+    const credit = /<p[^>]* data-credit data-t-html>([^\n]*)<\/p>\n\s*<p[^>]* data-licence data-t-html>([^\n]*)<\/p>/.exec(html);
+    assert.ok(credit, `${name}: the credit, then the licence`);
+    assert.equal(credit[1], 'Built on the <a href="https://maxevans60.github.io/cm0102-bosman-edition/" target="_blank" rel="noopener">Bosman Edition</a>, which is made by Max Evans. '
+      + 'This site is a separate project: Max Evans does not run, support or endorse it.', name);
+    assert.equal(credit[2], 'The program is free software under the GNU General Public License, version 3: '
+      + '<a href="/source" target="_blank" rel="noopener">source code</a>, <a href="/licence" target="_blank" rel="noopener">licence</a>.', name);
   }
+  assert.doesNotMatch(index + read('llms.txt'), /in its Bosman Edition|\(the Bosman Edition\)/, 'the Bosman Edition is always named as Max Evans\'s');
+  assert.match(read('llms.txt'), /Made by: the browser version by Mike Penzin, based on the Bosman Edition by Max Evans/);
+});
+
+test('/licence and /license are the repository\'s LICENSE (GPL-3.0), whole and unchanged', async () => {
+  const licence = readFileSync(join(HERE, '..', 'LICENSE'));
+  assert.match(licence.toString(), /GNU GENERAL PUBLIC LICENSE\s+Version 3/);
+  for (const path of ['/licence', '/license']) {
+    const r = await fetch(base + path);
+    assert.equal(r.status, 200, path);
+    assert.equal(r.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(licence), path);
+  }
+});
+
+test('/source links to the commit that is served; without a known commit, to the repository\'s front page', async () => {
+  const link = async (at) => {
+    const html = await (await fetch(`${at}/source`)).text();
+    assert.doesNotMatch(html, /\{\{/, 'every placeholder is filled');
+    return /<a id="source" href="([^"]*)"/.exec(html)[1];
+  };
+  assert.equal(await link(base), 'https://github.com/mikepenzin/cm0102-web');
+  const commit = '0123456789abcdef0123456789abcdef01234567';
+  // The preview too, for a visitor who is not signed in.
+  for (const channel of [null, 'preview']) {
+    const s = createApp({ commit, channel, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv') });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    try {
+      const at = `http://127.0.0.1:${s.address().port}`;
+      assert.equal(await link(at), `https://github.com/mikepenzin/cm0102-web/tree/${commit}`);
+      assert.equal((await fetch(`${at}/licence`)).status, 200);
+    } finally { s.close(); }
+  }
+});
+
+test('/source has the notices: both copyrights, the date of the changes, no warranty, what the licence does not cover, the parts by others', async () => {
+  const html = (await (await fetch(`${base}/source`)).text()).replace(/\s+/g, ' ');
+  for (const re of [/Copyright © 2026 Max Evans/, /Changes copyright © 2026 Mike Penzin, since 5 November 2026/, /no warranty/,
+    /not the original game, its data, its logo or the Update Team databases, which belong to their owners/, /Max Evans does not run, support or endorse it/]) assert.match(html, re);
+  const texts = await (await fetch(`${base}/third-party-licences.txt`)).text();
+  for (const who of ['Emscripten authors', 'Rich Felker', 'Sam Lantinga', 'Adrien Descamps', 'LLVM Exceptions', 'Joyent']) assert.ok(texts.includes(who), who);
 });

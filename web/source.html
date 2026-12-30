@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source code and licence · CM 01/02 in the Browser</title>
+<meta name="description" content="The source code of CM 01/02 in the Browser, its licence (GPL-3.0), the copyright and the parts by others.">
+<link rel="canonical" href="https://cm0102.app/source">
+<meta name="theme-color" content="#0b0d10">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #0b0d10; --panel: #151a20; --text: #e8ebef; --muted: #97a2af; --line: #29313b; --accent: #35b673; color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 6px; }
+  p, li { color: var(--muted); }
+  b { color: var(--text); font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:hover { color: #45c784; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  td { border-top: 1px solid var(--line); padding: 7px 8px 7px 0; vertical-align: top; color: var(--muted); }
+  td:first-child { color: var(--text); white-space: nowrap; padding-right: 16px; }
+  .code { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; overflow-wrap: anywhere; }
+  .updated { font-size: 13px; }
+  .made { margin-top: 18px; text-align: center; color: var(--muted); font-size: 13px; }
+  .made svg { width: 14px; height: 14px; vertical-align: -2px; fill: #e5484d; }
+  nav { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  nav a { display: inline-block; margin-right: 14px; padding: 10px 0; }      /* a finger's target: 44px tall */
+</style>
+</head>
+<body>
+<main>
+  <h1>Source code and licence</h1>
+  <p>This site is a browser version of the <a href="https://maxevans60.github.io/cm0102-bosman-edition/" target="_blank" rel="noopener">Bosman Edition</a>
+  of CM 01/02. <b>The Bosman Edition is made by Max Evans</b>
+  (<a href="https://github.com/maxevans60/cm0102-bosman-edition" target="_blank" rel="noopener">its own source code</a>). The browser version is a
+  separate project by Mike Penzin: Max Evans does not run, support or endorse it. Please send problems with this site
+  from its Help window, not to Max Evans.</p>
+
+  <h2>The source code of this version</h2>
+  <p class="code"><a id="source" href="{{SOURCE}}" target="_blank" rel="noopener">{{SOURCE}}</a></p>
+  <p>{{SOURCE_NOTE}} It holds the code of the game program, the page and the server, and the scripts that build them;
+  the file web/README.md there says how to build it.</p>
+
+  <h2>Copyright and licence</h2>
+  <p>CM 01/02: Bosman Edition. Copyright © 2026 Max Evans.<br>
+  Changed to run in the browser, with the page and the server around it. Changes copyright © 2026 Mike Penzin, since
+  5 November 2026. The source code's history lists each change with its date.</p>
+  <p>This program is free software: you can redistribute it and change it under the terms of the
+  <a href="/licence">GNU General Public License, version 3</a>, as published by the Free Software Foundation.</p>
+  <p>This program comes with no warranty, to the extent the law allows; not even the implied warranty of merchantability
+  or fitness for a particular purpose. The <a href="/licence">licence</a> has the details (sections 15 and 16).</p>
+  <p>The licence covers only the code written for these projects, not the original game, its data, its logo or the
+  Update Team databases, which belong to their owners.</p>
+
+  <h2>Parts by others</h2>
+  <p>What this site sends to your browser also holds these. Their licences in full:
+  <a href="/third-party-licences.txt">third-party-licences.txt</a>.</p>
+  <table>
+    <tr><td>Emscripten 7.0.0</td><td>The runtime around the game program. MIT or University of Illinois/NCSA licence, © Emscripten authors; it has a part of Node.js (MIT).</td></tr>
+    <tr><td>musl</td><td>The C library in the game program. MIT licence, © Rich Felker and others.</td></tr>
+    <tr><td>LLVM compiler-rt</td><td>Number routines in the game program. Apache License 2.0 with LLVM exceptions.</td></tr>
+    <tr><td>dlmalloc</td><td>The memory routines in the game program, by Doug Lea. Public domain.</td></tr>
+    <tr><td>SDL 2.32.10</td><td>Picture, sound and input of the game program. zlib licence, © Sam Lantinga; its yuv2rgb part: BSD licence, © Adrien Descamps.</td></tr>
+    <tr><td>Function map</td><td>The names of the original's source files in the game program come from the <a href="https://github.com/maxevans60/cm0102-function-map" target="_blank" rel="noopener">CM 01/02 function map</a> by Max Evans, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Only the file names are used, not the whole map.</td></tr>
+  </table>
+  <p>The source code also names Mbed TLS (Apache License 2.0). The builds for computers use it; the browser's game program
+  has no part of it.</p>
+
+  <nav><a href="/">The game</a><a href="/pricing">Pricing</a><a href="/terms">Terms</a><a href="/refunds">Refunds</a><a href="/privacy">Privacy</a></nav>
+  <footer class="made">Made with <svg viewBox="0 0 24 24" aria-label="love" role="img"><path d="M12 21.2 10.6 20C5.4 15.3 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.8-8.6 11.5L12 21.2Z"/></svg>{{MADE_BY}}</footer>
+</main>
+</body>
+</html>

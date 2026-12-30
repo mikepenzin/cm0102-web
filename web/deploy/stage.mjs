@@ -55,6 +55,13 @@ export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) 
   return { installed: true };
 }
 
+// The commit of the files staged from root, or null: git does not know it, or a tracked file differs from it (then the
+// commit would not be the source of what is served). The server names it as the source code of this version (/source).
+export function commitOf(root) {
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try { return git('status', '--porcelain', '--untracked-files=no') ? null : git('rev-parse', 'HEAD'); } catch { return null; }
+}
+
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
     manifest: join(ROOT, 'tools/clean_files/manifest.tsv') };
@@ -136,6 +143,7 @@ export async function stage(opts) {
   };
   for (const name of [...SERVER_FILES, ...PAGE_FILES]) put(join(ROOT, 'web', name), join(opts.out, 'web', name), false);
   put(opts.manifest, join(opts.out, 'tools/clean_files/manifest.tsv'), false);
+  put(join(ROOT, 'LICENSE'), join(opts.out, 'LICENSE'), false);          // served at /licence
   for (const f of inv.files) {
     const to = f.path.startsWith('Seasons/') ? join(opts.out, 'build-web/seasons', f.path.slice(8)) : join(opts.out, 'game', f.path);
     put(f.disk, to, true);
@@ -147,6 +155,8 @@ export async function stage(opts) {
   // The release of the engines (docs/web-port/bosman-base.txt, preview.mjs): each cloud save keeps it, so a site of an
   // older release never opens a save the preview made. In the image, so a promote takes it along.
   if (inv.game) texts.push([join(opts.out, 'build-web/game.txt'), `${inv.game}\n`]);
+  const commit = opts.commit === undefined ? commitOf(ROOT) : opts.commit;
+  if (commit) texts.push([join(opts.out, 'web/commit.txt'), `${commit}\n`]);
   for (const [e, folder] of [[inv.engines[0], 'build-web'], [second, 'build-web-asyncify']]) {
     if (!e) continue;
     for (const ext of ['js', 'wasm']) put(e[ext].disk, join(opts.out, folder, `cm0102_recomp.${ext}`), true);
@@ -184,7 +194,7 @@ export async function stage(opts) {
   else deps = stageDeps(opts.out, { npm: opts.npm });
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');
-  return { game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
+  return { commit, game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
     asyncify: Boolean(second), deps };
 }
 
@@ -197,6 +207,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} compressed, ${r.removed} removed`);
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
+    console.log(r.commit ? `the source code of this version: commit ${r.commit}`
+      : 'the commit is not known (changed files, or no git): /source links to the repository\'s front page');
     console.log(r.deps.skipped ? 'no dependencies (--no-deps): the server runs without the year card\'s link preview'
       : r.deps.installed ? 'dependencies installed (npm ci, linux x64) into deps/node_modules' : 'dependencies as last time (the lock is unchanged)');
     console.log(r.keptToml ? 'kept the fly.toml of the stage folder' : 'new fly.toml: run fly launch once (web/deploy/README.md)');

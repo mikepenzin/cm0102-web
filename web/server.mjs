@@ -56,19 +56,29 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
 export const PAGE_FILES = ['index.html', 'loader.js', 'layout.js', 'touch.js', 'keyboard.js', 'saves.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'editor.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'breadcrumb.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'notkept.js', 'yearledger.js', 'yearbook.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'reloadpause.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'direct.js', 'sha256.js', 'sw.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
+  // The source code's page, with the copyright, and the licences of the parts by others (web/deploy/README.md, "Source and licence").
+  'source.html', 'third-party-licences.txt',
   // What search engines and AI assistants read (web/test/seo.test.js): robots, sitemap, llms.txt and the link-preview picture.
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
 export const SERVER_FILES = ['admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'package.json'];
-const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules'].map((p) => [`/${p}`, `${p}.html`]),
+const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules', 'source'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
+// The licence of the code (GPL-3.0): the repository's own file, whole (web/deploy/stage.mjs puts it in the image).
+const LICENCE = join(ROOT, 'LICENSE');
+// The code of the version served: the commit that the stage wrote into the image (stage.mjs commitOf), so a promoted or an
+// earlier image names its own. Not known (a server run from the repository): the repository's front page.
+const REPOSITORY = 'https://github.com/mikepenzin/cm0102-web';
+function commitIn(dir) {
+  try { return /^[0-9a-f]{40}$/.exec(readFileSync(join(dir, 'commit.txt'), 'utf8').trim())?.[0] ?? null; } catch { return null; }
+}
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
 // CM_PRICE), as {{SELLER}}, {{CONTACT}} and {{PRICE}} in them; {{MADE_BY}} is " by <seller>" in the footer, or nothing.
-const TEMPLATED = new Set(['privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html']);
+const TEMPLATED = new Set(['privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html', 'source.html']);
 // What the page keeps for a start without a connection (web/sw.js): itself, without the service worker's own file.
-const NOT_SHELL = new Set(['index.html', 'sw.js', 'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png', 'f5629c1e572cdacc7d65b4e47184948b.txt']);   // a crawler's files, not the page's
+const NOT_SHELL = new Set(['source.html', 'third-party-licences.txt', 'index.html', 'sw.js', 'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png', 'f5629c1e572cdacc7d65b4e47184948b.txt']);   // a crawler's files, not the page's
 const SHELL = ['/', ...PAGE_FILES.filter((f) => !NOT_SHELL.has(f)).map((f) => `/${f}`)];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -184,7 +194,10 @@ function sendTemplated(req, res, file, site) {
   const contact = site.contact ? `<a href="mailto:${esc(site.contact)}">${esc(site.contact)}</a>` : 'the contact address on this site\'s project page';
   const body = Buffer.from(readFileSync(file, 'utf8').replaceAll('{{SELLER}}', esc(site.seller || 'the operator of this site'))
     .replaceAll('{{CONTACT}}', contact).replaceAll('{{PRICE}}', esc(site.price || '$5 a month'))
-    .replaceAll('{{MADE_BY}}', site.seller ? ` by ${esc(site.seller)}` : ''));
+    .replaceAll('{{MADE_BY}}', site.seller ? ` by ${esc(site.seller)}` : '')
+    .replaceAll('{{SOURCE}}', site.commit ? `${REPOSITORY}/tree/${site.commit}` : REPOSITORY)
+    .replaceAll('{{SOURCE_NOTE}}', site.commit ? 'This is the exact version that this site runs now.'
+      : 'This server does not know its exact version, so this is the front page of the source code.'));
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-cache' });
   res.end(req.method === 'HEAD' ? undefined : body);
 }
@@ -663,7 +676,7 @@ export function adminMcpConfig(value, store, log = (t) => console.log(t)) {
   return { store, clients };
 }
 
-export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
+export function createApp({ commit = commitIn(HERE), adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
   asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null }) {
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
@@ -834,7 +847,8 @@ export function createApp({ adminMcp = null, hopUrl = null, yearInvite = true, c
   }
   function serveFiles(req, res, path, v) {
     try {
-      if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), site); return; }
+      if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), { ...site, commit }); return; }
+      if (path === '/licence' || path === '/license') { sendFile(req, res, LICENCE, TYPES['.txt']); return; }
       // The game's page names where the browser sends its crash reports (stats.mjs crash): the address the page came
       // from, else the site's own. Chrome sends a report to another origin only after a CORS preflight, which /api/crash
       // refuses, so a page of the fly.dev address that named the site's own address got none through (crashreport-check,

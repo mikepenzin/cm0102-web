@@ -632,6 +632,19 @@ After a live deploy (and after `--promote`), `cloud-deploy.sh` runs `web/deploy/
 
 Each URL in `web/sitemap.xml` has a `<lastmod>` (YYYY-MM-DD; Google reads it when it is accurate). Update the date of a page when its text changes (`git log -1 --format=%cs -- web/<page>.html` gives it); `test/seo.test.js` checks each date is real and not in the future.
 
+## Source and licence
+
+The site hands every visitor the compiled engine, so it links to its source code (GPL-3.0). `/source` (`web/source.html`)
+names the commit that is served, with the copyright and the parts by others; `/licence` is the repository's `LICENSE`.
+
+- `stage.mjs` writes the commit into the image (`web/commit.txt`, `commitOf`), so a promoted or an earlier image names its
+  own. Files that differ from the commit: no commit, and `/source` links to the repository's front page.
+  `cloud-deploy.sh` stops when the stage names another commit than the one it deploys.
+- `on-github.sh` stops a deploy of a commit that no branch on GitHub holds; `deploy/main` and `deploy/preview` keep it there after.
+- After a deploy `cloud-deploy.sh` looks that `/source` links to that commit and `/licence` answers (`check_source`).
+- Another part by others in what a browser gets (a library, a font, another Emscripten or SDL): its row in `source.html` and
+  its text in `third-party-licences.txt`.
+
 ## What a deploy uploads
 
 Only what changed. The Docker image has one layer per part, from what never changes to what changes most: the game

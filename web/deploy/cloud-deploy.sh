@@ -118,6 +118,14 @@ sys.exit(1 if d['missing'] or len(d['engines']) < 2 else 0)" || fail=1
   return $fail
 }
 
+# After a deploy: /source links to the code of the commit deployed, and /licence is there.
+check_source() { # check_source <site> <commit>
+  local page
+  page="$(curl -fsS -m 30 "$1/source")" && grep -qF "/tree/$2\"" <<< "$page" || { echo "$1/source does not link to $2" >&2; return 1; }
+  curl -fsS -m 30 -o /dev/null "$1/licence" || return 1
+  echo "$1/source links to ${2:0:12}; /licence is there"
+}
+
 if [[ $stop -eq 1 ]]; then
   echo "== withdraw the preview ($preview_app) without a promote"
   # Not a release the main site runs already (it was promoted: its saves are everyone's; review C29). The preview's
@@ -189,7 +197,7 @@ PY
   "$fly" config save -a "$main_app" -y >/dev/null      # the main app's own settings
   "$fly" deploy --wg=false -a "$main_app" --image "$image"
   echo "== check the main site"
-  check_site "$main_site" main || { echo "== the site check failed" >&2; exit 1; }
+  check_site "$main_site" main && check_source "$main_site" "$psha" || { echo "== the site check failed" >&2; exit 1; }
   # The main site runs the preview's commit now: its engines, and its page.
   git -C "$repo" push -q origin "$psha:refs/heads/deploy/engine" "$psha:refs/heads/deploy/main"
   echo "== promoted $short to everyone"
@@ -241,6 +249,8 @@ elif git fetch -q origin deploy/engine 2>/dev/null; then base="$(git rev-parse F
 else echo "no branch deploy/engine: the commit the live engines were built from is not known (web/deploy/README.md)" >&2; exit 1; fi
 if [[ -n "$from" ]]; then git fetch -q origin "$from" 2>/dev/null || true; head="$(git rev-parse --verify "$from^{commit}")"
 else head="$(git rev-parse origin/main)"; fi
+# The site links to this commit as its source code (/source, GPL-3.0), so it must be on GitHub before the deploy.
+web/deploy/on-github.sh "$head"
 build="$dl/build-web"; asyncify="$dl/build-web-asyncify"
 # --legends only for a newer release than the main site's (preview-audience.sh, review d), before any build.
 if [[ $preview -eq 1 ]]; then
@@ -273,6 +283,7 @@ git worktree add -q --detach "$wt" "$head"
 cd "$wt"
 echo "commit $(git log --oneline -1)"
 node web/deploy/stage.mjs --game "$dl/game" --build "$build" --asyncify "$asyncify"
+[[ "$(cat web/deploy/stage/web/commit.txt)" == "$head" ]] || { echo "the stage does not name $head as its source code (web/commit.txt)" >&2; exit 1; }
 cd web/deploy/stage
 if [[ $preview -eq 1 ]]; then
   sed -i "s/^app = .*/app = \"$app\"/" fly.toml          # the repository's settings, under the preview's name
@@ -306,6 +317,7 @@ fi
 echo "== check the live site"
 fail=0
 check_site "$site" "$([[ $preview -eq 1 ]] && echo preview || echo main)" || fail=1
+check_source "$site" "$head" || fail=1
 "$fly" status -a "$app" | grep -E '^\s*app ' || true
 [[ $fail -eq 0 ]] || { echo "== the site check failed" >&2; exit 1; }
 if [[ $preview -eq 1 ]]; then
