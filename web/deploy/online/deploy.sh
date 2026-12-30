@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The relay's deploy guard (web/deploy/README.md, "Online play's relay"): a deploy of cm0102-online, or a change of its
 # secrets, restarts its one machine, and a restart ends every game that is running on it. A deploy of the site
-# (cm0102-web) ends none. So this asks the live relay first how many games are running, and refuses while any is.
+# (cm0102-web) ends none. A change of both: the relay first (web/deploy/README.md, "The relay first"). So this asks the live relay first how many games are running, and refuses while any is.
 #
 #   web/deploy/online/deploy.sh [--wait [--timeout <minutes>]] [--force] deploy [fly deploy's own options]
 #                                     stage (stage.mjs) and fly deploy cm0102-online (e.g. deploy --local-only)

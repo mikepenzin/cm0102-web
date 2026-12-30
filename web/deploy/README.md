@@ -616,6 +616,15 @@ restart and nobody is cut off. A count that cannot be read stops the guard (`--f
 by the owner only, in his own terminal (skill `online-play`): `fly secrets set` of `CM_ONLINE_SECRET` through the guard
 is still his.
 
+**The relay first, then the site**, when a change touches both. Pending: `claude/host-again-guests` (30 December 2026: the limit on
+people from Open games lasts as long as the code, `openMax`):
+
+1. The relay, through the guard: `web/deploy/online/deploy.sh --wait deploy`. Then `curl https://online.cm0102.app/v1/health`.
+2. The site, any time after. In between, the site that is live (20eb69bd, b84ac7ec) works on the new relay as before; only an unticked
+   game now keeps its limit. Run: those versions' own online tests, and the real game (host, join by code and from Open games, reload).
+3. Not the other way round: the new site on the old relay works too, but a game back from a reload, unlisted with its old code, lets in
+   everyone who still has the list's link, up to 16. To go back, take the site back first, then the relay.
+
 Both apps hold the same secret, `CM_ONLINE_SECRET`: the site signs a member's host pass with it
 (`web/onlinepass.mjs`, `POST /api/online/host-pass`), and the relay checks the pass when a game registers. Without it
 the site gives no pass and the relay will not start. The owner approves the first deploy.
