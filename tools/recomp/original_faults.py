@@ -321,9 +321,11 @@ Apply for Job at a club whose B team has a manager (fault F211, group apply_b_te
 0x53caa2) 0x53ca90 answers with the manager of the linked side (0x540a50 at 0x53cab5, +0xcf at 0x53cac1). So a Spanish,
 German or Portuguese club with an open job had no button while its B team had a manager. The jump at 0x482ca9 asks the
 club's own +0xcf here. 0x53ca90 stays as it is for its other callers. No B team and no under-21 side gets the button by
-this: `club_can_be_managed` 0x544820 refuses them (0x544879, 0x544857). What follows does not ask 0x53ca90: the question
-0x6b1a80, its Yes 0x6b1ce7, `apply_for_job` 0x69ca00 with the score 0x69d1b0 (0x69cced) and the news 0x1773, and
-`appoint_manager_to_club` 0x69ebc0, which writes the club's own manager (0x69f5dd) and leaves the B team's.
+this: `club_can_be_managed` 0x544820 refuses them (0x544879, 0x544857). What follows does not ask 0x53ca90 about the
+applicant: the question 0x6b1a80, its Yes 0x6b1ce7, `apply_for_job` 0x69ca00 with the score 0x69d1b0 (0x69cced) and the
+news 0x1773, and `appoint_manager_to_club` 0x69ebc0, which writes the club's own manager (0x69f5dd) and leaves the B
+team's. With no vacancy yet, 0x69ca00 calls `add_job_vacancy` (0x69cd41), which asks at 0x69c46d, only for whether other
+human managers on holiday apply too.
 The computer's side of the same answer stays the original's, because it decides games: 0x68fd75 (a computer candidate
 is not appointed), 0x69d08e (the month check opens no vacancy) and 0x69c46d (a human on holiday does not apply).
 Test: tests/smoke/apply_b_team_run.py.
