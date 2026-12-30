@@ -967,9 +967,10 @@ const NO_CARD = { timeout: 300 };
     check('the start box has nothing over it: the statistics\' question waits for the game', !(await p.isVisible('#consent')));
     check('the start box names the size of the download', /461 MB of game files download into this browser once/.test(await p.textContent('#overlay')), (await p.textContent('#overlay p')).trim().slice(0, 90));
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-start.png') });
-    // The connection drops once during the first download: that file is asked for again, and the start goes on.
-    let dropped = 0;
-    await p.route('**/game/Data/staff.dat*', (route) => (dropped++ === 0 ? route.abort('connectionreset') : route.continue()));
+    // The connection drops once during the first download: that file is asked for again, and the start goes on. The first request only looks for
+    // a copy that the browser may have already (onecopy.js fetchGame); the second is the download.
+    let cutAsked = 0;
+    await p.route('**/game/Data/staff.dat*', (route) => (cutAsked++ === 1 ? route.abort('connectionreset') : route.continue()));
     const t0 = Date.now();
     await p.click('#go');
     await p.waitForFunction(() => /MB of 461 MB/.test(document.getElementById('bytes')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
@@ -992,7 +993,7 @@ const NO_CARD = { timeout: 300 };
     check('every file reached the engine', f.files === rows.length + 4, `${f.files} files`);
     check('every byte reached the engine', f.bytes === total + 4 * 2, `${(f.bytes / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     check('a file whose download was cut is asked for again, and the start goes on',
-      dropped === 2 && /staff\.dat: .*asked for again in 2 s/.test(await p.textContent('#log')), `${dropped} requests of staff.dat`);
+      cutAsked === 3 && /staff\.dat: .*asked for again in 2 s/.test(await p.textContent('#log')), `${cutAsked} requests of staff.dat`);
     await p.unroute('**/game/Data/staff.dat*');
     check('the file system owns the arrays (no copy)', f.owned);
     check('the exe and the season tables are in /game', f.exe && f.rules);
@@ -2137,13 +2138,16 @@ const NO_CARD = { timeout: 300 };
         copyLoader && serverLoader, `copy page ran the copy's loader: ${copyLoader}; server page ran the server's: ${serverLoader}`);
       await ctx.setOffline(true);
       pg = await ctx.newPage();
-      const errs = [];
+      const errs = [], lost = [];
       pg.on('pageerror', (e) => errs.push(e.message));
+      pg.on('requestfailed', (r) => { const u = new URL(r.url()).pathname; if (!u.startsWith('/api/')) lost.push(u); });
       await pg.goto(`http://127.0.0.1:${PORT}/`).catch((e) => errs.push(e.message));
       const startedOffline = await pg.waitForFunction(() => window.__fake, null, { timeout: 60000 }).then(() => true, () => false);
       const fromBrowser = startedOffline ? ((await pg.textContent('#log')).match(/page: \d+ files in .*/)?.[0] ?? '') : (await pg.textContent('#overlay').catch(() => '')).replace(/\s+/g, ' ');
       check('without a connection (a flight), after one start with one: the game starts from the browser, every file from it',
         startedOffline && /0\.0 MB downloaded/.test(fromBrowser) && /Harbour City/.test(await pg.evaluate(() => window.Module.FS.readdir('/user').join(','))), `${fromBrowser.slice(0, 140)} ${errs.join('; ')}`);
+      // Red once in CI (26 December 2026), the page's own scripts never ran: where each tab's page came from (sw.js) and which files did not come.
+      if (!startedOffline) console.log(`     the tabs: ${await pg.evaluate(async () => { const c = await caches.open('cm0102-shell'), out = []; for (const k of await c.keys()) if (k.url.includes('/__copy/')) out.push(`${new URL(k.url).pathname} ${(await (await c.match(k)).text()).slice(0, 60)}`); return out.join(' | '); }).catch(String)}; did not come: ${lost.length} ${lost.slice(0, 5).join(' ')}`);
       await ctx.close();
     }
 

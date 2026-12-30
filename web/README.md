@@ -227,6 +227,14 @@ put into a `new Blob`. A part whose file is gone from the disk: the start names 
 it is (the first part of every save, the others for a second at most; the game's open looks at all of a save's), and a part cut short
 never reads as fewer bytes (`check`, `stream`). An uploaded save is stored in parts there too; one that an older page stored whole is still cut.
 
+**One copy of the game files on the disk (`onecopy.js`, 27 December 2026).** The page keeps the game files in its own cache, and the browser's
+HTTP cache kept each a second time, about 470 MB. A file that the page's cache is going to keep is now downloaded with `cache: 'no-store'`,
+after a look for the second copy that a player of before still has (review C603). A player who starts with this version has none: when Chrome deletes the
+site's storage on a full disk, all 484 MB come again.
+Chrome with less than about 4 GB of free disk refuses a download of 12 MB or more there, and then the second copy is what saves the next visit's
+download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
+`test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,
