@@ -463,6 +463,8 @@ export default {
   "{n} game files are missing or of another size": "{n} spelbestanden ontbreken of hebben een andere grootte",
   "First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).": "Eerst: {files}. CM_GAME_DIR moet de schone bestanden bevatten (web/README.md, stap 3).",
   "{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. De verbinding is misschien weggevallen. De spelbestanden die zijn aangekomen, blijven in deze browser: Opnieuw starten gaat verder met de rest.",
+  "{error}. The connection may have dropped, or an antivirus program or a work or school network stopped this file. Try another network, or allow this site there. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. De verbinding is misschien weggevallen, of een virusscanner of het netwerk van werk of school hield dit bestand tegen. Probeer een ander netwerk of sta deze site daar toe. De spelbestanden die zijn aangekomen, blijven in deze browser: Opnieuw starten gaat verder met de rest.",
+  "This browser gave the game nothing to draw its picture on. Close other tabs or restart the browser, then start again. Your saves are not touched.": "Deze browser gaf het spel niets om zijn beeld op te tekenen. Sluit andere tabbladen of herstart de browser en start dan opnieuw. Je saves blijven ongemoeid.",
   "This browser cannot compile the engine: {error}": "Deze browser kan de engine niet compileren: {error}",
   "The download of the game files was stopped.": "Het downloaden van de spelbestanden is gestopt.",
   "The page did not start": "De pagina is niet gestart",

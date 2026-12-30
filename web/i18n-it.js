@@ -427,6 +427,8 @@ export default {
   "{n} game files are missing or of another size": "{n} file del gioco mancano o hanno un'altra dimensione",
   "First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).": "Primi: {files}. CM_GAME_DIR deve contenere i file puliti (web/README.md, passo 3).",
   "{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. La connessione potrebbe essersi interrotta. I file del gioco arrivati restano in questo browser: Riavvia prosegue con il resto.",
+  "{error}. The connection may have dropped, or an antivirus program or a work or school network stopped this file. Try another network, or allow this site there. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. La connessione potrebbe essersi interrotta, oppure un antivirus o la rete del lavoro o della scuola ha bloccato questo file. Prova un'altra rete o consenti lì questo sito. I file del gioco arrivati restano in questo browser: Riavvia prosegue con il resto.",
+  "This browser gave the game nothing to draw its picture on. Close other tabs or restart the browser, then start again. Your saves are not touched.": "Questo browser non ha dato al gioco dove disegnare l'immagine. Chiudi altre schede o riavvia il browser, poi ricomincia. I tuoi salvataggi non vengono toccati.",
   "This browser cannot compile the engine: {error}": "Questo browser non riesce a compilare il motore: {error}",
   "The download of the game files was stopped.": "Lo scaricamento dei file del gioco è stato interrotto.",
   "The page did not start": "La pagina non si è avviata",

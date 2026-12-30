@@ -40,7 +40,8 @@ import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
 import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
-import { gameFileBlob, retryable } from './retry.js';
+import { gameFileBlob, retryable, stoppedOnTheWay } from './retry.js';
+import { twoCanvases } from './drawing.js';
 import { fetchGame, fetchModes } from './onecopy.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
@@ -105,6 +106,8 @@ const isMsg = (m) => Boolean(m) && typeof m === 'object' && typeof m.key === 'st
 const varsOf = (vars, f) => (vars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, isMsg(v) ? f(v) : v])) : vars);
 const english = (m) => (isMsg(m) ? fillIn(m.key, varsOf(m.vars, english)) : String(m));
 const shown = (m) => (typeof m === 'function' ? m() : isMsg(m) ? t(m.key, varsOf(m.vars, shown)) : String(m));
+// drawing.js: the browser gave no canvas for the game's picture, not even a second one.
+const NO_PICTURE = { key: 'This browser gave the game nothing to draw its picture on. Close other tabs or restart the browser, then start again. Your saves are not touched.' };
 const errorMsg = (e) => (isMsg(e) ? { key: e.key, vars: e.vars } : String(e?.message ?? e));
 const CONNECTIONS = 6;
 // WebKit (Safari, every browser of an iPhone or iPad): two connections, for the tab's memory (download, webkitCuts).
@@ -784,6 +787,7 @@ guardKeys();
 mountInfo();
 guardLeave(() => (running || storing || keeper.atRisk().length) && !leaving);
 const canvas = $('canvas');
+twoCanvases(canvas, { log });
 const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), canvas, chip: $('type-chip'), isTouch: TOUCH });
 // The Right click button (touch devices): the next tap on the game is a click of the right button. A long press does
 // the same, but a finger that wanders turns it into a drag, and on the tactics board a drag moves the player.
@@ -1602,8 +1606,9 @@ const isLazy = (v) => Boolean(v?.lazy);
 
 // The programs of the game folder that the game in the browser never opens: the editor, the picture tools and the GDI
 // build (the runtime looks only for cm0102.exe, src/recomp_rt/win/main.c). A network that blocks .exe downloads (Chrome
-// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them.
-const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Editor\/.+)$/i.test(path);
+// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them. Nor with
+// Cpuinf32.dll (28 December 2026): the runtime loads no library but KERNEL32 (src/recomp_rt/win/kernel32.c, LoadLibraryA).
+const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Data\/cpuinf32\.dll|Editor\/.+)$/i.test(path);
 
 // conns: the connections at once. alone(f): a file fetched with no other at the same time (WebKit: language.ldb, 204 MB,
 // whose copy for the cache the browser may hold in memory while the page reads the other). onFile(f, 'start' | 'done'):
@@ -1728,7 +1733,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
       try {
         await oneFile(f);
       } catch (e) {
-        if (!unusedFile(f.path) || signal?.aborted) throw e;
+        if (!unusedFile(f.path) || signal?.aborted) { if (e && typeof e === 'object') e.path ??= f.path; throw e; }
         log(`page: ${f.path} did not come (${e.message}); the game does not use it, so the start goes on without it`);
         onBytes(f.size, true, f);
       }
@@ -3132,14 +3137,14 @@ function runEngine(files, info) {
               log(memoryNowLine({ module: window.Module ?? null }));     // Firefox: was memory high? (the log keeps only the last lines)
             }
             logStack(e);
-            fail({ key: 'The game stopped' }, e === undefined || e === null
+            fail({ key: 'The game stopped' }, e?.noPicture ? NO_PICTURE : e === undefined || e === null
               ? { key: 'the engine ended without an error message. Send to the developer: the log says what it did last.' } : String(e));
           });
         }
         player.resume();                                 // a Play that restarted the game: the save it asked for
         openShortcut(player).catch((err) => log(`page: the shortcut: ${err?.message ?? err}`));
       } catch (e) {
-        if (e?.name !== 'ExitStatus' && e?.name !== 'EngineLetGo') { running = false; logStack(e); fail({ key: 'The game stopped' }, String(e)); }
+        if (e?.name !== 'ExitStatus' && e?.name !== 'EngineLetGo') { running = false; logStack(e); fail({ key: 'The game stopped' }, e?.noPicture ? NO_PICTURE : String(e)); }
       }
     },
     onExit: (code) => {
@@ -3853,6 +3858,7 @@ async function start() {
       }
       // Not a dropped connection when the browser had no memory for the file: fail() says what to do then.
       fail({ key: 'A game file did not load' }, OUT_OF_MEMORY.test(String(e?.message ?? e)) ? { key: '{error}.', vars: { error: errorMsg(e) } }
+        : stoppedOnTheWay(e) ? { key: '{error}. The connection may have dropped, or an antivirus program or a work or school network stopped this file. Try another network, or allow this site there. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } }
         : { key: '{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } });
       return;
     }

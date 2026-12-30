@@ -7,6 +7,11 @@ export function retryable(e) {
   return e instanceof TypeError || e.again === true || e.name === 'NetworkError';
 }
 
+// Whether something between the browser and the server may have stopped the file, not only a dropped connection: an antivirus
+// program or a work or school network that lets no program files through (Edge and Chrome on Windows, 28 December 2026:
+// HTTP 403, which this server never sends for a game file, and "network error" on the .exe only). e.path: the file's.
+export const stoppedOnTheWay = (e) => { const said = String(e?.message ?? ''); return /: HTTP 403$/.test(said) || (/\.(exe|dll)$/i.test(e?.path ?? '') && !/: HTTP \d+$/.test(said)); };
+
 // A lazy game file's Blob when the game opens it (loader.js, install). Safari's cache storage can fail a read with
 // "Internal error" after the browser closed its storage: the open then failed, and the game stopped on its own error for
 // the file it could not read ("match_events..cpp 3268", events_<lang>.cfg; two reports of an iPhone, 2 December 2026).

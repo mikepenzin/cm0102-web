@@ -463,6 +463,8 @@ export default {
   "{n} game files are missing or of another size": "{n} spelfiler saknas eller har en annan storlek",
   "First: {files}. CM_GAME_DIR must hold the clean files (web/README.md, step 3).": "Först: {files}. CM_GAME_DIR måste innehålla de rena filerna (web/README.md, steg 3).",
   "{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. Anslutningen kan ha brutits. Spelfilerna som kom fram stannar i den här webbläsaren: Starta igen fortsätter med resten.",
+  "{error}. The connection may have dropped, or an antivirus program or a work or school network stopped this file. Try another network, or allow this site there. The game files that arrived stay in this browser: Start again goes on with the rest.": "{error}. Anslutningen kan ha brutits, eller så stoppade ett antivirusprogram eller ett nätverk på jobbet eller i skolan filen. Prova ett annat nätverk eller tillåt webbplatsen där. Spelfilerna som kom fram stannar i den här webbläsaren: Starta igen fortsätter med resten.",
+  "This browser gave the game nothing to draw its picture on. Close other tabs or restart the browser, then start again. Your saves are not touched.": "Webbläsaren gav inte spelet något att rita sin bild på. Stäng andra flikar eller starta om webbläsaren och starta sedan igen. Dina sparfiler rörs inte.",
   "This browser cannot compile the engine: {error}": "Den här webbläsaren kan inte kompilera motorn: {error}",
   "The download of the game files was stopped.": "Nedladdningen av spelfilerna stoppades.",
   "The page did not start": "Sidan startade inte",

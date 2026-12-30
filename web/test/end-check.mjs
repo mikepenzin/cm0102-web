@@ -51,6 +51,7 @@ try {
   for (const [name, end, stop, said] of [
     ['a stop', () => window.__fakeTrap(new WebAssembly.RuntimeError('memory access out of bounds')), true, /The game stopped.*RuntimeError: memory access out of bounds/],
     ['a stop with no error', () => window.__fakeTrap(undefined), true, /The game stopped.*ended without an error message/],
+    ['a browser with no canvas for the picture', () => window.__fakeTrap(Object.assign(new Error('no canvas'), { noPicture: true })), true, /The game stopped.*nothing to draw its picture on.*Your saves are not touched/],
     ['an abort', () => window.__fakeAbort('no more room'), true, /The game stopped.*no more room/],
     ['Exit Game', () => window.__fakeExit(), false, /The game ended/],
     ['a stop after the page let the engine go', () => { window.dispatchEvent(new Event('pagehide')); window.__fakeTrap(new TypeError('gone')); }, false, null],
@@ -71,6 +72,51 @@ try {
     if (said) check(`Asyncify: ${name}: the page says so`, said.test(text) && /The game (stopped|ended)/.exec(text)[1] === (stop ? 'stopped' : 'ended'), text.slice(0, 200));
     check(`Asyncify: ${name}: ${stop ? 'one report goes, Send to the developer there' : 'no report goes'}`,
       told === (stop ? 1 : 0) && await p.locator('#fail-report').count() === (stop ? 1 : 0), `${told} reports`);
+    await ctx.close();
+  }
+  // A canvas whose WebGL failed gives no 2D context: the picture goes on a second canvas, at the first one's place, which
+  // follows the pinch and lets every touch through to the first (drawing.js; an iPhone, 30 December 2026).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 700 } });
+    const p = await ctx.newPage();
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    const got = await p.evaluate(async () => {
+      const first = document.getElementById('canvas');
+      // A canvas with a bitmap context is as closed to 2D as one with WebGL, and every browser here can make it.
+      first.getContext('bitmaprenderer');
+      const c = first.getContext('2d'), image = c?.createImageData(344, 215);
+      if (!c) return null;
+      image.data.fill(255);
+      c.putImageData(image, 0, 0);
+      first.style.setProperty('--zs', '2');
+      first.classList.add('pinching');
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+      const over = document.getElementById('canvas-2d'), at = (e) => Object.values(e.getBoundingClientRect().toJSON()).join();
+      return { same: at(over) === at(first), size: `${over.width}x${over.height}`, lit: c.getImageData(5, 5, 1, 1).data[0], through: getComputedStyle(over).pointerEvents, next: first.nextElementSibling === over };
+    });
+    check('a canvas closed to 2D: a second one is drawn on, over it, follows the zoom and takes no touch',
+      got?.same && got.size === '344x215' && got.lit === 255 && got.through === 'none' && got.next, JSON.stringify(got));
+    await ctx.close();
+  }
+  // A filter on the way (HTTP 403, 28 December 2026): not for Cpuinf32.dll, which the game never loads; for a file it needs
+  // the page says what may have stopped it.
+  for (const [path, stops] of [['Data/Cpuinf32.dll', false], ['Data/filtered.dat', true]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    await ctx.route('**/files.json', async (r) => {
+      const res = await r.fetch(), info = await res.json();
+      info.files.push({ ...info.files[0], path, size: 100 });
+      await r.fulfill({ response: res, json: info });
+    });
+    await ctx.route((u) => decodeURIComponent(u.pathname).endsWith(path), (r) => r.fulfill({ status: 403, body: 'blocked' }));
+    const p = await ctx.newPage();
+    await p.goto(site.BASE);
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake || document.getElementById('fail-again'), null, { timeout: 30000 }).catch(() => {});
+    const text = ((await p.textContent('#overlay')) ?? '').replace(/\s+/g, ' '), ran = await p.evaluate(() => Boolean(window.__fake));
+    check(`${path} refused with 403: ${stops ? 'the page says what may have stopped it' : 'the game starts without it'}`,
+      stops ? /HTTP 403\. The connection may have dropped, or an antivirus program/.test(text) && !ran : ran, text.slice(0, 200));
     await ctx.close();
   }
   // A guest who allowed the statistics (the vault's names, 8 December 2026): the automatic report of an error carries no
