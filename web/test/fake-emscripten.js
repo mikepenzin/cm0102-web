@@ -226,7 +226,7 @@
     M._rt_web_save_loaded = () => window.__saveLoaded ?? 0;     // web.c: the size of the save the game loaded, 0: none
     // The engine's memory, where the real one has it: a global of its script, no view of it on Module (visitend.js gameFacts). Two of five nations have
     // leagues, the day is in October 2003.
-    window.wasmMemory = { buffer: new ArrayBuffer(192 * 65536) };   // no WebAssembly.Memory: page-check counts those of the page
+    window.wasmMemory = { buffer: new ArrayBuffer(224 * 65536) };   // no WebAssembly.Memory: page-check counts those of the page
     { const v = new DataView(window.wasmMemory.buffer), table = 0xb00000;
       v.setUint32(0xae23a8, table, true); v.setUint32(0xae2350, 5, true); v.setInt16(0xae2c90, 290, true); v.setInt16(0xae2c92, 2003, true);
       for (const i of [0, 3]) v.setUint8(table + i * 0x122 + 0x11c, 2); }

@@ -29,6 +29,7 @@ Host and guests in Chromium, a local relay, a three-manager career ("aa" the hos
 | The host alone, the friend with a password On Holiday, the other Not Playing | count of the page 3, 2, 1, 0; the friend's password is needed; Finish live at 0; one day played (21 to 22 July 2001) |
 | A friend without a password On Holiday (joined, took their team, closed the page) | their row stays On Holiday and does **not** hold Finish; the host goes on without it |
 | The message over the game | once for each hosting, also after the password box |
+| The game runs, a friend with a password drops, the host opens Game Options, Manager Status (C632) | the friend On Holiday, no Finish (0x8205d9); the page says nothing |
 | Play on the save | the question; Yes opens it for one player |
 | A new network game, the host confirms Take Control while two guests stand at theirs | no guest is stuck; all three reach their news (the fix of 2026-12-28-guest-stuck-loading.md) |
 

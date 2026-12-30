@@ -5,7 +5,7 @@ import { managersToTakeBack } from '../managerstatus.js';
 import { mountPlay } from '../play.js';
 
 function game() {
-  const memory = { buffer: new ArrayBuffer(0xd00000) }, v = new DataView(memory.buffer), node = 0xb80000, humans = 0xb80100, records = 0xb90000, staff = 0xc80000, count = 20;
+  const memory = { buffer: new ArrayBuffer(0xe00000) }, v = new DataView(memory.buffer), node = 0xb80000, humans = 0xb80100, records = 0xb90000, staff = 0xc80000, count = 20;
   const u = (a, n) => v.setUint32(a, n, true);
   u(0xb74c32, node); u(node, 0x81ff10); u(0xb63c98, humans); u(humans, records); u(humans + 4, 16); u(0xae23bc, staff); u(0xae2364, count);
   return { memory, v, off: (n) => u(humans + 8, n), screen: (a) => u(node, a),
@@ -21,6 +21,12 @@ test('the managers that keep Finish grey: Not Playing, and On Holiday with a pas
   g.manager(13, { holiday: 1, password: 'bb' }); assert.equal(n(), 3);
   g.off(0); assert.equal(n(), 1, 'only the one on holiday');
   g.manager(13, { holiday: 1 }); assert.equal(n(), 0, 'on holiday with no password: Finish is live');
+});
+
+test('Manager Status in a running game: a friend with a password who dropped holds nothing (C632)', () => {
+  const g = game(); g.manager(15); g.manager(14, { holiday: 1, password: 'bb' });
+  assert.equal(managersToTakeBack(engine, g.memory), 1, 'before Finish');
+  g.v.setUint32(0xdd7118, 1, true); assert.equal(managersToTakeBack(engine, g.memory), 0, 'Finish was clicked: the game runs');
 });
 
 test('nothing to say on another screen, with no game, or without the memory', () => {
