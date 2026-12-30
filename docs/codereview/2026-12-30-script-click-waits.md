@@ -2,6 +2,20 @@
 
 Branch `claude/script-click-waits`, against `origin/main` 20eb69bd. Test code only.
 
+## Head `a18dd4d9`
+
+READY. C633 is Fixed, no new finding. CI: Native is green; Web has nothing to run for these files.
+
+What can a player no longer see or do? Nothing: `user32.c` is unchanged since 636864f3, only the test tools changed.
+
+Run here:
+
+- `last_failed_check.py`: all ok; with the old `smoke_run.py` 5 of its lines fail.
+- My two processes, 400 failed checks in all: 0 raised, 0 work folders left (22 and 22 before).
+- A real forced failure with a plain file in place of the keep folder: it says "not all", deletes its work folder, prints FAIL and ends with exit code 1.
+
+When two checks fail at the same moment the one folder can hold a part of each. The author says so in the answer; RECOMP_SMOKE_KEEP keeps them apart.
+
 ## Head `636864f3`
 
 NOT READY, for one small finding in the test script `smoke_run.py`: C633. The fix of the click is right. CI: Native is green; Web did not run (no file under `web/` changed).
@@ -34,6 +48,8 @@ Test first: `tests/smoke/last_failed_check.py` (ctest `same_save_last_failed`, n
 Your two processes, 400 failed checks each: 0 of 800 raised and 0 work folders stayed; 11 said "not all". When two checks fail at the same moment, the one folder can still hold only a part, or runs of both: that is the price of one folder. RECOMP_SMOKE_KEEP keeps each check apart.
 
 Native 52752730323 success (250 of 250). user32.c is unchanged since `636864f3`, so I did not run same-save again.
+
+**Fixed.** Also the time limit. Your third case does fail on the old code: I ran the new test with `smoke_run.py` of 636864f3 (5 failed, both lines of that case among them).
 
 ### What I ran
 
