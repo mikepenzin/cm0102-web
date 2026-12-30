@@ -70,7 +70,7 @@ function turnOff(log, why) {
 // (rawSize, saved); base: the ETag the change is made on, or 'none'; over: it goes over a version of another device. Resolves to null (send it through the server
 // instead), or to the answer the caller reads as the server's own: the last step's, or the first's when the server
 // refused the upload (409 changed, 507 full, 413, 401...). A store that failed (500 and up) gives its answer: try again.
-export async function upDirect({ url, body, fields = {}, base, over = false, signal, log = () => {}, send = request }) {
+export async function upDirect({ url, body, fields = {}, base, over = false, mine = null, signal, log = () => {}, send = request }) {
   if (off) return null;
   const ask = await send(`${url}?direct=put`, { method: 'POST', signal, headers: JSON_CHANGE,
     body: JSON.stringify({ ...fields, size: body.size ?? body.byteLength, base }) });
@@ -85,7 +85,7 @@ export async function upDirect({ url, body, fields = {}, base, over = false, sig
   }
   if (put.status >= 500) return put;
   if (!put.ok) { turnOff(log, `HTTP ${put.status}`); return null; }
-  return send(`${url}?direct=done`, { method: 'POST', signal, headers: JSON_CHANGE, body: JSON.stringify({ key: link.key, base, ...(over ? { over } : {}) }) });
+  return send(`${url}?direct=done`, { method: 'POST', signal, headers: JSON_CHANGE, body: JSON.stringify({ key: link.key, base, ...(over ? { over } : {}), ...(mine ? { mine } : {}) }) });
 }
 
 // Resolves to null (get it through the server instead), or { response, etag, saved, sha }: response is the store's answer
@@ -94,17 +94,23 @@ export async function upDirect({ url, body, fields = {}, base, over = false, sig
 // The bytes are those of the version the link names: its GET carries If-Match with the link's ETag, so a version sent
 // by another device between the link and the GET is refused (412) rather than recorded with the older version's ETag
 // and fingerprint; a store that does not check If-Match still says the ETag of what it sends (the bucket's CORS rules
-// expose ETag), and another one is refused here too. Either way a new link is asked for, at most PINNED_TRIES times;
-// then the error has again (account.js retrying() tries later). The server's own way gives the ETag and fingerprint of
-// the very object it streams (cloud.mjs getSave: one GET).
+// expose ETag), and another one is refused here too. Either way a new link is asked for, at most PINNED_TRIES times.
+// Then it is no change on another device: the store refuses the very version it names (27 December 2026: a save stayed out of the cloud at
+// every start), and the file comes through the server, whose one GET gives the bytes with their own ETag and fingerprint (cloud.mjs getSave).
+// here: the time of the save that it would go over, if any. An older version does not come that way, but { older: true }: the refused pins say that the
+// store may be telling of the past, and through the server there is no pin.
 export const PINNED_TRIES = 3;
-export async function downDirect({ url, signal, log = () => {}, send = request }) {
+// An ETag for the log: its form (length, quotes, W/) and its start, not all of it.
+export const shortTag = (e) => (typeof e === 'string' && e ? `${e.slice(0, 7)}… (${e.length})` : 'none');
+export async function downDirect({ url, signal, log = () => {}, send = request, here = 0 }) {
+  let saved = null;
   for (let i = 0; i < PINNED_TRIES; i++) {
     if (off) return null;
     const ask = await send(`${url}?direct=get`, { cache: 'no-store', signal });
     if (!ask.ok) return { response: ask };
     const link = await ask.json();
     if (!link.direct) return null;
+    saved = Number(link.saved) || null;
     let r;
     try { r = await send(link.url, { cache: 'no-store', signal, headers: link.etag ? { 'If-Match': link.etag } : {} }); } catch (err) {
       if (err.name === 'AbortError' || err.name === 'TimeoutError') throw err;
@@ -114,14 +120,14 @@ export async function downDirect({ url, signal, log = () => {}, send = request }
     const got = r.headers.get('etag');
     if (r.status === 412 || (r.ok && link.etag && got && got !== link.etag)) {
       await r.body?.cancel().catch(() => {});
-      log(`page: ${decodeURIComponent(url.split('/').pop())} changed in the cloud while it was fetched: a new link for the version there now`);
+      log(`page: ${decodeURIComponent(url.split('/').pop())} changed in the cloud while it was fetched: ${i + 1 < PINNED_TRIES ? 'a new link for the version there now' : 'through the server this time'} (HTTP ${r.status}; the link's ETag ${shortTag(link.etag)}, the store's ${shortTag(got)})`);
       continue;
     }
     if (r.status >= 500) return { response: r };
     if (!r.ok) { turnOff(log, `HTTP ${r.status}`); return null; }
     return { response: r, etag: link.etag, saved: link.saved, sha: link.sha ?? null };   // of the version the link is for
   }
-  throw Object.assign(new Error(`${decodeURIComponent(url.split('/').pop())} down: it kept changing in the cloud while it was fetched`), { again: true });
+  return here && saved && saved < here ? { older: true } : null;
 }
 
 export const directOff = () => off;

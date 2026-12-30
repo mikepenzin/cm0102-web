@@ -3,7 +3,7 @@
 // Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs
 const { createServer } = require('node:http');
-const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { mkdir, mkdtemp, readdir, readFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const playwright = require('playwright');
@@ -350,6 +350,30 @@ const WHICH = process.env.BROWSER || 'chromium';
       out.push(await count() === before, (await next())['X.sav']);
       return out;
     }), [true, true, false, true, 1]);
+
+    // A packed file (disk.js): read back whole, gone once it is done with, and nothing of it in the browser's temporary folder. WebKit left a whole copy there.
+    {
+      const dir = await mkdtemp(join(tmpdir(), 'cm-keep-')), temp = join(dir, 'temp');
+      await mkdir(temp);
+      const ctx = await playwright[WHICH].launchPersistentContext(join(dir, 'profile'), { env: { ...process.env, TMPDIR: temp } });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      const got = await page.evaluate(async () => {
+        const { toDisk } = await import('/disk.js'), out = [];
+        for (let i = 1; i <= 3; i++) {
+          const f = await toDisk(new Blob([new Uint8Array(9 << 20).fill(i)]).stream()), b = new Uint8Array(await f.blob.arrayBuffer());
+          out.push(f.onDisk && b.length === 9 << 20 && b.every((x) => x === i));
+          await f.done();
+        }
+        const d = await new Promise((ok) => { const r = indexedDB.open('cm0102-tmp'); r.onsuccess = () => ok(r.result); });
+        out.push(d.objectStoreNames.length ? await new Promise((ok) => { const r = d.transaction(['parts']).objectStore('parts').count(); r.onsuccess = () => ok(r.result); }) : 0);
+        return out;
+      });
+      const left = (await readdir(temp, { recursive: true })).filter((f) => /FileSystemWritable/.test(f));
+      await ctx.close();
+      check('a packed file: on the disk, read back whole, and nothing of it stays, in the browser\'s temporary folder either', [got, left.length], [[true, true, true, 0], 0]);
+      await rm(dir, { recursive: true, force: true });
+    }
   } finally {
     server.close();
   }
