@@ -440,7 +440,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true });
     await ctx.route('**/api/me', async (r) => {
       const res = await r.fetch(), j = await res.json();
-      await r.fulfill({ response: res, json: { ...j, early: { legend, features: { 'pinch-zoom': '2099-01-01' } } } });
+      await r.fulfill({ response: res, json: { ...j, early: { hidden: [], legend, features: { 'pinch-zoom': '2099-01-01' } } } });
     });
     const q = await open(ctx, { expectStart: false }).catch(() => open(ctx));
     const cq = await ctx.newCDPSession(q);

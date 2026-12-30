@@ -2,6 +2,8 @@
 // whole file in memory, and saves are 100 to 690 MB: an iPhone cannot hold that beside the game). account.js runs it in
 // a worker (fingerprint below), so the game never waits for it; docs/research/2026-12-06-cloud-save-copies.md.
 
+import { isChromium } from './partsfile.js';
+
 // A SHA-256 fed in parts: update(bytes) as often as needed, then hex(). Self-contained (no names from outside), so the
 // worker's source can be made from it.
 export function createSha256() {
@@ -64,6 +66,7 @@ export function createSha256() {
 
 // The fingerprint of a Blob, in a worker made from createSha256 (a Blob URL: no page file of its own). Resolves to the
 // hex, or null when this browser has no worker for it (the sync then keeps the length and time check).
+const LIMIT_MS = 300e3;                               // far more than the largest save needs
 let worker = null, asked = 0;
 const waiting = new Map();
 export function fingerprint(blob) {
@@ -72,12 +75,17 @@ export function fingerprint(blob) {
     worker ??= (() => {
       const src = `const createSha256 = ${createSha256.toString()};
 onmessage = async (e) => {
-  const { id, blob } = e.data;
+  const { id, blob, piece } = e.data;
   try {
     const h = createSha256();
     for (const part of blob.blobs ?? [blob]) {            // a kept save comes as its parts (partsfile.js), always all of them
-      const r = part.stream().getReader();
       let left = part.size;
+      if (piece) {                                        // not Chromium: disk.js steady
+        for (let at = 0; at < part.size; at += piece) { const value = new Uint8Array(await part.slice(at, at + piece).arrayBuffer()); h.update(value); left -= value.length; }
+        if (left) throw new Error('the file ends early');
+        continue;
+      }
+      const r = part.stream().getReader();
       for (;;) { const { done, value } = await r.read(); if (done) break; h.update(value); left -= value.length; }
       if (left) throw new Error('a part of the file ends early');       // cut short on the disk: no fingerprint, not a wrong one
     }
@@ -91,5 +99,12 @@ onmessage = async (e) => {
     })();
   } catch { return Promise.resolve(null); }
   const id = ++asked;
-  return new Promise((done) => { waiting.set(id, done); worker.postMessage({ id, blob }); });
+  return new Promise((done) => {
+    // A worker that never answers must not hold the save back: it goes up without its fingerprint.
+    const mine = worker, late = setTimeout(() => {
+      if (worker === mine) { worker = null; mine.terminate(); for (const f of [...waiting.values()]) f(null); waiting.clear(); }
+    }, LIMIT_MS);
+    waiting.set(id, (sha) => { clearTimeout(late); done(sha); });
+    mine.postMessage({ id, blob, piece: isChromium(globalThis.navigator?.userAgent) ? 0 : 4 << 20 });
+  });
 }

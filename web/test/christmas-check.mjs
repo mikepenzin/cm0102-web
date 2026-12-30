@@ -35,7 +35,7 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHO
 
 // /api/me as the server answers: a signed-in player, with what the day gives.
 const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/club', coffee: true }, maxSaves: 30,
-  early: { legend: user.level === 'legend', features: {}, opened: {} }, ...more,
+  early: { hidden: [], legend: user.level === 'legend', features: {}, opened: {} }, ...more,
   user: { email: 'player@example.com', name: 'P', level: 'free', cloud: false, cloudFrom: null, stats: 'off', options: {}, shown: { tour: true, news: '2099-01-01' },
     prize: null, christmas: null, kept: null, admin: false, ...user } });
 
@@ -955,7 +955,7 @@ try {
   }
   // Signed out: the story is every player's (no Club Legends gate, the owner: a Christmas gift).
   {
-    const { ctx, p } = await page({ auth: false, user: null, early: { legend: false, features: {}, opened: {} } }, { clock: '2026-12-21T10:00:00Z', local: seen });
+    const { ctx, p } = await page({ auth: false, user: null, early: { hidden: [], legend: false, features: {}, opened: {} } }, { clock: '2026-12-21T10:00:00Z', local: seen });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await openStory(p);

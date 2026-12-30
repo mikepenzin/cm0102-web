@@ -43,6 +43,8 @@ static long chain_draw;
 long season_chain_draw_day(uint32_t c, int stage) { (void)c, (void)stage; return chain_draw; }
 int season_cc26_dates(uint32_t c, int now, SeasonDates *d) { (void)c, (void)now, (void)d; return 0; }
 int season_nl_waits(uint32_t comp) { (void)comp; return 0; }
+int season_wc48(uint32_t comp) { (void)comp; return 0; }
+int season_wc48_dates(uint32_t comp, long end, SeasonDates *d) { (void)comp, (void)end, (void)d; return 0; }
 int season_nl_dates(uint32_t comp, SeasonDates *d) { (void)comp, (void)d; return 0; }
 long season_nl_draw_abs(uint32_t comp) { (void)comp; return 0; }
 void season_nl_march_dates(uint32_t comp, int now, SeasonDates *d) { (void)comp, (void)now, (void)d; }

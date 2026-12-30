@@ -400,6 +400,7 @@ uint32_t rt_squad_screen_list_bottom(void);
  * of the staff id under any nation, 0 for none, or 1 when the fix is off (the original's box). */
 uint32_t rt_discipline_ban_entry(uint32_t discipline, uint32_t staff);
 int rt_school_skip(uint32_t person, int adult);   /* the search code School (win/school_search.c) */
+int rt_no_club_skip(uint32_t person, int club, uint32_t non_players);   /* the search code No Club (the same) */
 int rt_manager_attributes(void);                  /* a human manager's own attributes (win/manager_attributes.c) */
 int rt_all_jobs(void);                            /* Job Information lists every nation's jobs (win/all_jobs.c) */
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
@@ -946,8 +947,13 @@ uint32_t rt_subs_option(uint32_t comp, uint32_t word);
  * (win/national_squads.c), tools/recomp/squad_rules.py. */
 uint32_t rt_euro_squad(void);
 uint32_t rt_national_masks(uint32_t out, uint32_t size);
-/* The rule option "Restricted tactics" (win/restricted_tactics.c, tools/recomp/restricted_tactics.py): 1 when on. */
+/* The rule option "Restricted tactics" (win/restricted_tactics.c, tools/recomp/restricted_tactics.py): 1 without
+ * With Ball and Without Ball (on and positions_only), and 1 without Load, presets and saved tactics (on). */
 uint32_t rt_restricted_tactics(void);
+uint32_t rt_restricted_loading(void);
+uint32_t rt_tactics_view(uint32_t view);
+/* Its value positions_only: a side of a match has just got a copy of its tactic. */
+void rt_match_tactic(uint32_t match_man);
 /* The rule options "More real fitness" and "Handling and reflexes less linked" (win/fitness_keepers.c,
  * tools/recomp/fitness_keepers.py): 1 when the option is on. */
 uint32_t rt_fitness_fix(void);

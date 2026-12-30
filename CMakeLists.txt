@@ -960,6 +960,14 @@ if(NOT WIN32)
     target_link_options(season_cup_load_before_draw_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_cup_load_before_draw COMMAND season_cup_load_before_draw_test)
+    # F201: a Copa America of two zones makes its knockout also in the year of a real cup of 16 teams.
+    add_executable(season_copa_zones_test tests/recomp/season_english_stub.c tests/seasons/test_season_copa_zones.c
+        src/recomp_rt/win/season_intl_copa.c src/recomp_rt/win/season_intl_rules.c src/recomp_rt/win/season_intl_table.c
+        src/recomp_rt/win/season_nl_table.c)
+    target_include_directories(season_copa_zones_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_copa_zones_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_copa_zones COMMAND season_copa_zones_test)
     # F169: asking a league that splits for its match dates changes nothing, and an old save does not split again.
     add_executable(season_split_asked_test tests/recomp/season_english_stub.c tests/seasons/test_season_split_asked.c
         src/recomp_rt/win/season_sizes.c src/recomp_rt/win/season_split.c src/recomp_rt/win/season_split_share.c

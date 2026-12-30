@@ -51,10 +51,10 @@ const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAI
 const day = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const ME = {
-  legend: { auth: true, user: { email: 'legend@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: true, features: { 'own-club': day } } },
-  member: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: false, features: { 'own-club': day } } },
-  out: { auth: true, user: null, offer, maxSaves: 30, early: { legend: false, features: { 'own-club': day } } },
-  open: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { legend: false, features: {} } },
+  legend: { auth: true, user: { email: 'legend@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: true, features: { 'own-club': day } } },
+  member: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: false, features: { 'own-club': day } } },
+  out: { auth: true, user: null, offer, maxSaves: 30, early: { hidden: [], legend: false, features: { 'own-club': day } } },
+  open: { auth: true, user: { email: 'member@example.com', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: false, features: {} } },
 };
 const browser = await chromium.launch();
 const errors = [];
@@ -220,9 +220,15 @@ try {
     await p.fill('[data-cf="club"]', 'Harbour Rovers (Italy)');
     await p.click('#editor-apply');
     await p.waitForFunction(() => /Lee Hand/.test(document.getElementById('editor-ownplayer').textContent));
+    check(`${label}: … and the page says how many the club has now`, /^Added to Harbour Rovers: 17 players in its squad now/.test(await p.textContent('#editor-note')), await p.textContent('#editor-note'));
     if (touch) await p.click('#editor-form .ed-back');
     await p.click('#editor-tab-ownclub');
     await p.waitForSelector('#oc-again-all');
+    // A player's report, 19 December 2026: he was in the club, and the squad here did not show him.
+    check(`${label}: the squad shows the player made for the club too`, await visible(p, '#oc-others .ed-row') && /Lee Hand/.test(await p.textContent('#oc-others'))
+      && /17 players/.test(await p.textContent('#editor-ownclub')), await p.textContent('#editor-ownclub').then((x) => x.slice(-300)));
+    await p.locator('#oc-others').scrollIntoViewIfNeeded();
+    await shot(p, `own-club-4b-others-${label}`);
     await p.click('#oc-again-all');
     await p.waitForFunction((was) => [...document.querySelectorAll('.oc-squad-row .ed-row b')].map((b) => b.textContent).join() !== was, after.join());
     const again = await p.$$eval('.oc-squad-row .ed-row b', (b) => b.map((x) => x.textContent));
@@ -314,6 +320,26 @@ try {
     const made = await p.textContent('#editor-ownplayer');
     check(`${label}: the player is made: listed in the tab with CA 60 and PA 200, at Harbour Rovers; Save shows`, /Sam Taylor/.test(made) && /60\/200/.test(made)
       && /Harbour Rovers/.test(made) && await visible(p, '#editor-save'), made.slice(0, 200));
+    // The made club made new once more, after the Save: Lee Hand and Sam Taylor stay, the page's 16 leave.
+    if (touch) await p.click('#editor-form .ed-back');
+    await p.click('#editor-tab-ownclub');
+    await p.waitForSelector('#editor-ownclub [data-oc-club]');
+    await p.selectOption('#oc-nation', { label: 'Italy' });
+    await p.selectOption('#oc-league', { label: 'Italian Serie B' });
+    await p.click('#editor-ownclub [data-oc-club]:has-text("Harbour Rovers")');
+    await p.waitForSelector('#oc-stay');
+    check(`${label}: the club again: the page says that the players he created stay`, /Its 16 players become free agents/.test(await p.textContent('#editor-form'))
+      && /The 2 players you created stay in your club\./.test(await p.textContent('#oc-stay')), await p.textContent('#editor-form'));
+    await shot(p, `own-club-7-stay-${label}`);
+    await p.click('#oc-next');
+    await p.click('#oc-next');
+    await p.fill('[data-cf="name"]', 'Quay Town');
+    await p.fill('[data-cf="stadium"]', 'The Quay');
+    await p.press('[data-cf="stadium"]', 'Tab');
+    await p.click('#oc-make');
+    await p.waitForSelector('#oc-others .ed-row');
+    const stayed = await p.$$eval('#oc-others b', (b) => b.map((x) => x.textContent));
+    check(`${label}: … and they are in the new squad`, stayed.join() === 'Lee Hand,Sam Taylor', stayed.join());
     await ctx.close();
   }
 

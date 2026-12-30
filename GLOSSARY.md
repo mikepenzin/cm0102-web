@@ -418,6 +418,10 @@ _Avoid_: tier, plan (for the level), rank
 The highest level: Membership and early access.
 _Avoid_: VIP, top tier
 
+**Tester**:
+A player to whom an admin gave the role of trying what is new: everything of a Club Legend, and the features not released yet. Not a level, and not an admin.
+_Avoid_: beta user, moderator
+
 **Early access**:
 A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview
@@ -537,6 +541,10 @@ _Avoid_: backup (for the auto file), second autosave
 **No price complaints**:
 Option `no_price_complaints`: the players of a club a human manages no longer get upset about their asking price. In the original an unsettled player may think the club's valuation of him is unrealistic when the price is far above his value. Off by default. The row is "Any asking price" in the desktop's Options box.
 _Avoid_: valuation patch, happy players
+
+**Keep notes**:
+Option `keep_notes`: a manager's note on a player stays when the manager's club buys him. The original deletes it on the day he joins. On loan the note stays either way. Off by default. The page's row is "Keep notes when a player joins".
+_Avoid_: save notes, note backup
 
 **Any squad status**:
 Option `any_squad_status`: the Contract tab of a profile shows the squad status of a computer club's player too, in the original's words ("This player is used in a squad rotation system"). The original shows the row for the players of your own club only. It is what the club decided when it last assessed its squad; a player of a club that was never assessed shows none. Off by default. The page's row is "Squad status of every player".

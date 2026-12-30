@@ -155,6 +155,13 @@ static void new_games(void)
     CHECK(!rules_data_stale());
 }
 
+static const RuleRow *row(int id)
+{
+    for (int i = 0; i < rule_row_count; i++)
+        if (rule_rows[i].id == id) return &rule_rows[i];
+    return NULL;
+}
+
 static void saves(uint32_t version)
 {
     RuleSet set;
@@ -192,6 +199,24 @@ static void saves(uint32_t version)
     CHECK(rule_value(RULE_MORE_LOANS) == 0 && !rules_part_needed());
 
     uint8_t d[400];
+    /* Restricted tactics: byte 1 of a save made before its third value is still on; positions_only is byte 2. */
+    for (int byte = 0; byte < 4; byte++) {
+        head(d, 1, 136);
+        d[8 + 53] = (uint8_t)byte;
+        with_part(version, d, 136);
+        CHECK(rules_read(save, &set) == 1);
+        rules_take(&set);
+        CHECK(rule_value(RULE_RESTRICTED_TACTICS) == (byte < 3 ? byte : 0));
+        rules_reset();
+    }
+    static const char *const words[] = {"off", "on", "positions_only"};
+    for (int n = 0; n < 3; n++) {
+        CHECK(options_set(OPT_RULE_RESTRICTED_TACTICS, words[n]) == 1);
+        rules_new_game(0);
+        CHECK(rule_value(RULE_RESTRICTED_TACTICS) == n && rule_words(row(RULE_RESTRICTED_TACTICS)) == 3);
+        rules_reset();
+    }
+    options_set(OPT_RULE_RESTRICTED_TACTICS, "off");
     /* Truncated: the part ends before its bytes; damaged heads. */
     head(d, 1, 136);
     d[8 + 70] = 1;
@@ -251,13 +276,6 @@ static void saves(uint32_t version)
     rules_new_game(0);
     CHECK(rules_write(save) == 1 && size_of(save) == before);
     rules_reset();
-}
-
-static const RuleRow *row(int id)
-{
-    for (int i = 0; i < rule_row_count; i++)
-        if (rule_rows[i].id == id) return &rule_rows[i];
-    return NULL;
 }
 
 /* The six rules that can change for the game in play, and none other (the owner, 14 December 2026). */

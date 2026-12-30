@@ -66,18 +66,20 @@ export function createDiaryStore({ idb = globalThis.indexedDB, log = () => {} } 
       work(Object.fromEntries(STORES.map((s) => [s, t.objectStore(s)])), (v) => { result = v; }, (fn) => (...a) => { try { fn(...a); } catch (e) { fail(e); } });
     });
   }
-  // The database once it has opened; else this visit's memory.
-  const ready = (async () => {
+  // The database once it has opened; else this visit's memory. Opened by the first use: a browser whose player does not have the
+  // diary (not released, or locked) keeps nothing of it, not an empty database either.
+  let first = null;
+  const ready = () => (first ??= (async () => {
     try { if (!idb) throw new Error('none here'); await open(); } catch (e) {
       memory = inMemory();
       log(`page: career diary: kept for this visit only: IndexedDB: ${e?.message ?? e}`);
     }
-  })();
+  })());
   return {
-    ready,
+    get ready() { return ready(); },
     get kept() { return !memory; },
     async load(who) {
-      await ready;
+      await ready();
       if (memory) return memory.load(who);
       return tx('readonly', (s, done) => {
         const out = { careers: new Map(), looked: undefined, drafts: new Map() };
@@ -89,7 +91,7 @@ export function createDiaryStore({ idb = globalThis.indexedDB, log = () => {} } 
       });
     },
     async change(who, id, fn) {
-      await ready;
+      await ready();
       if (memory) return memory.change(who, id, fn);
       return tx('readwrite', (s, done, guard) => {
         const key = `${who}/${id}`;
@@ -108,7 +110,7 @@ export function createDiaryStore({ idb = globalThis.indexedDB, log = () => {} } 
       });
     },
     async clear(who) {
-      await ready;
+      await ready();
       if (memory) return memory.clear(who);
       return tx('readwrite', (s) => { s.careers.delete(all(who)); s.drafts.delete(all(who)); s.looked.delete(who); });
     },

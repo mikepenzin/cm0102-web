@@ -16,7 +16,7 @@ export const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 1
 
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const user = { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'legend', cloud: true, shown: { tour: true, news: '9999' } };
-const me = (u, legend, day) => ({ auth: true, offer, user: u, early: { legend, features: day ? { 'install-app': day } : {} } });
+const me = (u, legend, day) => ({ auth: true, offer, user: u, early: { hidden: [], legend, features: day ? { 'install-app': day } : {} } });
 export const ME = {
   legend: me(user, true, LATER),
   free: me({ ...user, level: 'free', cloud: false }, false, LATER),

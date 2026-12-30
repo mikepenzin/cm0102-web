@@ -25,7 +25,8 @@ export function mountDraw({ account, toast, log = () => {} }) {
   // A player who pays for Club Legend has the prize already (/api/me user.paidLevel; the owner, 10 December 2026): no
   // invitation to join, the card's or Account's; one already in the draw still sees Leave the draw. Below Club Legend
   // the prize is an upgrade, so the invitation stays.
-  const paysLegend = () => account.me?.user?.paidLevel === 'legend';
+  // The same for a tester, whom the draw leaves out (draw.mjs TESTERS_OUT).
+  const paysLegend = () => account.me?.user?.paidLevel === 'legend' || Boolean(st?.testersOut && account.me?.user?.tester);
 
   function drawCard() {
     if (!st || !card) return;

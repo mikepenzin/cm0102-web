@@ -21,7 +21,7 @@ const site = await startDemoSite({ appDir: join(dirname(fileURLToPath(import.met
 const browser = await chromium.launch(), only = process.argv[2] ?? '';
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
-const ME = { auth: true, early: { legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
+const ME = { auth: true, early: { hidden: [], legend: false, features: {} }, user: { id: 'acc-1', name: 'Tom', email: 'player@example.com', level: 'squad', cloud: true, since: '2026-12-01T08:00:00.000Z', shown: { tour: true, news: '9999' } } };
 
 const P = (first, second, ca) => ({ first, second, ca, pa: 190, gk: 1, born: [1978, 1, 28], club: 0, fill: 10 });
 const HIM = 0, LENT = 1, COACH = 2, BOSS = 4;                 // rows: a player, one on loan, a player/manager, a human manager

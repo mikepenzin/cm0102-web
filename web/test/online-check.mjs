@@ -21,12 +21,12 @@ const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const EARLY = { 'online-play': LATER, 'online-plain-pc': LATER };
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const who = (level, early, legend = false) => ({ auth: true, user: { email: `${level}@example.com`, level, cloud: level !== 'free' }, offer, maxSaves: 30,
-  early: { legend, features: early, opened: {} } });
+  early: { hidden: [], legend, features: early, opened: {} } });
 const ME = {
   legend: who('legend', EARLY, true),
   squadEarly: who('squad', EARLY),
   freeEarly: who('free', EARLY),
-  out: { auth: true, user: null, offer, early: { legend: false, features: EARLY, opened: {} } },
+  out: { auth: true, user: null, offer, early: { hidden: [], legend: false, features: EARLY, opened: {} } },
   squadOpen: who('squad', {}),
   freeOpen: who('free', {}),
 };
@@ -468,7 +468,7 @@ try {
     && /1 of 2 players/.test(gLegend.games) && /PC players can join/.test(gLegend.games), gLegend.games.slice(0, 240));
   check('Open games, a Club Legend: Host a game has "List my game in Open games", on (the next game is listed)', gLegend.listBox && /List my game in Open games/.test(gLegend.play) && /Listed in Open games once your game is online/.test(gLegend.play));
   check('Open games, a Club Legend: Host a game and Join a game keep hosting and joining by code', host.test(gLegend.play) && join.test(gLegend.joinTab));
-  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_GAMES, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_GAMES, opened: {} } }]]) {
     const r = await openGames(me, { shotName: name.replace(/ /g, '-') });
     check(`Open games, ${name}: the locked line, no list, no request to the lobby, no List my game`, locked.test(r.games) && !r.rows && !r.asked && !r.listBox, r.games.slice(0, 160));
     check(`Open games, ${name}: Join a game is still there`, join.test(r.joinTab));
@@ -571,7 +571,7 @@ try {
   check('My games: a joined game says whether its host is online (relay-state), and Join again joins it as a code does',
     /The host is online now/.test(mLegend.text) && /The host is not online now/.test(mLegend.text) && mLegend.joinedAfter === 1 && /[?&]join=K7M2Q9RT/.test(mLegend.url ?? ''), `${mLegend.url}`);
   check('C179: with four tabs, Left from My games selects Open games, Right twice selects Host a game', mLegend.left === 'Open games' && mLegend.right === 'Host a game', `${mLegend.left} / ${mLegend.right}`);
-  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_MINE, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_MINE, opened: {} } }]]) {
     const r = await myGames(me, { shotName: `mine-${name.replace(/ /g, '-')}` });
     check(`My games, ${name}: the locked line, no rows, no request to the lobby`, locked.test(r.text) && !r.hosted && !r.joined && !r.asked, r.text.slice(0, 160));
     if (name.startsWith('signed out')) check('My games, signed out: the locked line has Sign in', /Sign in/.test(r.text));
@@ -581,7 +581,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     let asked = 0;
-    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
+    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { hidden: [], legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
     await ctx.route('https://example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
     const p = await ctx.newPage();
     await p.goto(site.BASE);
@@ -729,6 +729,73 @@ try {
     check('Host again on an engine with no walk: the guided steps', noWalk.walks === '[]' && /Restore Network Game, choose Cup Nights/.test(noWalk.row), noWalk.row);
     check('Host again: no page errors', !errors.length, errors.join('; '));
   }
+  // A restored game that waits at the game's Manager Status (managerstatus.js): the Online window and the bar say what to do; and Play
+  // on a network career's save says that it opens it for this player alone, and where Host again is.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ME.legend) }));
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(site.BASE);
+    await p.evaluate(() => {
+      localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31');
+      localStorage.setItem('cm0102-online-codes', JSON.stringify({ 'Cup Nights|3.9.68': { code: 'C2PN7GHT', token: 't2', listed: false, name: 'Cup Nights', database: '3.9.68', clubs: ['Leeds', 'Arsenal'], season: 2002, day: '2003-01-04', at: 1, career: 'Cup 02' } }));
+    });
+    await p.reload();
+    await p.getByRole('button', { name: 'Got it' }).click({ timeout: 8000 }).catch(() => {});
+    await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+    await p.waitForFunction(() => window.__fake && window.Module, null, { timeout: 30000 });
+    await p.waitForTimeout(800);
+    // The host's game is open online, and its memory as the original has it: Manager Status, two managers Not Playing.
+    await p.evaluate(() => {
+      document.getElementById('whatsnew')?.close?.();
+      const o = window.Module.cmOnline, info = o.hostInfo.bind(o), v = new DataView(window.wasmMemory.buffer), top = 0xb0a000, humans = 0xb0a100;
+      window.__inGame = true;
+      window.__screen = (a) => v.setUint32(top, a, true);
+      window.__notPlaying = (n) => { v.setUint32(0xb74c32, top, true); v.setUint32(top, 0x81ff10, true); v.setUint32(0xb63c98, humans, true); v.setUint32(humans + 8, n, true); };
+      o.hostInfo = () => ({ ...info(), state: 2, code: 'C2PN7GHT', session: 77 });
+    });
+    const look = () => p.evaluate(() => { const e = document.getElementById('online-managers'); return { open: document.getElementById('online').open, box: e && !e.hidden && e.offsetParent ? e.innerText : '', said: [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).join('|') }; });
+    await p.waitForTimeout(1500);
+    const none = await look();
+    check('a hosted game with every manager in it: no word about managers', none.open && !none.box, JSON.stringify(none));
+    await p.evaluate(() => window.__notPlaying(2));
+    await p.waitForTimeout(1500);
+    const waits = await look();
+    if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers.png') });
+    check('a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works',
+      /click your own name, and type your manager password/.test(waits.box) && /Your friends open your invite link/.test(waits.box) && /Finish works once every row says Playing/.test(waits.box), waits.box);
+    await p.evaluate(() => { document.getElementById('online').close(); window.__saw = []; new MutationObserver(() => { const x = document.querySelector('#toasts .toast')?.textContent; if (x && window.__saw.at(-1) !== x) window.__saw.push(x); }).observe(document.getElementById('toasts'), { childList: true }); });
+    await p.waitForFunction(() => window.__saw.some((x) => /^Click your name/.test(x)), null, { timeout: 20000 }).catch(() => {});
+    if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers-message.png') });
+    await p.waitForTimeout(10000);
+    await p.evaluate(() => window.__screen(0x822ec0));                      // the game's password box, then Manager Status again
+    await p.waitForTimeout(1500);
+    await p.evaluate(() => window.__screen(0x81ff10));
+    await p.waitForTimeout(2500);
+    const saw = await p.evaluate(() => window.__saw);
+    check('the same, the window closed: a message over the game says it, once', saw.filter((x) => x === 'Click your name to take your team back. Finish works once every row says Playing.').length === 1, saw.join(' | '));
+    await p.click('#online-open');
+    await p.evaluate(() => window.__notPlaying(0));
+    await p.waitForTimeout(1500);
+    const gone = await look();
+    check('every manager is back: the words go', gone.open && !gone.box, JSON.stringify(gone));
+    // Play in Saved games.
+    await p.evaluate(() => { document.getElementById('online').close(); window.__inGame = false; window.__played = []; const F = window.Module.FS;
+      for (const n of ['Cup 02 (online).sav', 'Mine alone.sav']) F.writeFile(`/user/${n}`, new Uint8Array(2000).fill(1)); });
+    const play = async (name, yes) => { let asked = ''; const on = (d) => { asked = d.message(); yes ? d.accept() : d.dismiss(); }; p.on('dialog', on);
+      if (!(await p.locator('#saves[open]').count())) await p.click('#saves-open');
+      await p.locator('#saves-list tr', { hasText: name }).locator('button[data-play]').click(); await p.waitForTimeout(500); p.off('dialog', on);
+      return { asked, open: await p.locator('#saves[open]').count(), played: await p.evaluate(() => window.__played.slice()) }; };
+    const no = await play('Cup 02 (online).sav', false), alone = await play('Cup 02 (online).sav', true), own = await play('Mine alone.sav', true);
+    check('Play on a network career: asks, and says where Host again is; No opens nothing', /is a network game\. Play opens it for you alone.*Online, My games, Host again\./.test(no.asked) && !no.played.length && no.open === 1, JSON.stringify(no));
+    check('Play on a network career: Yes opens it as before', JSON.stringify(alone.played) === '["Cup 02 (online).sav"]', JSON.stringify(alone));
+    check('Play on another save: no question', own.asked === '' && own.played.length === 2, JSON.stringify(own));
+    check('Manager Status and Play: no page errors', !errors.length, errors.join('; '));
+    await ctx.close();
+  }
   // Settings has no Online tab: the bar's Online button is the one place (the owner, 16 December 2026).
   {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
@@ -853,7 +920,7 @@ try {
     }
     const squadPc = await pcTab(who('squad', PC_EARLY));
     check('PC by address, a member while early: its locked line, no address', locked.test(squadPc.text) && !/203\.0\.113\.7/.test(squadPc.text), squadPc.text.slice(0, 300));
-    const outPc = await pcTab({ auth: true, user: null, offer, early: { legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
+    const outPc = await pcTab({ auth: true, user: null, offer, early: { hidden: [], legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
     check('PC by address, signed out: no hosting, no address, Sign in on the locked line', !/203\.0\.113\.7/.test(outPc.text) && /Sign in/.test(outPc.text));
     const openPc = await pcTab(who('squad', {}));
     check('PC by address, open: a member sees the line with no badge', typed.test(openPc.line) && !openPc.lineBadge, openPc.line);

@@ -27,6 +27,9 @@ import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
 import { careersCount } from './careerfiles.mjs';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
 
+// Whether testers (cloud.mjs setTester) are left out: not drawn, not invited, no news of the draw, as the rules say (draw-rules.html,
+// "Who can join"; the owner's yes of 27 December 2026). The two change together only (test/tester.test.js).
+export const TESTERS_OUT = true;
 export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const GRACE_DAYS = 14;                // the original rules: a prize's cloud saves deleted this long after it ends
@@ -68,7 +71,7 @@ export const entryKey = (sub) => `draw/entries/${sub}.json`;
 // newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
 // Without them no news is sent (an email with no way to stop it is not sent). pace: ms between two news emails (Resend
 // takes 10 a second).
-export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
+export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
   newsToken = null, newsSub = null, pace = 250 }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
@@ -149,7 +152,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       if (r?.winner) { last = { month: m, shown: r.winner.shown, ...(user && r.winner.sub === user.sub ? { you: true } : {}) }; break; }
     }
     const prize = user ? await prizeOf(user.sub) : null;
-    return { on: !st.paused, month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),
+    return { on: !st.paused, ...(testersOut ? { testersOut } : {}), month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),
       last, prize: prize?.active ? { month: prize.month, until: prize.until } : null };
   }
 
@@ -166,13 +169,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     const can = [];
     for (const e of all.sort((a, b) => (a.sub < b.sub ? -1 : 1))) {
       if (recent.includes(e.sub)) continue;
-      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), or an admin (the
+      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), a tester, or an admin (the
       // rules: not open to us). A Club Legend given by an admin can win. A plan not read (the lookup threw, or a part of it was not read) could leave out a player who can
       // win: no draw now, the next hour tries again.
       let plan;
       try { plan = await cloud.planOfSub(e.sub); } catch (err) { log(`draw: ${month} waits: the plan of ${e.sub} not read: ${err.message}`); return null; }
       if (plan?.readFailed) { log(`draw: ${month} waits: the plan of ${e.sub} not read in full`); return null; }
-      if (!plan || plan.paidLevel === 'legend' || plan.admin) continue;
+      if (!plan || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) continue;
       can.push(e);
     }
     const hash = createHash('sha256').update(can.map((e) => e.sub).join('\n')).digest('hex');
@@ -199,7 +202,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
   }
 
   // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
-  // the winner (the prize's email), nor to one who pays for Club Legend or is an admin, nor to one whose plan was not
+  // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin, nor to one whose plan was not
   // read. One email at a time (pace), in the background.
   let news = Promise.resolve();
   async function announce(month, w, list) {
@@ -215,7 +218,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       try { e = await getJson(entryKey(listed.sub)); } catch (err) { log(`draw: the news to ${listed.sub} not sent: the entry not read: ${err.message}`); continue; }
       if (!e?.news || !e.email) continue;
       const plan = await cloud.planOfSub(e.sub).catch(() => null);
-      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin) continue;
+      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) continue;
       const tok = encodeURIComponent(newsToken(e.sub));
       const tr = translator(e.lang);
       const m = resultsMail(tr, { name: e.shown.split(' ')[0], winner: w.shown, month: monthText(nextMonth(month), e.lang),
@@ -300,7 +303,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       // it is tried again at the next hour (a wrong level would tell a member the cloud saves go).
       const plan = await cloud.planOfSub(p.sub).catch((err) => { log(`draw: the plan of ${p.sub} not read: ${err.message}`); return undefined; });
       if (plan === undefined || plan?.readFailed) continue;
-      const own = plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
+      const own = plan?.tester ? 'legend' : plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
       // The careers of the diary that go with the cloud saves: named. Not read: the next hour, as the plan.
       const careers = own ? 0 : await careersCount(s3, p.sub).catch((err) => { log(`draw: the careers of ${p.sub} not read: ${err.message}`); return null; });
       if (careers === null) continue;
@@ -421,7 +424,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       for (const e of list) if (!listed.has(e.sub) && await accountGone(e.sub)) gone.add(e.sub);
     } catch (err) { gone = null; log(`draw: the accounts of the entries not read: ${err.message}`); }
     const month = drawMonthOf(now());
-    return { first, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
+    return { first, ...(testersOut ? { testersOut } : {}), paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
       entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined, ...(gone?.has(e.sub) ? { gone: true } : {}) }))
         .sort((a, b) => (a.joined < b.joined ? 1 : -1)), draws, newAccounts };
   }

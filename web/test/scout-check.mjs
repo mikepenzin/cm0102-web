@@ -741,7 +741,7 @@ try {
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-    const early = await editorOn(c3, { ...ME.member, early: { legend: false, features: { 'manager-attributes': day } } });
+    const early = await editorOn(c3, { ...ME.member, early: { hidden: [], legend: false, features: { 'manager-attributes': day } } });
     await early.click('#editor-tabs [data-pane="managers"]');
     await early.waitForSelector('#editor-managers .early-locked', { timeout: 10000 }).catch(() => {});
     await early.waitForTimeout(600);                                   // what must not be there would have come by now
@@ -772,7 +772,7 @@ try {
     await ctx.close();
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-    const p2 = await editorOn(ctx2, { ...ME.member, early: { legend: false, features: { nationality: day } } });
+    const p2 = await editorOn(ctx2, { ...ME.member, early: { hidden: [], legend: false, features: { nationality: day } } });
     await p2.waitForTimeout(800);
     check('early access: no Nationality list for a member who is no Club Legend yet', !(await p2.isVisible('#editor-nation')));
     await scoutTab(p2);
@@ -805,12 +805,12 @@ try {
     await ctx.close();
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
     const c2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const legend = await editorOn(c2, { ...ME.member, early: { legend: true, features: { 'league-club': day } } });
+    const legend = await editorOn(c2, { ...ME.member, early: { hidden: [], legend: true, features: { 'league-club': day } } });
     await legend.waitForSelector('#editor-league:not([hidden])', { timeout: 10000 }).catch(() => {});
     check('early, a Club Legend: the lists with the Early access badge', await legend.isVisible('#editor-league') && await legend.locator('#editor-league-badge .early-badge').count() === 1);
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const member = await editorOn(c3, { ...ME.member, early: { legend: false, features: { 'league-club': day } } });
+    const member = await editorOn(c3, { ...ME.member, early: { hidden: [], legend: false, features: { 'league-club': day } } });
     await member.waitForSelector('#editor-league-locked .early-locked', { timeout: 10000 }).catch(() => {});
     await member.waitForTimeout(800);                                   // what must not be there would have come by now
     check('early, a member who is no Club Legend: the locked line in their place, no lists', await member.isVisible('#editor-league-locked .early-locked')
@@ -819,7 +819,7 @@ try {
     await shot(member, 'league-club-locked');
     await c3.close();
     const c4 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const out = await editorOn(c4, { auth: true, user: null, offer: { price: '$5 a month', free: false }, maxSaves: 0, early: { legend: false, features: { 'league-club': day } } });
+    const out = await editorOn(c4, { auth: true, user: null, offer: { price: '$5 a month', free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { 'league-club': day } } });
     await out.waitForSelector('#editor-league-locked [data-early-signin]', { timeout: 10000 }).catch(() => {});
     await out.waitForTimeout(800);                                   // what must not be there would have come by now
     check('early, signed out: the locked line with Sign in', await out.locator('#editor-league-locked [data-early-signin]').count() === 1);
@@ -843,7 +843,7 @@ try {
     const bytes = priced.file.toBytes(), day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10), ORDER = '#scout-filters [data-k="order"]';
     const firstIs = (p, name) => p.waitForFunction((n) => document.querySelector('#scout-results .ed-row b')?.textContent === n, name, { timeout: 8000 }).then(() => true, () => false);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'value-for-money': day } } }, bytes);
+    const p = await editorOn(ctx, { ...ME.member, early: { hidden: [], legend: true, features: { 'value-for-money': day } } }, bytes);
     await scoutTab(p);
     check('value for money, a Club Legend: the choice with the badge, potential first as before', await p.inputValue(ORDER) === '' && await p.locator('#scout-filters .pair:has([data-k="order"]) .early-badge').count() === 1
       && (await rowNames(p)).join() === NAMES.join() && await p.locator('#scout-worth-note').count() === 0);
@@ -873,7 +873,7 @@ try {
     await ctx.close();
     for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
       const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'value-for-money': day } } }, bytes);
+      const q = await editorOn(c, { ...me, early: { hidden: [], legend: false, features: { 'value-for-money': day } } }, bytes);
       await scoutTab(q);
       check(`value for money, early, ${label}: the locked line, no choice, the order as before`, await q.isVisible('#scout-worth-locked .early-locked') && await q.locator(ORDER).count() === 0 && (await rowNames(q))[0] === NAMES[0]);
       check(`value for money, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-worth-locked [data-early-signin]').count() === (out ? 1 : 0));
@@ -897,7 +897,7 @@ try {
       // The rows of the sheet, their cells joined by "|" for the looks below.
       return { name: d.suggestedFilename(), rows: [...xml.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map((m) => [...m[1].matchAll(/<(?:t|v)[^>]*>(.*?)<\/(?:t|v)>/g)].map((c) => c[1]).join('|')) }; };
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'en-GB' });
-    const p = await editorOn(ctx, { ...ME.member, early: { legend: true, features: { 'scout-export': day } } });
+    const p = await editorOn(ctx, { ...ME.member, early: { hidden: [], legend: true, features: { 'scout-export': day } } });
     await scoutTab(p);
     check('export, a Club Legend: the button with the badge', await p.isVisible(GO) && await p.locator('.scout-export .early-badge').count() === 1);
     const all = await exported(p), lines = all.rows;
@@ -917,7 +917,7 @@ try {
     await ctx.close();
     for (const [label, me, out] of [['a member who is no Club Legend', ME.member, false], ['signed out', ME.out, true]]) {
       const c = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-      const q = await editorOn(c, { ...me, early: { legend: false, features: { 'scout-export': day } } });
+      const q = await editorOn(c, { ...me, early: { hidden: [], legend: false, features: { 'scout-export': day } } });
       await scoutTab(q);
       check(`export, early, ${label}: the locked line, no button`, await q.isVisible('#scout-export-locked .early-locked') && await q.locator(GO).count() === 0);
       check(`export, early, ${label}: ${out ? '' : 'no '}Sign in on it`, await q.locator('#scout-export-locked [data-early-signin]').count() === (out ? 1 : 0));
@@ -937,7 +937,7 @@ try {
   {
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const p = await editorOn(ctx, { ...ME.out, early: { legend: false, features: { 'manager-attributes': day, 'club-finances': day } } });
+    const p = await editorOn(ctx, { ...ME.out, early: { hidden: [], legend: false, features: { 'manager-attributes': day, 'club-finances': day } } });
     for (const [name, pane] of [['Staff', 'managers'], ['Clubs', 'clubs']]) {
       await p.click(`#editor-tabs [data-pane="${pane}"]`);
       await p.click(`#editor-${pane} [data-early-signin]`);
@@ -984,7 +984,7 @@ try {
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
     await ctx2.addInitScript(() => { try { localStorage.setItem('cm0102-attribute-colours', 'red'); } catch { /* none */ } });
-    const p2 = await editorOn(ctx2, { ...ME.member, early: { legend: false, features: { 'game-colours': day } } });
+    const p2 = await editorOn(ctx2, { ...ME.member, early: { hidden: [], legend: false, features: { 'game-colours': day } } });
     await p2.click('#editor-close');
     await p2.click('#settings-open');
     await p2.waitForSelector('#account[open]');
@@ -994,7 +994,7 @@ try {
     await shot(p2, 'settings-colours-locked');
     await ctx2.close();
     const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const p3 = await editorOn(ctx3, { ...ME.member, early: { legend: true, features: { 'game-colours': day } } });
+    const p3 = await editorOn(ctx3, { ...ME.member, early: { hidden: [], legend: true, features: { 'game-colours': day } } });
     await p3.click('#editor-close');
     await p3.click('#settings-open');
     await p3.waitForSelector('#account[open]');
@@ -1077,7 +1077,7 @@ try {
     await ctx.close();
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
     const day = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
-    const p2 = await editorOn(ctx2, { ...ME.member, early: { legend: false, features: { shortlist: day, 'scout-request': day } } });
+    const p2 = await editorOn(ctx2, { ...ME.member, early: { hidden: [], legend: false, features: { shortlist: day, 'scout-request': day } } });
     await scoutTab(p2);
     await p2.waitForSelector('#scout-results .early-locked', { timeout: 10000 }).catch(() => {});
     check('early access: a member who is no Club Legend sees one locked line, no stars, no Scout buttons', await p2.locator('#scout-results .early-locked').count() === 1
@@ -1085,7 +1085,7 @@ try {
       && await p2.locator('#scout-filters [data-sl-manager]').count() === 0);
     await ctx2.close();
     const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 820 } });
-    const p3 = await editorOn(ctx3, { ...ME.member, early: { legend: false, features: { 'scout-request': day } } });
+    const p3 = await editorOn(ctx3, { ...ME.member, early: { hidden: [], legend: false, features: { 'scout-request': day } } });
     await scoutTab(p3);
     await p3.waitForSelector('#scout-results .early-locked', { timeout: 10000 }).catch(() => {});
     check('only Scout early: the stars and the manager stay, no Scout buttons', await p3.locator('#scout-results .sl-star').count() > 0

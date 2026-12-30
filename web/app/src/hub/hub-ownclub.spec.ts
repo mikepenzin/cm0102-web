@@ -110,6 +110,41 @@ describe('Create club', () => {
     expect(s.hub.clubs!.some((c: { name: string }) => c.name === 'Quay Town')).toBe(true);
   });
 
+  // A player's report, 19 December 2026: a player added to the made club was in it, and the squad here did not show him.
+  it('shows whoever else is at the club with the squad, and says before it is made that the created ones stay and one moved there leaves', async () => {
+    const s = await screen();
+    const add = (first: string, club: number) => s.model.add({ ...s.model.read(0), first, second: 'Hand', common: '', club });
+    const id = s.model.clubs().find((c: { name: string }) => c.name === 'AC Milan').id;
+    const bob = add('Bob', id);
+    s.hub.change(bob);
+    const [moved, later] = s.model.players().filter((p: { club: string }) => p.club === 'Juventus').map((p: { row: number }) => p.row);
+    const move = (row: number) => { s.model.write(row, { ...s.model.read(row), club: id }); s.hub.change(row); };
+    move(moved);
+    await milan(s);
+    expect(s.panel()).toContain('Its 1 players become free agents');
+    expect(text(s.find('#oc-stay'))).toBe('The 1 player you created stays in your club.');
+    await s.press('#oc-next'); await s.press('#oc-next');
+    await s.give('[data-cf="name"]', 'Harbour Rovers'); await s.give('[data-cf="stadium"]', 'The Quay');
+    await s.press('#oc-make');
+    const others = () => [...s.el.querySelectorAll('#oc-others b')].map(text);
+    expect(others()).toEqual(['Bob Hand']);
+    expect(s.model.read(moved).club).toBe(-1);
+    s.hub.change(add('Lee', id));
+    await s.settle();
+    expect(others()).toEqual(['Bob Hand', 'Lee Hand']);
+    expect(text(s.el)).toContain('24 players');
+    expect(s.el.querySelectorAll('.oc-squad-row').length).toBe(22);
+    await s.press('#oc-again-all');
+    expect(others()).toEqual(['Bob Hand', 'Lee Hand']);
+    // Moved there once the squad is made: listed too.
+    move(later);
+    await s.settle();
+    expect(others().length).toBe(3);
+    s.find(`#oc-others [data-row="${bob}"]`).click();
+    await s.settle();
+    expect([s.shown[0]![0], s.shown[0]![1].again]).toEqual([bob, null]);
+  });
+
   it('says why where no club can be made: early, a program that cannot be read, a layout the page does not know', async () => {
     const early = await screen({ locked: true });
     expect(text(early.el)).toBe('later');

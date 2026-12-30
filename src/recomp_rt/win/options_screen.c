@@ -275,6 +275,7 @@ static const Row rows[] = {
 #ifdef __EMSCRIPTEN__
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes above 20", "When a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "School: wonderkids only", "Find, Player: type School"},
+    {4, OPT_NO_CLUB_BEST, ROW_SWITCH, "No Club: good players", "Find, Player: type No Club"},
     {4, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club's finances", "When a club screen opens next"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your manager's attributes", "When a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
@@ -287,6 +288,7 @@ static const Row rows[] = {
     {TRANSFERS_TAB, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
     {TRANSFERS_TAB, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More offer amounts", "Bids to 175m, and the long\nlist for an asking price"},
     {TRANSFERS_TAB, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "No price complaints", "Your players accept any\nasking price you set"},
+    {TRANSFERS_TAB, OPT_KEEP_NOTES, ROW_SWITCH, "Keep notes", "Your note on a player\nstays when he joins you"},
     {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Positions in tactics", "In every view\nWhen the screen opens next"},
     {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Scores in the middle", "When a match screen\nopens next"},
     {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
@@ -294,6 +296,7 @@ static const Row rows[] = {
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
+    {4, OPT_NO_CLUB_BEST, ROW_SWITCH, "Free players", "Find, Player: type No Club\nlists good players only"},
     {4, OPT_MANAGER_ATTRIBUTES, ROW_SWITCH, "Your attributes", "Your manager's profile\nWhen a profile opens next"},
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen", "A chairman's attributes\nWhen a profile opens next"},
@@ -305,6 +308,7 @@ static const Row rows[] = {
     {4, OPT_CLEAR_FUTURE_LINE, ROW_SWITCH, "Clear Future line", "Transfer tab: a line that\nnames a team mate"},
     {4, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More amounts", "Bids to 175m, and the long\nlist for an asking price"},
     {4, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "Any asking price", "Your players do not\ncomplain about it"},
+    {4, OPT_KEEP_NOTES, ROW_SWITCH, "Keep notes", "Your note on a player\nstays when he joins you"},
     {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Tactics view", "Positions in every view\nWhen the screen opens next"},
     {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Middle scores", "Match: the two scores\nside by side"},
     {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
@@ -500,7 +504,7 @@ static const uint8_t *row_weights(const Row *r)
 {
 #ifdef __EMSCRIPTEN__
     switch (r->id) {
-    case OPT_UNCAPPED_ATTRIBUTES: case OPT_SCHOOL_WONDERKIDS: case OPT_ANY_CLUB_FINANCES: case OPT_MANAGER_ATTRIBUTES:
+    case OPT_UNCAPPED_ATTRIBUTES: case OPT_SCHOOL_WONDERKIDS: case OPT_NO_CLUB_BEST: case OPT_ANY_CLUB_FINANCES: case OPT_MANAGER_ATTRIBUTES:
     case OPT_ALL_JOBS_TOGETHER: case OPT_CHAIRMAN_ATTRIBUTES: case OPT_BOARD_ALLOWS_ANY_FEE:
     case OPT_CONTRACT_BACK: return fork_weights;
     default: break;
@@ -839,6 +843,10 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
         snprintf(out, (size_t)room, "%s", counts[n - 1]);
         return;
     }
+    if (r->id == RULE_RESTRICTED_TACTICS && n == 2) {        /* positions_only */
+        snprintf(out, (size_t)room, "Places");
+        return;
+    }
     if (r->id == RULE_FOREIGN_LIMITS_LIFTED && (!strcmp(out, "eu") || !strcmp(out, "usa")))
         for (char *c = out; *c; c++) *c = (char)(*c - 'a' + 'A');
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
@@ -855,6 +863,7 @@ static const char *rule_label(const RuleRow *r, int word)
     static const char *const subs[] = {"Substitutes: 7 named", "Substitutes: 9 named, 5 used", "Substitutes: 9 and 5, not in England",
         "Substitutes: 9 and 5 in England", "Substitutes: 9 named in Brazil", "Substitutes: 9 and 5 in Italy",
         "Substitutes: 9 and 5, French finals", "Substitutes: 9, Copa Libertadores"};
+    if (r->id == RULE_RESTRICTED_TACTICS && word == 2) return "No With Ball, Without Ball for anyone";
     return r->id == RULE_SUBSTITUTES && word > 0 && word <= SUBS_LIBERTADORES ? subs[word - 1] : r->label;
 }
 
@@ -891,7 +900,8 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         int open = tab_open && !options_locked(r->option);
         uint32_t ink = open ? light : grey, now_ink = open ? yellow : grey;
         if (open != tab_open) fprintf(stderr, "recomp: options box: rule %s fixed (early access)\n", r->key);
-        int word = rule_next_word(r), words = rule_words(r);
+        int waits = options_lock_open(r->option);          /* its new values wait: the others as before them */
+        int word = rule_next_word(r), words = waits ? waits : rule_words(r);
         char s[24];
         if (game) {
             int gw = rule_game_word(r);

@@ -785,9 +785,11 @@ const COLS = [['who', 'Who'], ['plan', 'Membership'], ['last', 'Last seen'], ['s
 const LEVELS = ['free', 'supporter', 'squad', 'legend'];
 const LEVEL_NAME = { free: 'Free', supporter: 'Supporter', squad: 'Squad Player', legend: 'Club Legend' };
 const rankOf = (level) => Math.max(0, LEVELS.indexOf(level));
-const levelOf = (p) => (p.kind === 'account' ? p.plan?.level ?? (p.cloud ? 'squad' : 'free') : null);
+// A tester counts by their own level, never as a member (cloud.mjs ownLevel).
+const levelOf = (p) => (p.kind === 'account' ? (p.plan?.tester ? p.plan.ownLevel : p.plan?.level) ?? (p.cloud ? 'squad' : 'free') : null);
 const KINDS = [['all', 'All', () => true], ['account', 'Accounts', (p) => p.kind === 'account'], ['anon', 'Anonymous', (p) => p.kind !== 'account'],
   ...LEVELS.map((l) => [l, LEVEL_NAME[l], (p) => levelOf(p) === l]),
+  ['tester', 'Testers', (p) => Boolean(p.plan?.tester)],
   ['errors', 'With errors', (p) => p.reports > 0], ['week', 'Seen in 7 days', (p) => p.last >= Date.now() - 7 * DAY_MS]];
 const PAGE = 50;
 let sortKey = 'last', sortDir = -1, filter = '', kind = 'all', showLinked = false, peopleShown = PAGE;
@@ -814,6 +816,8 @@ $('people').onclick = (e) => {
   if (e.target.closest('[data-show-all]')) { kind = 'all'; peopleShown = PAGE; renderPeople(); return; }
   const give_ = e.target.closest('[data-give]');
   if (give_) { e.stopPropagation(); give(give_.dataset.give, give_.dataset.giveLevel); return; }
+  const test_ = e.target.closest('[data-tester]');
+  if (test_) { e.stopPropagation(); setTester(test_.dataset.tester, test_.dataset.on === '1'); return; }
   const back = e.target.closest('[data-take-back]');
   if (back) { e.stopPropagation(); give(back.dataset.takeBack, null); return; }
   const errs = e.target.closest('[data-their-errors]');
@@ -847,15 +851,38 @@ function planCell(p) {
   if (pl.givenLevel) lines.push([pl.givenLevel, `${LEVEL_NAME[pl.givenLevel]} · gift${pl.givenAt ? ` · ${esc(day(pl.givenAt))}` : ''}`]);
   if (pl.admin) lines.push(['legend', 'Club Legend · admin']);
   // Christmas 2026 (christmas.js): Club Legend for the week; the account's own level (and the gifts it can get) apart.
-  const base = pl.christmasUntil ? pl.ownLevel ?? 'free' : pl.level;
-  if (!lines.length) lines.push([base, pl.christmasUntil ? (pl.cloudOwn ? `${LEVEL_NAME[base]} · server list` : LEVEL_NAME[base] ?? 'Free')
+  const own = pl.christmasUntil || pl.tester, base = own ? pl.ownLevel ?? 'free' : pl.level;
+  if (!lines.length) lines.push([base, own ? (pl.cloudOwn ? `${LEVEL_NAME[base]} · server list` : LEVEL_NAME[base] ?? 'Free')
     : pl.cloud ? `${LEVEL_NAME[pl.level]} · server list` : LEVEL_NAME[pl.level] ?? 'Free']);
   if (pl.christmasUntil) lines.push(['legend', `Club Legend · Christmas, to ${esc(new Date(Date.parse(pl.christmasUntil) - 1).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }))}`]);
   lines.sort((x, y) => rankOf(y[0]) - rankOf(x[0]));
+  if (pl.tester) lines.unshift(['legend', testerSince(pl)]);
   const buttons = [pl.givenLevel ? `<button class="give small" data-take-back="${esc(p.id)}">Take back</button>` : '',
     ...['squad', 'legend'].filter((l) => rankOf(l) > rankOf(base)).map((l) =>
       `<button class="give small primary" data-give="${esc(p.id)}" data-give-level="${l}">Give ${LEVEL_NAME[l]}</button>`)].join('');
   return `${lines.map(([l, text]) => `<span class="lv ${tone(l)}">${text}</span>`).join('')}${buttons}`;
+}
+
+// The tester's role (cloud.mjs setTester): what the list and the person's card say of it, and the card's button.
+const testerSince = (pl) => `Tester${pl.tester.since ? ` · since ${esc(day(pl.tester.since))}` : ''}`;
+function testerFact(p) {
+  const pl = p.plan;
+  if (!pl?.tester) return '';
+  const paid = pl.paidLevel ? `Also has a paid membership (${LEVEL_NAME[pl.paidLevel]}): it goes on at Buy Me a Coffee` : `Without the role: ${LEVEL_NAME[pl.ownLevel ?? 'free']}`;
+  return `<div data-tester-fact><dt>Role</dt><dd>${testerSince(pl)}<br><span class="small">${paid}</span></dd></div>`;
+}
+const testerButton = (p) => (!p.plan || (p.plan.admin && !p.plan.tester) ? ''
+  : `<button class="small" data-tester="${esc(p.id)}" data-on="${p.plan.tester ? 0 : 1}">${p.plan.tester ? 'Take the tester role back' : 'Make tester'}</button>`);
+async function setTester(id, on) {
+  const p = data.people.find((x) => x.id === id), who = p?.email ?? id;
+  if (!confirm(on ? `Make ${who} a tester? They get everything a Club Legend has, free and with no end date, and every feature that is not released yet. They do not get Admin. It counts from their next page load.`
+    : `Take the tester role back from ${who}? At their next page load they are at their own level (${LEVEL_NAME[p?.plan?.ownLevel ?? 'free']}) and the features that are not released are gone. If that level has no Cloud Saves, they get an email, and their cloud saves are kept for two more weeks.`)) return;
+  const r = await fetch('/api/admin/tester', { method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ id, on }) }).catch(() => null);
+  const j = await r?.json().catch(() => ({}));
+  if (!r?.ok) { alert(`Not changed: ${j?.error ?? `the server answered ${r?.status ?? 'nothing'}`}`); return; }
+  if (p) { p.plan = j.plan; p.cloud = j.plan.cloud; }
+  renderPeople();
 }
 
 async function give(id, level) {
@@ -918,16 +945,16 @@ function detailHtml(p, browsersOf) {
   const reports = p.reports + mine.reduce((a, b) => a + (b.reports ?? 0), 0);
   // An account with no play record (not counted, or not played since): only what its account record holds.
   if (p.noStats) return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
-    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'No play statistics recorded')}${fact('Id', `<code>${esc(p.id)}</code>`)}
-  </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${allReportsButton(p)} ${backupsHtml(p)}</div></td></tr>`;
+    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'No play statistics recorded')}${testerFact(p)}${fact('Id', `<code>${esc(p.id)}</code>`)}
+  </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${allReportsButton(p)} ${testerButton(p)} ${backupsHtml(p)}</div></td></tr>`;
   return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
     ${fact('First seen', esc(when(p.first)))}${fact('Last seen', esc(when(p.last)))}${fact('Played', `${hours(p.seconds)} in ${num(p.sessions)} visits, ${num(p.days)} days`)}
     ${fact('Saves', sized(p.saves))}${fact('Older copies', sized(p.older))}${fact('Data sets', sized(p.sets))}
     ${fact('Browser', esc(p.browser) || '–')}${fact('Engine', `<span class="small">${esc(p.engine) || '–'}</span>`)}
-    ${fact('Vault', p.vault ? 'on' : '<span class="warn">off in the last visit</span>')}${fact('Id', `<code>${esc(p.id)}</code>`)}
+    ${fact('Vault', p.vault ? 'on' : '<span class="warn">off in the last visit</span>')}${testerFact(p)}${fact('Id', `<code>${esc(p.id)}</code>`)}
   </dl>${mine.length ? `<ul class="browsers">${mine.map((b) => `<li>Browser <code>${esc(b.id.slice(2, 10))}</code> · ${esc(b.browser)} · seen ${esc(ago(b.last))} · ${hours(b.seconds)} before it signed in</li>`).join('')}</ul>` : ''}
   <div class="detail-tools">${allReportsButton(p, reports)}${reports ? ` <button class="small" data-their-errors="${esc(p.id)}" title="The newest reports only: those the Errors tab lists">Show in Errors</button>` : ''}
-    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${backupsHtml(p)}</div></td></tr>`;
+    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${testerButton(p)} ${backupsHtml(p)}</div></td></tr>`;
 }
 
 function renderPeople() {

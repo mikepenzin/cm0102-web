@@ -172,7 +172,34 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
   checks the site and moves them. Run once more it has nothing to do: it never goes forward to the bad version.
 - After a deploy whose site check failed, the next one is noted with the way back of before both.
 - What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
+- **Before it, a step of its own when that version does not know testers** ("Testers and going back", below).
 - Test: `bash web/test/way-back-test.sh`.
+
+### Testers and going back
+
+Every version up to `2cc642fa`, and any other without `/api/admin/tester` in `web/server.mjs`, does not read the tester's role (web/README.md, "Testers"). A tester is at their own level there. If that is Free or Supporter,
+that version takes their cloud files for those of ended Cloud Saves (its hourly job, from 29 December 2026; its first look is about a minute after its start):
+
+| What the tester has in the cloud | What happens on the older version |
+|---|---|
+| A save, a data set, a tactic or a picture | The goodbye email about an hour later. The files go two weeks after that email, never sooner, and stay 30 more days in the backups. When a version that knows testers runs again before that, its first look clears the note and the files stay |
+| **Only the year ledger**, or it and the careers of the diary | **The ledger is deleted about an hour later, with no email and no backup** (review C388). A browser that has it sends it again; what only the account had is gone. The careers stay |
+
+The gift Club Legend prevents both, for every version reads it. So:
+
+1. **When you make somebody a tester**, while the version to go back to does not know testers: on the same person's line in the list of Admin, People press **Give Club Legend** too. Then a way back in an emergency needs nothing.
+   No such button on the line: they are a Club Legend by a paid membership or a gift already, which is enough while it lasts.
+2. **Before `--back`, if you are not sure that it was done:** Admin, People, the filter **Testers** lists them all. On each line with **Give Club Legend**, press it. No line has it: go on.
+3. **When the site is down and Admin does not open:** go back first. Within the first hour, on the older version's Admin, People, search each tester by email and press **Give Club Legend**. That page
+   does not know testers, so the names must come from who gave the role.
+4. **Who can press it:** an admin signed in on the admin page. A cloud session cannot by itself: its support token reads neither People nor gives a level, and an action of the Admin MCP waits for a person's approval.
+   So for a way back without the owner, step 1 must have been done.
+5. **When the way back is a version that knows testers:** the gift is not needed any more. **Take back** on the line takes only the gift; the role stays.
+
+**The monthly draw** on the older version does not leave testers out, though its rules page there does not say so either: one who joined can win if it runs on the 1st of a month.
+
+The same holds while only the preview knows testers, for both sites share the store: make testers after the main site has this version.
+
 
 ## Preview
 
@@ -732,6 +759,19 @@ The first visit after a quiet time wakes the machine, which takes a few seconds.
 After a live deploy (and after `--promote`), `cloud-deploy.sh` runs `web/deploy/indexnow.mjs`, which POSTs the sitemap's URLs and the site's public key to `https://api.indexnow.org/indexnow`, so Bing and the other IndexNow engines recrawl without waiting. The key is public by design (the engines fetch `https://cm0102.app/<key>.txt`, served from `web/<key>.txt`); nothing about players goes out. A failure only prints a warning. `node web/deploy/indexnow.mjs --dry-run` prints the body and sends nothing. Not run for `--preview`.
 
 Each URL in `web/sitemap.xml` has a `<lastmod>` (YYYY-MM-DD; Google reads it when it is accurate). Update the date of a page when its text changes (`git log -1 --format=%cs -- web/<page>.html` gives it); `test/seo.test.js` checks each date is real and not in the future.
+
+## Source and licence
+
+The site hands every visitor the compiled engine, so it links to its source code (GPL-3.0). `/source` (`web/source.html`)
+names the commit that is served, with the copyright and the parts by others; `/licence` is the repository's `LICENSE`.
+
+- `stage.mjs` writes the commit into the image (`web/commit.txt`, `commitOf`), so a promoted or an earlier image names its
+  own. Files that differ from the commit: no commit, and `/source` links to the repository's front page.
+  `cloud-deploy.sh` stops when the stage names another commit than the one it deploys.
+- `on-github.sh` stops a deploy of a commit that no branch on GitHub holds; `deploy/main` and `deploy/preview` keep it there after.
+- After a deploy `cloud-deploy.sh` looks that `/source` links to that commit and `/licence` answers (`check_source`).
+- Another part by others in what a browser gets (a library, a font, another Emscripten or SDL): its row in `source.html` and
+  its text in `third-party-licences.txt`.
 
 ## What a deploy uploads
 

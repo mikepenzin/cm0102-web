@@ -183,7 +183,9 @@ game. It types the name's UTF-8 bytes as they are, as a click on the save's row 
 name in any script opens (the game's list shows such a name as its bytes, for example "KÃ¶ln" for "Köln"). A name with
 a character the entry does not take (`" * / < > | { } [ ] ~ : \ ?`) is refused at once with that reason, and one too
 wide for the box after a few tries; the page names Restore Saved Game, or a new name by Download and Upload, as the
-way. With a game in play the page asks first ("The game in play closes"), keeps the name in sessionStorage for five
+way. A network game's save ("… (online).sav", or a career of My games) opens for one player, unhosted: for a player who may
+host, the page says so first, says where Host again is, and asks (`onlineui.js` networkNote).
+With a game in play the page asks first ("The game in play closes"), keeps the name in sessionStorage for five
 minutes, restarts as Restart Game does, and asks the engine again once it has started. When a step does not come (no
 start screen in five minutes, no step forward for 30 seconds) the engine says so through `Module.rtPlay`. An engine
 built before Play has no `rt_web_play`, and the page shows no Play button. Tests: `tests/smoke/play_run.py` (native:
@@ -201,6 +203,14 @@ an iPhone kept a 446 MB cloud save in the tab's memory at the start, beside the 
 every start ("A problem repeatedly occurred", 18 November 2026; iOS gives a tab about 2 GB). The vault must keep the
 bytes, not a reference: Chromium's IndexedDB keeps only a reference to a Blob that comes from a file (an OPFS file, or
 one the player picked for Upload), which broke when the file went (a save uploaded from Downloads and deleted there).
+**Not in WebKit** (Safari, and every browser of an iPhone or iPad), since 28 December 2026: there `createWritable` writes into a file of WebKit's own
+temporary folder, copies it to its place at the end and leaves the first one for good, where no page can delete it (WebKitGTK 2.52.6: 10 tries
+to upload a save of 210 MB left 914 MB, also after a restart). It also counts each piece written with the file's whole length so far, so
+`navigator.storage.estimate()` told of 534 MB used after one such try, and "this browser allows about … more" in Saved games fell. So WebKit gets the
+packed file in parts of 4 MB in an IndexedDB of its own (`cm0102-tmp`), as the vault keeps saves; WebKit does not count those at all. The parts of a tab that was closed in
+the middle go at the next start (each tab holds a lock of the browser while it is open; without locks, after an hour).
+`estimate()` is a running count in WebKit: what is deleted comes off only when it measures again. The log has its two numbers when
+the game starts, and after a save when the room changed by 250 MB or more.
 The page finds out once per browser version which its storage does (a 16-byte file), and gives the vault a copy that
 the browser makes where it keeps references (`ownable`, `toStoredBlob`); the log says which. A cloud save whose download
 closed the tab is left in the cloud on that device at the next start (the sudden-stop mark names it), and Account
@@ -684,7 +694,7 @@ a browser that takes it. Only the tab that shows is drawn; another tab whose dat
 People, Error reports and Members a row is kept under its key (the person's id, the report's key, the membership's):
 a row that says what it said keeps its elements, with what the admin typed, chose or selected in it. A tab opened by a
 click starts at its top; Back and Forward return to a tab where it was left; an address of no tab opens Overview.
-On the server the accounts, gifts, links, prizes and memberships come from the store's lists (`cloud.mjs` `snapshot`:
+On the server the accounts, gifts, links, prizes, roles and memberships come from the store's lists (`cloud.mjs` `snapshot`:
 one request for each 1000 objects names each record's version, and only a new or changed record is read), and every
 account's level is worked out from them by `planOf` itself (`plansOf`: the list's records are its reads for that
 answer only, never the minute's memory that sign-in and the players' levels read), so the lists are as fresh as a read
@@ -699,7 +709,7 @@ A change of the page alone brings no new engine: its counts stay with the versio
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
-token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
+token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only, and `store`, what the cloud's store does with a move; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
 them: `GET /api/admin/errors` (the list, newest first: at, id, message, browser, engine, key, state; `?state=` only
 those in a state, with up to 50 set to it that have left the list, `older: true`, `stats.mjs` `errorsOfState`; the report's window on the admin page shows its key, with Copy key; `?limit=` 1 to 200 of them), `GET /api/admin/report?key=` (one report: its log, note and a link to a sent
 save for an hour; `&tail=` only the log's last lines, with `logLines` its whole count; `GET /api/admin/errors?causes=1` adds the causes and the versions a fix can name), `GET /api/admin/report-save?key=` (the
@@ -1013,6 +1023,28 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   bucket; for a global one within a region (the log line of `renameHonours` names the bucket's location). Data sets and the
   tactics are written on the same condition (`writeSave`, and the tactics' PUT): the live site has two machines. Tests:
   `test/cloudrace.test.js`.
+  A store can name a version (HEAD) and refuse that very version in the condition, for good; why is not known (a tester's save stayed out of the cloud at
+  every sync, 27 December 2026): the ETag it names is not the one its conditions use, or HEAD tells of an older version than the one there. A save's
+  upload then asks once more after 2 s, and after that writes over nothing: what is there is moved to the replaced versions (kept 30 days), and the save goes
+  to the free place (`setAside`; the log: "the store refuses the version it names"). What was moved may be another device's save that nobody saw: when it is
+  the later by its own time (one that has not come yet does not count), and not this device's, it goes back to its place and the upload is refused; the save here goes in once it is the later. Refused at the free
+  place too, the server looks once more with a move, and writes without a condition: one copy on the store, right after that look (an upload through the server
+  waits in `incoming/` for it). On an error the version of before goes back. One server at a time goes this way for a save (`alonePass`: a mark in `incoming/`, five
+  minutes at most); another one refuses its upload meanwhile. What is left: an upload over an empty or misread place that a second server writes in the usual way between
+  that last look and the copy (one request) is gone over unseen, and so is one that the store lets through on a condition that is not true. This device's own version of before is deleted only once its bytes have its fingerprint (the page
+  sends that of the last version it had: `mine`, `X-Mine-SHA256`).
+  Where that fails too, the upload is refused (409, `refused`): on the page the save waits 10 minutes (`planSync` refused, of any size; a computer's tab that
+  is left tries at once, a phone's does not), so that it does not go up whole every minute, the page says so, and no copy is made of the cloud's.
+  Data sets have no such way: theirs stays refused. Each 409 of a save leaves its reason in the server's log ("an upload refused before it was sent", "at its
+  end", with the start of both ETags), and so does a move that is answered 404 (the upload, or the version it goes over, is not found).
+  A list that is behind must not bring an old version down over a later save: the page remembers the last ten versions it had of the save or went over (`knew`), and
+  when the list names one of them again, older than the one here, nothing changed. After three refused pins an older version does not come through the server either. Only once the
+  store refused its own version of a save (`doubt`, until the next upload that goes in as usual) do the times decide as well: a save here that is later than the cloud's, which the cloud has under
+  no other name, is then kept beside it. Not on a healthy store: another device's clock may be slow. Tests: `test/cloudpin.test.js`.
+  At its start the server tries the move on small files of its own (`renameHonours`, `meta/probe-rename-…`, deleted after): to a free name only, and over the version named, of a
+  file that was sent, moved or copied to its place; the log says yes or NO for each, and so does `store` in `GET /api/admin/online-running` ("sent yes, moved NO, copied yes"). With one NO it copies uploads to their place, as the site did before 2027. What the copy
+  loses against the move: it asks no condition. On one server uploads of a name still wait their turn and nothing is lost; with two (a second machine, or the preview beside the
+  main site) an upload of another device that lands between this server's look and its copy, a few requests to the store, is gone over unseen (`docs/investigations/cloud-save-race.md`).
   These copies go with the save when the player deletes it (the question says so), with the account, and after 30 days. Remove
   from the cloud leaves them, still to be brought back, so a player with a full cloud can remove this very save and bring
   the other version back.
@@ -1057,7 +1089,7 @@ gzip-compressed, under the account's Google id. The page (`account.js`):
   upload while a save of that name comes down gets a free name, as if it were here.
 - A download straight from the store is pinned to the version its link names: the GET carries `If-Match` with the
   link's ETag, so a version another device sent between the link and the GET is refused (412), and a new link is asked
-  for (at most 3 times, `direct.js` `downDirect`); a store that ignores `If-Match` is caught by the ETag it answers
+  for (at most 3 times, `direct.js` `downDirect`; then the file comes through the server, and the log has the status and the start of both ETags); a store that ignores `If-Match` is caught by the ETag it answers
   with. The bytes kept are always those of the ETag and fingerprint recorded. Through the server, one GET gives the
   bytes, the ETag and the fingerprint together (`cloud.mjs` `getSave`). `If-Match` makes the browser ask the store
   first (a CORS preflight): the bucket's rule allows every header (`*`, set by the server or in the console); a rule
@@ -1108,6 +1140,19 @@ the key of `fly storage create` may not set them). When the store takes no rules
 store does not answer a page
 (the page's log says `did not answer this page directly`), the files go through the server as before. Uploads left in
 `incoming/` go after a day.
+
+*An upload that stands still* (27 December 2026, a tester's iPhone: "Saving…" for ten minutes; `test/cloudstuck.test.js`). Every sync waits for the
+one before it, and a browser may never end a request whose connection died. So no request of a sync, for saves or data sets, waits for ever for its answer (`direct.js` `request`,
+`sendFile`, `PATIENCE`; the body of a download has no limit yet): an upload is given up when nothing more of it has gone for 2 minutes, an answer after 3 (so is an upload of which nothing goes at all), counted in the page's own ticks, so
+the time a phone slept does not count. It is then a lost connection, and tried again as one; an upload that is slow but moves goes on. The server lets a
+file's upload take 2 hours as long as something comes, and lets it go after 2 minutes of nothing (`server.mjs` `timeBody`; Node's own limit
+of 5 minutes for every request cut a save of 90 MB below 2.4 Mbit/s, each time from nothing). After a restart the last step (`?direct=done`)
+waits for the check of the store, and answers 503, never 200, for an upload that it did not put in its place. An upload that was cut still begins again from its start.
+
+*The tab's memory while a save goes up* (`disk.js` `steady`, `sha256.js`; `test/memorypace.test.js`). WebKit's `blob.stream()` reads a file ahead of its
+reader, and the save is read twice, to pack it and for its fingerprint: 870 MB more in the tab for a save of 210 MB, 2,100 MB for one of 600 (WebKitGTK
+2.52, which packs in memory; an iPhone packs on its disk, not measured). Both now read pieces of 4 MB: 610 and 1,270 MB. Chromium keeps the file's own
+stream, for a stored file must not be cut there. A fingerprint that does not come within 5 minutes is left out, and the save goes up without it.
 
 **Who has cloud saves.** The accounts in `CM_CLOUD_USERS`, every account with `CM_CLOUD_FOR=everyone`, and the
 Google emails with a running Buy Me a Coffee membership of a level that gives them (`members/<sha256 of the
@@ -1382,9 +1427,32 @@ main site a feature is in one of three states:
   for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
-  does not have, so nothing that waits comes out, nor in a tab that was open meanwhile (early.js `withNoDays`). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
+  does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not
+  know is hidden, also a single feature that a build with releases does not have yet: `/api/me`'s `early.knows` names those it has; reviews C385, C387). A feature of its own with no day for everyone yet gets 14 days there, and that day then holds: give it one before going back. One of its own 41 that the owner had taken back shows there again, by its day for everyone.
 - Tests: `test/early.test.js`, `test/adminearly.test.js`, `test/release-check.mjs` (every key of `features.js`: nothing of it while
-  not released, all there once released), `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
+  not released, all there once released), `test/mainsite-check.mjs` (the real server on the day a new version comes to the main site),
+  `test/adminearly-check.mjs` (the admin tab on a laptop and a phone), `test/early-check.mjs`.
+
+### Testers
+
+A **tester** is a player whom an admin trusts to try what is new (the owner, December 2026). They see every feature that is not released, with the
+badge Not released, and have everything of a Club Legend, free and with no end date. They have nothing of an admin's.
+
+- **Given and taken back** in Admin, People, on the person's card: Make tester, Take the tester role back (`POST /api/admin/tester { id, on }`,
+  an admin or the admin token). The list and the card say "Tester · since …", with the own level beside it; the filter Testers lists them.
+- **The record** is `roles/<id>.json`, `{ sub, rights: [{ right: 'tester', since, by }] }`, with no email, in the store both sites share.
+  `cloud.mjs` `setTester` writes it over the version it read (`If-Match`), and keeps any other right in it. Taken back, the list is empty. Delete Account removes the file.
+- **The level**: `planOf` gives `legend` and `tester`; `ownLevel` and `cloudOwn` stay the account's own, so the admin page's levels, Members, Insights and the polls count a
+  tester by that. Who also pays keeps the membership as it is; the card says so.
+- **Not released features**: a server route passes `tester` beside `admin` to `early.allows`. `isAdmin` never means a tester: a new use of either is decided on its own.
+  For admins only: Admin and its routes, the Admin MCP, the pretend days, backgrounds not published, and a preview that is for admins only.
+- **A store that does not answer**: nobody is a tester from it, and the plan says `readFailed`, on which nothing is noted, told or deleted. The next good read has the role again.
+- **Taken back**: the own level at the next load, what is not released gone, and the cloud saves under "When Cloud Saves end" (the email, two weeks). A gift stays until it is taken back too.
+- **A version that does not know testers** (`--back`, or a main site older than the preview): see `web/deploy/README.md`, "Testers and going back": until the version to go back to
+  knows them, a tester gets the gift Club Legend too.
+- **The draw**: `draw.mjs` `TESTERS_OUT` leaves testers out of it (not drawn, not invited, no news), as the draw's rules say (`draw-rules.html`, "Who can join"; the owner's yes of 27 December 2026).
+  An entry stays, and counts again once the player is no tester. The rules and the switch change together only.
+- Tests: `test/tester.test.js`, `test/tester-check.mjs`.
 
 ## The preview of an update
 
@@ -1448,7 +1516,7 @@ page's `preview.js` (features.js `preview`, the Club Legends' for good: `early.j
 Every key of `web/features.js` has a check that opens the screen where the feature shows, with it on, and finds it
 there (skill `early-access`, step 6). A change that takes a feature off the player's screen (a Bosman Edition update, a
 refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
-place in `PLACES` there, or it fails. Where each check runs:
+place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check runs:
 
 - **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
   review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
@@ -1506,6 +1574,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `attribute-display` | Settings, Patches row; the game: attributes as stars, or hidden, on every screen of the game that shows their numbers | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases attributes` (start.sav) |
 | `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
 | `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
+| `keep-notes` | Settings, Patches row (group Transfers); the game: a note on a player is still on his Contract tab after he joined your club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/keep_notes_run.py` ("on: his note is there, with no reason now") |
 | `no-price-complaints` | Settings, Patches row (group Transfers); the game: an unsettled player's Transfer tab no longer says that the club's valuation of him is unrealistic | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/price_complaints_run.py` ("squad on: nobody is upset about it", "screen: his Transfer tab has the line about the valuation off, and not on"; start.sav) |
 | `any-squad-status` | Settings, Patches row (group Squads); the game: the Contract tab of a computer club's player has the row Squad Status | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: the row Squad Status shows for each status", start.sav); `test/squad-facilities-check.mjs` ("on: the row Squad Status says what the save has", the real engine in the page) |
 | `facilities-number` | Settings, Patches row (group Squads); the game: a club's General Info has its training facilities out of 20 after the words | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: each club has its number after the words", start.sav); `test/squad-facilities-check.mjs` ("on: the club has its number", the real engine in the page) |
@@ -1522,6 +1591,8 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `foreign-limits-in` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `no_foreign_limits_in` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
 | `loans-end` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `loans_end_any_time` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py signings` |
 | `restricted-tactics` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `restricted_tactics` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py tactics` |
+| `no-club-best` | Settings, Patches row; the game: Find, Player, "No Club" lists only good players without a club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/search_codes_run.py` ("no_club_best: No Club lists the good players") |
+| `tactics-positions-only` | Settings, Patches: the third choice of the row Restricted tactics (No positions for anyone), with the row's ⓘ; the game: the Rules tab's row `restricted_tactics` at Places, the tactics screen with With Ball and Without Ball grey and Load and the presets there | CI; by hand | `test/settings-check.mjs` ("the ⓘ says what each choice does", "its choices, badge or locked line"); `tests/smoke/patch_rules_run.py tactics`, `positions`, `match` and `online-rules` |
 | `manager-potential-200` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `manager_potential_200` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py manager` |
 | `marking-limit` | Settings, Patches row (group Rules of a new game); the game: the Rules tab's row `marking_limit` | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_rules_run.py marking` |
 | `pause-injury-levels` | Settings, Patches row (Off and On open to everyone, the two new levels locked); the game: the options box's Pause on injury row (Off, Game, Bigger, Every), the match pauses for a knock | CI; by hand | `test/settings-check.mjs` ("four levels and the Early access badge", "Off and On stay, as On, with the locked line under them"); `tests/smoke/smoke_run.py` ("pause-injury-knocks20", "pause-injury-every") |
@@ -1529,7 +1600,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
-| `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
+| `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; a restored game that waits for its managers, and Play on a network career: `test/managerstatus.test.js`, `test/online-check.mjs` ("a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works", "Play on a network career: asks, and says where Host again is; No opens nothing"); the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
 | `install-app` | Help, As an app, and a phone's browser tip: Install the game (the browser's own question, or the steps of this browser, an Angular screen); the icon's shortcuts Continue, Online and Saved games; on a computer a double click on a .sav opens it with the app | CI | `test/install-check.mjs` ("on a phone the browser tip has Install the game with the badge, and its text as before", "Help has the button under As an app, with the badge", "one press opens the browser's own question, and no steps", "Continue asks first, with the last save's name, and loads nothing by itself", "Saved games: the link Install the game under the warning, in Safari on an iPhone, whose 7 days the info button names"). **Before the main-site deploy the owner decides:** the manifest is one for all, so the three shortcuts and the install window's pictures reach everyone with the app at once, not Club Legends first (before the day a shortcut opens Help at the locked line) |
 | `add-leagues` | Squad Hub, its start: More leagues in a career, and its window Add leagues to a career (an Angular screen): the save, the countries that can be added now, the others with their month, the new save | CI | `test/addleagues-check.mjs` ("Squad Hub has More leagues in a career, with the badge", "the countries that can be added now", "the new save is named, and stands beside the old one") |
@@ -2008,7 +2079,12 @@ Semi-professional, Amateur, Youth-driven, each with its numbers for the league; 
 short name, ground and capacity, six kit colours, reputation, cash with the game's limit, status; reputation, cash and
 status start from the style) and **Squad**: Make the squad takes the club over and adds the made players; ↻ on a row
 makes that player again, Make the whole squad again makes them all again, a row opens the player editor with a line on
-CA and Make him again. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
+CA and Make him again. Over them **the players you put there**: whoever else is at the club, made with Create player or Add
+a player or moved there (a player's report, 19 December 2026: he was in the club, and the list did not show him). A player whom
+the person created (Create player, Add a player) stays when that club is made new, before or after the squad, moved out and back, and after a Save;
+the club's others are released, a player of the data set who was moved there by hand too (the owner, 27 December 2026)
+(`dataset.js` `createdAt` and `created`, handed on by `hub.js` `writeSet`; not known any more once the data set is closed), and
+the Club step says how many stay and how many leave. A division of clubs of many nations (the data's "A Lower Division" and "A Premier Division",
 no nation with half of its clubs) is listed under each of its nations with a warning that a club made there plays in no
 league fixtures, and its squad is fitted to the clubs of the made club's own nation in it (`clubgen.js`
 `mixedDivision`; the owner, 8 December 2026); when they have no players, to that nation's clubs anywhere, and when it
@@ -2025,7 +2101,8 @@ data: `test/ownclub-shots.mjs <game folder> <out>`.
 spec's point 10, the owner's own tab, 7 December 2026): the player editor's new-player form titled Create player, with
 the Early access badge: names, birth, nation, positions, CA and PA up to 200, attributes, and the club (the made club,
 any club, or none). Create the player writes him as Add a player does (`DataSet.add`); the tab's list shows the players
-made there since the data set was opened, each opening in the player editor. Check: `test/ownclub-check.mjs`
+made there since the data set was opened, each opening in the player editor. The line under the head says how many players his club has now. In a new game a large
+squad is split: the club's Squad screen shows the first team, the rest are in the Reserves. Check: `test/ownclub-check.mjs`
 ("Create player: the form", "the player is made").
 
 **Create your own club: the writer (`dataset.js`, `keyclubs.js`).** Built in parts
@@ -2098,7 +2175,8 @@ band in six leagues, three seeds each).
     stop shows nothing, and other stops stay silent. The mark knows a new game from the log's steps (Initialising game
     data … Creating Shortlists, `NEW_GAME_STEP` in loader.js). The count (`newGameStops`, localStorage
     `cm0102-newgame-stops`) starts again once a new game is made: the page is still alive 2 minutes after "Creating
-    Shortlists took". A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
+    Shortlists took", or, as the engine writes a step only from 2 s on (a small game has no such line), after the engine has the game and no step
+    runs (`newGameMade`, `madeHere`). A stop outside a new game neither counts nor resets it. The report and the log are unchanged.
     Every iPhone player sees it: no early access, the owner's choice (6 December 2026: not a game feature, a hint
     that only helps).
   - The mark also says when the page is in the background
@@ -2186,7 +2264,8 @@ band in six leagues, three seeds each).
     of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
     visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
     300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
-    loaded again counts as closed.
+    loaded again counts as closed. A few normal closes stand under "in the background": the browser hides the page before it closes it, and on a busy device the page's last
+    word ("closed") does not always reach the disk. None of them is a stop on screen.
     The data set: a save does not say from which it was made, so it is known only of games made in this browser from now on (`madeHere`: a game in play and no save loaded, looked at every 5 s; `cm0102-save-sets`, by the save's name, in the browser
     alone). Only the site's own go by name (3.9.60 and the others of the engine, a library set that was not changed, by its id, which the server turns into its name); any other is
     "own". A start that failed (the game never ran) is not told. A No to the statistics (Settings, the account's answer, another tab: `forgetVisits` in loader.js) takes the note, the list and an end not sent yet. Admin: the number under Closed normally, and "Which visits stop more often": of 100 visits, how many stopped on screen, by each of these (a dash under 20 visits). Tests: `test/visitend.test.js`, `test/statspage.test.js`, lastclose-check.mjs, early-check.mjs.
@@ -2317,7 +2396,9 @@ Angular is fetched before the game runs.
   opens its screens after a deploy.
   - A new release takes the files with the same names from the older copy. When others are missing, the pointer stays at
     the older copy, whose screens work, until `keepAppFiles` has fetched them (the log: "the copy … stays at release …"). Not when the new release has another game
-    file: a start removes the older one, and the older copy could no longer start the game. Then the pointer moves at once.
+    file (a new season table is enough): a start removes the older one, and the older copy could no longer start the game. Then the
+    pointer moves at once, and right after it, never before, the files of `appMoved` come, as when those windows were page files:
+    for 20 s at most. The rest, and the other screens' files, come once a game has run a while.
   - A screen the player opens goes into the copy at once. With data saving on, only the files of windows that the page had
     before as plain ones are fetched in the background (`appMoved` in files.json, from `MOVED` in `appfiles.mjs`): a plain
     window was in the copy from the first start, so the pointer waits for these too. It moves without the other files, and a
@@ -2489,6 +2570,8 @@ docs/research/2026-12-23-squad-status-and-facilities.md; in an online game both 
 No price complaints (`no-price-complaints`, in the group Transfers: a human's players no longer get upset about their asking
 price, docs/research/2026-12-23-asking-price.md; it changes the game's decisions, and in an online game the host's setting
 holds for every manager),
+Keep notes when a player joins (`keep-notes`, in the group Transfers: the original deletes a manager's note on a player that
+day, docs/research/2026-12-30-manager-notes.md; in an online game the host's setting holds for every manager),
 Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
 contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
@@ -2500,7 +2583,7 @@ levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that co
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
 its default, so the button stays), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
 group Game, docs/research/2026-12-22-patch-screens-2.md, and in the group Rules of a new game the rule options
-of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
+of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`; Restricted tactics has a second key for its third choice, `tactics-positions-only`, in the row's eighth field `more`: while that alone waits, the row is On and Off and the engine locks that value only, `rt_web_option_lock(name, 2)`, docs/research/2026-12-28-tactics-positions.md), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
 row has the locked line and the engine has it locked too (`rt_web_option_lock`, `web_options.c`): at its default, out
 of the game's own box, settings.txt keeping the player's value; the page says so at the game's start and at each change
@@ -2670,7 +2753,9 @@ account that saw the release of 24 December was a Club Legend that week and had 
 A guest who signs in: the account's own marker counts, so an account that has not seen a feature is told, also when the guest of this browser was.
 
 Help's first line, What's new, opens the panel at any time, with the latest release and what is new to the player; a New mark there and a
-dot on Help's button show while something is new. `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
+dot on Help's button show while something is new. The start waits until the panel closes, and the browser tells of that only
+with its next picture: the start box comes a moment after the press, and a panel opened again from Help before that keeps the start
+waiting only until the browser tells (26 December 2026: it waited for good). `test/whatsnew-check.mjs` runs the flow, with a wave for each level;
 `test/whatsnewfor.test.js` who is told what and when, from the owner's change to the panel; `test/whatsnew.test.js` the content rules.
 
 The same line names the release the site runs, "Game version: Bosman Edition 0.8.1": the `game` of files.json that
@@ -3506,6 +3591,11 @@ them and sends clicks. In the browser the network under it is new:
   (the owner, 16 December 2026: the Online button is the one place). What's new's Show me for `online-play` opens Host
   a game. The window opens on Open games, on Host a game while hosting, or on Host a game for a player for whom Open
   games is locked.
+- **A restored game waits for its managers** (`managerstatus.js`; docs/research/2026-12-30-host-reload.md; a player's report of 30
+  December 2026). The original opens Manager Status after a restore: every manager is Not Playing, the side bar has only Restart
+  Game and Exit Game, and Finish is grey until all are taken back. While the hosted game waits there, Host a game says so above
+  its steps, and a message over the game says it once the window is closed. The page reads the state from the engine's memory.
+  No key of its own: it is part of `online-play`.
 - **My games** (features.js `online-my-games`, Club Legends first; `onlineui.js` drawMine, `online.js` myGames;
   docs/specs/2026-12-16-online-my-games.md; a player asked how to play again after the first session): the careers this
   browser hosted and the games it joined, from the browser's storage (`cm0102-online-codes`, whose records also keep
@@ -3634,7 +3724,8 @@ them and sends clicks. In the browser the network under it is new:
   PC game by address". Tried and tested with a real 3.9.68 game (the owner, 21 December 2026).
 - **A PC friend's clicks** (`online.js` `createPlainClicks`; `docs/research/2026-12-18-pc-joiner-clicks.md`; report of
   18 December 2026, "double clicking an awful lot"): on a plain channel (Link or the PC address) the host's page holds
-  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between:
+  back a click that comes within 200 ms (`PLAIN_HOLD_MS`) of that channel's last click with a new screen sent between
+  (the very same click again on a page arrow passes: a quick second press, 28 December 2026):
   the standard game sends a press still down when the next screen arrives again, on that screen. It answers the click
   it held back with the host's own 5-byte answer (opcode 9), so the friend's game polls again. And for a second after
   a plain channel's click (`PLAIN_REPLY_MS`) the host's bytes to it go after 2 ms, not at the next 50 ms batch. Browser
@@ -3712,6 +3803,7 @@ them and sends clicks. In the browser the network under it is new:
   go). Untested on real phones; `test/phonehost-check.mjs` plays it with an emulated iPhone and Android phone.
 - **Checks**: `test/online.test.js`, `test/onlinepage.test.js`, `test/opengames.test.js` (the lobby's Open games and the list pass), `test/opengamespage.test.js` (the page's listing and finder), `test/phonehost.test.js` and `test/onlinerunning.test.js` (the running-games count and the relay's deploy guard, `web/deploy/online/deploy.sh`) (in `npm test`); `test/online-check.mjs` (the tab and its gates); `test/phonehost-check.mjs` (a phone hosts, leaves the page for a minute and comes back); `tests/online/browser_two_pages.mjs`
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
+  `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
 
 ## How it works
@@ -4133,6 +4225,12 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/release-check.mjs [screenshot folder]`: every key of `features.js` in Chromium: with it not released and
   everything else open, nothing of it shows; released, it is there with no reload. Then all of them at once on a laptop and an iPhone, and an
   admin's Not released badges. After a build (`node web/build-app.mjs --check`).
+- `NODE_PATH=$(npm root -g) node web/test/mainsite-check.mjs [folder]`: the day a new version comes to the main site. The real server over a store
+  as the version before left it, with real accounts (signed out, free, Squad Player, Club Legend, admin, tester), in the Christmas week and after it. No window,
+  text, hint, What's new, answer of the server or note in the browser names a feature that waits (every key not in `RELEASED_BEFORE`; how else a
+  feature can be named is in its `WORDS`); an admin and a tester have all; the days of the others stay; then releases, a wave and taking back, each at the next load. After a build.
+- `NODE_PATH=$(npm root -g) node web/test/tester-check.mjs [screenshot folder]`: the tester's role ("Testers"): given and taken back on the
+  person's card, on a laptop and a phone; what the tester's page has, with and without a paid membership; Admin shut to them.
 - `NODE_PATH=$(npm root -g) node web/test/adminearly-check.mjs [screenshot folder]`: the admin page's Early access tab against the server, on a laptop
   and a phone upright and on its side: release, days, a wave, half a feature, take back, two admins at once, the preview's page.
 - `NODE_PATH=$(npm root -g) node web/test/early-check.mjs [screenshot folder]`: levels and early access in Chromium on

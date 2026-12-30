@@ -123,7 +123,7 @@ try {
   await p.waitForSelector('#settings-patches select[data-option="uncapped_attributes"]', { timeout: 10000 }).catch(() => {});
   const patches = await p.textContent('#settings-patches');
   check('Patches: the options this site added to the game', ['Attributes above 20', 'School: wonderkids only', "Any club's finances",
-    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Squad status of every player', 'Training facilities as a number', 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Auto Save keeps its own file', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
+    "Your manager's attributes", 'Hidden attributes column', 'All jobs together', "Chairmen's attributes", 'Squad status of every player', 'Training facilities as a number', 'History appearances', 'Compare without asking', 'Show attributes as', 'Clear Future line', 'More offer amounts', 'No price complaints', 'Keep notes when a player joins', 'Board allows any fee', 'Contract back', 'Squad size limit', 'Quick Result button', 'Auto Save keeps its own file', 'Substitutes', '30 players for European cups', 'Bigger national squads', 'Basque clubs sign any player', 'No foreign limits in', 'Loans can be ended at any time', 'Restricted tactics', "Your manager's potential is 200", 'Limit of marking and positioning', 'Scores in the middle', 'Positions in tactics'].every((w) => patches.includes(w)) && !/Faster holidays/.test(patches) && await p.isHidden('#settings-options'), patches.slice(0, 300));
   await shot(p, 'patches');
   check('rows that do nothing in a browser are left out', await p.locator('#settings-game [data-option="remember_window"], #settings-game [data-option="save_folder"]').count() === 0);
   check('a row shows the engine\'s value', await p.$eval('#settings-game select[data-option="faster_days"]', (s) => s.value) === 'on');
@@ -151,7 +151,7 @@ try {
   // Early access (features.js): the game's options here are a feature ('game-options'), and each new option has its own key.
   const soon = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
   const member = (legend, features) => ({ auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
-    early: { legend, features } });
+    early: { hidden: [], legend, features } });
   for (const [what, me] of [['game options early, no Club Legend', member(false, { 'game-options': soon })],
     ['game options early, a Club Legend', member(true, { 'game-options': soon })],
     ['one new option early, no Club Legend', member(false, { 'uncapped-attributes': soon })]]) {
@@ -201,7 +201,7 @@ try {
   // Pause on injury's levels (features.js 'pause-injury-levels'): Off and On were a switch for everyone, so a locked
   // player keeps those two with the locked line under them; a value that waits (Every knock, chosen as a Club Legend)
   // shows as On, as the engine runs it. A Club Legend has all four and the badge; open (no key), all four, no badge.
-  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'pause-injury-levels': soon } } };
+  const pauseOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { 'pause-injury-levels': soon } } };
   for (const [what, me] of [['pause levels, a Club Legend', member(true, { 'pause-injury-levels': soon })],
     ['pause levels, no Club Legend', member(false, { 'pause-injury-levels': soon })],
     ['pause levels, signed out', pauseOut], ['pause levels, open', member(false, {})]]) {
@@ -264,10 +264,68 @@ try {
     await shot(q, `early-${what.replace(/[^a-z]+/g, '-')}`);
     await c.close();
   }
+  // Restricted tactics: the row has its key, its third choice one more ('tactics-positions-only'). While only that waits the row is
+  // as before it, with the locked line under it (none when it is not released), and the engine locks that value alone (2).
+  const [TACTICS, THIRD] = ['restricted-tactics', 'tactics-positions-only'];
+  for (const [what, me, want] of [
+    ['a Club Legend', member(true, { [TACTICS]: soon, [THIRD]: soon }), { values: 'on,off,positions_only', chosen: 'positions_only', badge: 1, line: 0, info: 1, lock: 0 }],
+    ['a Club Legend, On and Off open to everyone', member(true, { [THIRD]: soon }), { values: 'on,off,positions_only', chosen: 'positions_only', badge: 1, line: 0, info: 1, lock: 0 }],
+    ['no Club Legend, On and Off open to everyone', member(false, { [THIRD]: soon }), { values: 'on,off', chosen: 'off', badge: 0, line: 1, info: 0, lock: 2 }],
+    ['no Club Legend', member(false, { [TACTICS]: soon, [THIRD]: soon }), { values: '', chosen: '', badge: 0, line: 1, info: 0, lock: 1 }],
+    ['signed out, On and Off open to everyone', { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { [THIRD]: soon } } },
+      { values: 'on,off', chosen: 'off', badge: 0, line: 1, info: 0, lock: 2, signIn: 1 }],
+    ['the third choice not released', { ...member(true, { [TACTICS]: soon }), early: { hidden: [THIRD], legend: true, features: { [TACTICS]: soon } } }, { values: 'on,off', chosen: 'off', badge: 1, line: 0, info: 0, lock: 2 }],
+    ['open', member(false, {}), { values: 'on,off,positions_only', chosen: 'positions_only', badge: 0, line: 0, info: 1, lock: 0 }]]) {
+    const c = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    await c.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(site.BASE);
+    await q.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await q.reload();
+    await q.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+    if (await q.locator('#go').isVisible().catch(() => false)) await q.click('#go');
+    await q.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await q.evaluate(() => { window.__options.restricted_tactics = 'positions_only'; });
+    await q.waitForTimeout(600);
+    await q.evaluate(() => document.getElementById('settings-open').click());
+    await q.waitForSelector('#account[open]');
+    await q.evaluate(() => document.getElementById('settings-tab-patches')?.click());
+    // The row, and what stands under it before the next one.
+    const got = await q.evaluate(() => {
+      const row = [...document.querySelectorAll('#settings-patches p.row')].find((e) => /^Restricted tactics/.test(e.textContent.trim()));
+      if (!row) return null;
+      const under = []; for (let e = row.nextElementSibling; e && !e.matches('p.row, h4'); e = e.nextElementSibling) under.push(e);
+      const sel = row.querySelector('select[data-option="restricted_tactics"]');
+      return { values: sel ? [...sel.options].map((o) => o.value).join() : '', chosen: sel?.value ?? '', badge: row.querySelectorAll('.early-badge').length,
+        line: under.filter((e) => e.matches('.early-locked')).length, info: row.querySelectorAll('button.info-tag').length, lock: Object.fromEntries(window.__optionLocks).restricted_tactics,
+        signIn: under.flatMap((e) => [...e.querySelectorAll('[data-early-signin]')]).length, words: under.map((e) => e.textContent).join(' ') };
+    });
+    const { words = '', ...is } = got ?? {};
+    check(`Restricted tactics, ${what}: its choices, badge or locked line, and the engine's lock`, JSON.stringify(is) === JSON.stringify({ ...want, signIn: want.signIn ?? 0 }), JSON.stringify(is));
+    if (want.values) check(`Restricted tactics, ${what}: the note is that of its choices`, /no loaded tactics/.test(words) === !want.info && /a new game takes it and keeps it/i.test(words)
+      && (want.info || !/for anyone/i.test(await q.textContent('#settings-patches'))), words);
+    if (want.info) {
+      const tag = q.locator('#settings-patches button.info-tag[data-info="restricted_tactics"]');
+      await tag.click();
+      const said = await q.locator('#info-bubble').innerText({ timeout: 3000 }).catch(() => '');
+      check(`Restricted tactics, ${what}: the ⓘ says what each choice does`, ['Off: tactics as they always were', 'you cannot load tactics', 'neither you nor computer managers', 'Your file keeps them'].every((w) => said.includes(w)), said.slice(0, 200));
+      await shot(q, `restricted-tactics-${what.replace(/[^a-z]+/gi, '-')}`);
+      await q.keyboard.press('Escape');
+    } else await shot(q, `restricted-tactics-${what.replace(/[^a-z]+/gi, '-')}`);
+    if (what === 'open') {
+      await q.locator('#settings-patches select[data-option="restricted_tactics"]').selectOption('off');
+      await q.locator('#settings-patches select[data-option="restricted_tactics"]').selectOption('positions_only');
+      const calls = await q.evaluate(() => window.__optionCalls.filter(([n]) => n === 'restricted_tactics').map(([, v]) => v).join());
+      check('Restricted tactics, open: the third choice goes to the engine and is kept for the player', calls === 'off,positions_only'
+        && await q.evaluate(() => JSON.stringify([localStorage.getItem('cm0102-game-options'), window.__options.restricted_tactics])).then((x) => /positions_only/.test(x)), calls);
+    }
+    await c.close();
+  }
   // The rules of the game in play (features.js 'rules-this-game'): Settings, Options has its row (where to change them)
   // with the badge for a Club Legend, the locked line in its place below Club Legend and signed out, no badge when open;
   // the engine gets the page's word (rt_web_rules_this_game: 1 open, 0 locked), so the game's Rules tab follows it.
-  const rulesOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { legend: false, features: { 'rules-this-game': soon } } };
+  const rulesOut = { auth: true, user: null, offer: { free: false }, maxSaves: 0, early: { hidden: [], legend: false, features: { 'rules-this-game': soon } } };
   for (const [what, me] of [['rules of this game, a Club Legend', member(true, { 'rules-this-game': soon })],
     ['rules of this game, no Club Legend', member(false, { 'rules-this-game': soon })],
     ['rules of this game, signed out', rulesOut], ['rules of this game, open', member(false, {})]]) {
@@ -312,7 +370,7 @@ try {
   // names that path). The row shows once the game runs (as before), the shortcut with it. The row open: the choice in view and focused; in early access for someone else: its locked line.
   for (const [what, me] of [['open', null],
     ['locked', { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', cloud: true }, offer: { free: false }, maxSaves: 30,
-      early: { legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
+      early: { hidden: [], legend: false, features: { 'game-colours': new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10) } } }]]) {
     const phone = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
     if (me) await phone.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     const q = await phone.newPage();
@@ -378,7 +436,7 @@ try {
     const inside = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     let kept = { uncapped_attributes: 'on' };
     const posted = [];
-    const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { legend: true, features: {} },
+    const me = () => ({ auth: true, offer: { free: false }, maxSaves: 30, early: { hidden: [], legend: true, features: {} },
       user: { shown: { news: '9999-12-31', tour: true }, email: 'm@example.com', level: 'legend', cloud: false, stats: 'on', options: kept } });
     await inside.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me()) }));
     let serverUp = true;
