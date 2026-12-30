@@ -2,6 +2,10 @@
 
 Branch `claude/apply-club-with-b-team`, against `origin/main` e7eb7446. Game code.
 
+## Head `276e241c`
+
+READY. One commit on `722c0cf0`, the docstring of `original_faults.py` only: it now says that `apply_for_job` reaches 0x53ca90 through 0x69cd41 and 0x69c46d. No code changes, so nothing was run again.
+
 ## Head `722c0cf0`
 
 READY, no finding. CI: Native and Web are green.

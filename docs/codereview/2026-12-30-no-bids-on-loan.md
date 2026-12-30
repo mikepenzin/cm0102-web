@@ -2,6 +2,16 @@
 
 Branch `claude/no-bids-on-loan`, against `origin/main` e7eb7446. Game code, full review.
 
+## Head `e922e698`
+
+READY, no finding. CI: Native and Web are green. Against `eb75bbc0` only the check, the notes and comments change, and an unused `#define` goes.
+
+What can a player no longer see or do? The same as at `eb75bbc0`, with one correction: a player of your own who is out on loan was never in the list for a part exchange. The original skips a player with a loan contract at 0x47ebcc and 0x47ebd3, before it asks 0x8ce990, and 0x8c8c22 does the same for a computer club. The sentence about it under the older head below is wrong, and no text beside the option is needed.
+
+Ran, native engine of this head: `no_bids_on_loan_run.py` with `--years`, all ok, and I looked at the pictures of the contract that is no longer protected, the raised bid and the recall. The note's new addresses 0x7a5ac6, 0x783eaf, 0x8c843b and 0x524cd2 read as it says.
+
+Not checked: `--online` (the author ran it), Re-Negotiate, a part exchange with players in the list.
+
 ## Head `eb75bbc0`
 
 READY, no finding. CI: Native, Web, and Vault in Firefox and WebKit are green.
