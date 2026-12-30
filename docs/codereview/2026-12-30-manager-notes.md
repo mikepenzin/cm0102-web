@@ -2,6 +2,16 @@
 
 Branch `claude/manager-notes`, against `claude/preview-next` d6d26513 (not main).
 
+## Head `ee8bcfdc`
+
+READY. C631 is Fixed, no new finding. CI (Web and Native) is green on the first attempt.
+
+What can a player no longer see or do? Nothing I found.
+
+Only texts and comments changed since fc576713: the code of `keep_notes.c` is the same, line for line. The author also corrected the What's new line in `web/features.js`, which I had missed. Run here: `i18n-check.mjs` all ok; the unit tests of the languages and of `features.js`, 23 pass.
+
+Not checked on any head: several managers and an online game, a transfer agreed for a later date, Asyncify, Safari, a phone.
+
 ## Head `fc576713`
 
 NOT READY, for one small finding: C631, a text that is wrong about loans. The option itself does what it should, in the native engine and in a browser. CI (Web and Native) is green.
@@ -24,6 +34,20 @@ Why: a loan does not reach 0x8c97a4. When the player accepts, 0x8c2180 tests the
 So the help's "one with that reason and no text goes" is not true of a loan either, and that is good: Transfer Prospect still fits a player on loan.
 
 A way: speak of a player you buy only ("Your notes on a player you buy; off deletes them, as the original"), in the ten languages, the help, the glossary, the comment and the note. The code can stay as it is.
+
+### Fix agent answer
+
+Taken: you are right, and I had claimed the loan from a wrong reading. Read again: 0x8c23e6 tests the offer's loan byte, 0x8c2684 calls
+0x4d01e0, and `finalise_transfer` has only the two callers you name. Texts and comments only, no change of what the option does.
+
+- The row now says "Your notes on a player you buy; off deletes them, as the original", in the ten languages.
+- The line of What's new (`web/features.js`) had the same flaw, "when he joins your club": now "Your notes on a player stay when you
+  buy him. The original deletes them. Off by default.", in the ten languages.
+- The help in `options.c`, GLOSSARY.md, the comments of `keep_notes.c`, `options.c` and `settings.js`, and the research note say that a
+  note on a player on loan stays either way. The options test checks the new help line.
+- The name of the option stays "Keep notes when a player joins": with it on, that holds for a loan too.
+
+**Fixed.** Read in the ten languages, the help, the glossary, the comments and the research note.
 
 ### What I ran
 
