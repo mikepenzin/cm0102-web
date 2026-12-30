@@ -554,7 +554,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
       <p class="row"><span id="mine-link-${i}" class="link-text" data-raw>${esc(inviteUrl(g.code))}</span>
         ${copyIconButton(`mine-copy-${i}`, t('Copy link'))}
         <button type="button" id="mine-share-${i}">${esc(t('Share'))}</button></p>
-      ${g.listed ? `<p class="small">${esc(t('This code was in Open games. Host it unlisted and it gets a new code.'))}</p>` : ''}
+      ${g.listed && online.hostAgainCode?.(g.key, false) !== 'same' ? `<p class="small">${esc(t('This code was in Open games. Host it unlisted and it gets a new code.'))}</p>` : ''}
       <p class="row">${g.live ? '' : `<button type="button" class="primary" id="mine-again-${i}" aria-expanded="${againOpen === g.key}">${esc(t('Host again'))}</button>`}
         <button type="button" id="mine-remove-${i}">${esc(t('Remove'))}</button></p>
       ${g.live ? '' : againHtml(g, i)}</div>`;

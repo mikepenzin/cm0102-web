@@ -541,6 +541,16 @@ try {
       await p.click('#mine-again-1');
       r.againListed = await p.locator('#online-mine-body .mine-game').nth(1).innerText();
       await shot('host-again');
+      // C394: the host left it a moment ago (a reload): its code stays, so the row must not say that it changes.
+      await p.click('#mine-again-1');
+      const left = (at) => p.evaluate((v) => { const all = JSON.parse(localStorage.getItem('cm0102-online-codes')); all['Cup Nights|3.9.68'].left = v; localStorage.setItem('cm0102-online-codes', JSON.stringify(all)); }, at);
+      await left(Date.now());
+      await p.click('#mine-again-1');
+      r.againHeld = await p.locator('#online-mine-body .mine-game').nth(1).innerText();
+      await left(Date.now() - 301000);
+      await p.click('#mine-again-1');
+      await p.click('#mine-again-1');
+      r.againLate = await p.locator('#online-mine-body .mine-game').nth(1).innerText();
       await p.click('#mine-remove-1');
       r.afterRemove = await p.locator('#mine-hosted .mine-game').count();
       r.codesKept = await p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-online-codes'))['Cup Nights|3.9.68']?.code);
@@ -563,6 +573,8 @@ try {
     /Arsenal, Spurs/.test(mLegend.text) && /3\.9\.68, season 2001\/02/.test(mLegend.text) && /Last played/.test(mLegend.text)
     && /Code: H4ST8RZQ/.test(mLegend.text) && /\?join=H4ST8RZQ/.test(mLegend.text) && /id="mine-share-0"/.test(mLegend.html) && /id="mine-copy-0"/.test(mLegend.html));
   check('My games: no host token on screen', !/secret-host-token|another-token/.test(mLegend.html));
+  check('My games: C394, within the 5 minutes after a reload the row says only that the code stays; after them, that it changes',
+    /link and code stay the same/.test(mLegend.againHeld) && !/gets a new code/.test(mLegend.againHeld) && /Host it unlisted and it gets a new code/.test(mLegend.againLate), `${mLegend.againHeld} / ${mLegend.againLate}`);
   check('My games: C170, a code that was in Open games says an unlisted hosting gets a new code', /This code was in Open games\. Host it unlisted and it gets a new code/.test(mLegend.text));
   check('My games: Host again gives the steps with the career\'s name, and that the link stays the same',
     /Network Play, Restore Network Game, choose Sunday League, Next, Next, your latest save, Ok/.test(mLegend.again ?? '') && /link and code stay the same/.test(mLegend.again ?? ''), mLegend.again);

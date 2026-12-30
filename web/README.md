@@ -3651,7 +3651,9 @@ them and sends clicks. In the browser the network under it is new:
     Status, `setup_on_network_player_joined` 0x838a80; from docs/research/2026-10-27-network-code-reading.md, section
     7); its line says why, and the host may tick it. "Players from Open games, you included": 2 (one against one) to
     16, 2 by default; the original has no limit of its own but its 16 places (section 1). The limit is Open games'
-    only (C169, the owner, 16 December 2026): friends with the link or code always join, up to 16. An optional nickname (kept in the browser,
+    only (C169, the owner, 16 December 2026): friends with the link or code always join, up to 16. It holds
+    for as long as the game keeps the code, also unticked or back unlisted from a reload (C395, `openMax` in online.mjs; it needs
+    a relay of 31 December 2026 or later, and a relay restart forgets it). An optional nickname (kept in the browser,
     never an email: the lobby refuses one with `@` and filters it as names are); with none, the finder shows the clubs.
   - **The lobby**: `POST /v1/games/<code>/listing { nick?, max, listPass }` with the host token, `DELETE` to unlist. The
     list pass (`onlinepass.mjs`, `l1.…`, its own key) comes with the host pass when the account may list: a Club Legend

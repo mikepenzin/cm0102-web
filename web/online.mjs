@@ -15,7 +15,7 @@
 //   and whether PC players may join. The limit is Open games' only (C169, the owner, 16 December 2026): it counts the
 //   host and the players who joined from Open games (a join with via: "open", its ticket and channel marked so);
 //   friends with the link or code always join, up to the original's 16. Once Open games' places are taken, the game
-//   leaves the list at once, and the lobby and the relay refuse an Open games join (game_full). A listing shows for LIST_SECONDS after the listing or the host's last heartbeat (a host
+//   leaves the list at once, and the lobby and the relay refuse an Open games join (game_full), also once the game is unlisted (C395). A listing shows for LIST_SECONDS after the listing or the host's last heartbeat (a host
 //   whose page stopped beating is not shown, and is again at its next heartbeat); it goes with the game. Off by default: a game is never listed unless its host asks.
 // - Everything is in memory. A restart ends the games; a host registers again with its code and token (the token is
 //   a keyed hash of the code, so it still checks after a restart), and its human managers join again.
@@ -294,7 +294,9 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
   // Open games. Players: the host and the human managers who came from Open games (C169). Friends with the link or
   // code, and the places a career keeps for its managers, are the host's own and do not count.
   const players = (g) => 1 + g.openChans.size;
-  const atLimit = (g) => Boolean(g.listing) && players(g) >= g.listing.max;     // Open games' places are taken
+  // Open games' places are taken. The limit (openMax) outlives the listing: the code that was in the list still opens the game
+  // after the host unticks it, or comes back from a reload unlisted (C395). 0: never listed under this code.
+  const atLimit = (g) => g.openMax > 0 && players(g) >= g.openMax;
   const listed = (g, t) => g.listing && g.listing.until > t && g.host && !g.awayUntil && g.info.freeSeats > 0 && players(g) < g.listing.max
     && g.managers.size < MAX_MANAGERS;
   const openView = (g) => ({ code: g.code, nick: g.listing.nick, clubs: g.info.humanClubs, database: g.info.database, season: g.info.season,
@@ -387,7 +389,7 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
   }
   function newGame(code, gameId, account, info, pw, plainPc = false, pcAddress = false) {
     return { code, gameId, account, info, plainPc, pcAddress, password: passwordRecord(pw), lastSeen: now(), host: null, managers: new Map(),
-      plain: new Set(), openChans: new Set(), chans: new Map(), resume: false, resumed: true, awayUntil: 0, listing: null,
+      plain: new Set(), openChans: new Set(), chans: new Map(), resume: false, resumed: true, awayUntil: 0, listing: null, openMax: 0,
       usedTickets: new Map(), failed: { since: 0, count: 0 }, failedBy: new Map() };
   }
 
@@ -554,6 +556,7 @@ export function createOnline({ secret, origins = ['https://cm0102.app'], now = (
       if (!isHost(code, bearer(req))) { fail(req, res, 'not_host'); return; }
       if (!input) { g.listing = null; json(req, res, 200, { ok: true }); return; }
       if (verifyListPass(secret, input.listPass, now()) !== g.account) { fail(req, res, 'no_list_pass'); return; }
+      g.openMax = input.max;
       g.listing = { nick: input.nick, max: input.max, since: g.listing?.since ?? now(), until: now() + LIST_SECONDS * 1000 };
       json(req, res, 200, { ok: true, listSeconds: LIST_SECONDS });
       return;

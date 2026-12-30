@@ -23,4 +23,9 @@ may be a new one: ask them for it." The host's own tick or untick of Open games 
 one manager was listed again by default. A game that was listed only by default comes back unlisted when it has several managers.
 
 The runs that came before this one missed it: their site gave no list pass, so no game was ever listed.
+**The limit on people from Open games** (C395). It ended with the listing, so an unticked game, and one back from a reload with its code,
+let in everyone who still had the list's link, up to 16. The relay now keeps the host's number as long as the game has the code
+(`openMax`, web/online.mjs). The page alone cannot do it: the relay counts. Whoever types the code by hand counts as a friend, as before.
+Until the relay is deployed, a game back from a reload lets them in, where main gave it a new code. A relay restart forgets the number.
+
 Not run: Firefox and Safari, a real phone, a friend on the PC game, the public relay.

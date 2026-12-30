@@ -152,6 +152,45 @@ test('C169: a join from Open games (the invite marked open) counts against the l
   } finally { s.stop(); }
 });
 
+test('C395: the limit of Open games lasts as long as the code does: after an untick, and after a reload that comes back unlisted', async () => {
+  for (const how of ['untick', 'reload']) {
+    const s = await setup();
+    try {
+      const storage = memoryStorage();
+      let { h, code } = await host(s, { storage, listDefault: () => true });
+      await until(() => h.listingInfo().state === 'on');
+      const joinFrom = async (account, open) => {
+        const j = s.page({ account });
+        j.invite(code, { open });
+        const id = j.joinStart(code, 'r100', 'Sam', '');
+        let st;
+        await until(() => (st = j.joinState(id)).state >= 0);
+        await new Promise((r) => setTimeout(r, 50));
+        return st.state;
+      };
+      assert.equal(await joinFrom('g2', true), RJ.OK, 'the one place of Open games');
+      if (how === 'untick') { h.setListing({ on: false }); await until(() => h.listingInfo().state === 'off'); }
+      else {
+        h.stop({ reload: true });
+        await new Promise((r) => setTimeout(r, 100));
+        h = s.page({ storage, listDefault: () => false });
+        h.lobbyHost(game({ gameId: 'save-web-0401', humanClubs: ['Arsenal', 'Bolton'] }));
+        await until(() => h.lobbyState().state === STATE.OPEN);
+        assert.equal(h.lobbyState().code, code);
+        h.relayHost(code, h.lobbyState().token);
+        await new Promise((r) => setTimeout(r, 100));
+        assert.equal(await joinFrom('g2', true), RJ.OK, 'the guest of Open games is back in the one place');
+      }
+      assert.equal(await joinFrom('g3', true), RJ.FULL, `${how}: a stranger with the list's link`);
+      assert.equal(await joinFrom('g4', false), RJ.OK, `${how}: a friend by code`);
+      h.setListing({ on: true, max: 3 });
+      await until(() => h.listingInfo().state === 'on');
+      assert.equal(await joinFrom('g5', true), RJ.OK, `${how}: listed again with 3, one more place`);
+      assert.equal(await joinFrom('g6', true), RJ.FULL);
+    } finally { s.stop(); }
+  }
+});
+
 test('C170: a code that was listed is not kept for an unlisted hosting; a career never listed keeps its code', async () => {
   const s = await setup();
   try {

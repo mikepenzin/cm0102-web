@@ -1,0 +1,98 @@
+# Review: claude/host-again-guests @ 30c273a2
+
+30 December 2026, by the second reviewer. Base: main b84ac7ec. One commit, the page only.
+
+**Verdict: the change is right; not ready until the two small findings below (C394, C395) are answered.** No crash, no
+save and no payment is touched. The exception to C170 holds: apart from the return within 5 minutes, I found no way for
+an unlisted hosting to keep a code that was in Open games.
+
+**Read:** the whole difference of `web/online.js` and `web/onlineui.js`, the relay's take-back and join
+(`web/online.mjs`), `web/reloadpause.js`, the restart paths of `web/loader.js`, `src/recomp_rt/win/net_lobby.c`, C170 in
+`2026-12-16-online-button-open-games.md`, and the original's Restart Game (addresses below).
+
+## The question asked: can an unlisted hosting keep a once-listed code outside a reload within 5 minutes?
+
+| Way | Result | How known |
+| --- | --- | --- |
+| Reload, then hosted again within 5 minutes | keeps the code (the purpose) | run |
+| A second reload, 200 seconds after leaving | keeps it again: each return uses up the mark, each reload sets a new one | run |
+| The hosting closed in the page, then hosted at once | new code, and the host is told | run |
+| The game's own Restart Game, then hosted again | new code | read: `restart_game` 0x68dbc0 calls 0x5cc7d0, that calls `free_game_data` 0x82ff40, whose first call (0x82ff46) is `end_network_session` 0x7ff5f0, which destroys the Network object (0x77a890, sends the BYE). The hosting is closed before the page loads again, so the page's advice "host again for a new code" works |
+| Host again of another career while hosting | new code: `online.stop()` without the reload mark (onlineui.js:513) | read |
+| The page closed (not reloaded), opened again within 5 minutes | keeps it | the author says so: `pagehide` cannot tell the two apart |
+| The update button, or the restart after Backgrounds | keeps it: these load the page again with no clean-up by the game | read; right, the friends should come back |
+| "Not now" in the Resume box, then the career hosted by hand within 5 minutes | keeps it: `online-resume-no` clears the Resume note, not the mark | read, not run |
+
+The old listing does not come back with the kept code: 0 games in Open games while the host was away and 0 after the
+return (run).
+
+## C394: For 5 minutes My games says the code will change, and it does not
+
+- **Where:** web/onlineui.js:557. The line is shown whenever `g.listed`; line 539 (`hostAgainCode`) knows of the 5 minutes, this
+  one does not.
+- **What goes wrong:** within the 5 minutes after leaving, the row of a career that was listed says "This code was in Open
+  games. Host it unlisted and it gets a new code." That is now untrue. A host who wants a private game reads it, hosts
+  again unlisted, and keeps the public code. Once Host again is pressed the same row says both things.
+- **Seen:** the page of online-check.mjs with a listed career whose `left` is now, Host again pressed with no walk. The row
+  read: "This code was in Open games. Host it unlisted and it gets a new code." and, below it, "Your friends' link and code
+  stay the same: they open it and type their manager passwords."
+- **Severity:** P3. The line over the link after hosting does tell the truth.
+- **How sure:** sure, by run.
+- **Fix:** show the line only when `online.hostAgainCode(g.key, false)` is `'new'`. No new text is needed.
+
+### Fix agent answer
+
+Fixed as you say (web/onlineui.js, `hostedRow`). The check in online-check.mjs ("C394") failed first: within the 5 minutes the row says
+only that the code stays; after them, that it changes.
+
+## C395: After the return the public code lets in more strangers than while the game was listed
+
+- **Where:** web/online.js `mayKeep`, with the relay's `atLimit` (web/online.mjs:297, 395, 603), which counts only while the
+  game has a listing.
+- **What goes wrong:** a listed game lets in people from Open games only up to the number the host chose (2 players by
+  default). After a return the game is unlisted with the same code, so that limit is gone: whoever still has the list's link
+  gets in, up to the relay's 16. On main the new code kept them all out.
+- **Seen:** a scratch test on the real relay with stand-in games. Four strangers used the list's link:
+
+  | | Before | After |
+  | --- | --- | --- |
+  | this branch, reload and return | 1 of 4 got in | 4 of 4 |
+  | main b84ac7ec, reload and return | 1 of 4 | 0 of 4 (new code) |
+  | both, the host unticks the listing | 1 of 4 | 4 of 4 (as before this branch) |
+
+- **Severity:** P3. A game password still stops them, the line over the link says "anyone who saw it can still join", and
+  unticking does the same on main today.
+- **How sure:** sure of the relay's answer, by run. Not run with the real game.
+- **Fix:** none is needed in the code if this is meant. Then name it in the research doc and in the handoff's "what can a
+  player no longer do", since the owner decided C170: a host who chose 2 players can get more after a reload. If it is not
+  meant, the number has to outlive the listing on the relay, which is a change of the relay and a separate step.
+
+### Fix agent answer
+
+Fixed, on the relay (web/online.mjs): the host's number (`openMax`) now lasts as long as the game keeps its code, so also after the
+return, and after an untick. A guest who came from the list comes back marked so (`via=open`) and takes the place again. The test "C395"
+in opengamespage.test.js failed first, for the untick and for the reload. Two limits: it works only once the relay is deployed, and a
+relay restart forgets the number. Someone who types the code by hand counts as a friend, as before (C169).
+
+## Small points (no answer needed)
+
+- The invite stays set after its game is gone, so each later load of the network list repeats "This link opens no game now…",
+  also when the friend is by then looking for another game (by reading).
+- `newLink` compares by the career's name and database, so a brand-new career with an old one's name is also told that its
+  link changed (by reading).
+
+## What can a player no longer see or do after it?
+
+- Within 5 minutes of leaving the page, a host no longer gets a new private code just by coming back (the author names it).
+  Closing the hosting, or Restart Game, still gives one.
+- After such a return, the limit on strangers from Open games no longer holds (C395).
+- "The host is back." no longer shows when the friend's wait has run out; it was untrue then.
+- Nothing else found.
+
+## Run here
+
+- A scratch test on `opengamespage.test.js`'s helpers (not kept): the runs named above, on this branch, and the strangers'
+  count also with main's `online.js`.
+- `online-check.mjs`: 166 ok, all ok. Unit tests of online, opengames, reloadpause, invitenote and i18n: 167 pass, 0 fail.
+- CI on 30c273a2 when I last looked: 10 checks green, 2 still running, none failed.
+- Not run: the real game with this branch, Firefox, Safari, a phone, a PC friend, the public relay.
