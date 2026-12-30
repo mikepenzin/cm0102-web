@@ -3,7 +3,7 @@
 // (web/deploy/online/deploy.sh: refuses, waits or forces). Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -13,10 +13,12 @@ import WebSocket from 'ws';
 import { createOnline } from '../online.mjs';
 import { askRunning, runningToken, signPass } from '../onlinepass.mjs';
 import { createApp } from '../server.mjs';
+import { fakeS3 } from './fakes.mjs';
 
 const SECRET = 'a-test-secret-of-some-length';
 const SITE = 'https://cm0102.app';
 const ADMIN = 'an-admin-token-of-16-chars';
+const freePort = () => new Promise((ok) => { const s = http.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); };
 
 async function relay() {
@@ -76,7 +78,8 @@ test('the site\'s admin route asks the relay: the admin token only, counts only'
   writeFileSync(join(tmp, 'game', 'cm0102.exe'), 'MZ');
   writeFileSync(join(tmp, 'm.tsv'), 'x\t2\tcm0102.exe\n');
   const { createStats } = await import('../stats.mjs');
-  const site = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), stats: createStats(),
+  let moves = null;
+  const site = createApp({ cloud: { storeMoves: () => moves, userOf: () => null }, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'm.tsv'), stats: createStats(),
     adminToken: ADMIN, supportToken: 'a-support-token-of-16-chars', onlineRunning: () => askRunning({ secret: SECRET, onlineUrl: s.base }) });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${site.address().port}/api/admin/online-running`;
@@ -89,6 +92,9 @@ test('the site\'s admin route asks the relay: the admin token only, counts only'
     const viaSupport = await fetch(at, { headers: sup });
     assert.equal(viaSupport.status, 200, 'the support token reads the count');
     assert.deepEqual(await viaSupport.json(), { running: 0, games: 0, hosts: 0, managers: 0 });
+    moves = 'sent yes, moved NO, copied yes';
+    assert.deepEqual(await (await fetch(at, { headers: sup })).json(), { running: 0, games: 0, hosts: 0, managers: 0, store: moves }, 'what the store does with a move, beside the count');
+    moves = null;
     assert.equal((await fetch(at, { method: 'POST', headers: sup })).status, 403, 'not a non-GET');
     assert.equal((await fetch(at.replace('online-running', 'backups'), { headers: sup })).status, 403, 'not another admin route');
     assert.equal((await fetch(at.replace('online-running', 'draw'), { method: 'POST', headers: sup })).status, 403, 'not a POST elsewhere');
@@ -165,4 +171,21 @@ test('the guard: fly secrets set restarts the machine too, so it is guarded the 
   assert.deepEqual([busy.code, busy.fly], [1, '']);
   assert.equal((await guard([0], ['secrets', 'set'])).code, 64, 'nothing to set');
   assert.equal((await guard([0], ['restart'])).code, 64, 'only deploy and secrets set');
+});
+
+test('the real server tries the store\'s move at its start, with no upload: the answers are in the log and in the admin route, and the small files are gone', async () => {
+  const f = await fakeS3({ refusesOver: 'copied' }), dir = mkdtempSync(join(tmpdir(), 'cm-move-')), port = await freePort();
+  writeFileSync(join(dir, 'cm0102.exe'), 'x');
+  const p = spawn(process.execPath, ['server.mjs'], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'],
+    env: { PATH: process.env.PATH, PORT: String(port), CM_GAME_DIR: dir, CM_WEB_SKIP_VERIFY: '1', BUCKET_NAME: f.bucket, AWS_ENDPOINT_URL_S3: f.endpoint, CM_ADMIN_TOKEN: ADMIN,
+      AWS_ACCESS_KEY_ID: 'tid_test', AWS_SECRET_ACCESS_KEY: 'tsec_test', CM_S3_PATH_STYLE: '1', GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', CM_SESSION_SECRET: 'a made up secret, long enough for a test' } });
+  let out = '';
+  for (const o of [p.stdout, p.stderr]) o.on('data', (d) => { out += d; });
+  try {
+    for (let i = 0; i < 100 && !out.includes("(the bucket's location"); i++) await new Promise((ok) => setTimeout(ok, 100));
+    assert.match(out, /over a file that was moved there: yes; over a file that was copied there: NO/, out.slice(-800));
+    const r = await fetch(`http://127.0.0.1:${port}/api/admin/online-running`, { headers: { Authorization: `Bearer ${ADMIN}` } });
+    assert.deepEqual([r.status, (await r.json()).store], [404, 'sent yes, moved yes, copied NO'], 'without online play too');
+    assert.deepEqual([...f.objects.keys()].filter((k) => k.startsWith('meta/probe-rename')), []);
+  } finally { p.kill('SIGKILL'); f.close(); rmSync(dir, { recursive: true, force: true }); }
 });

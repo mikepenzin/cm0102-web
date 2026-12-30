@@ -1,6 +1,8 @@
 # Contributing
 
-Problem reports and feature ideas are welcome. Open an [issue](https://github.com/maxevans60/cm0102-bosman-edition/issues/new/choose) with the form for each.
+This is the browser fork of the Bosman Edition by Mike Penzin. A problem or an idea for the site: on [cm0102.app](https://cm0102.app/), Help, "Send to the developer".
+
+The Bosman Edition itself is Max Evans's, who does not support this fork. A problem with its downloads for computers: [its own repository](https://github.com/maxevans60/cm0102-bosman-edition/issues/new/choose).
 
 For code:
 

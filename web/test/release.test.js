@@ -21,6 +21,7 @@ function setUp() {
   copyFileSync(SCRIPT, join(repo, 'web', 'deploy', 'release.sh'));
   copyFileSync(join(dirname(SCRIPT), 'server-settings.sh'), join(repo, 'web', 'deploy', 'server-settings.sh'));
   writeFileSync(join(repo, 'web', 'deploy', 'server-settings.txt'), 'preview CM_ASYNCIFY_READS=all\nmain CM_ASYNCIFY_READS=memory\n');
+  copyFileSync(join(dirname(SCRIPT), 'on-github.sh'), join(repo, 'web', 'deploy', 'on-github.sh'));
   // The stage step: makes the folder fly deploy runs in.
   writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true }); writeFileSync(new URL('./stage-args', import.meta.url), process.argv.slice(2).join(' '));\n");
   writeFileSync(join(repo, 'web', 'build-app.mjs'), "if (process.env.OLD_NODE) { console.error('build-app: this is Node.js 20'); process.exit(1); }\n");
@@ -149,5 +150,22 @@ test('release.sh: gives the main site its settings of the commit, and a bad line
     assert.notEqual(bad.status, 0);
     assert.equal(r.deployed().length, 1);
     assert.deepEqual(r.cmakeLines(), []);
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+// The site links to its commit as its source code (/source): one that is not on GitHub is not deployed.
+test('release.sh: a commit that is not pushed is refused, on any pushed branch it is deployed', () => {
+  const r = setUp();
+  try {
+    writeFileSync(join(r.repo, 'README'), 'not pushed\n');
+    r.git(r.repo, 'commit', '-qam', 'not pushed');
+    const no = r.run();
+    assert.notEqual(no.status, 0);
+    assert.match(no.stderr, /no branch on GitHub holds/);
+    assert.deepEqual(r.deployed(), []);
+    r.git(r.repo, 'push', '-q', 'origin', 'HEAD:refs/heads/fix');
+    const yes = r.run();
+    assert.equal(yes.status, 0, yes.stderr);
+    assert.deepEqual(r.deployed(), [r.git(r.repo, 'rev-parse', 'HEAD')]);
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
 });

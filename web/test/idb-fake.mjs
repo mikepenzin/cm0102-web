@@ -5,6 +5,7 @@ globalThis.IDBKeyRange ??= class { static bound(lower, upper) { return { lower, 
 
 export function fakeIdb({ fails = false } = {}) {
   const stores = new Map(), faults = { puts: 0 }, log = [];
+  let life = 0;                                        // closeAll: the browser closed every connection by itself
   let turn = Promise.resolve();
   const inside = (k, q) => (typeof q === 'string' ? k === q : k >= q.lower && k <= q.upper);
   const names = () => [...stores.keys()];
@@ -20,6 +21,7 @@ export function fakeIdb({ fails = false } = {}) {
         get: (k) => request(() => structuredClone(now().get(k))),
         put: (v, k) => { const x = structuredClone(v); return change(() => { now().set(k, x); return k; }); },
         delete: (q) => change(() => { for (const k of [...now().keys()]) if (inside(k, q)) now().delete(k); }),
+        getAllKeys: () => request(() => [...now().keys()].sort()),
         openCursor(q) {
           const keys = () => [...now().keys()].filter((k) => inside(k, q)).sort();
           const at = (i) => () => { const k = keys()[i]; return k === undefined ? null : { key: k, value: structuredClone(now().get(k)), continue() { wants.push({ r, act: at(i + 1) }); } }; };
@@ -44,12 +46,13 @@ export function fakeIdb({ fails = false } = {}) {
   return {
     faults, log,
     raw: (s) => stores.get(s),
+    closeAll: () => { life++; },
     open() {
-      const r = { result: null, error: null };
+      const r = { result: null, error: null }, born = life;
       setImmediate(() => {
         if (fails) { r.error = new Error('SecurityError'); r.onerror?.(); return; }
-        r.result = { objectStoreNames: { contains: (s) => stores.has(s) }, createObjectStore: (s) => stores.set(s, new Map()), transaction, close() {} };
-        if (!names().length) r.onupgradeneeded?.();
+        r.result = { objectStoreNames: { contains: (s) => stores.has(s) }, createObjectStore: (s) => stores.set(s, new Map()), transaction: (...a) => { if (born !== life) throw new DOMException('The database connection is closing.', 'InvalidStateError'); return transaction(...a); }, close() {} };
+        if (!names().length) r.onupgradeneeded?.({ target: r });
         r.onsuccess?.();
       });
       return r;

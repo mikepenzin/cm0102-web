@@ -35,7 +35,16 @@
    "@id": "https://cm0102.app/#app",
    "name": "CM 01/02 in the Browser",
    "url": "https://cm0102.app/",
-   "description": "Play the original Championship Manager 01/02 free in your browser. Nothing to install, online with friends, ten languages, works on phones. A fan project.",
+   "description": "Play the original Championship Manager 01/02 free in your browser. Nothing to install, online with friends, ten languages, works on phones. A fan project, based on the Bosman Edition by Max Evans.",
+   "isBasedOn": {
+    "@type": "SoftwareApplication",
+    "name": "CM 01/02 Bosman Edition",
+    "url": "https://maxevans60.github.io/cm0102-bosman-edition/",
+    "author": {
+     "@type": "Person",
+     "name": "Max Evans"
+    }
+   },
    "applicationCategory": "GameApplication",
    "operatingSystem": "Any (web browser)",
    "browserRequirements": "Requires a modern web browser",
@@ -124,7 +133,7 @@
      "name": "Is it official?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No. It is an unofficial fan project that plays the original 01/02 game. It is not affiliated with or endorsed by its makers or publishers."
+      "text": "No. It is an unofficial fan project that plays the original 01/02 game. It is not affiliated with or endorsed by its makers or publishers. It is based on the Bosman Edition by Max Evans, which is a separate project."
      }
     }
    ]
@@ -1398,9 +1407,11 @@
     <div id="overlay">
     <section id="about" aria-labelledby="about-title">
       <h1 id="about-title" data-t>Play Championship Manager 01/02 free in your browser</h1>
-      <p data-t>CM 01/02 in the Browser runs the original Championship Manager 01/02, in its Bosman Edition, in your browser. It is free, and there is nothing to install: open the page and press Start the game.</p>
+      <p data-t>CM 01/02 in the Browser runs the original Championship Manager 01/02 in your browser, based on the Bosman Edition by Max Evans. It is free, and there is nothing to install: open the page and press Start the game.</p>
       <p data-t>Your saved games stay in this browser, and members can keep them in Cloud Saves. Anyone can join an online game with a link or a code; hosting a game is part of Membership. The page speaks ten languages and works on phones.</p>
       <p data-t>This is an unofficial fan project that plays the original 01/02 game. It is not official, and it is not made or endorsed by the makers or publishers of the game.</p>
+      <p data-credit data-t-html>Built on the <a href="https://maxevans60.github.io/cm0102-bosman-edition/" target="_blank" rel="noopener">Bosman Edition</a>, which is made by Max Evans. This site is a separate project: Max Evans does not run, support or endorse it.</p>
+      <p data-licence data-t-html>The program is free software under the GNU General Public License, version 3: <a href="/source" target="_blank" rel="noopener">source code</a>, <a href="/licence" target="_blank" rel="noopener">licence</a>.</p>
       <h2 data-t>Questions and answers</h2>
       <h3 data-t>Is CM 01/02 in the Browser free?</h3>
       <p data-t>Yes. You can play the whole game free, with no account and no payment. Membership (Cloud Saves, the Scout and hosting online games) is optional.</p>
@@ -1415,7 +1426,7 @@
       <h3 data-t>Which languages does it speak?</h3>
       <p data-t>Ten: English, Spanish, Portuguese, Italian, French, German, Dutch, Danish, Norwegian and Swedish.</p>
       <h3 data-t>Is it official?</h3>
-      <p data-t>No. It is an unofficial fan project that plays the original 01/02 game. It is not affiliated with or endorsed by its makers or publishers.</p>
+      <p data-t>No. It is an unofficial fan project that plays the original 01/02 game. It is not affiliated with or endorsed by its makers or publishers. It is based on the Bosman Edition by Max Evans, which is a separate project.</p>
     </section>
   </div>
   </div>
@@ -1665,6 +1676,8 @@
       <span id="help-colours-go-wrap" data-gate="game-colours" hidden>· <button id="help-colours-go" class="link" data-t>Colours</button></span></p>
     <div class="dlg-body">
     <p class="small" id="help-news-row"><button id="help-news" class="link" data-t>What's new</button><span id="help-news-new" class="new-pill" hidden data-t>New</span><span id="help-version" hidden></span></p>
+    <p class="small" data-credit data-t-html>Built on the <a href="https://maxevans60.github.io/cm0102-bosman-edition/" target="_blank" rel="noopener">Bosman Edition</a>, which is made by Max Evans. This site is a separate project: Max Evans does not run, support or endorse it.</p>
+    <p class="small" data-licence data-t-html>The program is free software under the GNU General Public License, version 3: <a href="/source" target="_blank" rel="noopener">source code</a>, <a href="/licence" target="_blank" rel="noopener">licence</a>.</p>
     <p class="small" id="help-yearcard-row" data-gate="year-story" hidden><button id="help-yearcard" class="link" data-t>Your 2026 in CM</button> · <span data-t>a card of your year, made from your saved games, to share.</span></p>
     <p class="small" id="help-poll-row" hidden></p>
     <div id="help-testsite" hidden>

@@ -196,6 +196,8 @@ The gift Club Legend prevents both, for every version reads it. So:
    So for a way back without the owner, step 1 must have been done.
 5. **When the way back is a version that knows testers:** the gift is not needed any more. **Take back** on the line takes only the gift; the role stays.
 
+**The monthly draw** on the older version does not leave testers out, though its rules page there does not say so either: one who joined can win if it runs on the 1st of a month.
+
 The same holds while only the preview knows testers, for both sites share the store: make testers after the main site has this version.
 
 
@@ -757,6 +759,19 @@ The first visit after a quiet time wakes the machine, which takes a few seconds.
 After a live deploy (and after `--promote`), `cloud-deploy.sh` runs `web/deploy/indexnow.mjs`, which POSTs the sitemap's URLs and the site's public key to `https://api.indexnow.org/indexnow`, so Bing and the other IndexNow engines recrawl without waiting. The key is public by design (the engines fetch `https://cm0102.app/<key>.txt`, served from `web/<key>.txt`); nothing about players goes out. A failure only prints a warning. `node web/deploy/indexnow.mjs --dry-run` prints the body and sends nothing. Not run for `--preview`.
 
 Each URL in `web/sitemap.xml` has a `<lastmod>` (YYYY-MM-DD; Google reads it when it is accurate). Update the date of a page when its text changes (`git log -1 --format=%cs -- web/<page>.html` gives it); `test/seo.test.js` checks each date is real and not in the future.
+
+## Source and licence
+
+The site hands every visitor the compiled engine, so it links to its source code (GPL-3.0). `/source` (`web/source.html`)
+names the commit that is served, with the copyright and the parts by others; `/licence` is the repository's `LICENSE`.
+
+- `stage.mjs` writes the commit into the image (`web/commit.txt`, `commitOf`), so a promoted or an earlier image names its
+  own. Files that differ from the commit: no commit, and `/source` links to the repository's front page.
+  `cloud-deploy.sh` stops when the stage names another commit than the one it deploys.
+- `on-github.sh` stops a deploy of a commit that no branch on GitHub holds; `deploy/main` and `deploy/preview` keep it there after.
+- After a deploy `cloud-deploy.sh` looks that `/source` links to that commit and `/licence` answers (`check_source`).
+- Another part by others in what a browser gets (a library, a font, another Emscripten or SDL): its row in `source.html` and
+  its text in `third-party-licences.txt`.
 
 ## What a deploy uploads
 

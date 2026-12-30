@@ -17,8 +17,8 @@ export const OPTIONS = {};
 {
   const src = readFileSync(join(HERE, '..', 'settings.js'), 'utf8'), groups = src.slice(src.indexOf('const GROUPS'), src.indexOf('export function mountSettings'));
   for (const row of groups.split(/\n(?=    \[')/).slice(1)) {
-    const id = /^\s*\['(\w+)'/.exec(row)[1], key = [...row.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).find((k) => KEYS.includes(k));
-    if (key) OPTIONS[key] = id;
+    const id = /^\s*\['(\w+)'/.exec(row)[1];
+    for (const m of row.matchAll(/'([a-z0-9-]+)'/g)) if (KEYS.includes(m[1])) OPTIONS[m[1]] = id;
   }
 }
 export const PLACES = {
@@ -37,8 +37,10 @@ export const PLACES = {
   'pinch-zoom': ['phone-options', '#pinch-option'], 'browser-tip': ['phone', '#browser-tip'], 'online-phone-host': ['phone-online', '#settings-online-body .online-experimental'],
   'year-invite': ['start', '#overlay .year-invite'], 'stop-save': ['stopped', '#stop-save'],
 };
-// The row of the option; of the pause on injury the first two levels are everyone's, so its two new ones.
-for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${key === 'pause-injury-levels' ? ' option:nth-child(3)' : ''}`, id];
+// The row of the option; of the pause on injury the first two levels are everyone's, so its two new ones; of Restricted tactics the
+// third choice has a key of its own. The last: the engine's lock while the key alone waits (settings.js applyLocks).
+const THIRD = ['pause-injury-levels', 'tactics-positions-only'];
+for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${THIRD.includes(key) ? ' option:nth-child(3)' : ''}`, id, key === 'tactics-positions-only' ? 2 : 1];
 
 // ---- The player's files, and the start. ----
 export const FILES = {

@@ -22,3 +22,19 @@ int rt_school_skip(uint32_t person, int adult)
     if (age > WONDERKID_AGE || !rt_readable(player)) return 1;
     return (int16_t)rd16(g_mem, player + PLAYER_POTENTIAL) < WONDERKID_POTENTIAL;
 }
+
+/* The search code No Club with the option no_club_best: the original lists every person without a club (0x80544e to
+ * 0x8054ab); with the option on Find, Player lists only the good ones, a current (+0x05) or potential ability of 150 or
+ * more. Find, Non-Player keeps the original's list. The abilities are values the original hides: no screen shows them. */
+#define PLAYER_ABILITY 0x05u
+#define GOOD_ABILITY 150
+
+/* 1: the person is not listed. club: the original's test (he has a club). */
+int rt_no_club_skip(uint32_t person, int club, uint32_t non_players)
+{
+    if (club || non_players || !options_bool(OPT_NO_CLUB_BEST)) return club;
+    uint32_t player = rd32(g_mem, person + PERSON_PLAYER);
+    if (!rt_readable(player)) return 1;
+    return (int16_t)rd16(g_mem, player + PLAYER_ABILITY) < GOOD_ABILITY &&
+           (int16_t)rd16(g_mem, player + PLAYER_POTENTIAL) < GOOD_ABILITY;
+}

@@ -147,6 +147,29 @@ try {
   await a.waitForFunction(() => !document.querySelector('#view-draw [data-draw-remove]'), null, { timeout: 10000 }).catch(() => {});
   check('yes: it goes, the others stay', !(await entriesNow()).includes('8800002') && /lucky@example\.com/.test(await a.textContent('#view-draw')), (await entriesNow()).join());
   // Paused: no card for anyone.
+  // A tester (web/README.md, "Testers"), whom the draw leaves out: no invitation; once no tester any more, it is there again.
+  {
+    const tctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), tp = await tctx.newPage();
+    const role = (rights) => site.s3.put('roles/8800077.json', Buffer.from(JSON.stringify({ sub: '8800077', rights })), { type: 'application/json' });
+    google.user = { sub: '8800077', email: 'tries@example.com', email_verified: true, name: 'Tries Things' };
+    await role([{ right: 'tester', since: '2026-12-27T00:00:00.000Z', by: 'x' }]);
+    await tp.goto(`${BASE}/auth/google/start?mode=page`);
+    const invited = async () => {
+      await tp.goto(BASE);
+      await toGame(tp);
+      await tp.waitForTimeout(2500);
+      const card = await tp.locator('#draw-card').isVisible();
+      await tp.evaluate(() => document.getElementById('account-open').click());
+      await tp.waitForSelector('#account-signout');
+      return [card, /Join the draw/.test(await tp.textContent('#account-draw'))];
+    };
+    const now = await invited();
+    check('a tester is not invited, by the card or in Account', !now[0] && !now[1], now.join());
+    await role([]);
+    const then = await invited();
+    check('no tester any more: invited again', then[0] && then[1], then.join());
+    await tctx.close();
+  }
   await a.click('#view-draw [data-draw-act="pause"]');
   await a.waitForFunction(() => /Paused/.test(document.getElementById('view-draw').textContent), null, { timeout: 10000 }).catch(() => {});
   const fresh = await (await browser.newContext()).newPage();
@@ -157,6 +180,7 @@ try {
   // The rules page.
   const rules = await (await fetch(`${BASE}/draw-rules`)).text();
   check('the rules page: the prize, Italy, the 1st, the age', /one month \(30 days\) of the Club Legend level/.test(rules) && /not open in Italy/.test(rules) && /18 or older/.test(rules));
+  check('the rules page: not open to testers, and the day it changed', /Not open to testers of the site either/.test(rules) && /Last updated: 30 December 2026/.test(rules));
   check('no page errors', errors.length === 0, errors.join('; '));
 } finally {
   await browser.close();
