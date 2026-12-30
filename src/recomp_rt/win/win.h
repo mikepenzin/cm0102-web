@@ -74,9 +74,9 @@ void win_save_begin(void);
 int win_save_end(void);
 void win_save_replaces(int on);     /* the next save's file replaces the old one in one step (files.c) */
 void win_save_no_room(const char *path);    /* such a save fails: this file, not whole, goes at its end */
-/* Memory files (season_records.c, 0.6.0 slice 15b): a read-only open of the host path gives these bytes in place
- * of the file on disk. The caller keeps the buffer until win_memory_files_clear. */
-void win_memory_file(const char *host_path, const uint8_t *data, size_t size);
+/* Memory files (season_records.c, 0.6.0 slice 15b): a read-only open of the host path gives merged file
+ * `id` (season_records_read) in place of the file on disk, until win_memory_files_clear. */
+void win_memory_file(const char *host_path, size_t size, int id);
 void win_memory_files_clear(void);
 /* The .lng files fitted to the database (season_lng.c): at the end of the data load of a new game. fitted: 1 when
  * that load wrote them. */

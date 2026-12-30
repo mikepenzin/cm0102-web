@@ -22,7 +22,7 @@ The club table is one block of exactly (clubs + national teams) x 0x245 bytes ma
 
 A record added after the load (at the start of `database_trim_staff_tables` 0x524d70, where slice 15 moves clubs) needs a larger block, a move of the 426 national team rows, a fix of every pointer into them (staff +0x24, +0x39, club +0xb3..+0xbb, preferences +0x04..+0x18, staff history +0x0a, comp history +0x0a..+0x16, [0xae23b8]), a fix of the club key ids that `set_key_ids` 0x601a40 set at 0x52d8fa, and the +0x244 step of 0x541e60 (0x8282f1), which runs before 0x524d70. A record added before the id pass 0x5315a0 (0x52d1aa) needs only id shifts, and the game's own load, id pass, staff pass, key ids, squad trim, extra staff 0x527240 and both trims then treat it as a club of the files.
 
-**Design: the loader reads a merged copy of the season database.** At the data load of a season game (the wrap of 0x524d50 in `season_dates.c`), before the original load runs, `season_records.c` builds in host memory the files of the season database with the new records added, and the file layer (`files.c`) gives the loader these buffers in place of the files of the data folder. The files on disk stay unchanged (Q225, Q237). After the load the buffers are freed. A saved game holds the clubs in its own tables (`save_database` 0x52dad0 writes the counts and every row, table users 2), so a load of a save needs nothing.
+**Design: the loader reads a merged copy of the season database.** At the data load of a season game (the wrap of 0x524d50 in `season_dates.c`), before the original load runs, `season_records.c` builds in host memory the files of the season database with the new records added, and the file layer (`files.c`) gives the loader these buffers in place of the files of the data folder. The files on disk stay unchanged (Q225, Q237). After the load the buffers are freed. (Since 26 December 2026 no file is copied for it: "Memory" at the end.) A saved game holds the clubs in its own tables (`save_database` 0x52dad0 writes the counts and every row, table users 2), so a load of a save needs nothing.
 
 The merged files:
 
@@ -128,3 +128,14 @@ After the merge of main (slice 18 and the own databases, 2026-10-20): 2002/03 (3
 `tests/seasons/season_core_run.py` (its 2010/11 game holds the 5 new clubs): PASS, the save is the same twice and loads and plays on. Same-save set: see the slice report.
 
 Expected files: the slice 15 start runs of both nation groups (`rules_report_check.py --run ... --start-only --update-expected`, with `RECOMP_RECORDS_SOURCES`) for the 13 seasons with a record and an expected file (2002 to 2020) all PASS. Of each update only the `club_list` lines of the divisions that hold a record of that season are kept (31 lines go); the other lines differ through slices merged since the files were made, and the lead regenerates the full set on main.
+
+## Memory (26 December 2026)
+
+The merge read the whole database into memory and wrote a second copy of each changed file: 87 to 127 MB for the length of the load, up to 227 MB while the squad databases were read. In the browser that memory never comes back.
+
+- **The large files stay on disk.** `staff.dat` and `staff_history.dat` (45 of 57 MB) are read a block of 64 KB at a time (`Scan`). The numbers that change in them are a list of places and values (`Patch`).
+- **A merged file is a list of parts** (`Part`): stretches of the file on disk with their patches, tables in memory, added rows. The file layer reads it through `season_records_read`.
+- **A squad database is read once** for all its clubs (`read_squads`), and leaves the memory with its last club. A season whose new clubs have no source reads no names and no people.
+- **A file that cannot be read to its end** leaves the game without the records (or the club without its source squad), as before.
+
+Checked: the 718 merged files of 75 loads (the 26 start seasons with the game's own data, each season's own database and a custom one) are byte for byte those of the code before, and so is the log. Held during the load: 9 to 26 MB. At most while merging: 77 MB. `tests/recomp/test_season_records_merge.c` keeps the bytes and the memory on two made-up databases.

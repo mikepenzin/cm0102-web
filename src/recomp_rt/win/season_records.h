@@ -45,10 +45,12 @@ uint32_t season_records_reserve_extra(void);
 
 /* The merge on its own, for the ctest case and the tools: builds the merged files of the data folder `dir` (host
  * path) for start year `season`, with the source databases found by `find_source` (neutral name to host folder,
- * 0 when absent). Returns the number of new clubs, -1 on a failure. season_records_merged gives each merged file. */
+ * 0 when absent). Returns the number of new clubs, -1 on a failure. season_records_merged gives each file (size 0:
+ * it does not change), season_records_read its bytes: the files on disk are read again, so they must stay. */
 typedef int (*SeasonRecordsFind)(const char *neutral_name, char *folder, size_t room);
 int season_records_merge(const char *dir, int season, SeasonRecordsFind find_source, char *log, size_t log_room);
-int season_records_merged(int i, const char **name, const uint8_t **data, size_t *size);
+int season_records_merged(int i, const char **name, size_t *size);
+size_t season_records_read(int i, size_t at, uint8_t *dst, size_t n);
 void season_records_free(void);
 
 #endif

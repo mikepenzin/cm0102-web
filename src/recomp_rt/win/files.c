@@ -29,6 +29,7 @@
 #include "folder_names.h"
 #include "tactics_path.h"
 #include "save_order.h"
+#include "season_records.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -518,7 +519,7 @@ static int fd_of(uint32_t h)
 /* Memory files (0.6.0 slice 15b): a handle whose fds entry is MEM_FD reads mem_file[mem_of[i]] at mem_pos[i]. */
 #define MEM_FD (-2)
 #define MAX_MEM_FILES 32
-typedef struct { char path[1100]; const uint8_t *data; size_t size; } MemFile;
+typedef struct { char path[1100]; int id; size_t size; } MemFile;
 static MemFile mem_file[MAX_MEM_FILES];
 static int mem_files;
 static int mem_of[MAX_FILES];
@@ -526,12 +527,12 @@ static size_t mem_pos[MAX_FILES];
 
 static void keep_drop(const char *path);
 
-void win_memory_file(const char *host_path, const uint8_t *data, size_t size)
+void win_memory_file(const char *host_path, size_t size, int id)
 {
     keep_drop(NULL);                        /* item 151: a kept read handle must not hide a new memory file */
     if (mem_files == MAX_MEM_FILES || strlen(host_path) >= sizeof mem_file[0].path) rt_fatal("too many memory files");
     snprintf(mem_file[mem_files].path, sizeof mem_file[0].path, "%s", host_path);
-    mem_file[mem_files].data = data;
+    mem_file[mem_files].id = id;
     mem_file[mem_files].size = size;
     mem_files++;
 }
@@ -859,7 +860,7 @@ RT_IMPORT(ReadFile)
         const MemFile *f = &mem_file[mem_of[m]];
         size_t left = mem_pos[m] < f->size ? f->size - mem_pos[m] : 0;
         got = count < left ? count : (uint32_t)left;
-        if (got) memcpy(g_mem + buf, f->data + mem_pos[m], got);
+        if (got) got = (uint32_t)season_records_read(f->id, mem_pos[m], g_mem + buf, got);
         mem_pos[m] += got;
     } else if (fd >= 0) {
         while (got < count) {
