@@ -895,12 +895,18 @@ KEPT_RUNS = 5
 
 
 def keep_last_failed(work, names):
-    """Moves the folders of the runs names from work to LAST_FAILED, in place of what the last failed check left."""
-    shutil.rmtree(LAST_FAILED, ignore_errors=True)
-    os.makedirs(LAST_FAILED, exist_ok=True)
-    for name in names:
-        if os.path.isdir(os.path.join(work, name)):
-            shutil.move(os.path.join(work, name), os.path.join(LAST_FAILED, name))
+    """Moves the folders of the runs names from work to LAST_FAILED, in place of what the last failed check left.
+    A failure here (the folder cannot be written, or two checks fail at the same time) is only said, never raised: the
+    caller must still delete work and print its FAIL (review C633)."""
+    try:
+        shutil.rmtree(LAST_FAILED, ignore_errors=True)
+        os.makedirs(LAST_FAILED, exist_ok=True)
+        for name in names:
+            if os.path.isdir(os.path.join(work, name)):
+                shutil.move(os.path.join(work, name), os.path.join(LAST_FAILED, name))
+    except OSError as e:
+        print(f"kept  not all of {', '.join(names)} in {LAST_FAILED}: {e}")
+        return
     print(f"kept  {', '.join(names)}: {LAST_FAILED} (until the next check that fails)")
 
 
@@ -1028,7 +1034,11 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
             jobs = [(name, pool.submit(play, name, options, work)) for name, options in runs]
             failed_runs = 0
             for (name, job), (_n, options) in zip(jobs, runs):
-                r, path, took = job.result()
+                try:
+                    r, path, took = job.result()
+                except subprocess.TimeoutExpired:       # the check ends here, with the run that did not
+                    result.update(failed=True, keep=list(dict.fromkeys([against.get(name) or runs[0][0], name])))
+                    raise
                 if r.returncode != 0 or not os.path.exists(path):
                     print(r.stderr[-2000:])
                     for line in re.findall(r"^recomp: message box (?:from|stack).*$", r.stderr, re.M):
