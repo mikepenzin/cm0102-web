@@ -206,6 +206,8 @@ int main(void)
     CHECK(strstr(get(), "no_price_complaints = on stops the players of your club getting upset about the asking price") != NULL);
     CHECK(strstr(get(), "\nkeep_notes = off\n") != NULL);
     CHECK(strstr(get(), "keep_notes = on keeps your manager's note on a player when you buy him") != NULL);
+    CHECK(strstr(get(), "\nno_bids_on_loan = off\n") != NULL);
+    CHECK(strstr(get(), "no_bids_on_loan = on stops every club, yours and the computer's, bidding for a player who is out on loan") != NULL);
     CHECK(strstr(get(), "\nany_squad_status = off\n") != NULL);
     CHECK(strstr(get(), "any_squad_status = on shows the squad status of a computer club's player") != NULL);
     CHECK(strstr(get(), "\nfacilities_number = off\n") != NULL);
