@@ -150,10 +150,10 @@ try {
   check('Open now: the database moves to the open list', true);
   await fetch(`${BASE}/api/admin/library/${early.id}`, { method: 'PATCH', body: JSON.stringify({ early: DAY }), headers: { ...auth, 'content-type': 'application/json' } });
   // The rest of the tab, with releases, waves and the preview's page, is adminearly-check.mjs.
-  // The library form: a new database is early for 14 days unless the field is cleared.
+  // The library form: a new database is everyone's at once unless a day is set (a community's is never locked).
   await a.goto(`${BASE}/admin#library`);
   await a.waitForSelector('#lib-early');
-  check('the library form: 14 days by default', await a.inputValue('#lib-early') === addDays(todayUTC(), 14), await a.inputValue('#lib-early'));
+  check('the library form: no day by default, everyone at once', await a.inputValue('#lib-early') === '', await a.inputValue('#lib-early'));
   // Overview: the members card split by level.
   await a.goto(`${BASE}/admin#overview`);
   await a.waitForSelector('#view-overview .cards');

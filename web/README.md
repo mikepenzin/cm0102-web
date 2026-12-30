@@ -1431,8 +1431,8 @@ main site a feature is in one of three states:
   about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
 - **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
   changes nothing: its Early access tab only shows the days, says so, and links to the main site's.
-- **A Library database** has its own single day: the library form's "Club Legends only until", 14 days ahead by default, empty
-  for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
+- **A Library database** has its own single day: the library form's "Club Legends only until", empty by default:
+  everyone at once. A community database is never locked (the owner, 30 December 2026); a day is only for a season of our own. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
   does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not

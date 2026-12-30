@@ -15,7 +15,7 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 ## What counts as a new feature
 
 - **Yes:** anything a player can newly use or see: a button, a tab, a filter, a Squad Hub editor field, a page option, a
-  game option shown on the page, a new kind of Scout or Cloud Saves ability, a new Library database.
+  game option shown on the page, a new kind of Scout or Cloud Saves ability, a season of our own in the Library (a community database is everyone's at once).
 - **No:** a bug fix, a wording or translation change, a speed-up, a layout change, moving existing controls to a new
   place (the Settings screen moved Language, Colours and Statistics: not early), the legal pages, the server's own
   admin tools, the game's version line in Help ("Game version: Bosman Edition 0.8.1": every player tells support which
@@ -35,7 +35,8 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
 - A day opens at **00:00 UTC**. Everyone's day is never before the Club Legends'.
 - Never write `early/release.json` or `early/features.json` by hand, never change `EARLY_DAYS` for one feature, and never add a key to `RELEASED_BEFORE`
   (features.js): that is the list of what the live site had when this began.
-- **Library databases:** the admin page's library form, "Club Legends only until": 14 days ahead by default.
+- **Library databases:** the admin page's library form, "Club Legends only until", empty by default. A community database (not made by us) is
+  everyone's from the first day, never locked (the owner, 30 December 2026). Only a season of our own goes to Club Legends first.
 
 ## Building a feature: the steps
 
