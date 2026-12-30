@@ -22,6 +22,29 @@ Why a club of a background league plays on:
 - After the appointment the nation is in the foreground, so the board, news and job code treat the club as any other.
 
 The Apply for Job button still shows only at a club with no manager (0x53ca90 at 0x482c9f; since F211 the club's own, +0xcf, so that the manager of its B team does not hide it).
+
+**F211, the computer's side: measured on 30 December 2026, left as the original.** 0x53ca90 also answers with the B
+team's manager where the computer fills a job: 0x68fd75 (daily_update drops the vacancy at 0x68fdb9), 0x69d08e
+(fix_missing_jobs opens none) and 0x69c46d (add_job_vacancy). Four games with no human manager, 2001 to 2012 (about 47
+game years; England, Spain, Germany, Portugal; three with the original's rules, one with changing rules), a log of each
+day. The vacancies that began in play in Spain, Germany and Portugal:
+
+| Clubs | Vacancies | Median | Over 30 days |
+|---|---|---|---|
+| senior, with a linked B team (80 clubs) | 1,047 | 9 days | 26 (2%) |
+| without a linked B team | 1,915 | 10 days | 508 (27%) |
+| senior, whose linked B team had a manager | 0 | | |
+
+- No linked B team had a manager on any day logged, and none has one at the start of a game with any of the library's 26
+  databases. So the 26 long vacancies have another cause (not looked for).
+- The two groups are not alike: many clubs without a B team are small ones outside the leagues. The table shows only
+  that the clubs with a B team do not wait longer.
+- Why, read and not played: the vacancy of a linked B team asks the same question, so it is dropped while the senior
+  club has a manager. A B team should get one only while both have none.
+- B sides that 0x540a50 does not link (Aachen II, Coimbra B, Fürth Amateure, Aurrerá Vitoria B) do get managers.
+  0x53ca90 does not look at them.
+- Not measured: what a human manager's moves cause. Once the state exists the fault is real: in 30 days of play the
+  club stayed without a manager (docs/codereview/2026-12-30-apply-club-with-b-team.md).
 Computer clubs of a background league do not offer a job to a human without an application (0x69bd53), as in the original.
 
 The demotion (0x69f573): when a human takes a club in a background nation and no other human manages in the nation he leaves, that nation goes to the background. Its league plays on, but as a background league. The manager can apply there again with the option on.
