@@ -8,7 +8,7 @@ READY stays. This is b09dd0a8 with main 20eb69bd merged in and nothing by hand: 
 
 What can a player no longer see or do? Nothing new: only main's own changes came in.
 
-The author's first new-game run failed in `off` while the machine was out of memory. Run here on a quiet machine, native engine of this head: `smoke_run.py --same-save --runs normal,again,off`, a new game, three rounds: PASS each time, `again` and `off` equal to `normal`. So I found no fault of the branch behind it; the cause of that one failure stays unproven.
+The author's first new-game run failed in `off` while the machine was out of memory. Run here on a quiet machine, native engine of this head: `smoke_run.py --same-save --runs normal,again,off`, a new game, three rounds: PASS each time, `again` and `off` equal to `normal`. The author then found the likely cause, in the test script and not in the branch; main has the same code. In `run_script` (`src/recomp_rt/win/user32.c`) a letter waits until the game has polled for the last one, but a click does not. When the program stands still for some seconds at the end of the manager's name, the click takes the last letter's place and the save differs. Seen here on this head: with the `off` run stopped for 3.5 s after the "k" of "Smoke", 2 of 2 runs differ from `normal`, in exactly the five parts of the author's failed run (club records, general, index, news, second_names); with 1.5 s, 1 of 1 is equal. That the failed run had such a stop is inferred, because its save is gone. The fix of the script goes on a branch of its own.
 
 Not run here: the browser and the squad screens on this head (the author did), Asyncify, a guest on Training or Squad Numbers.
 
