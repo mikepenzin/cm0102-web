@@ -2,7 +2,8 @@
 //   node no_bids_on_loan_save.mjs loans <save>
 //     a JSON line for each player out on loan: his row, name, the club that has him and the club he belongs to.
 //   node no_bids_on_loan_save.mjs write <save> <new save> <changes.json>
-//     changes: { row: { contract: {...}, loan: {...} } }, the fields of SaveGame.readMore.
+//     changes: { row: { contract: {...}, loan: {...}, more: {...}, player: {...} } }: the fields of SaveGame.readMore (its
+//     contract, its loan, itself) and of SaveGame.read.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { SaveGame, contractClubs } from '../../web/savedit.js';
 
@@ -20,6 +21,8 @@ if (cmd === 'loans') {
     const player = game.read(Number(row)), m = player.more;
     if (c.contract) Object.assign(m.contract, c.contract);
     if (c.loan) Object.assign(m.loan, c.loan);
+    Object.assign(m, c.more);
+    Object.assign(player, c.player);
     game.write(Number(row), player);
   }
   writeFileSync(out, Buffer.from(await game.file.toBlob().arrayBuffer()));

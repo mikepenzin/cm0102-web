@@ -2,7 +2,7 @@
  *
  * The original lets any club buy a player who is out on loan. TRANSFER_MANAGER::can_club_bid_for_player 0x8ce990, thiscall
  * (player, club, short *reason, ignore_open), ret 0x10, answers for people (Approach To Buy 0x889284, Approach To Sign
- * 0x8891fd, the same two of Compare Players) and for the computer's clubs (their shortlists 0x840601, 0x842fed, 0x843956,
+ * 0x8891fd) and for the computer's clubs (their shortlists 0x840601, 0x842fed, 0x843956,
  * their bids 0x84a31f, the papers' rumours 0x754baa) and asks nothing about a loan. With the option on its yes becomes a no
  * with a reason of ours while the player has a loan contract (get_loan_contract 0x4cf6d0: row +4 of his 79 bytes at
  * [0xae2d0c]), for every club: the one he plays for too. The original's code runs first, so its own reasons and what it
@@ -14,7 +14,7 @@
  *   for it (0x87291c, 0x872a43). A bid with money is still a no then: at 0x8e9350, which opens the bid screen, and for a
  *   computer's club at build_bid 0x8e5d60, whose offer has +0x2f set when it is a contract and not a bid (0x84b6f0).
  * - Bids and deals from before the loan: 0x8ce990 is asked for new ones only. The bid screen opens for such a bid (its
- *   news, Re-Negotiate 0x8f1c04), and not for one that is closed (transfer_offer_is_closed 0x8d0d90).
+ *   news: Respond 0x8f18d5, Re-Negotiate 0x8f1c04), and not for one that is closed (transfer_offer_is_closed 0x8d0d90).
  *
  * The refusal is the original's dialog (0x8f0e40, drawn by 0x8f0f90) with the original's own sentence 0xa179c8, "... is
  * currently on loan to ...", so it is there in every language of the game. Nothing goes into the save. */
@@ -23,7 +23,6 @@
 
 #include <stdio.h>
 
-#define CLUBS 0xae23b4u
 #define STAFF_STATE 0xae2d0cu       /* 79 bytes a person: +0 the row of his contract, +4 of his loan's, -1 none */
 #define STAFF_COUNT 0xae2364u
 #define CONTRACTS 0xae1050u

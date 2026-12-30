@@ -18,16 +18,19 @@ All read in the disassembly of the clean 3.9.68.
   reason. It asks about North American rules (0x27), an agreed contract (0x21), a part exchange (7), the list at +0x92c (1), a deal
   about to be completed (0x12, 0x20) and the Basque and foreign rules (0x19, 0x28, 0x1a). It does not ask about a loan.
 - People reach it from a profile (Approach To Sign 0x8891fd, Approach To Buy 0x889284, Offer Trial 0x88931a, Approach To Loan
-  0x8893cb) and from Compare Players (0x88a9ec, 0x88aa73, 0x88aaf7, 0x88ab7c). A no opens the dialog 0x8f0e40.
+  0x8893cb). A no opens the dialog 0x8f0e40. The comparison screen's input 0x889c30 has a copy of that code (0x88a9ec, 0x88aa73,
+  0x88aaf7, 0x88ab7c), but no button of the screen leads to it: played, it has none for a transfer.
 - Computer clubs reach it when they fill a shortlist (0x840601, 0x842fed), ask if they want a player (0x843956) and bid (0x84a31f in
-  `make_club_bids` 0x84a020). There a no with the reason 9 is passed over (0x84a328). The papers' rumours ask it at 0x754baa.
+  `make_club_bids` 0x84a020). There a no with the reason 9 is passed over (0x84a328). The papers' rumours ask it at 0x754baa. Two more look for a club for
+  a regenerated player (0x7ad1b4, 0x7ad694); a player with a loan contract is not regenerated (0x7a5ac6).
 - `get_loan_contract` 0x4cf6d0: the row at +4 of the 79 bytes a person has at [0xae2d0c], -1 when he is not on loan.
 - A loan of a player on loan is refused already: `can_loan_player` 0x8d0040 at 0x8d00de, and the profile leaves Approach To Loan
   out (0x872804). Offer Trial is for a player with no club only (0x8724a7).
 - `build_bid` 0x8e5d60 makes a bid with money, or an offer of a contract (+0x2f = 1) when `is_compensation_deal` 0x84b6f0 says so:
   the contract is in its last months in a country with free transfers (`get_expiry_band` 0x867d30, 0x8d0a70), or it is not protected
   (0x868210) and compensation is enough.
-- The bid screen 0x8e9350 opens from Approach To Buy after 0x8ce990, but from the news (Re-Negotiate 0x8f1c04, 0x8f18d5) and the
+- The bid screen 0x8e9350 opens from Approach To Buy after 0x8ce990, but from the news (Respond to a
+  counter-offer 0x8f18d5, Re-Negotiate 0x8f1c04) and the
   profile's item for a bid already made (0x88918e) without it.
 
 ## 2. The option
@@ -52,7 +55,7 @@ What was decided:
 | A bid made before the loan | Goes on: the club answers it, and it can be changed | It was allowed when it was made |
 | A deal agreed before the loan | Goes on | The same |
 | A release clause | Gives no way round | It sets a fee; it is still a bid |
-| A part exchange | A player on loan is not among those that can be offered in one | The list asks 0x8ce990 too (0x47ed45, 0x8c8cfc); it would move him for good |
+| A part exchange | Nothing changes | The original leaves a player with a loan contract out of one already (0x47ebcc for yours, 0x8c8c22 for a computer club's), option on or off. One thing is new: a player who goes on loan while already part of an open bid is not wanted any more (0x8c843b, 0x843956) |
 | The loan ends early | Bids are allowed at once | The loan contract is gone |
 
 **When it can be changed: at any time.** It is a plain switch in settings.txt, read each time the game asks. Nothing goes into the save: no
@@ -63,7 +66,18 @@ setting holds for everybody.
 
 A computer club can keep a player on loan on its shortlist from before the option was switched on. It makes no bid for him until the loan ends.
 
+Re-Negotiate is on the news of a bid that a nation's rules have put on hold (`post_offer_on_hold_news` 0x8e1150), only while that bid
+is open (state 1, 0x783eaf). It gives 0x8e9350 the open bid, as Respond does, so it goes on with the option on.
+
 ## 3. Checks
 
-`tests/smoke/no_bids_on_loan_run.py` (seven games from start.sav and two that go on from them). It reads the new offers from the log of
-`RECOMP_TRANSFER_LOG=1`, which has a line for them since this change (`transfer_log.c`).
+`tests/smoke/no_bids_on_loan_run.py`, games from start.sav. It reads the new offers from the log of `RECOMP_TRANSFER_LOG=1`, which
+has a line for them since this change (`transfer_log.c`). Its first lines say what each game plays: a bid refused and made, a loan at
+its end, a recall, a release fee, a bid raised, a deal completed from before, computer clubs for 28 days. `--online` adds two network
+games (the host's setting decides, whatever the guest's is), `--years` a contract that is not protected any more.
+
+Played once besides: two years on holiday with the option on. Computer clubs made 17 new offers for players on loan, every one a contract
+for the end of a contract, none with money.
+
+Read, not played: Re-Negotiate (no bid was put on hold), and a part exchange with players to choose from (Milan, Inter, Liverpool, América
+and Margate were "not interested in a part-exchange deal", so the list stayed empty).
