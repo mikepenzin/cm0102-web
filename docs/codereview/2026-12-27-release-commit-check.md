@@ -2,7 +2,8 @@
 
 27 December 2026, by the second reviewer. One commit on main 70fc8eb6; to be merged only after Wednesday's version is live.
 
-**Verdict: one finding (C391, low), to answer before the merge.** What the branch set out to fix is fixed. CI green (14 of 14).
+**Verdict: ready to merge @ 212c9742, after Wednesday's version is live and once CI is green on that head** (it was running). At
+20a88dcb: one finding, C391 (low); CI green (14 of 14).
 
 **Read:** the whole difference, release.sh and stage.mjs whole, the build rules of the engine and the season tables with every
 script they run that lists a folder itself, the Angular build's settings, make_release.sh's own check.
@@ -39,6 +40,15 @@ release and the stage, and `TAKEN_BY_PLACE` is gone with its copy of the folders
 .gitignore. The message says to `git add` a new file. Tests first, failing before the fix: a new header, a new screen and a new
 season table each stop release.sh before the engines; a new file stops the stage also where git is set to hide new files. Loose
 notes in the checkout stop a release too, as they do in make_release.sh; the message names them.
+
+### Reviewer verdict (27 December 2026, 212c9742): **Fixed**
+
+Run again with the real release.sh and sourceProblem: the forgotten header stops it before the engines (exit 1, nothing deployed),
+also where git is set to hide new files; a name with a space and an umlaut is caught and shown; ignored build files only, or
+nothing new, deploys as before. In a fresh checkout of the head `--source` passes, and passes again after the Angular screens are
+built there, so that build leaves nothing that would stop the release. Stage, release and serverfiles tests 28 ok,
+server-settings-test.sh 13 ok. Not run: the engine builds, for new files they could leave outside .gitignore; they go to
+build-web and build-web-asyncify, which are ignored.
 
 ## Small points (no answer needed)
 
