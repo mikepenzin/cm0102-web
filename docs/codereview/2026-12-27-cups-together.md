@@ -2,6 +2,14 @@
 
 Branch `claude/cups-together`, on main `d4d14013`: `claude/national-ties-near-day` 29ec4c41, `claude/world-cup-48-last-rounds` 57a37138, `claude/copa-beside-world-cup` 2fa5f53e, `claude/gold-cup-winner` f66b0b68. Each is reviewed and READY by itself; this looks at the merges only.
 
+## Head `85d9fd68`
+
+READY stays. This is 8a01883d with main 20eb69bd merged in and nothing by hand: git's own merge of the two gives the same tree (899c7cb5), and no file was changed on both sides. CI (Web, Native, Vault in Firefox and WebKit) is green.
+
+What can a player no longer see or do? Nothing new: only main's own changes came in.
+
+I ran no game on this head. The same-save runs, the two old saves and the day checks are the author's.
+
 ## Head `8a01883d`
 
 **READY.** No finding. Native and Web CI are green.
