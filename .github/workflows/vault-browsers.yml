@@ -47,3 +47,6 @@ jobs:
         run: |
           (cd web && npm ci)
           NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/end-check.mjs
+      - name: One copy of the game files on the disk
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/onecopy-check.cjs
