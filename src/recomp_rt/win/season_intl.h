@@ -232,6 +232,11 @@ int season_intl_pick_pair(const int valid[3], int r, int redraw);
 
 /* The game's test of a host name, for the rotation of season_intl_edition (season_intl.c sets it; NULL: all live). */
 void season_intl_set_alive(int (*alive)(const char *file, const char *name));
+/* C616, F198: 1 with changing rules off when the Copa America of a year starts within two weeks of the Gold Cup. The caller asks
+ * only when the game has a Gold Cup (season_gold_cup_in_game). */
+int season_intl_copa_beside_gold(int year);
+void season_intl_set_june(int (*june)(int year));   /* 1: an older program set the OFC Nations Cup of this year up in June */
+void season_intl_set_held(int (*held)(uint32_t cls));   /* the edition year that a class holds (+0x40), 0 for none */
 
 /* The inter-confederation ties of the World Cup of a year that this run built (season_intl_qual.c): up to max
  * pairs into teams (two teams each). Gives the pair count. */

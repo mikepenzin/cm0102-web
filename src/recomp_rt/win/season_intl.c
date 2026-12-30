@@ -409,6 +409,30 @@ void season_intl_draw_hosts(const char *file, int year)
  * renamed nation, dead_records): original_faults.c rt_national_vacancy. */
 static int nation_alive(int id) { return nation_valid(id) && readable(rd32(g_mem, nation_at(id) + NATION_CONTINENT)); }
 
+/* The object of a competition in [0xadadfc] by its key, 0 without one. */
+static uint32_t object_of(uint32_t key)
+{
+    uint32_t table = rd32(g_mem, 0xadadfcu), id = rd32(g_mem, key);
+    if (!readable(table) || id >= rd32(g_mem, 0xadadf8u)) return 0;
+    uint32_t obj = rd32(g_mem, table + 4u * id);
+    return readable(obj) ? obj : 0;
+}
+
+/* F195: the edition year of the Copa America. */
+static int copa_held(uint32_t cls)
+{
+    uint32_t obj = cls == INTL_COPA ? object_of(0x9cf7a8u) : 0;
+    return obj ? (int16_t)rd16(g_mem, obj + 0x40u) : 0;
+}
+
+/* F195: the original draws the OFC Nations Cup on 5 March of its year (0x7996b3..0x799739). A program before F195 moved an
+ * edition of November to June and the draw with it, into the year before (+0xb8, fix_offsets). */
+static int ofc_june(int year)
+{
+    uint32_t obj = object_of(KEY_OFC);
+    return obj && (int16_t)rd16(g_mem, obj + 0x40u) == year && (int16_t)rd16(g_mem, obj + 0xb8u) == -1;
+}
+
 /* Q32: a host of the rotation must still exist, and the OFC Nations Cup leaves out the nations that left Oceania
  * (Australia, its 2004 host, in the AFC from 2006). */
 static int host_alive(const char *file, const char *names)
@@ -600,6 +624,8 @@ static void hosts_apply(uint32_t self, int from_season, int sort)
     int count = (int16_t)rd16(g_mem, self + 4);
     if (!readable(rows) || count <= 0 || count > 1000) return;
     season_intl_set_alive(host_alive);
+    season_intl_set_held(copa_held);
+    season_intl_set_june(ofc_june);
     /* The original's rows of the classes with slots (Q4), by slot, before the rows of the table take their years. */
     static uint8_t taken[HOST_COMPS][8][ROW_SIZE];
     int have[HOST_COMPS][8];
@@ -2128,6 +2154,8 @@ static void intl_sides(int start_year)
 {
     (void)start_year;
     season_intl_set_alive(host_alive);
+    season_intl_set_held(copa_held);
+    season_intl_set_june(ofc_june);
     sides_rename();
     if (season_intl_on()) hosts_unset_clean(rd32(g_mem, HOSTS));
     hosts_no_news();
@@ -2172,7 +2200,7 @@ static int repair_target(int k, int from)
     }
     int first = (int)rt_intl_first_year(repair_classes[k].cls, (uint32_t)from), step = repair_classes[k].step;
     if (first >= NEVER_YEAR) return 0;
-    while (first < from) first += step;
+    while (first < from) first = (int)rt_intl_next_year(repair_classes[k].cls, (uint32_t)first, (uint32_t)step);
     return first;
 }
 
@@ -2240,13 +2268,17 @@ static void repair_idle(void)
          * stall after its round of 16 or quarter-finals and never end (0.6.2 open items 2, 19 and 54), so the
          * class kept that edition for good (the forum save of August 2142: the ACN since 2012, the Asian Cup and
          * the Copa America since 2015). The repair moves both to the next edition. */
+        if (readable(vt) && season_gold_cup_of(obj)) {      /* its own editions, never 2200 */
+            if (season_gold_cup_repair(obj)) new_season(obj, rd32(g_mem, vt + 8u));
+            continue;
+        }
         int held_year = readable(vt) ? (int16_t)rd16(g_mem, obj + 0x40u) : 0;
         int idle = held_year == OLD_IDLE_YEAR;
         if (!readable(vt) || (!idle && held_year >= today_year - 1)) continue;
         int k = -1;
         for (int c = 0; c < (int)(sizeof repair_classes / sizeof repair_classes[0]); c++)
             if (rd32(g_mem, vt + 8u) == repair_classes[c].new_season) k = c;
-        if (k < 0 || season_gold_cup_of(obj)) continue;     /* the Gold Cup has its own editions, never 2200 */
+        if (k < 0) continue;
         uint32_t cls = repair_classes[k].cls;
         const char *file = season_intl_class_file(cls);
         int step = repair_classes[k].step;
