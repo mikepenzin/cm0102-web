@@ -1,8 +1,11 @@
-# A poll on the site, the page's side: claude/site-poll @ 38b47790
+# A poll on the site, the page's side: claude/site-poll @ 38b47790, then bde8b6df
 
 26 December 2026 (UTC). Base: origin/main 2ff2b223. The server's side has its own file (`2026-12-26-site-poll-server.md`).
 
-**Verdict: not ready: two small findings, C588 and C589 (both P3).** No save, account or payment is touched, and nothing private leaves the browser from the page.
+**Verdict at bde8b6df: the page's side is ready** once CI's workflow Web is green on it; C588 and C589 are fixed. (At 38b47790: not ready, for those two, both P3.) No save, account or payment is touched, and nothing private leaves the browser from the page.
+
+**e7bf3f13** (bde8b6df with claude/preview-next-b 38855c74 merged in): ready too, once its own CI run (51940979362) is green. The three conflicts were read: both sides are kept in `move.js`, `loader.js` and the server's list of files (compared name by name).
+On the merged code: the poll, What's new, move, early access and server tests, `poll-check.mjs` and `whatsnew-check.mjs`: all ok.
 
 Read: `poll.js`, `polls.js`, `app/src/poll`, the wiring in `loader.js` and `index.html`, `cards.js`, `early.js`, `move.js`, the privacy text, `poll-check.mjs`.
 Run: `poll-check.mjs` on a fresh build (all ok, pictures looked at); five cases of my own on the stand-in site. CI Web 51937067439: success.
@@ -32,6 +35,8 @@ row is empty and the tour opens, over the career.
 Fixed. The card waits until the tour was seen (here or in the account) and is closed (`calm` in `loader.js`), so it is not in the row behind the statistics' question and the tour comes first.
 `poll-check.mjs`, "a tour still to come": the question open and no tour seen, then the question answered, the tour, the card after it, and a career that starts with no tour over it. It failed on 38b47790.
 
+### Reviewer verdict (26 December 2026, bde8b6df): **Fixed.** The new case follows the steps of the finding; `poll-check.mjs` twice on a fresh build, all ok.
+
 ## C589: Move my saves leaves the note behind, so a player who answered or said no is asked again
 
 **Where:** `web/move.js:65-66` (`SETTINGS`, `movableSetting`), with `KEY` in `web/poll.js`.
@@ -48,6 +53,10 @@ again at the new one, and can be counted twice without meaning to. The page says
 ### Fix agent answer
 
 Fixed. `movableSetting` takes `cm0102-poll:`, and `takesSetting` (new, `web/move.js`) decides what is written at the new address: what is there stays, but `sent` wins over `seen`. `move.test.js` has both; it failed first.
+
+### Reviewer verdict (26 December 2026, bde8b6df): **Fixed.** `move.test.js`; `receiveMove` asks `takesSetting`, and what is taken at the old address goes by `movableSetting`. The move between two sites was not run by me.
+
+For the merge: claude/whats-new-by-level (C587) changes the line above in `web/move.js`. Both changes have to stay.
 
 ## Small points (no answer needed)
 
@@ -67,3 +76,29 @@ The live code (2ded988b) knows neither the key nor `/api/poll`. A key with one d
 Nothing is taken away. With C588 a new player's tour comes late.
 
 **Needs the owner:** the part "Polls" in `web/privacy.html`, which the branch itself calls proposed, and the words of the poll in the owner's name ("We're thinking about online worlds…"), before the poll is released to players.
+
+## claude/site-poll @ 1b980b1b (main 0ecc3b83 merged in): the page's side
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready** once CI's workflows Web (51984715113) and Vault (51984717481), running when this was written, are green. No finding.
+
+**The merge.** Read against both parents. In every conflict both sides are kept; compared as sets, no name of PAGE_FILES, no check of the workflow and none of the skill's list is lost, and the nine tables have 2,701 lines each with no key twice.
+**No poll at a start after a stop on the screen.** `stoppedOnScreen` is set in `start()` before the game runs, and `poll.gameRuns` then starts no timer and writes no note, so the card comes at the next start after a visit that ended well. It is right that this is wider than `stoppedLast`: a player who gets the iPhone's line, the cloud save's line or nothing had a stop just the same. Help, Our poll stays as the way to it at such a start.
+Run on 1b980b1b: `poll-check.mjs` (with its two new scenes) and `stopsave-check.mjs`, all ok; the unit tests of polls, cards, stopsave, i18n and partsfile, 46 of 46.
+
+What can a player no longer see or do after it? Nothing they have today: the poll is not out yet. A player whose every visit ends with a stop gets no card, and finds the poll in Help.
+The owner's as before: the privacy page's part "Polls" and the poll's words.
+
+## claude/site-poll @ 054884e3, on main 1b980b1b: no card over the Game Settings box of a first start
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready** once CI's workflows Web (51992464075) and Vault (51992465553), running when this was written, are green. No finding.
+
+Read: the whole commit, and what it rests on. The box opens by itself when the settings do not come from game.cfg (0x81ba23, 0x81bd82), and its input 0x8259a0 calls 0x5d8480, which writes the file (0x5d87ea), for Ok on the copy (0x29) and for Cancel on the live object (0x28): `docs/research/2026-10-16-options-screen.md`, sections "From" and "Input". I read that document, not the original's code. So the file is there once the box is closed either way. Where it is not written after all, or cannot be looked at, there is no card and nothing else changes: Help, Our poll stays.
+Run on 054884e3: `poll-check.mjs` all ok; with `!firstBoxUp()` taken out of `loader.js` its new line fails, and only that one.
+Not run: the real engine. The fault was seen with it, so one look at the preview with it is worth having: the box up and no card, then Ok, and the card some seconds later.
+
+Small points (no answer needed):
+
+- CLAUDE.md asks for the address where a change relies on the original's code: the comment at `firstBoxUp` could name 0x8259a0 and 0x5d8480 beside `first_database.c`, whose header only says it.
+- The same box can be opened from the start screen's menu (0x81bd70), and game.cfg is there then: a player who opens it before the card has come can still get the card over it. The card can be closed, so this is small, and the page has no sign of that box that I know of.
+
+What can a player no longer see or do after it? Nothing; the card comes later at a first start.

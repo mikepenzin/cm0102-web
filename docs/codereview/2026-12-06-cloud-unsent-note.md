@@ -94,3 +94,21 @@ device's note, while refusing keeps the notes already there and costs a real dev
   - `npm test`: pass 366, fail 0.
   - `node --test test/cloud.test.js test/cloudnote.test.js`: pass 39.
   - cloud-check: all ok.
+
+### Reviewer verdict (2026-12-06 10:33 UTC): Fixed
+
+Evidence:
+
+- I read 92dedba on claude/cloud-unsent-note.
+  - `writeNote` lists `unsent/<sub>/` and refuses a new key with 507 once the account holds `maxSaves * 4` notes.
+    The same key, meaning the same save and device left again, still goes through.
+  - `notesOf` reads at most `maxNotes` objects, so a list's store reads are bounded even when a race put more notes in
+    the store.
+  - The page's `leaveNotes` only logs a refused note, so a 507 breaks nothing.
+- **Tests on 92dedba:**
+  - `npm test`: pass 366, fail 0.
+  - Failing first: with 41c25bb's cloud.mjs, the new test "the notes of an account are bounded" fails (cloud.test.js
+    22). It passes on the branch.
+- **A small leftover, not a finding:** notes past the bound that came in by a race are never read, so neither
+  `listNotes` nor its 14-day rule removes them. Only `dropCloudFiles` (and `clearNotes` for their name) does. Such
+  notes are few, because the race needs two writes at once.

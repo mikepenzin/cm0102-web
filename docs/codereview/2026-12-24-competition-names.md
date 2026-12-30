@@ -68,3 +68,14 @@ host (`season.c` 473) runs only for a save with no season part; a save with a re
 **Found on the way, not changed here:** any change of the language gives the competitions and the nations the names of the `.lng` files
 (0x5339a0), so the names of the season are gone until the next season change: "FA Premier League" is "English Premier Division"
 again, Serbia and Montenegro is "Yugoslavia". The career plays on. It was so before; it needs a number of its own.
+
+**Fixed.** Read at `01f57d65` (main) and `e2113207` (live line): the same change of `src` in both, the line I named and its comment. Native CI is green on both. Run here:
+
+- My broken saves open again, play and save: three on `01f57d65` (German 2021 with database, German 2001, and the one of the older live engine `dfa70246`); three on `e2113207` (Italian 2005, the one of `dfa70246`, and the German career of March 2022).
+- One of them played on `e2113207` for 330 more days, to June 2022, saved and loaded once more: no box.
+- `language_switch_run.py` on `e2113207` with another year and other languages, 2023 with its database: French, English, English, French; and Swedish, English, English. All pass.
+- The changes of `start_language_run.py` are read only; they are tests.
+
+My own case by reading (begun in English, played in German over a season change, back to English) was run by the author, who saw the box without the fix and none with it.
+
+What a player can no longer see or do: nothing. **READY, both.**

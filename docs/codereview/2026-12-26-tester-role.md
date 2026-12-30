@@ -1,9 +1,11 @@
-# Review: claude/tester-role @ 08f698a1
+# Review: claude/tester-role @ 08f698a1, then 6430bdcb
 
 26 December 2026 (UTC), by the second reviewer. The Tester role: an admin gives a player everything of a Club Legend and what is not released yet. On main 9df26e4e, against the live 2cc642fa.
 The author merges the final join cb4b09b2 (with release-days) into it; that head gets a second look at the difference.
 
-**Verdict: safe to go with the big version, once the two small findings are answered and the joined head is looked at.** The five questions of the orchestrator hold. C388 is a sentence in a document, C389 one line of code.
+**Verdict after the second look (6430bdcb, with the join cb4b09b2): ready to merge.** C388 and C389 are Fixed, nothing is open. CI on that head is green.
+
+First look: **safe to go with the big version, once the two small findings are answered and the joined head is looked at.** The five questions of the orchestrator hold. C388 is a sentence in a document, C389 one line of code.
 
 **Read:** the whole diff; every place that reads a level or an admin's right (`planOf`, `planOfSub`, `plansOf`, `isAdmin`, `early.allows`); the three jobs that delete cloud saves (`cloudend.mjs`, `christmas.mjs`, `draw.mjs`); the deletion of an account; the preview's gate;
 the privacy page. The live version's `cloud.mjs`, `cloudend.mjs`.
@@ -39,6 +41,10 @@ Fixed (2c91cace). `web/deploy/README.md` has a section of its own, "Testers and 
 Club Legend is given on the same day as the role, while the version to go back to does not know testers, so that a way back in an emergency needs nothing: only a signed-in admin can give it, the support token cannot. `docs/live-readiness.md`, part 4 and "If you go back",
 has it as a step before `--back`. `tester-check.mjs` checks that a tester's line still has the button Give Club Legend.
 
+### Reviewer verdict (27 December 2026, 6430bdcb): **Fixed**
+
+The document has it as a table, with the step that prevents it: the gift Club Legend beside the role. Run with the live version's own job, three hours on the same store, the gift given first: no email, no note, all three ledgers there.
+
 ## C389: a role given in the moment an account is deleted stays, and the account made anew is a tester
 
 Where: `web/cloud.mjs`, `deleteAccount` (the role is deleted before the account's record) and `setTester` (looks at the account after its write).
@@ -58,6 +64,10 @@ Fix: delete the role (once more) after the account's record. Then either `setTes
 Fixed (2c91cace). `deleteAccount` deletes the role once more after the account's record; no new step in `deletionSteps`. A failure of that last delete is logged and does not stop what follows, as the account is gone already. The test gives the role right
 after the delete of `links/<id>.json`; it failed before the fix ("deleting the account removes the role, also one that is being given at that moment").
 
+### Reviewer verdict (27 December 2026, 6430bdcb): **Fixed**
+
+The role is deleted again after the account's record; the author's test does what my run did, and passes. In either order one of the two sees the other: `setTester` finds no account, or the last delete finds the role. A failure of that last delete is logged only, which leaves a very small rest; fine.
+
 ## Small points (no answer needed)
 
 - **For the owner: testers in the monthly draw.** As the code stands a tester can join and win, and the prize (30 days of Club Legend) gives them nothing. The switch to leave them out is built and off (`TESTERS_OUT`), as the rules of the draw would have to say it first.
@@ -73,3 +83,14 @@ An ordinary player: nothing. A tester no longer sees the offer to join while the
 ## Run here
 
 The 6,000 accounts and the way back above; the role given between the two deletes; `tester.test.js` (11 pass); `tester-check.mjs` in Chromium (15 ok), its pictures looked at. CI on this head: 16 green, 1 skipped. Not run: the real store, Fly, the real Google sign-in, the real emails, a phone, Safari.
+
+## Second look, @ 6430bdcb
+
+Read: the two fixes; the join, by comparing the role's own change before and after it (the same but for the new places below); every new use of an admin's right that release-days brought. There is one, the refusal in `careers.mjs`, and it lets a tester through.
+
+Run here, against main cb4b09b2: the 6,000 made-up accounts again (no difference for anybody without the role); 6,400 answers of `early.mjs` for 400 made-up states of the releases (the same as main's for everyone but a tester; nothing of the 31 shown to a player on the first day; a tester has all of them, with
+Not released on exactly those a Club Legend does not have); the way back above; 70 unit tests (tester, early, careers, adminearly); `way-back-test.sh`; `tester-check.mjs`; `mainsite-check.mjs` (339 ok, the tester its sixth visitor). CI: 14 green. Not run: as in the first look.
+
+Small point: a tester with the gift counts as a Club Legend in the numbers of Admin while the gift lasts, and keeps Club Legend when only the role is taken back. The README says the second.
+
+What can a player no longer see or do after it? Nothing.

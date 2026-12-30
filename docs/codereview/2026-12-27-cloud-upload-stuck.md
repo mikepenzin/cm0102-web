@@ -2,7 +2,7 @@
 
 27 December 2026 (UTC). Against main 70fc8eb6; merges without a conflict.
 
-**Verdict: one finding, C606 (P2).** The three faults are real and their fixes hold. But one phase of an upload can still stand for 30 minutes, not 2 or 3, and it is a likely one on a phone.
+**Verdict at 97b201d5: C606 Fixed, no new findings; ready once CI Web 52193635998 is green (the last section).** At 7b10479f: one finding, C606 (P2). The three faults are real and their fixes hold. But one phase of an upload can still stand for 30 minutes, not 2 or 3, and it is a likely one on a phone.
 
 Read: `direct.js`, `account.js`, `datasets.js`, `server.mjs` `timeBody`, `cloud.mjs` `notDirect` and what they touch (`putSave`, `putSet`, `hold`, `directSave`, `retrying`, `packed`), the tests and the README.
 
@@ -31,6 +31,10 @@ Taken, as proposed: `sendFile` begins with `PATIENCE.answer` (3 minutes) and `un
 - **Test:** "one of which nothing goes at all is given up as soon as an answer that does not come" (`cloudstuck.test.js`), red on 9b40f610, green now. It takes the place of the one that held the 30 minutes.
 - **Is 3 minutes safe on a slow line?** A save of 210 MB (91 MB packed) at 2 Mbit/s, straight to the store and through the server: the first progress came after 0.1 s in Chromium and 0.04 s in WebKitGTK, and all four uploads arrived, in about 6 minutes each. An iPhone was not tried.
 
+### Reviewer verdict (28 December 2026, 17a1915b): **Fixed.**
+
+The same run on the new head: a store that never answers the preflight is given up after 36 ticks (3 minutes). The other two runs are as before: a body never read after 24 ticks, a slow upload with a late answer arrives.
+
 ## The author's three questions
 
 1. **`sendFile` against `fetch`:** no difference that matters here. Same-origin requests carry the cookies in both, another origin gets none in both. The answer's headers are those the store exposes (`ETag` came through from another origin). Abort gives the signal's reason. The body is always a Blob here (`packed`, `dataSetZip`). The upload listener adds no preflight: this PUT had one already.
@@ -46,3 +50,33 @@ Taken, as proposed: `sendFile` begins with `PATIENCE.answer` (3 minutes) and `un
 ## What can a player no longer see or do after it?
 
 Nothing. No text, button or option changes. A save that the page called "in the cloud" when it was not is now sent again.
+
+## 17a1915b: the save read in small pieces (28 December 2026)
+
+Read 9b40f610 and 17a1915b as new, against main 70fc8eb6 (no conflict): `disk.js` `steady`, `sha256.js`, `account.js` `gzip`, `report.js` `pack`, `partsfile.js`, `memorypace.test.js`. No findings.
+
+**The author's two questions**
+
+1. **No path in Chromium cuts a stored Blob.** Real Chromium with the real modules, a file of 41 MB kept in IndexedDB whole and in parts, packed and fingerprinted at once, every `Blob.slice` counted in the page and in the worker: 0 and 0, as Chromium is, and with the names of Chrome on Android and of Edge. Called Safari or Firefox, the same page cuts, as meant. The packed bytes and the fingerprint were right in all ten cases. The rule is the vault's own (`vault.js` CHROMIUM), so a browser it took wrongly would be cut there already.
+2. **Ending the worker for all who wait is right.** Null is what a browser without the worker always gave, and each reader of it takes it: `up` sends without a fingerprint, `planSync` goes by length and time, and an outdated copy whose fingerprint is not known stays. Run with a short limit: two large files waiting both got null, one worker was ended, the next fingerprint came from a new one and was right; a worker that had answered in time was not ended later.
+
+Run also: `cloudstuck`, `memorypace`, `report`, `disk`, `sha256` and `account` tests, 61 pass. CI on 9b40f610: Web 52190875471 green. On 17a1915b Web 52192664685 was still running. The workflow Vault in Firefox and WebKit does not start for `disk.js` or `sha256.js`; its last run is that of 7b10479f.
+
+**Not run by anyone:** an iPhone, Firefox for the reading in pieces, the real store. The memory figures are the author's (WebKitGTK); I did not measure them.
+
+**Small points (no answer needed)**
+
+- `pieceStream` does not look whether a piece came whole; the worker does ("the file ends early"). For a stored file cut short on the disk the packed save would then be short, sent without a fingerprint, under the right length. The file's own stream ended early in the same way, so it is not new. One line in `pieceStream` (`if (bytes.length !== end - at) throw …`) would close it for uploads of files as well.
+- The 5 minutes of the fingerprint are the clock's, not the page's ticks as in `direct.js`: a phone that slept meanwhile may lose a fingerprint. It costs only that.
+
+**What can a player no longer see or do?** Nothing.
+
+## 97b201d5: a stored file cut short is an error (28 December 2026)
+
+One line on 17a1915b, in `disk.js` `pieceStream`: the first small point above. **No findings.**
+
+A whole file always gives the pieces asked for, so nothing changes for it. Each place that reads through `pieceStream` has its answer to an error already: an upload to the cloud sends nothing and tries again later (`packed`: `again`, `notPacked`), so the good save in the cloud stays; a gzip or a zip says that it is damaged, in the page's language; storing an uploaded save stops with the reason in the log.
+
+Run: `memorypace`, `cloudstuck`, `upload`, `zip`, `saves` and `report` tests (93 pass); the Chromium run above again: right bytes and fingerprints, no stored Blob cut. CI on 17a1915b (52192664685) was cancelled by this push, so 52193635998 is the one that counts; it was still running.
+
+What can a player no longer see or do? Nothing.

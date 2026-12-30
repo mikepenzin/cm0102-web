@@ -2,7 +2,7 @@
 
 23 December 2026 (UTC), by the second reviewer. A note in IndexedDB says where a visit was last, so that a browser the player closed is no longer reported as a sudden stop.
 
-**Verdict:** not yet: C324 hides real stops on screen, most likely on iPhones. The fix is one condition. Everything else holds.
+**Verdict:** ready to merge at b388fd6d; C324 is Fixed. (At 80f2b831 it was not: C324 hid real stops on screen, most likely on iPhones.)
 
 **Read:** the whole change; in loader.js the start, the marks at pagehide, pageshow and visibilitychange, and what follows a stop; how vault.js and diarystore.js keep their own databases open.
 
@@ -49,6 +49,13 @@ Taken, all of it.
 - Both small points too. The note is asked for before the question whether another tab plays. A mark that itself says "away"
   is now told as before whatever the note says, so the player in your second point still sees the line and "Players see no
   change" holds: to take the line away is the owner's to decide, not part of this fix.
+
+### Reviewer verdict (23 December 2026): Fixed (b388fd6d)
+
+- Run here: my two ways and all eleven of lastclose-check ok, 22 unit tests ok. After the closed connection the next word opens the database again, and the note says "here". The iPhone hint comes again, and after the back button the stop is told. CI is green, all seven jobs.
+- Opening again can't spoil the reading of the last visit's note: the page reads it before a word of its own is written.
+- The mark that itself says "away" is told as before: right to leave that line to the owner. So nothing a player sees changes.
+- Still not run: a real phone, Safari.
 
 ## Small points (no answer needed)
 

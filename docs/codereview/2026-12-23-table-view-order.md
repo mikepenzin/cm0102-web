@@ -1,8 +1,10 @@
-# Review: claude/table-view-order @ 7b188cd2, second look @ e7722195
+# Review: claude/table-view-order @ 7b188cd2, third look @ 5ebb959f
 
 Date: 23 December 2026 (UTC).
 
-**Verdict (second look, e7722195): not yet. C288 is Fixed. Two new findings: in leagues that rank level clubs by their own matches the rows do not go back, and the wrong club plays the play-off (C289, P2); and the restore comes too late for a tie-break match, after which the game stops on an error box (C290, P2). Main has both faults too, and the branch is better than main in every run, so it does no harm if it goes in first; it does not yet do what it says.**
+**Verdict (third look, 5ebb959f): ready to merge. C288, C289 and C290 are Fixed. The author's own same-save run and the loads with all nations were not in yet when this was written; the merge waits for them.**
+
+Second look (e7722195): not yet, C289 and C290 (both P2, both on main too).
 
 First look (7b188cd2): not yet, C288.
 
@@ -110,6 +112,13 @@ overall; the restores before the update and before the season change are gone, s
 - With clicks on the real screen: 2014/15, Croatia, Russia, Poland, a game of its own, 17 May 2015, Druga HNL, View, Away Record, then
   holiday. The 2nd is Cibalia. Main's engine draws Segesta, the 2nd of the Away table; the branch draws Cibalia, as main does with no look.
 
+### Reviewer verdict (23 December 2026): Fixed (5ebb959f)
+
+- **Running game.** A test build of 5ebb959f takes a Home and an Away look at every league before and after each of its updates, with the branch's own copy and put-back around the two steps of the screen. From three saves of 10 April 2015 (Italy and Spain; Portugal and Greece; Croatia, Russia and Poland), played 60 or 80 days, the saves at the end hold the same clubs, players, contracts, tables and results as with no look. What differs is memory addresses, and fields that nothing had filled (a date of some fixtures, +0x24, holds 0 in one save and an old address in the other). In the third game the play-offs are the same too: NK NASK, and in Russia the same four clubs. The same looks without the put-back draw NK Mladost Molve, the champion.
+- **Loads.** Four saves with the Druga HNL left in the Away order (days 127 to 140): the rows go back at each load, and the two from before the draw then draw NK NASK. 37 ordinary saves: no table touched.
+- **The game's own sort during a load.** Forced for all 250 groups with matches in eight saves: no error. It left the order as it was in all but one, a group of 16 clubs. An ordinary load does not sort that group. Only if an older build saved it in the Home or Away order would it get the sort's order instead of its own.
+- With clicks on the real screen (Druga HNL and Prva HNL, View, Away Record, 16 and 20 May 2015, then holiday): the Away table shows, and NK NASK is drawn.
+
 ## C290: a look before a tie-break match is played stops the game
 
 **Where:** `season_split.c:788` and `season_change.c:941`: the restore waits for the next league update or season update.
@@ -156,6 +165,9 @@ over the season's end, every league sorted for a view at each update):
 
 With the put-back the players, staff, contracts, clubs, news and finances are those of the game with no look. What differs is memory
 addresses and bytes that the game never sets: in a fixture the date +0x24 of a friendly and the bits of +0x4e above the lowest three.
+### Reviewer verdict (23 December 2026): Fixed (5ebb959f)
+
+The 10 April 2015 save, looks at every league on days 138 to 140, one engine: without the put-back the box "league..cpp 1868" comes (three runs of three); with it the game goes on and draws NK NASK. With clicks, on the morning of the second leg (Hajduk v Cakovec, 20 May): the Away table shows and the game goes on to June. The head before went on after those clicks as well, because an update comes between the morning and the match; so the clicks alone do not show the fault, the test build does.
 
 ## Small points (no answer needed)
 

@@ -2,7 +2,7 @@
 
 25 December 2026 (UTC), by the second reviewer. One commit on origin/main 1bec2f7a: the preview's Admin, Early access, lists each feature as it stands on the main site. (claude/release-days before it: 2026-12-24-release-days.md.)
 
-**Verdict (second look, 9b93dd52): the gate holds in everything tried; not ready until C367 (low, words on the page) is answered and CI is green.** C366 is Fixed. First look (510fec92): one sentence to put right, C366.
+**Verdict (fourth look, 526d1101): ready to merge once CI on this head is green.** C366 and C367 are Fixed. Since e4d71c65 only words: the box and the line now say that Club Legends do not have it first, and live-readiness.md says to ask the owner about passed days before the big version goes live. adminearly-check (157) all ok; no CI had begun on this head at 14:36 UTC.
 
 **Read:** the whole diff; early.mjs and the preview's branches in it whole; where the server uses `plan()` (only `/api/admin/early`, server.mjs).
 
@@ -82,7 +82,11 @@ Nothing new is written to the store.
 
 Right, and fixed in the commit that adds this answer, with your two lines: "With the new version, to Club Legends:" and "With the new version, to everyone at once:". The
 row's tag says "comes to Club Legends with the new version" or "comes to everyone with the new version", and the box at the top says when the second happens. Held by a unit
-test (red before) and by `adminearly-check`, on the page at three sizes.
+test (red before) and by `adminearly-check`, on the page at three sizes. (Copied by the reviewer from the branch.)
+
+### Reviewer verdict (25 December): Fixed (e4d71c65)
+
+The scene of 20 January again: the two plans have their own line and their own tag. Since 9b93dd52 only the words of admin-early.js and tests changed; early.mjs and server.mjs are the same. early.test.js (39) and adminearly-check (157): all ok. CI on this head was still running at 14:33 UTC.
 
 ## Small points of the second look (no answer needed)
 

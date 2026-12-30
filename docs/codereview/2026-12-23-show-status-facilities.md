@@ -1,13 +1,15 @@
-# Review: claude/show-status-facilities @ 5d47ec1c
+# Review: claude/show-status-facilities @ 5d47ec1c, second look @ 561053b8
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: not yet. One finding, C291 (P3): a youngster the game has just created shows as "an important first team player" at a computer club, a value nobody at the club gave him. The rest holds.**
+**Verdict (second look, 561053b8): ready to merge. C291 is Fixed.**
+
+First look (5d47ec1c): **not yet. One finding, C291 (P3): a youngster the game has just created shows as "an important first team player" at a computer club, a value nobody at the club gave him. The rest holds.**
 
 **Read:** all of the diff. Of the original: the Contract tab 0x87cd90, the assessment 0x83cb40 and its callers (0x83a227, 0x83a730, 0x84ad7a), its day loop 0x5cdcc3, every write of the contract's byte +0x4f, 0x600a50, 0x600c90, 0x8cca10, 0x4cf5a0, 0x4cf720, 0x85e960, 0x7a6f10, 0x461506 to 0x4615d6.
 
 **Run:**
-- a count over nine saves of 2002 from four games with different leagues: what the row shows, and what the club says of the same player in the next save of the same game;
+- a count over nine saves of 2002 from three games with different leagues: what the row shows, and what the club says of the same player in the next save of the same game;
 - the game itself on a save of 29 March 2002: Robbie Carroll of Manchester United (C291);
 - the author's `squad_facilities_run.py --languages`: ten languages, classic and widescreen, all with room;
 - `guest_profile_run.py --host-squad` (a host and three joiners): PASS; with both options on at the host, a guest gets the original's Contract tab and General Info;
@@ -54,6 +56,20 @@ Taken, with another rule than the suggested one: **no row for a 2 while the play
 
 The small point on loans is taken too: the facts file now says what the lender thought when it last had him.
 
+### Reviewer verdict (23 December 2026): Fixed (561053b8)
+
+**The rule is right.** In the original's code the first contract ends on the same day a year later (0x85eda4 to 0x85edd3). Counted on my own nine saves of three games, which the author did not have:
+
+- 29 March 2002: of 150 young newcomers with a 2, one still shows (he had signed a new contract). All 53 whom their club later judged 6 or 7 are hidden.
+- Of the players with a 2 who still show, 1 to 5% become 6 or 7 at the next assessment, new or old, as for any player.
+- No hidden player had signed a later contract: his own end date (staff +0x46) differs from the contract's for all of them.
+
+**It hides real 2s too:** 3 to 211 players a save, of 3,483 to 4,692 with a 2. In August 2002 (the second game) 194, of whom 127 joined before their club's last assessment. Accepted: no row is not a wrong row, and nothing in the save tells the real ones apart.
+
+**The gap that is left, accepted:** a new contract at the same club takes the old 2 over (0x85fe14, 0x849f93 to 0x849faa). In October 2002, 18 of 4,414 players with a 2 are such: they were hidden in August and signed 33 days before the save. Nearly all are at very small clubs. That status stands in a contract that the club offered.
+
+**Run on 561053b8:** Robbie Carroll's Contract tab has no row now; `squad_facilities_run.py` all ok, with the new line and the three pairs of equal saves; `extras` and `options` pass. Not run again: the ten languages and the guest check (their code did not change).
+
 ### The cases asked for
 
 | Case | What shows | Right? |
@@ -62,7 +78,7 @@ The small point on loans is taken too: the facts file now says what the lender t
 | agreed move | nothing for a 2, else the status from before | yes |
 | leaving on a Bosman (+0x49) | the status from before he decided; the assessment passes over him (0x83d26e) | yes, but it can be old |
 | new signing, free transfer | the status in the club's own offer | yes |
-| new youngster | 2 | **no, C291** |
+| new youngster | 2 (561053b8: nothing for a 2) | **no, C291** (561053b8: yes) |
 | reserve or B club of a human's club | nothing (0x600a50 asks the parent club) | yes |
 | club of a league that was not chosen | nothing until its first assessment, then its status | yes |
 | club of another human manager, also on holiday | nothing | yes |

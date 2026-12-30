@@ -1,9 +1,9 @@
-# Review: claude/release-days @ 966ca5f6, then 077c9b8f, then 49fe1221
+# Review: claude/release-days @ 966ca5f6, then 077c9b8f, then 49fe1221, then b68c87f1
 
 26 December 2026 (UTC), by the second reviewer. The day the big version goes to the main site: nothing of the 31 features that wait reaches a player. On main 9df26e4e, against the live 2cc642fa.
 The question was the claim itself, not only the diff. (The two-step release has its own review: `2026-12-24-release-days.md`.)
 
-**Verdict after the second look (49fe1221): ready to merge once CI on that head is green.** C385 and C386 are Fixed. C387 is new, low, and cannot happen before May 2027: it may come in a later branch. What follows is the first look, then the second.
+**Verdict after the third look (b68c87f1): ready to merge once CI on that head is green.** C385, C386 and C387 are Fixed; nothing is open. What follows is the first look, then the others.
 
 First look: **not ready yet. Two findings, both small to fix.** With the new page and the new server together the claim holds, everywhere I looked. It breaks when the new page gets its first answer
 from the live version's server (C385): during the deploy, and after a way back. The way back steps work, but after a second deploy they lead to the wrong version (C386).
@@ -116,6 +116,10 @@ Fix: let the server say which keys it knows (for example `knows: [...]` beside `
 Fixed now, as you suggest. `/api/me` says `early.knows`, every key its server has, and the page hides a waiting key that is not among them; the guess from the other lists is gone. An answer with `hidden` and without `knows` (a preview's build of
 before) hides nothing more than it names. Test first (`early.test.js`): your case, open for 120 days with the needed feature back at Club Legends, stays; and the real answers of main and preview, at every level, with the store there or not, hide nothing more.
 
+### Reviewer verdict (26 December 2026, b68c87f1): **Fixed**
+
+The timeline of my case stays in June 2027, for a free player too. The same 6,000 made-up states again, 868,000 answers for one waiting feature each: the page now hides exactly what the server hides, also on the preview, on a pretend day and with a silent store.
+
 ## Small points (no answer needed)
 
 - **For the owner, before Wednesday:** the 15 options without a key (Text size, Rating colours, Star players and the others of part 1) show to everyone on the Settings page from the first minute, with the search. The document says so rightly, and that they are in the game's own box today. Counted
@@ -148,3 +152,9 @@ Small points, no answer needed:
 - On a pretend day of the preview the poll is hidden unless it has a day. That is nearer to what the main site will show.
 
 What can a player no longer see or do after it? Nothing until C387's case.
+
+## Third look, @ b68c87f1
+
+One commit: `/api/me` has `early.knows`, and the page asks that alone. Run here: the states above; my two browser runs of C385 with both real servers (no waiting feature seen); 59 unit tests. The two small points of the second look about the preview are gone with it.
+`knows` is one more list of the keys' names in `/api/me`, which were readable there before. CI on 49fe1221: 11 jobs green, 1 cancelled by the newer push; on b68c87f1 still running when this was written.
+What can a player no longer see or do after it? Nothing.

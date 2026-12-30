@@ -1,7 +1,8 @@
 # Review: claude/career-timeline @ 9b2d5bab (Career story: a picture that reads in a chat, and the share box on a phone)
 
 - 25 December 2026 (UTC). One commit on main 304faba0. New work on the old branch name; the first part is in `2026-12-25-career-timeline.md`.
-- **Verdict: three findings, C529 (P2), C544 and C545 (P3).** The picture itself reads well, and the PDF is unchanged.
+- **Verdict: C529, C544 and C545 are Fixed, and the new PDF that came with them has no finding. Ready on a7ac9ca9 once CI is green there and the owner has said yes to what goes (the end of this file).** The first look, at 9b2d5bab, follows.
+- C544 and C545 were called C538 and C539 for half an hour; those numbers belong to other findings.
 - Read: the whole difference, with `storypicture.js` and `highlightsOf` line by line.
 
 ## C529: The layout of a long career's picture stops the page for seconds, in a league with two halves for half a minute
@@ -26,6 +27,10 @@
 
 Taken. What stands in a column is made once and kept; the place of the second column is found by adding up heights, and the search starts at the most rows there can be room for. 30 years in two halves (60 rows) are laid out in about 15 ms here, 80 seasons in 6 ms. `storypicture.test.js` has a limit of 400 ms on the 60 rows.
 
+### Reviewer verdict (25 December 2026, 13e10825): Fixed
+
+The same careers, made as files in Chromium. The longest time the page stood still: 20 years in Argentina 0.04 s (it was 1.1 s), 30 years 0.04 s (5.2 s); with the processor slowed 4 times 0.1 s (5.5 s) and 0.15 s (32 s). Of 360 random careers of up to 45 years the slowest layout took 43 ms.
+
 ## C544: Half seasons are counted twice in "and N more seasons", and cannot be told apart
 
 - **Where:** `web/storypicture.js`, `layPicture` (`left = seasons.length - n`, rows) beside `head` (`totalsOf().seasons`, where two halves are one); `list` (`named`).
@@ -37,6 +42,10 @@ Taken. What stands in a column is made once and kept; the place of the second co
 ### Fix agent answer
 
 Taken. Seasons are chosen, left out and counted as whole seasons, both halves together, as `totalsOf` counts them. In two columns every half says 1/2 or 2/2, with or without room for "Champions". The test takes 4, 8, 20 and 30 such years: seasons shown and left add up to the number at the top. A run of titles within one year no longer says the same year twice.
+
+### Reviewer verdict (25 December 2026, 13e10825): Fixed
+
+20 years at Boca Juniors: "20 seasons", 36 rows with 1/2 and 2/2, "and 2 more seasons". Over the 360 random careers, a quarter of them in halves, the seasons shown and left always add up to the number at the top.
 
 ## C545: "and 10 more seasons: in the PDF" where all of them fit
 
@@ -60,7 +69,11 @@ Taken. Seasons are chosen, left out and counted as whole seasons, both halves to
 
 Taken. The small cabinet and then three highlights are tried before a season is left out, and the small cabinet stays when some are. 30 at one club and 21 at several clubs are now whole (in the test); 25 at several clubs show 21, forty show 21. A name that takes two lines costs a row or two.
 
-Of the small points: the lost final among the highlights is now the one of the most important cup. "In the PDF" is gone: "and 22 more seasons". Eight cups in one row stay as they are.
+Of the small points: the lost final among the highlights is now the one of the most important cup. "In the PDF" is the orchestrator's wording and stays until the owner says otherwise. Eight cups in one row stay as they are.
+
+### Reviewer verdict (25 December 2026, 13e10825): Fixed
+
+30 seasons at one club: all 30 are there. The small cabinet and three highlights come before a season is left out.
 
 ## Looked at, and right
 
@@ -81,3 +94,32 @@ Of the small points: the lost final among the highlights is now the one of the m
 ## What can a player no longer see or do after it?
 
 In the picture: each season's top scorer, signings and lost finals, the line about years without a club, and some seasons of a long career. All of it stays in the PDF and on the screen. The author listed it for the owner, who asked for a picture that can be read. **Needs the owner:** a yes to exactly this list. With C545 fixed, fewer seasons go.
+
+## Second look: 73c5e4e3, with the new PDF (a cover, then a card for each season)
+
+Three commits on 9b2d5bab: the PDF (4983078f), the fixes (13e10825), and the numbers in this file (73c5e4e3, no code). Read: `storydraw.js`, `storyblocks.js` and `storypicture.js` whole.
+
+**No new finding.**
+
+- 360 random careers of 1 to 45 years, in six languages, with long names, gaps, halves, unknown cups, many different trophies, and some without the drawings: 1360 pages and 360 pictures. Nothing stands on anything else or over the edge, no letter is under its least size, every season has its card in its order, and each card has its season, place, club, cups and events, but for the runs of titles (below).
+- The PDF is as quick as the picture: at most 0.12 s of standing still with the processor slowed 4 times; 54 to 97 kB.
+- Looked at as pages: one season, 30 at one club, 20 years in halves, and the author's pictures.
+- On a merge with main c9c3ab0a (no conflict): 63 unit tests of the story, the languages and the staging pass; `timeline-check` 67 and `review-check` 115 lines, all ok. The author saw `review-check` fail once beside other runs; alone it passed here.
+- Not run: a real iPhone, a printer, the author's other checks again. No CI has run on this head: it has to be started.
+
+Small point (no answer needed): on a page that ends with the line about a year without a club, sharing out the rest of the page lets that line's box reach 2 points over the line of the foot. The words do not touch it.
+
+**What a player can no longer see or do, for the owner:**
+
+- In the PDF: "2, 3, 4 … league titles in a row" at each season of a run; only the last season of the run says the number.
+- In the picture: each season's top scorer, signings and lost finals, the line about years without a club, and some seasons of a very long career, which are counted. All of that is in the PDF and on the screen.
+
+## Third look: a7ac9ca9
+
+One commit on 73c5e4e3, asked for by the orchestrator. **No finding.**
+
+- "and N more seasons" and "and N more trophies" no longer say "in the PDF", in all ten languages (the small point above).
+- "Worst place in the …" is said only from 13th down. The rule does what its comment says; the author says too that a true last place in a small league is no longer named.
+- On a merge with main c9c3ab0a: the unit tests of the story and the languages pass, `timeline-check` all ok.
+
+**One more line for the owner's list**, and it touches the timeline on the screen, which players have already: "Worst place in the …" goes for every place from 1st to 12th. In a league of 12 clubs or fewer (Scotland's or Denmark's top league) it is never said any more, not of a last place either. The season then shows its next event or its top scorer in that line.

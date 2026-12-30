@@ -177,7 +177,7 @@ web/deploy/cloud-deploy.sh --back               # does it: that image, the site 
 
 ### Testers and going back
 
-Every version up to `2cc642fa`, and any other without `/api/admin/tester` in `web/server.mjs`, does not read the tester's role (web/README.md, "Testers"). A tester is at their own level there. If that is Free or Supporter,
+Every version up to `9e845b71` (live until 30 December 2026), and any other without `/api/admin/tester` in `web/server.mjs`, does not read the tester's role (web/README.md, "Testers"). A tester is at their own level there. If that is Free or Supporter,
 that version takes their cloud files for those of ended Cloud Saves (its hourly job, from 29 December 2026; its first look is about a minute after its start):
 
 | What the tester has in the cloud | What happens on the older version |

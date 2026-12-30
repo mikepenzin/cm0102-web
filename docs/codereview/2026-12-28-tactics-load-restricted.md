@@ -2,6 +2,14 @@
 
 Branch `claude/tactics-load-restricted`, against `origin/main` (merge base 41e7d707).
 
+## Head `c8a9c448`
+
+READY. C627 is Fixed. The code is d3f688a4 (Web and Native CI green); the commit after it is the author's answer.
+
+- My case on the new build: the career left on With Ball in main's build opens on Overview, both buttons grey.
+- With the rule off nothing changes: With Ball, Ok, Tactics again opens on With Ball, as the original does. With `on` the screen opens on Overview.
+- By the code: the two new sites do what the original's instruction did and only turn 2 and 3 into 1 while the rule is on. The rest of the change is a check, the note and the German title.
+
 ## Head `b198ef0e`
 
 The game code is that of `c2c8816f`; the commits after it are checks and notes. One small finding, C627. Nothing else found: no crash, no damaged save, and `off`, `on` and old saves play as before.
@@ -40,6 +48,8 @@ both browser engines. Web and Native CI are green on d3f688a4.
 After the first Ok here the save holds Overview, so a manager who goes back to an older engine finds the screen on Overview there.
 
 The German title now reads "Positionen für niemanden", as the row does.
+
+**Fixed.** Seen in my own case; +0x2728 by the code.
 
 ### What holds
 
