@@ -2,6 +2,16 @@
 
 Branch `claude/squad-extra-slots-more`, on `claude/euro-squad-second-page` 99d411e4 (READY).
 
+## Head `851846c7`
+
+READY stays. This is b09dd0a8 with main 20eb69bd merged in and nothing by hand: git's own merge of the two gives the same tree (9b898c33). One file changed on both sides, `src/recomp_rt/rt.h`, and each side only adds or renames declarations of its own. CI (Web, Native, Vault in Firefox and WebKit) is green.
+
+What can a player no longer see or do? Nothing new: only main's own changes came in.
+
+The author's first new-game run failed in `off` while the machine was out of memory. Run here on a quiet machine, native engine of this head: `smoke_run.py --same-save --runs normal,again,off`, a new game, three rounds: PASS each time, `again` and `off` equal to `normal`. So I found no fault of the branch behind it; the cause of that one failure stays unproven.
+
+Not run here: the browser and the squad screens on this head (the author did), Asyncify, a guest on Training or Squad Numbers.
+
 ## Head `b09dd0a8`
 
 **READY.** C622 is Fixed; `first_free` and its two callers are the one change to the game. Native CI is green, and it merges with main without a conflict.
