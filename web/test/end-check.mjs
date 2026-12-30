@@ -160,6 +160,38 @@ try {
     check('the report the player sends keeps the names', sent.some((b) => /Leeds United 2003\.sav/.test(b) && /My squads/.test(b)), sent.join(' | ').slice(0, 300));
     await ctx.close();
   }
+  // A start with the game files here looks for them by their addresses: in WebKit (every iPhone and iPad) the cache's match loads a
+  // file whole, and two looks a start were 2 x 468 MB in the tab's first seconds (docs/research/2026-12-30-ipad-start.md).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, serviceWorkers: 'block' });
+    await ctx.route('**/files.json', async (r) => {
+      const res = await r.fetch(), info = await res.json();
+      info.files.push({ ...info.files[0], path: 'Data/large.dat', size: 200000 });
+      for (const e of Object.values(info.engines ?? {})) e.suspend = 'asyncify';     // an engine that reads the large files from the cache, as the real ones
+      info.asyncifyReads = 'all';
+      await r.fulfill({ response: res, json: info });
+    });
+    await ctx.route((u) => u.pathname.endsWith('/large.dat'), (r) => r.fulfill({ status: 200, body: Buffer.alloc(200000, 1) }));
+    await ctx.addInitScript(() => {
+      window.__matched = 0;
+      const real = Cache.prototype.match;
+      Cache.prototype.match = function (q, ...a) { if (String(q?.url ?? q).includes('large.dat') && !/files in/.test(document.getElementById('log')?.textContent)) window.__matched++; return real.call(this, q, ...a); };
+    });
+    const p = await ctx.newPage();
+    const started = async () => {
+      await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
+      if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
+      await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+      return p.evaluate(() => ({ matched: window.__matched, log: document.getElementById('log').textContent }));
+    };
+    await p.goto(site.BASE);
+    await started();
+    await p.reload();
+    const { matched, log } = await started();
+    check('a start with the game files here loads no large one to see that it is here', matched === 0 && /files in [\d.]+ s: .* from this browser, 0\.0 MB downloaded/.test(log), `${matched} times; ${/page: \d+ files in.*/.exec(log)?.[0]}`);
+    check('the log says how the page came, for the report of a sudden stop', /page: this page came by reload, load 2 of the page in this tab/.test(log));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await site.close();

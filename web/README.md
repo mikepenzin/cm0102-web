@@ -244,6 +244,9 @@ one either, the page says so in a plain sentence. Do not ask the canvas for 2D e
 through (HTTP 403, which the server never sends for a game file, or "network error"): the page names that as a possible reason. The start goes on without a
 program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
 
+**Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
+whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,
