@@ -886,8 +886,36 @@ def base_game_only(name, season):
 
 # RECOMP_SMOKE_KEEP=<folder>: a check that fails (a difference, no saved game, a timeout or an error) keeps its
 # work folder in that folder and prints the path. Each run's folder then also holds its stderr.txt. A check that
-# passes deletes its folder. Without the switch the work folder goes at the end, as before.
+# passes deletes its folder. Without the switch a failed check keeps only the runs to look at (the reference of the
+# comparison, and at most KEPT_RUNS runs that failed or have no save) in LAST_FAILED, one folder that the next failed
+# check on the machine replaces.
 KEEP_FAILED = os.environ.get("RECOMP_SMOKE_KEEP")
+LAST_FAILED = os.path.join(tempfile.gettempdir(), "cm0102-last-failed-check")
+KEPT_RUNS = 5
+
+
+def keep_last_failed(work, names):
+    """Moves the folders of the runs names from work to LAST_FAILED, in place of what the last failed check left.
+    A failure here (the folder cannot be written, or two checks fail at the same time) is only said, never raised: the
+    caller must still delete work and print its FAIL (review C633)."""
+    try:
+        shutil.rmtree(LAST_FAILED, ignore_errors=True)
+        os.makedirs(LAST_FAILED, exist_ok=True)
+        for name in names:
+            if os.path.isdir(os.path.join(work, name)):
+                shutil.move(os.path.join(work, name), os.path.join(LAST_FAILED, name))
+    except OSError as e:
+        print(f"kept  not all of {', '.join(names)} in {LAST_FAILED}: {e}")
+        return
+    print(f"kept  {', '.join(names)}: {LAST_FAILED} (until the next check that fails)")
+
+
+def runs_to_keep(runs, saves, against, bad=()):
+    """The runs of a failed check to look at: at most KEPT_RUNS that have no save or are in bad, and their references."""
+    names = []
+    for name in ([n for n, _ in runs if n not in saves] + list(bad))[:KEPT_RUNS]:
+        names += [n for n in (against.get(name) or runs[0][0], name) if n not in names]
+    return names
 
 
 @contextlib.contextmanager
@@ -903,6 +931,8 @@ def work_folder(prefix, result):
         if KEEP_FAILED and result.get("failed", True):
             print(f"kept  the work folder of the failed check: {work}")
         else:
+            if result.get("failed") and result.get("keep"):
+                keep_last_failed(work, result["keep"])
             shutil.rmtree(work, ignore_errors=True)
 
 
@@ -987,14 +1017,12 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
         except subprocess.TimeoutExpired:
             proc.kill()
             out, err = proc.communicate()
-            if KEEP_FAILED:
-                with open(os.path.join(run, "stderr.txt"), "w", encoding="latin-1", errors="replace") as f:
-                    f.write(err or "")
+            with open(os.path.join(run, "stderr.txt"), "w", encoding="latin-1", errors="replace") as f:
+                f.write(err or "")
             raise subprocess.TimeoutExpired(args, timeout, out, err)
         r = subprocess.CompletedProcess(args, proc.returncode, out, err)
-        if KEEP_FAILED:
-            with open(os.path.join(run, "stderr.txt"), "w", encoding="latin-1", errors="replace") as f:
-                f.write(r.stderr)
+        with open(os.path.join(run, "stderr.txt"), "w", encoding="latin-1", errors="replace") as f:
+            f.write(r.stderr)
         return r, os.path.join(user, SAVE_NAME), time.time() - start
 
     # The runs play at the same time. The test clock and the wait steps make each run the same on a
@@ -1006,7 +1034,11 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
             jobs = [(name, pool.submit(play, name, options, work)) for name, options in runs]
             failed_runs = 0
             for (name, job), (_n, options) in zip(jobs, runs):
-                r, path, took = job.result()
+                try:
+                    r, path, took = job.result()
+                except subprocess.TimeoutExpired:       # the check ends here, with the run that did not
+                    result.update(failed=True, keep=list(dict.fromkeys([against.get(name) or runs[0][0], name])))
+                    raise
                 if r.returncode != 0 or not os.path.exists(path):
                     print(r.stderr[-2000:])
                     for line in re.findall(r"^recomp: message box (?:from|stack).*$", r.stderr, re.M):
@@ -1034,6 +1066,7 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
         if first not in saves:
             print(f"FAIL  {first} has no save, so no run is compared")
             result["failed"] = True
+            result["keep"] = runs_to_keep(runs, saves, against)
             print("FAIL")
             return 1
         saved_runs, dropped = [runs[0]], 0
@@ -1050,9 +1083,12 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
         if CUSTOM_DB:
             season_want = season_of_save(save) if save else expected_season(CUSTOM_DB)
         failed = failed_runs + dropped
+        bad = []
         if len(saved_runs) > 1 or not failed:          # with every other run lost, there is nothing to compare
-            failed += compare_saves(saved_runs, saves, against, allowed, required, rows, season_want)
+            failed += compare_saves(saved_runs, saves, against, allowed, required, rows, season_want, bad)
         result["failed"] = bool(failed)
+        if failed:
+            result["keep"] = runs_to_keep(runs, saves, against, bad)
     print("PASS" if not failed else "FAIL")
     return 1 if failed else 0
 
@@ -1080,11 +1116,13 @@ def sample_run(name, pid, folder):
         print(f"      {ln}")
 
 
-def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, season_want=None):
+def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, season_want=None,
+                  failed_names=None):
     """Compares the save of each run with the save of its reference (compare_runs) and prints a line for each run.
-    Returns the count of failures. season_want: with --custom-db, the (start year, changing rules) that the normal
-    game must have (expected_season). A check in which no run is compared fails."""
+    Returns the count of failures; failed_names, a list, takes the names of the runs that failed. season_want: with
+    --custom-db, the (start year, changing rules) that the normal game must have (expected_season). A check in which no run is compared fails."""
     failed = 0
+    failed_names = [] if failed_names is None else failed_names
     first = runs[0][0]
     if all(against.get(name) == "" for name, _ in runs[1:]):
         print("FAIL  no run is compared (each run left is a reference)")
@@ -1099,6 +1137,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
     for name, _ in runs[1:]:
         if required and name in required and required[name] not in save_parts(saves[name]):
             failed += 1
+            failed_names.append(name)
             print(f"FAIL  {name}: the save has no part {required[name]}")
             continue
         if against.get(name) == "":
@@ -1114,6 +1153,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
             got, want_part = (save_files(saves[n]).get(part) for n in (name, base))
             if got is None or want_part is None or got == want_part:
                 failed += 1
+                failed_names.append(name)
                 print(f"FAIL  {name}: {part} {'is missing' if got is None or want_part is None else 'is that of ' + base}")
             else:
                 print(f"ok    {name}: {part} differs from {base}, as it must")
@@ -1130,6 +1170,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
             span = f", the reference's from {low:#x} to {high:#x}" if counts else ""
             if bad:
                 failed += 1
+                failed_names.append(name)
                 print(f"FAIL  {name}: the save differs from {base} in more than moved addresses in: {', '.join(bad)}"
                       f" (moved addresses: {what})")
             else:
@@ -1150,6 +1191,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
         if differ and set(differ) <= set(ok_parts) and rows and name in rows and rows[name] == HOST_ROWS and \
                 not host_rows_ok(saves[base], saves[name]):
             failed += 1
+            failed_names.append(name)
             print(f"FAIL  {name}: the save differs from {base} in more than the hosts of its history rows")
             continue
         if differ and set(differ) <= set(ok_parts) and rows and rows.get(name) == SQUAD_LISTS:
@@ -1157,17 +1199,20 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
                 print(f"ok    {name}: the save differs from {base} only in the list addresses of {', '.join(differ)}")
             else:
                 failed += 1
+                failed_names.append(name)
                 print(f"FAIL  {name}: the save differs from {base} in more than the list addresses of {', '.join(differ)}")
             continue
         if differ and set(differ) <= set(ok_parts) and rows and name in rows and rows[name] != HOST_ROWS and \
                 not q48_rows_ok(saves[base], saves[name], rows[name]):
             failed += 1
+            failed_names.append(name)
             print(f"FAIL  {name}: the save differs from {base} in other history rows than {rows[name]}")
             continue
         if differ and set(differ) <= set(ok_parts):
             print(f"ok    {name}: the save differs from {base} only in accepted parts: {', '.join(differ)}")
             continue
         failed += 1
+        failed_names.append(name)
         print(f"FAIL  {name}: the save differs from {base} in: {', '.join(differ) or 'the file header'}")
     if not compared:
         print("FAIL  no run is compared (each run left is n/a or a reference)")
