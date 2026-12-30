@@ -51,6 +51,7 @@ import { DELETED, DISK_FULL, createSavesNote, decidesByUse, goneHtml, isWebKit, 
 import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
+import { pointerAt, submenuAt } from './submenu.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
 import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
@@ -789,7 +790,8 @@ const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', Str
 // A pinch zooms the picture (touch.js): a feature in early access (features.js 'pinch-zoom'); featureAccess is defined
 // with the account below, before any touch can come.
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
-  onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn() });
+  onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn(),
+  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)) });
 // A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
 // Only a real change of size: a browser may send a resize with the same size (a bar shown again).
 let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;

@@ -1526,6 +1526,8 @@ place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check run
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand** too: `test/squad-facilities-check.mjs` (the same needs, and node): the squad status of a computer club's player and a
   club's training facilities out of 20, off and on, with the real engine.
+- **By hand** too: `test/submenu-check.mjs` (a browser build of the engine and the game files; `--asyncify`): on a phone held sideways, a tap
+  on an item with a submenu opens it, in the side bar, the search, a player's Action and the tactics; the mouse as in the original. Two minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -2885,7 +2887,7 @@ the people of the last 30 days by their browser's language (Statistics and the a
 
 | Do | The game gets |
 |---|---|
-| Tap | A click |
+| Tap | A click; on an item of a menu that has a submenu (the small arrow), the submenu opens |
 | Drag | The button held and moved: scroll bars, the tactics board |
 | Right click (the button in the bar), then a tap or a drag | The right button for that touch: a tap is a right click, a drag a right-button drag |
 | Long press (a ring fills under the finger), then lift or drag | The right button, down when the ring fills and up when the finger lifts: a right click, or a right-button drag |
@@ -2906,6 +2908,18 @@ message carries none). The page sent a drag's press and the finger's moves toget
 the finger had got to, two or three rows on. A drag that then starts and ends on the same player is a click on him, and
 his page opens: a player on an iPhone could not make a substitution that way (21 November 2026). Now a press made by the page stands alone for
 80 ms (`CLICK_MS`): the moves and a lift that come in that time wait and go after it.
+
+**A tap on an item with a submenu** (`submenu.js`; a player's report of 30 December 2026: Search, Assign Scout on a phone). While a menu
+is open (Display mode 1, `0x560c30`) the game opens a submenu when the pointer has rested on its item for 300 ms (`0x560f56..0x560fab`),
+and any press of the left button closes the whole menu, on such an item too (`0x560fe2..0x56102d`; the item has no action, so nothing is
+chosen). A finger has no hover: every tap there closed the menu, since the page has touch, and only a held finger opened the submenu. Now
+`touch.js` asks at the lift of a tap whether such an item is under the finger, read from the engine's memory as `managerstatus.js` does,
+and sends no press there: the pointer has rested on it since the finger landed, so the game opens the submenu itself, 300 ms after that,
+at every depth and to either side; a second tap there leaves it open. Any other tap is the click it was, at the same moment. The place is
+worked out as SDL does (`pointerAt`), for on a phone one CSS pixel is two of the picture's. A mouse, on a touch device too, is not
+touched: resting opens, a click on such an item closes, as in the original. The page alone does it, so both engines have it; so has the
+guest of a network game, whose menus are in its own Display, and the host gets no click for such a tap.
+
 The Right click button (`touch.js`, armRight) has no timing: tap it, then tap the player, and that one tap is the
 right click; the button turns green while it waits and is off again after it. The long press shows a ring that fills
 under the finger and, on Android, the phone buzzes when it becomes the right click. Both opened a player's

@@ -1,7 +1,8 @@
 // Touch input (web/README.md, "On an iPad or another touch device"): what a finger does on the game, as the mouse
 // that the game knows.
 //
-//   a tap                      a click of the left button
+//   a tap                      a click of the left button; on an item of a menu that has a submenu no button at all: the
+//                              pointer rests there and the game opens the submenu (opensSubmenu, submenu.js)
 //   a drag                     the left button held and moved (scroll bars, the tactics board)
 //   a long press               the right button, down when the ring under the finger has filled and up when the finger
 //                              lifts: lifted at once, a click of the right button; moved first, a drag with the right
@@ -46,9 +47,10 @@ export const ZOOM_SNAP = 1.1;    // a pinch that ends under this is the whole pi
 
 // onRightUsed(): the armed right click was used (or disarmed); the page's button shows it.
 // pictureWidth(): the width of the game's picture in its own pixels (1280, or 800 in classic mode).
+// opensSubmenu(x, y): the game has a menu open and the item under this place of the page has a submenu.
 // zoom(): a pinch may zoom the picture (the feature is open to this player).
 export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {},
-  zoom = () => false }) {
+  zoom = () => false, opensSubmenu = () => false }) {
   let mode = 'idle';              // idle | pending | drag | right | scroll | pinch | done (right: the long press's button is down)
   const own = new Set();          // the identifiers of the fingers that started on the canvas: a thumb resting elsewhere is none
   let first = null;               // the first finger: {id, x0, y0, x, y, t0, button}
@@ -281,7 +283,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       } else if (!cancelled) {
         onTap(first.x, first.y);                                // inside the touch's own handler: it may open the keyboard
         ping(first.x, first.y, 'tap');
-        click(first.x, first.y, 0);
+        if (opensSubmenu(first.x, first.y)) send('mousemove', first.x, first.y, 0, 0);
+        else click(first.x, first.y, 0);
       }
     } else if ((mode === 'drag' || mode === 'right') && find(ch, first.id)) {
       upAt(first.x, first.y, mode === 'right' ? 2 : first.button);

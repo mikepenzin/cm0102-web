@@ -54,6 +54,7 @@ lines and the last line ("… check: all ok").
 | poll-check.mjs `[folder]` | ~1 min | the site's polls (polls.js, poll.js, polls.mjs, admin-polls.js, web/app/src/poll); build first: `node web/build-app.mjs --check` |
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |
 | invitecard-check.mjs | ~1 min | the host's invite card (onlineui.js: the card, Copy link, Share, Invite in the bar), on a laptop and an iPhone 15 |
+| submenu-check.mjs `<build-web> <game> [folder] [--asyncify]` | ~2 min | a finger on the game's menus (touch.js, submenu.js) with the real engine; needs an engine build and the game files, not in CI |
 | app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js), the screens' background copy (loader.js, sw.js); build first: `node web/build-app.mjs --check` |
 | install-check.mjs | ~30 s | Install the game (install.js, web/app/src/install), the browser tip's button, the icon's shortcuts and the manifest; build first: `node web/build-app.mjs --check` |
 | oldbrowsers-check.mjs `<folder>` | ~30 s | every Angular screen in Chrome 109 and Firefox 115 (a new screen: its case there); once before: `--install <folder>`, 400 MB |
