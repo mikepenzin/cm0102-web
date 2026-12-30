@@ -89,7 +89,11 @@ static int r16(uint32_t a)
 
 static uint8_t r8(uint32_t a) { return (uint64_t)a < C->size ? C->m[a] : 0; }
 
-static int readable(uint32_t p) { return p >= 0x10000u && (uint64_t)p + 0x100 <= C->size && p < 0xfff00000u; }
+static int readable(uint32_t p)
+{
+    return p >= 0x10000u && (uint64_t)p + 0x100 <= C->size && p < 0xfff00000u &&
+           (p + 0x100 <= C->hole_from || p >= C->hole_to);
+}
 
 static void fail(const char *name, uint64_t key, const char *fmt, ...)
 {

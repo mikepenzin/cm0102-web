@@ -94,6 +94,7 @@
 #include "win.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_comps.h"
 #include "season_ladder.h"
 #include "season_playoffs.h"
 #include "season_rules.h"
@@ -238,7 +239,7 @@ int season_ladder_rules(uint32_t obj)
     if (!fits) {
         /* At a new game the constructors run before the object table is filled, so no division above is found;
          * the new_game pass of season_sizes.c runs the rules again. */
-        if (l && !season_change_is_creating())
+        if (l && !season_change_is_creating() && !season_comps_first_made(rd32(g_mem, obj + 4)))
             fprintf(stderr, l->upper_tie ? "recomp: ladder: %s %d: no tie with the division above (its rows or the "
                                            "league sizes), place %d stays\n"
                                          : "recomp: ladder: %s %d: the division above does not relegate %d, no ladder\n",

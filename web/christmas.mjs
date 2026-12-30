@@ -19,6 +19,7 @@
 // covers(sub): whether the Christmas rule has the account's cloud files (cloudend.mjs leaves them alone then).
 import { CHRISTMAS, DAY_MS } from './christmas.js';
 import { christmasMail } from './drawmail.js';
+import { careerFiles } from './careerfiles.mjs';
 
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 const tables = { en: {} };
@@ -59,13 +60,19 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const putJson = (key, v) => s3.put(key, Buffer.from(JSON.stringify(v)), { type: 'application/json' });
   const langOf = async (sub) => { const e = await getJson(`draw/entries/${sub}.json`).catch(() => null); return tables[e?.lang] ? e.lang : 'en'; };
-  // The account's cloud files (cloudend.mjs's list): { any, before: any of them from before the start }.
+  // The account's cloud files (cloudend.mjs's list): { any, before: any of them from before the start, careers: how many
+  // of them are careers of the diary, onlyCareers }. A career removed from the diary is none (careerfiles.mjs).
   async function filesOf(sub) {
     const objs = [...await s3.list(`saves/${sub}/`), ...await s3.list(`sets/${sub}/`), ...await s3.list(`backgrounds/users/${sub}/`),
       ...(await s3.list(`tactics/${sub}.json`)).filter((o) => o.key === `tactics/${sub}.json`)];
+    const careers = (await careerFiles(s3, sub)).filter((c) => !c.removed), only = !objs.length;
+    objs.push(...careers);
     const dated = objs.map((o) => Date.parse(o.modified) || Infinity);   // a date not read: not from before
-    return { any: dated.length > 0, before: dated.some((d) => d < from) };
+    return { any: dated.length > 0, before: dated.some((d) => d < from), careers: careers.length, onlyCareers: only && careers.length > 0 };
   }
+
+  // Not read (the store failed): nothing for this account now, the next hour tries again, and the others go on.
+  const filesNow = (sub) => filesOf(sub).catch((err) => { log(`christmas: ${sub}: its cloud files not read: ${err.message}`); return null; });
 
   let had = null;                                                  // the list, once read or made
   async function hadList() {
@@ -99,8 +106,11 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
     const deleteAfter = deleteAfterOf(now(), window.until);
     await loaded;
     const lang = await langOf(a.sub);
+    const files = await filesNow(a.sub);
+    if (!files) return false;
+    const { careers, onlyCareers } = files;
     const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email,
-      ...christmasMail(tOf(lang), { until: dayText(lastDay(deleteAfter), lang), email: a.email, site, joinUrl: joinUrl || site }) }).catch(() => false);
+      ...christmasMail(tOf(lang), { until: dayText(lastDay(deleteAfter), lang), email: a.email, careers, onlyCareers, site, joinUrl: joinUrl || site }) }).catch(() => false);
     if (!sent) {
       if (!rec.tries) log(`christmas: ${a.sub}: the reminder was not sent; tried again each hour, nothing deleted until it is`);
       await putJson(recordKey(a.sub), { ...rec, tries: (rec.tries ?? 0) + 1 });
@@ -130,7 +140,7 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
         const prize = await getJson(`prizes/${a.sub}.json`).catch(() => null);
         if (prize?.deleteAfter && !prize.kept && !prize.deleted) continue;     // the prize's own two weeks (draw.mjs)
         if (drawHolds(prize, t)) continue;                                         // the rules of its draw (draw.mjs originalTerms)
-        if (!(await filesOf(a.sub)).any) continue;
+        if (!(await filesNow(a.sub))?.any) continue;
         rec = { sub: a.sub, until: window.until, at: new Date(t).toISOString() };
         await putJson(recordKey(a.sub), rec);
         done.push({ found: a.sub });

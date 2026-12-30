@@ -30,6 +30,7 @@
 #include "season_rules.h"
 #include "season_calendar.h"
 #include "season_calendar_move.h"
+#include "season_comps.h"
 #include "season_sizes.h"
 #include "season_template.h"
 
@@ -137,6 +138,7 @@ void o_00669180(void);
 RT_WRAP(00669180, create_all_comps)
 {
     set_moved();
+    season_comps_making(1);
     o_00669180();
     if (rt_unwinding) return;
     season_move_comps_made();       /* the calendar moves of the rules table (0.7.4 slice 6) */

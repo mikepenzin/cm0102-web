@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squad planner mockup</title>
+<!-- The Squad planner tab of Squad Hub: made-up players, the page's own colours (web/index.html :root). ?all=1: with the reserves. -->
+<style>
+:root { --bg: #0b0d10; --panel: #151a20; --raised: #1d242c; --text: #e8ebef; --muted: #97a2af; --line: #29313b; --accent: #35b673;
+  --bad: #ff7b72; --warn: #e3b341; --line-hi: #3a4552; --info: #7fb2ff; --r: 8px; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.win { max-width: 1180px; margin: 8px auto; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .head h2 { margin: 0; font-size: 18px; } .head .sp { flex: 1; }
+button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); height: 32px; padding: 0 12px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 10px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 40px; color: var(--muted); flex: none; }
+.tabs .on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.badge { font-size: 11px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 6px; padding: 1px 6px; }
+.top { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; } .top h3 { margin: 0; font-size: 16px; } .top .sp { flex: 1; }
+.top label { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; color: var(--muted); }
+.key { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.gaps { margin: 10px 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--r); }
+.gaps b { display: block; } .gaps ul { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+section h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; font-weight: 600; }
+.g { margin-bottom: 14px; }
+.p { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; width: 100%; height: auto; min-height: 44px; padding: 6px 10px; margin-bottom: 4px;
+  text-align: left; border-left: 3px solid var(--line); background: var(--raised); }
+.p.this { border-left-color: var(--bad); } .p.next { border-left-color: var(--warn); }
+.p b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.p span.d { grid-column: 1 / -1; color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 0 10px; }
+.s { white-space: nowrap; } .s.this { color: var(--bad); } .s.next { color: var(--warn); } .s.loan { color: var(--info); } .s.out { color: var(--bad); }
+.p.away { border-style: dashed; border-left-style: solid; background: none; }
+.cover { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.cover button { height: 28px; padding: 0 8px; font-size: 12px; background: none; }
+.none { color: var(--muted); padding: 6px 0; }
+@media (max-width: 760px) { .win { margin: 0; border: 0; border-radius: 0; padding: 12px; } .lines { grid-template-columns: 1fr; gap: 0; } .gaps ul { display: block; } }
+@media (pointer: coarse), (max-width: 760px) { .cover button { height: 36px; } .top label { min-height: 44px; } }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="head"><h2>Squad Hub</h2><span style="color:var(--muted)">Demo 2002-01-12.sav</span><span class="sp"></span><button>Close</button></div>
+  <div class="tabs"><button>Players</button><button>Scout</button><button>Staff</button><button>Clubs</button><button class="on">Planner</button></div>
+  <div class="top"><h3>Demo Town</h3><span class="badge">Early access</span><span class="sp"></span><label><input type="checkbox" id="all"> Show the reserves</label></div>
+  <p class="key">The number is a player's current ability, as in the Players list.</p>
+  <div class="gaps"><b>Gaps in the first team</b><ul id="gaps"></ul></div>
+  <div class="lines" id="lines"></div>
+</div>
+<script>
+const NAMES = { gk: 'Goalkeepers', rb: 'Right backs', cb: 'Centre backs', lb: 'Left backs', dm: 'Defensive midfielders', rm: 'Right midfielders',
+  cm: 'Central midfielders', lm: 'Left midfielders', am: 'Attacking midfielders', st: 'Strikers' };
+const L = (s) => ({ this: '30 Jun 2002', next: '30 Jun 2003' }[s] ?? '30 Jun 2005');
+// group: [name, age, ability, contract, sign, reserve], cover: names
+const S = {
+  gk: [[['Adam Example', 27, 148, ''], ['Bo Sample', 34, 120, 'this'], ['Cy Young', 17, 61, '', '', 1]], []],
+  rb: [[['Dan Fuller', 24, 139, ''], ['Ed Placeholder', 29, 122, 'next', ['out', '✚ Injured']]], ['Hal Mockford']],
+  cb: [[['Gus Trial', 31, 155, 'this'], ['Hal Mockford', 26, 150, ''], ['Ian Dummy', 23, 131, '', ['out', '■ Banned: 2 matches']], ['Jo Specimen', 21, 118, '', ['loan', '← On loan from Test United to 31 May 2002'], 0, 'in']], []],
+  lb: [[['Kit Standin', 32, 133, 'next'], ['Lee Farrow', 18, 72, '', '', 1], ['Moe Lender', 20, 104, '', ['loan', '→ On loan at Sample City to 31 Jan 2002'], 0, 'away']], []],
+  dm: [[['Ned Anchor', 28, 141, '']], ['Oz Middleton', 'Hal Mockford']],
+  rm: [[['Pat Wing', 22, 137, ''], ['Quin Flanker', 30, 126, 'this']], ['Dan Fuller']],
+  cm: [[['Oz Middleton', 25, 158, ''], ['Ray Engine', 29, 144, 'next'], ['Sid Passer', 33, 129, 'this', ['next', '✚ Back in training']], ['Tom Learner', 17, 64, '', '', 1]], ['Ned Anchor']],
+  lm: [[], ['Vic Maker']],
+  am: [[['Vic Maker', 23, 152, '']], ['Oz Middleton', 'Wes Finisher']],
+  st: [[['Wes Finisher', 27, 163, 'next'], ['Xav Poacher', 24, 140, ''], ['Yan Target', 35, 119, 'this']], ['Vic Maker']],
+};
+const GAPS = ['Only one left back: Kit Standin', 'Only one left midfielder: Vic Maker'];
+const all = document.getElementById('all'); all.checked = new URLSearchParams(location.search).has('all');
+const draw = () => {
+  document.getElementById('gaps').innerHTML = GAPS.map((g) => `<li>${g}</li>`).join('');
+  document.getElementById('lines').innerHTML = [['gk', 'rb', 'cb', 'lb'], ['dm', 'rm', 'cm', 'lm'], ['am', 'st']].map((c) => `<div>${c.map((k) => {
+    const [ps, cover] = S[k], seen = ps.filter((p) => all.checked || !p[5]);
+    return `<section class="g"><h4><span>${NAMES[k]}</span><span>${seen.length}</span></h4>${seen.map(([n, a, r, e, s, , w]) =>
+      `<button class="p ${w === 'in' ? '' : e} ${w === 'away' ? 'away' : ''}"><b>${n}</b><i>${r}</i><span class="d"><span class="s">Age ${a}</span>${w === 'in' ? '' : `<span class="s ${e}">${e === 'this' ? '▲ ' : e === 'next' ? '△ ' : ''}Contract to ${L(e)}${e === 'this' ? ', this season' : e === 'next' ? ', next season' : ''}</span>`}${s ? `<span class="s ${s[0]}">${s[1]}</span>` : ''}</span></button>`).join('')
+      || '<div class="none">Nobody whose best position this is</div>'}${cover.length ? `<div class="cover">Cover: ${cover.map((n) => `<button>${n}</button>`).join('')}</div>` : ''}</section>`;
+  }).join('')}</div>`).join('');
+};
+all.onchange = draw; draw();
+</script>
+</body>
+</html>

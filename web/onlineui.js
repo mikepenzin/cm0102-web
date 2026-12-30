@@ -34,11 +34,13 @@
 // hosts only where that key is on for the player too; everyone else on a phone sees its locked line in place of Host a
 // game. While a phone hosts, the tab says to keep the page open, and, with no screen wake lock, to set Auto-Lock to Never.
 import { language, onLanguage, t } from './i18n.js';
-import { badgeHtml, earlyDate, earlyState, lockedHtml } from './early.js';
+import { badgeHtml, earlyDate, earlyState, isHidden, isUnreleased, lockedHtml } from './early.js';
 import { KEY as PHONE_KEY, createPhoneHost } from './phonehost.js';
 import { KEY as RELOAD_KEY, RESUME_MS, createReloadPause, restoreNetworkGame } from './reloadpause.js';
 import { openModal } from './modal.js';
 import { browserStorage } from './online.js';
+import { newestAuto } from './saves.js';
+import { waitingHtml } from './ui.js';
 
 export const KEY = 'online-play';
 export const GAMES_KEY = 'online-open-games';
@@ -100,7 +102,7 @@ export function hostAccess(me, key = KEY, phone = null) {
 // online: online.js's (Module.cmOnline). account: account.js's. base(): the site's address for the invite link.
 // restartTo(url): the page stores the saves, then loads url (loader.js).
 // phone: phonehost.js phoneKind's (null on a PC). wakeLock: navigator.wakeLock (tests give their own).
-export function mountOnlineUi({ online, account, joinCode = '', backTo = null, base = () => location.origin, restartTo = (url) => { location.href = url; },
+export function mountOnlineUi({ online, account, install = null, joinCode = '', backTo = null, base = () => location.origin, restartTo = (url) => { location.href = url; },
   isRunning = () => false, confirmFn = (text) => globalThis.confirm(text),
   toast = () => {}, storage = browserStorage(), phone = null, wakeLock = globalThis.navigator?.wakeLock, log = () => {}, onSaved = () => {},
   fetchFn = (...a) => globalThis.fetch(...a), onPageKey = null }) {
@@ -120,8 +122,13 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   // Whether the site has a Link installer to give (no release yet: the download is not shown).
   // linkHref: the site's route, GitHub's newest release when the site cannot tell (C158), or null when there is no release.
   let linkHref = null;
+  const link = { href: null, pc: null };             // what the site and the relay have; linkHref and pcInfo: what this player is shown
+  // Not released to this player (early.js isHidden): nothing of it shows, not on a friend's side either.
+  const gone = (key) => isHidden(me(), key);
+  function released() { linkHref = gone(PLAIN_KEY) ? null : link.href; pcInfo = gone(PLAIN_KEY) || gone(PC_KEY) ? null : link.pc; }
   fetchFn(LINK_DOWNLOAD, { method: 'HEAD' }).then((r) => (r.ok ? LINK_DOWNLOAD : r.status === 404 ? null : LINK_GITHUB), () => LINK_GITHUB).then((href) => {
-    linkHref = href;
+    link.href = href;
+    released();
     if (!href) return;
     draw();
     drawJoinPc();
@@ -132,7 +139,8 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   let pcInfo = null;
   const pcState = () => earlyState(me(), PC_KEY);
   Promise.resolve(online.pcInfo?.()).then((i) => {
-    pcInfo = i ?? null;
+    link.pc = i ?? null;
+    released();
     if (!pcInfo) return;
     apply();
     draw();
@@ -151,6 +159,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
 
   function refusedText() {
     const a = access();
+    if (gone(KEY) || (a === 'phone-locked' && gone(PHONE_KEY))) return t('Online games are not available now, try again later.');
     return a === 'members' ? t('Hosting is for members · joining is free')
       : a === 'phone-locked' ? t('Hosting from a phone is an experiment: Club Legends try it first.')
         : t('Club Legends host online games now; members later.');
@@ -162,9 +171,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (info.state === 5) return t('Online games are not available right now. Your game tries again by itself every minute.');
     if (info.state === 4) return t('Online games are not available now, try again later.');
     if (info.refusal === 'sign_in') return t('Sign in to host a game online.');
-    if (info.refusal === 'need_legend') return t('Club Legends host online games now; members later.');
+    if (info.refusal === 'need_legend' && !gone(KEY)) return t('Club Legends host online games now; members later.');
     if (info.refusal === 'need_member') return t('Hosting is for members · joining is free');
-    if (info.refusal === 'no_pass') return refusedText();
+    if (info.refusal === 'no_pass' || info.refusal === 'need_legend') return refusedText();
     return t('The online list did not take your game ({why}).', { why: info.refusal || '?' });
   }
   const lockedLine = (key) => (hostAccess(me(), key) === 'locked'
@@ -174,9 +183,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   function inviteUrl(code) { return `${base().replace(/\/+$/, '')}/?join=${code}`; }
 
   // A phone where online-phone-host is not on for this player: its locked line, under the heading.
-  const phoneLocked = () => `<h3>${esc(t('Host a game'))}</h3>
+  const phoneLocked = () => (gone(PHONE_KEY) ? `<h3>${esc(t('Host a game'))}</h3><p class="small">${esc(t('To host a game, open this page on a computer.'))}</p>` : `<h3>${esc(t('Host a game'))}</h3>
     <p class="small">${esc(t('Hosting from a phone is an experiment: Club Legends try it first.'))}</p>
-    ${lockedHtml(me()?.early?.features?.[PHONE_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`;
+    ${lockedHtml(me()?.early?.features?.[PHONE_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`);
 
   // While the game is open online: what a reload or a close of this page does. With online-reload-pause the game waits
   // RESUME_MS and saves itself as "<career> (online)"; without it, closing the page ends the game (C145), and a player
@@ -184,12 +193,13 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   function reloadHtml(info) {
     const keep = `<p class="small"><b>${esc(t('Keep this page open while your friends play: closing it ends the game for them.'))}</b></p>`;
     const rs = reloadState();
+    if (gone(RELOAD_KEY)) return keep;
     if (rs === 'locked') {
       return `${keep}<p class="small">${esc(t('A reload of this page pauses the game for your friends, and the game saves itself while you host.'))}</p>
         ${lockedHtml(me()?.early?.features?.[RELOAD_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`;
     }
     const files = reloadPause.state.files;
-    return `<p class="small" id="online-reload-line"><b>${esc(t('If this page reloads or closes, the game waits {minutes} minutes for you, and your friends join again when you are back.', { minutes: RESUME_MS / 60000 }))}</b>${rs === 'early' ? ` ${badgeHtml()}` : ''}</p>
+    return `<p class="small" id="online-reload-line"><b>${esc(t('If this page reloads or closes, the game waits {minutes} minutes for you, and your friends join again when you are back.', { minutes: RESUME_MS / 60000 }))}</b>${rs === 'early' ? ` ${badgeHtml(me(), RELOAD_KEY)}` : ''}</p>
       <p class="small">${esc(files ? t('The game saves itself every 5 minutes as {name}, beside your own save, which it never changes.', { name: `${files.online}.sav` })
         : t('The game saves itself every 5 minutes, beside your own save, which it never changes.'))}</p>`;
   }
@@ -232,10 +242,12 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   function applyHostSteps() { hostSteps().forEach(([st, w], i) => setStep($(`online-host-step-${i + 1}`), st, w)); }
   function hostHtml() {
+    if (gone(KEY)) return '';
     const a = access();
     if (a === 'phone-locked') return phoneLocked();
     if (a !== 'ok') return lockedLine(KEY);
-    const early = earlyState(me(), KEY) === 'early' || (phone && earlyState(me(), PHONE_KEY) === 'early') ? ` ${badgeHtml()}` : '';
+    const badged = [KEY, ...(phone ? [PHONE_KEY] : [])].filter((k) => earlyState(me(), k) === 'early');
+    const early = badged.length ? ` ${badgeHtml(me(), badged.find((k) => isUnreleased(me(), k)) ?? badged[0])}` : '';
     const experimental = phone ? ` <span class="early-badge online-experimental">${esc(t('Experimental'))}</span>` : '';
     const phoneLines = (phoneHost?.lines() ?? []).map((l, i) => `<p class="small${i === 0 ? ' online-phone-note' : ''}">${i === 0 ? `<b>${esc(l)}</b>` : esc(l)}</p>`).join('');
     const info = online.hostInfo();
@@ -257,7 +269,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       : `<p class="small online-step-hint">${esc(t('Your invite link and code show here once your game is online.'))}</p>`;
     const plain = plainAllowed()
       ? `<p class="row"><label class="check"><input type="checkbox" id="online-plain"${plainPc ? ' checked' : ''}> <span>${esc(t('Friends on the PC game may join'))}</span></label>
-          ${earlyState(me(), PLAIN_KEY) === 'early' ? badgeHtml() : ''}</p>
+          ${earlyState(me(), PLAIN_KEY) === 'early' ? badgeHtml(me(), PLAIN_KEY) : ''}</p>
          <div id="online-pc-extra">${pcExtraHtml()}</div>
          ${linkHref ? `<p class="small"><a id="online-link-download" href="${linkHref}"${linkHref === LINK_DOWNLOAD ? ' download' : ' target="_blank" rel="noopener"'}>${esc(t('Download CM01/02.app Link for Windows'))}</a></p>` : ''}`
       : '';
@@ -301,7 +313,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
           : t('On that PC, they open your link (or type your code in Online, Join a game) and click Join from the PC game.'))}</li>
         <li>${esc(t('Within {n} minutes, in the PC game: Network Game, then Join Network Game.', { n }))}</li>
         <li>${withAddress(t('They type {address} in Join Network Game and click Join.', { address: pcInfo.address }), pcInfo.address)}</li>
-      </ol>${st === 'early' ? ` ${badgeHtml()}` : ''}</div>
+      </ol>${st === 'early' ? ` ${badgeHtml(me(), PC_KEY)}` : ''}</div>
       <p class="small">${esc(t('Each click lets in one try, only from that PC\'s internet connection: no VPN, phone or other network in between.'))}</p>
       <p class="small">${esc(t('Not working? They click Join from the PC game again, or use CM01/02.app Link for Windows: the download is in step 2.'))}</p></div>`;
   }
@@ -321,7 +333,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     const l = online.listingInfo?.() ?? { on: false };
     const options = Array.from({ length: 15 }, (_, i) => i + 2).map((n) => `<option value="${n}"${n === max ? ' selected' : ''}>${esc(n === 2 ? t('2 (one against one)') : String(n))}</option>`).join('');
     return `<p class="row"><label class="check"><input type="checkbox" id="online-list"${l.on ? ' checked' : ''}> <span>${esc(t('List my game in Open games'))}</span></label>
-        ${gamesState() === 'early' ? badgeHtml() : ''}</p>
+        ${gamesState() === 'early' ? badgeHtml(me(), GAMES_KEY) : ''}</p>
       <p class="small${l.on ? '' : ' bad'}" id="online-list-state"><b>${esc(listText())}</b></p>
       <p class="row" id="online-list-retry-row"${l.state === 'stuck' ? '' : ' hidden'}><button type="button" id="online-list-retry">${esc(t('Try again'))}</button></p>
       <p class="row"><label for="online-max" class="small">${esc(t('Players from Open games, you included'))}</label> <select id="online-max">${options}</select></p>
@@ -380,21 +392,22 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   function drawGames() {
     if (!gamesBody) return;
+    if (gone(GAMES_KEY)) { gamesBody.innerHTML = ''; return; }
     const state = gamesState();
-    const head = `<h3>${esc(t('Open games'))}${state === 'early' ? ` ${badgeHtml()}` : ''}</h3>`;
+    const head = `<h3>${esc(t('Open games'))}${state === 'early' ? ` ${badgeHtml(me(), GAMES_KEY)}` : ''}</h3>`;
     if (state === 'locked') {
       gamesBody.innerHTML = `${head}<p class="small">${esc(t('Find a game other players have opened and join it.'))}</p>
         ${lockedHtml(me()?.early?.features?.[GAMES_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`;
       return;
     }
-    const list = games === null ? `<p class="small">${esc(t('Looking for open games…'))}</p>`
+    const list = games === null ? waitingHtml(esc(t('Looking for open games…')), { row: true })
       : gamesError ? `<p class="small bad">${esc(t('Open games could not be loaded. Try again in a moment.'))}</p>`
         : games.length ? `<div id="online-games-list">${games.map(gameRow).join('')}</div>`
           : `<p class="small" id="online-games-empty">${esc(t('No open games right now. Host one and list it, or ask a friend for their code.'))}</p>`;
     gamesBody.innerHTML = `${head}<p class="small">${esc(t('Games other players have listed. Tap one to join it: joining is free.'))}</p>
       ${list}
       <p class="row"><button type="button" id="online-games-refresh">${esc(t('Refresh'))}</button></p>
-      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game.'))}</p>`;
+      <p class="small">${esc(t('Your own game is listed here when you host it, unless you untick "List my game in Open games" on Host a game.'))} ${esc(t('A career with other human managers is listed only when you tick it.'))}</p>`;
     $('online-games-refresh').onclick = () => loadGames();
     for (const b of gamesBody.querySelectorAll('.online-game')) b.onclick = () => joinCodeNow(b.dataset.code, { open: true });
   }
@@ -437,13 +450,15 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     if (code === 9) return t('{name} did not open: neither {online} nor {career} is in your saves.', { name: g.name, online: `${g.career} (online).sav`, career: `${g.career}.sav` });
     return t('Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.');
   }
+  // The log names neither the online game nor its career: it goes with an automatic error report (redact.js), which could
+  // not tell such a name from any other word.
   function walkAgain(g) {
     const said = (text, steps = false) => { againWalk[g.key] = { text, steps }; againOpen = g.key; drawMine(); };
     const code = restoreNetworkGame({ module: engine(), career: g.career, game: g.name, onEnd: (end) => {
-      log(`page: online: host again ${g.name}: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
+      log(`page: online: host again: ${end ? `the walk stopped (${end})` : 'the game loads it'}`);
       if (end) { said(againText(end, g), end !== 3 && end !== 8); toast(againText(end, g), { kind: 'bad', ms: 9000 }); }
     } });
-    log(`page: online: host again ${g.name} (${g.career}): ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
+    log(`page: online: host again: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
     // The window closes so the player sees the game's screens go by; the row keeps what happened for the next look.
     if (code === -1) { reloadPause.clear(); said(t('Opening {name}…', { name: g.name })); toast(t('Opening {name}…', { name: g.name })); dialog?.close(); return; }
     if (code === -2) { delete againWalk[g.key]; againOpen = g.key; drawMine(); return; }        // no walk: the steps
@@ -461,7 +476,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
         : t('Open {name}? The game in play closes: what you did since your last save is lost.', { name: g.name }))) return;
       // The note must be stored (read back) before the game in play closes: the walk after the restart relies on it.
       try { const note = JSON.stringify({ key: g.key, at: Date.now() }); sessionStorage.setItem(AGAIN_KEY, note); if (sessionStorage.getItem(AGAIN_KEY) !== note) throw new Error('not stored'); } catch { try { sessionStorage.removeItem(AGAIN_KEY); } catch { /* none */ } againOpen = g.key; drawMine(); return; }
-      log(`page: online: host again ${g.name}: the game in play closes first${hosting ? '; the hosted game ends for its friends' : ''}`);
+      log(`page: online: host again: the game in play closes first${hosting ? '; the hosted game ends for its friends' : ''}`);
       if (hosting) { reloadPause.clear(); online.stop(); }
       againWalk[g.key] = { text: t('Closing the game in play first…'), steps: false };
       againOpen = g.key;
@@ -527,8 +542,9 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   }
   function drawMine() {
     if (!mineBody) return;
+    if (gone(MINE_KEY)) { mineBody.innerHTML = ''; return; }
     const state = mineState();
-    const head = `<h3>${esc(t('My games'))}${state === 'early' ? ` ${badgeHtml()}` : ''}</h3>`;
+    const head = `<h3>${esc(t('My games'))}${state === 'early' ? ` ${badgeHtml(me(), MINE_KEY)}` : ''}</h3>`;
     if (state === 'locked') {
       mineBody.innerHTML = `${head}<p class="small">${esc(t('The online games you hosted and joined, to play them again with the same code.'))}</p>
         ${lockedHtml(me()?.early?.features?.[MINE_KEY], { signedIn: Boolean(me()?.user), offer: me()?.offer ?? null })}`;
@@ -586,20 +602,25 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   onPageKey?.((e) => {
     if (!dialog?.open || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     if (e.target !== dialog && !dialog.querySelector('.tabs').contains(e.target)) return;
-    const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true');
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];   // C179: as settings.js
+    const there = tabs.filter((b) => getComputedStyle(b).display !== 'none');       // data-gate (early.js applyGates)
+    const i = there.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    const next = there[(i + (e.key === 'ArrowRight' ? 1 : there.length - 1)) % there.length];   // C179: as settings.js
     e.preventDefault();
     showTab(next.dataset.tab);
     if (e.target !== dialog) next.focus();
   });
   function openPanel(tab = null) {
     if (!dialog) return;
-    showTab(tab ?? (gamesState() === 'locked' ? 'play' : 'games'));
+    showTab(tab ?? (gamesState() !== 'locked' ? 'games' : gone(KEY) ? 'join' : 'play'));
     if (!dialog.open) { dialog.showModal(); dialog.tabIndex = -1; dialog.focus({ preventScroll: true }); }
     if (!$('online-games-panel').hidden) gamesTick();
   }
   dialog?.addEventListener('close', () => clearTimeout(gamesTimer));
   if ($('online-close')) $('online-close').onclick = () => dialog.close();
+  dialog?.addEventListener('click', (e) => {            // a locked line's links (early.js), in every tab
+    if (e.target.closest('[data-early-signin]')) { dialog.close(); account.open(); }
+    else if (e.target.closest('.early-join')) account.waitForLegend();
+  });
   if ($('online-open')) { $('online-open').hidden = false; $('online-open').onclick = () => openPanel(hosted() ? 'play' : null); }
 
   function draw() {
@@ -974,12 +995,13 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
   const tipDismissed = () => { try { return storage?.getItem(TIP_STORE) ?? ''; } catch { return ''; } };
   function drawTip() {
     if (!tip) return;
-    if (!browserTipWanted({ phone, standalone: inApp(), dismissed: tipDismissed(), joinCode: CODE_RE.test(joinCode) ? joinCode : '' })) { tip.hidden = true; return; }
+    if (gone('browser-tip') || !browserTipWanted({ phone, standalone: inApp(), dismissed: tipDismissed(), joinCode: CODE_RE.test(joinCode) ? joinCode : '' })) { tip.hidden = true; return; }
     const code = CODE_RE.test(joinCode) ? joinCode : '';
     tip.innerHTML = `<button type="button" class="x" id="browser-tip-close" aria-label="${esc(t('Close'))}">×</button>
       <p class="small">${esc(t('You\'re in the browser. Have CM01/02 on your Home Screen? Open it there: full screen, with your saves.'))}</p>
       ${code ? `<p class="small">${esc(t('There, tap Network Play and enter the code {code}.', { code }))}
-        ${copyIconButton('browser-tip-copy', t('Copy code'))}</p>` : ''}`;
+        ${copyIconButton('browser-tip-copy', t('Copy code'))}</p>` : ''}<div id="browser-tip-install" hidden></div>`;
+    install?.drawInto($('browser-tip-install'));       // Install the game (install.js), for a player who has it; Help has the locked line
     tip.hidden = false;
     $('browser-tip-close').onclick = () => { tip.hidden = true; try { storage?.setItem(TIP_STORE, code || '1'); } catch { /* no storage */ } };
     $('browser-tip-copy')?.addEventListener('click', () => copyCode(code, null, $('browser-tip-copy')));
@@ -1028,17 +1050,18 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
     const dlg = $('online-resume');
     if (!r || !dlg) return;
     resumeAsked = true;
-    $('online-resume-badge').innerHTML = reloadState() === 'early' ? badgeHtml() : '';
+    $('online-resume-badge').innerHTML = reloadState() === 'early' ? badgeHtml(me(), RELOAD_KEY) : '';
+    const files = { online: `${r.career} (online).sav`, career: `${r.career}.sav` }, auto = newestAuto(globalThis.Module?.FS, files.career);
     $('online-resume-text').textContent = `${t('Your online game {game} waits for you: your friends join again when it is back.', { game: r.game })} ${
-      t('The game opens the newest of {online} and {career}.', { online: `${r.career} (online).sav`, career: `${r.career}.sav` })}`;
+      auto ? t('The game opens the newest of {online}, {auto} and {career}.', { ...files, auto }) : t('The game opens the newest of {online} and {career}.', files)}`;
     $('online-resume-no').onclick = () => { reloadPause.clear(); dlg.close(); log('page: online: the host did not resume its online game'); };
     $('online-resume-go').onclick = () => {
       dlg.close();
       reloadPause.clear();
       const failed = () => toast(t('Your online game could not open by itself. On the start screen: Network Play, Restore Network Game.'), { kind: 'bad', ms: 9000 });
       const code = restoreNetworkGame({ module: globalThis.Module, career: r.career, game: r.game,
-        onEnd: (end) => { log(`page: online: resume ${r.game}: ${end ? `the walk stopped (${end})` : 'the game loads it'}`); if (end) failed(); } });
-      log(`page: online: resume ${r.game} (${r.career}): ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
+        onEnd: (end) => { log(`page: online: resume: ${end ? `the walk stopped (${end})` : 'the game loads it'}`); if (end) failed(); } });
+      log(`page: online: resume: ${code === -1 ? 'the game restores it' : `refused (${code})`}`);
       if (code === -1) toast(t('Opening {name}…', { name: r.game }));
       else failed();
     };
@@ -1075,7 +1098,7 @@ export function mountOnlineUi({ online, account, joinCode = '', backTo = null, b
       else if (outcome) toast(outcomeText(info), { kind: 'bad', ms: 9000 });
     }
   }, 1000);
-  account.onAccountChange?.(() => { apply(); online.hostRetry?.(); draw(); drawJoin(); drawTip(); drawGames(); drawMine(); if (gamesState() === 'locked' && online.listingInfo?.().on) online.setListing({ on: false }); });
+  account.onAccountChange?.(() => { released(); apply(); online.hostRetry?.(); draw(); drawJoin(); drawTip(); drawGames(); drawMine(); if (gamesState() === 'locked' && online.listingInfo?.().on) online.setListing({ on: false }); });
   // A change of language draws the cards again only when they are open: a closed one stays closed.
   onLanguage(() => { draw(); drawJoin(); drawTip(); drawGames(); drawMine(); if ($('online-invite') && !$('online-invite').hidden) inviteCard({ again: true }); });
   draw();

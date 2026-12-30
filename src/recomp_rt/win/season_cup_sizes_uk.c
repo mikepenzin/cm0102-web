@@ -31,6 +31,8 @@
  *   (0x570046..0x57008b), then the FA Trophy finalists and the League clubs up to 152. The wrap hides the
  *   Conference clubs after the first 22 in table order, then puts each of them in place of the last places of the
  *   first block. Fewer than 22 is rt_fa_cup_takes (season_sizes.c).
+ *   An FA Trophy finalist that is a First, Second or Premier Division club comes in twice (one_place_each).
+ * - EngAutoCup::select_section_clubs 0x56b730 (the EFL Trophy) can take a Conference club twice (league_trophy_clubs).
  * - The Welsh Cup (WelCup::collect_entrants 0x924ab0) already takes 32 less the Premier clubs from the lower
  *   division (rt_cup_room at 0x924b81).
  * A place that a short pool leaves empty takes a club of the nation before the draw (season_cup_entrants.c). */
@@ -38,6 +40,7 @@
 #include "season_sizes.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define CLUBS 0xae23b4u
 #define CLUB_COUNT 0xae235cu
@@ -45,6 +48,8 @@
 #define CLUB_SIZE 0x245u
 #define CLUB_NATION 0x53u
 #define CLUB_DIVISION 0x57u
+#define CLUB_LAST_DIVISION 0x5bu
+#define CLUB_LAST_POSITION 0x5fu         /* a signed byte */
 #define CLUB_REPUTATION 0x80u
 #define CUP_CLUBS 0x3eu
 #define CUP_LIST 0xa7u
@@ -302,6 +307,34 @@ static int fa_lower_end(uint32_t list, int places)
     return i;
 }
 
+/* The finalists of the latest FA Trophy (0x4afd80 at 0x56fcc7 and 0x56fcec) get a place after the Conference places
+ * (0x57008d, 0x5700bb). The loop of the Third Division clubs skips them (0x570100, 0x570106); those of the Second and
+ * First Division and the Premier (0x570163, 0x5701d6, 0x5702a1) do not, so a finalist of those divisions comes in
+ * twice, and the last Premier club finds no place of the 152 (0x570300). Both ties of the club are drawn, find_tie
+ * 0x519c90 gives a result to the wrong one, and Cup::process_fixture stops at Cup.cpp 1187 (0x51a336). No
+ * finalist of a real season is there in the next one; an edited copy of the data of October 2026 started in 2016/17 had
+ * it (Southend United, in League One then), with the Conference selected (nation +0x11c bit 4, 0x56fc56).
+ * The first place of such a club goes, the places after it move up, and the League clubs left out go to the end, where
+ * the original puts the last Premier clubs: the list of a season with no such finalist. */
+static void one_place_each(uint32_t list, int places)
+{
+    int gone = 0;
+    for (int i = 0; i < places - gone; i++) {
+        uint32_t at = list + ENTRY * (uint32_t)i, c = rd32(g_mem, at);
+        if (!readable(c) || !fa_league_club(c) || !listed(at + ENTRY, places - gone - i - 1, c)) continue;
+        memmove(g_mem + at, g_mem + at + ENTRY, ENTRY * (size_t)(places - gone - i - 1));
+        gone++;
+        i--;
+        fprintf(stderr, "recomp: league sizes: FA Cup: an FA Trophy finalist is a League club, it keeps one place\n");
+    }
+    for (int i = places - gone; i < places; i++) memset(g_mem + list + ENTRY * (uint32_t)i, 0, ENTRY);
+    for (int i = 0; i < all_clubs() && gone; i++) {
+        uint32_t c = club_at(i);
+        if (!fa_league_club(c) || listed(list, places, c)) continue;
+        wr32(g_mem, list + ENTRY * (uint32_t)(places - gone--), c);
+    }
+}
+
 void o_0056fab0(void);
 
 RT_WRAP(0056fab0, fa_cup_entrants)
@@ -313,10 +346,13 @@ RT_WRAP(0056fab0, fa_cup_entrants)
         n = hide_after(KEY_ENG_CONF, 0, FA_CONF, all_clubs(), held);
     o_0056fab0();
     give_back(held, n);
-    if (!n || rt_unwinding) return;
-    uint32_t list = rd32(g_mem, cup + CUP_LIST);
+    if (rt_unwinding || !season_sizes_on()) return;
+    uint32_t list = rd32(g_mem, cup + CUP_LIST), eax = cpu.eax;
     int places = (int16_t)rd16(g_mem, cup + CUP_CLUBS);
     if (!readable(list) || places <= 0) return;
+    one_place_each(list, places);
+    cpu.eax = eax;
+    if (!n) return;
     /* A hidden FA Trophy finalist ([esp + 0x1c], [esp + 0x30]) has no division during the call, so the original does
      * not take its place from the 22 Conference places (0x56fdc4) and still adds it (0x57008d): the list is one
      * over, and its last League club finds no place (the loop ends at 152). That League club goes back in too. */
@@ -332,4 +368,65 @@ RT_WRAP(0056fab0, fa_cup_entrants)
     fprintf(stderr, "recomp: league sizes: FA Cup: %d Conference clubs; %d clubs in place of clubs below it\n",
             FA_CONF + n, n + extra - left);
     if (left) fprintf(stderr, "recomp: league sizes: fault: FA Cup: %d clubs found no place\n", left);
+}
+
+/* ---- EngAutoCup::select_section_clubs 0x56b730 ---- */
+
+#define AUTO_PLACES 56                  /* +0xb6 (0x56b742) */
+#define NATION_FLAGS 0x11cu             /* bit 4: the Conference is selected too (0x56b884) */
+
+static int last_in_key(uint32_t club, uint32_t key)
+{
+    int32_t id = (int32_t)rd32(g_mem, key);
+    uint32_t div = rd32(g_mem, club + CLUB_LAST_DIVISION);
+    return id >= 0 && readable(div) && (int32_t)rd32(g_mem, div) == id;
+}
+
+void o_0056b730(void);
+
+/* With the Conference selected, the places after the Second and Third Division clubs (0x56b7e9..0x56b7f7) and one
+ * Conference club that came down from the Third Division (0x56b83c..0x56b84a) go to the clubs of the Conference that
+ * were in it last season too, by last position: 6 or better, then 7, 8, ... in a signed byte (0x56b897,
+ * 0x56b8be..0x56b8e4, 0x56b918) until the 56 are full. In a new game on data of another time the club moves leave few
+ * such clubs. With fewer than the places the byte goes round past 127 and takes them again, so a club is drawn twice
+ * and Cup::process_fixture stops at Cup.cpp 1187 (a copy of the 3.9.68 data started in 2011/12, Nuneaton Borough);
+ * with none it never ends. When they are too few, the other Conference clubs count for the call as clubs of last
+ * season's Conference behind the real ones (position LENT). */
+#define LENT 100
+
+RT_WRAP(0056b730, league_trophy_clubs)
+{
+    struct { uint32_t club, division; uint8_t position; } lent[MOST_HELD];
+    int n = 0, have = 0, stayed = 0, range = all_clubs();
+    uint32_t down = 0, nation = 0;
+    if (season_sizes_on() && readable(rd32(g_mem, CLUBS))) {
+        for (int i = 0; i < range; i++) {
+            uint32_t c = club_at(i);
+            if (in_key(c, KEY_ENG_SECOND) || in_key(c, KEY_ENG_THIRD)) have++;
+            if (!in_key(c, KEY_ENG_CONF)) continue;
+            if (!down && last_in_key(c, KEY_ENG_THIRD)) down = c;
+            stayed += last_in_key(c, KEY_ENG_CONF);
+        }
+        uint32_t rec = rd32(g_mem, cpu.ecx + 4);
+        if (readable(rec)) nation = rd32(g_mem, rec + 0x5d);
+    }
+    int want = AUTO_PLACES - have - (down != 0);
+    if (nation && readable(nation) && (g_mem[nation + NATION_FLAGS] & 4) && stayed < want) {
+        for (int i = 0; i < range && n < MOST_HELD; i++) {
+            uint32_t c = club_at(i);
+            if (!in_key(c, KEY_ENG_CONF) || c == down || last_in_key(c, KEY_ENG_CONF)) continue;
+            lent[n].club = c;
+            lent[n].division = rd32(g_mem, c + CLUB_LAST_DIVISION);
+            lent[n++].position = g_mem[c + CLUB_LAST_POSITION];
+            wr32(g_mem, c + CLUB_LAST_DIVISION, rd32(g_mem, c + CLUB_DIVISION));
+            g_mem[c + CLUB_LAST_POSITION] = LENT;
+        }
+        fprintf(stderr, "recomp: league sizes: EFL Trophy: %d clubs were in the Conference last season too, for %d "
+                        "places; %d others can enter\n", stayed, want, n);
+    }
+    o_0056b730();
+    for (int i = 0; i < n; i++) {
+        wr32(g_mem, lent[i].club + CLUB_LAST_DIVISION, lent[i].division);
+        g_mem[lent[i].club + CLUB_LAST_POSITION] = lent[i].position;
+    }
 }

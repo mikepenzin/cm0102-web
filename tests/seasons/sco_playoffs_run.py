@@ -11,7 +11,8 @@ Real life (the rules rows, docs/research/rules-0.6.0; SPFL rules C18 to C34): fr
 Division (Championship), and of the Second Division (League One), plays the 2nd to 4th of the division below for one
 place, semi-finals 9th v 4th and 3rd v 2nd, a final, all two legs. From 2013/14 the Premiership's 11th plays the
 Championship's play-off: 3rd v 4th, the winner v 2nd, that winner v the 11th, all two legs. The League Two 10th plays
-the Highland or Lowland League winner from 2014/15: no such league is in the game, so it stays (the nearest form).
+the Highland or Lowland League winner from 2014/15: no such league is in the game, so two clubs with no division play for
+it (src/recomp_rt/win/season_sco_pyramid.c, run s2014).
 
 Each run starts a new game with Scotland, changing rules on, plays on holiday with no match engine and saves after
 365 days, in July of the next year (soak_run.py). The checks of each run:
@@ -19,6 +20,8 @@ Each run starts a new game with Scotland, changing rules on, plays on holiday wi
     drawn    each lower division of a play-off pair logs its draw (the cross play-off lines);
     moves    in the save (club.dat, after the season change) the final's winner plays in the upper division and the
              upper club in the lower one when a lower club won, else both stay; the divisions keep 12, 10, 10, 10;
+    pyramid  s2014: two clubs are drawn, the final has a winner, and in the save League Two holds the winner and not the
+             loser;
     box      no message box of the game, and the program saves and ends with code 0.
 A run takes 20 to 60 minutes. --reuse checks the folders in --keep again.
 """
@@ -43,7 +46,10 @@ RUNS = {
     "s2012": (2012, "2012/13: the two play-offs of the Scottish Football League", SFL, ["sco_second", "sco_third"]),
     "s2013": (2013, "2013/14: the Premiership play-off (3 rounds) and the two below it", SPFL,
               ["sco_first", "sco_second", "sco_third"]),
+    "s2014": (2014, "2014/15: League Two's 10th plays the winner of two clubs with no division as well",
+              dict(SPFL, sco_third=(1, 3, 1, 0)), ["sco_first", "sco_second", "sco_third"]),
 }
+PYRAMID = "recomp: sco pyramid: "       # "<year>: drawn\t<club>\t<club>\t<10th>\t..", "<year>: final\t<winner>\t<10th> stays|goes out\t.." 
 CROSS = "recomp: playoffs: cross\t"
 CLUB = 581              # club.dat: +0 id, +4 long name (latin-1, 0 ended), +0x57 the division (club_comp id)
 
@@ -68,6 +74,23 @@ def cross_lines(log):
             if line.startswith(CROSS):
                 cells = line.rstrip("\n").split("\t")
                 out.append((cells[1], int(cells[2]), cells[3], cells[4:]))
+    return out
+
+
+def pyramid_faults(log, year, division, third):
+    """The faults of League Two's play-off of the season `year`: division {name: id} of the save, third its id."""
+    with open(log, encoding="latin-1") as f:
+        lines = [x.rstrip("\n").split("\t") for x in f if x.startswith(f"{PYRAMID}{year}: ")]
+    drawn = [x for x in lines if x[0].endswith("drawn")]
+    final = [x for x in lines if x[0].endswith("final")]
+    if len(drawn) != 1 or len(final) != 1:
+        return [f"pyramid: {len(drawn)} draws and {len(final)} finals in {year}, want 1 each"]
+    outside, tenth, winner = drawn[0][1:3], drawn[0][3], final[0][1]
+    print(f"  pyramid {year}: {outside[0]} v {outside[1]}, the final against {tenth}: {winner} won")
+    out = [] if winner in outside + [tenth] else [f"pyramid: {winner} won and did not play"]
+    for club in outside + [tenth]:
+        if (division.get(club) == third) != (club == winner):
+            out.append(f"pyramid: {club} is in division {division.get(club)} after {winner} won (League Two is {third})")
     return out
 
 
@@ -98,6 +121,8 @@ def check(name, work):
         got = sum(1 for d in division.values() if d == record.get(file))
         if got != n:
             failed.append(f"count: {file} in the save {got}, want {n}")
+    if places["sco_third"][2]:
+        failed += pyramid_faults(log, year, division, record.get("sco_third"))
     lines = cross_lines(log)
     lower_won = {}
     for lower in lowers:

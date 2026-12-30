@@ -1,0 +1,11 @@
+// The injuries and bans (hub-unavailable.ts, unavailable/missing.ts). .small and select are the page's own (web/index.html).
+:host { display: block; }
+h3 { margin: 18px 0 6px; font-size: 16px; font-weight: 650; line-height: 1.45; text-transform: none; letter-spacing: normal; color: var(--text); overflow-wrap: anywhere; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 12px; }
+th, td { padding: 8px 10px 8px 0; text-align: start; vertical-align: top; border-top: 1px solid var(--line); overflow-wrap: anywhere; hyphens: auto; }
+th:last-child, td:last-child { padding-inline-end: 0; }
+thead th { border-top: 0; padding-block: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+tbody th { font-size: inherit; font-weight: 600; color: var(--text); }
+small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.none { margin: 0 0 8px; color: var(--muted); }
+.next { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line-hi); }

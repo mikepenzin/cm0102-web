@@ -9,6 +9,9 @@
 // elsewhere (the vault copies them into IndexedDB, an upload has sent them). A browser without a writable OPFS gets the
 // Blob in memory, as before.
 
+import { isChromium } from './partsfile.js';
+import { openDB } from './vault.js';
+
 const DIR = 'cm0102-tmp';
 let dirOf = null;
 
@@ -23,8 +26,71 @@ async function tempDir() {
   return dirOf;
 }
 
+// WebKit (Safari, every browser of an iPhone) keeps such a file twice: createWritable writes into a file of WebKit's own temporary folder, copies it to its
+// place at the end and never deletes it, and no page can. One upload of a 210 MB save left 91 MB on the disk, each try once more. It also counts each
+// piece written with the file's whole length so far, so the browser's room for the site seemed to shrink by many times that (a tester's iPhone,
+// 28 December 2026; WebKitGTK 2.52.6). There the bytes go in parts into an IndexedDB of their own, as the vault keeps saves: on the disk, not in memory,
+// not counted, and gone once they are deleted. A part's key: <time>-<tab>-<random>:<number>. The tab holds a lock of the browser while it is open, so
+// the parts of one that iOS closed go at the next start (sweepDisk).
+const isWebKit = () => /AppleWebKit\//.test(globalThis.navigator?.userAgent ?? '') && !isChromium(globalThis.navigator?.userAgent);
+const PARTS_DB = 'cm0102-tmp', PARTS = 'parts', PART_SIZE = 4 << 20;
+const partKey = (id, i) => `${id}:${String(i).padStart(6, '0')}`, allOf = (id) => IDBKeyRange.bound(`${id}:`, `${id}:\uffff`);
+const TAB = Math.random().toString(36).slice(2, 10), LOCK = 'cm0102-tmp:';
+let partsDb = null, holding = null;
+const holdTab = () => holding ??= new Promise((ok) => {
+  if (!navigator.locks?.request) { ok(); return; }
+  navigator.locks.request(LOCK + TAB, () => { ok(); return new Promise(() => {}); }).catch(() => ok());
+});
+const openParts = async () => partsDb ??= await openDB(indexedDB, PARTS_DB, 1, (d) => { d.createObjectStore(PARTS); }).then((d) => {
+  d.onclose = () => { partsDb = null; };
+  d.onversionchange = () => { d.close(); partsDb = null; };
+  return d;
+});
+// One request in a transaction of its own, whose result counts once it is committed. A connection the browser closed by itself is opened again.
+async function parts(mode, ask) {
+  for (let tries = 0; ; tries++) {
+    const d = await openParts();
+    try {
+      return await new Promise((ok, bad) => {
+        const t = d.transaction([PARTS], mode), r = ask(t.objectStore(PARTS));
+        t.oncomplete = () => ok(r.result);
+        t.onabort = t.onerror = () => bad(t.error ?? r.error ?? new DOMException('the browser\'s storage did not keep the write', 'AbortError'));
+      });
+    } catch (e) {
+      if (tries || !['InvalidStateError', 'AbortError', 'UnknownError'].includes(e?.name)) throw e;
+      partsDb = null;
+    }
+  }
+}
+async function toParts(stream) {
+  const id = `${Date.now()}-${TAB}-${Math.random().toString(36).slice(2, 10)}`, reader = stream.getReader();
+  await holdTab();
+  const done = () => parts('readwrite', (s) => s.delete(allOf(id))).then(() => {}, () => {});
+  let n = 0, held = [], size = 0;
+  const flush = async () => { const blob = new Blob(held); held = []; size = 0; await parts('readwrite', (s) => s.put({ blob }, partKey(id, n))); n++; };
+  try {
+    for (let x; !(x = await reader.read()).done;) {
+      held.push(x.value);
+      size += x.value.byteLength;
+      if (size >= PART_SIZE) await flush();
+    }
+    if (size) await flush();
+    const kept = [];
+    for (let i = 0; i < n; i++) kept.push((await parts('readonly', (s) => s.get(partKey(id, i)))).blob);
+    return { blob: new Blob(kept), done, onDisk: true };
+  } catch (e) {
+    reader.cancel(e).catch(() => {});
+    await done();
+    throw e;
+  }
+}
+
 // { blob, done, onDisk }: the stream's bytes, on disk when the browser can.
 export async function toDisk(stream) {
+  if (isWebKit()) {
+    const can = typeof indexedDB !== 'undefined' && await openParts().then(() => true, () => false);
+    return can ? toParts(stream) : { blob: await new Response(stream).blob(), done: async () => {}, onDisk: false };
+  }
   const dir = await tempDir();
   if (dir) {
     const name = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -48,6 +114,25 @@ export async function toDisk(stream) {
     }
   }
   return { blob: await new Response(stream).blob(), done: async () => {}, onDisk: false };
+}
+
+// A file packed for an upload: make() gives the packed stream. On the disk (toDisk); on a full one that file has no room, and
+// it is packed once more, in the page's memory (piece by piece: a Blob that Chromium makes of a stream goes to that disk
+// too). The pieces are there at once, so the page gets a pause to draw every 30 ms (it stood still 2 s for a save of 200 MB,
+// review C553); not in a hidden tab, where a pause lasts a second. An error of that has again and notPacked: it may work later.
+export async function packed(make) {
+  try { return await toDisk(make()); } catch { /* in memory */ }
+  try {
+    const parts = [];
+    let from = performance.now();
+    for (let r = make().getReader(), x; !(x = await r.read()).done;) {
+      parts.push(x.value);
+      if (performance.now() - from < 30 || globalThis.document?.hidden) continue;
+      await new Promise((ok) => { setTimeout(ok); });
+      from = performance.now();
+    }
+    return { blob: new Blob(parts), done: async () => {}, onDisk: false };
+  } catch (e) { throw Object.assign(new Error(`the save could not be packed: ${e?.message ?? e}`, { cause: e }), { again: true, notPacked: true }); }
 }
 
 // Whether this browser's IndexedDB keeps its own copy of a Blob that comes from a file, or only a reference to the file.
@@ -112,18 +197,30 @@ export function pieceStream(blob, piece = 4 << 20) {
       if (at >= blob.size) { ctl.close(); return; }
       const end = Math.min(blob.size, at + piece);
       const bytes = new Uint8Array(await blob.slice(at, end).arrayBuffer());
+      if (bytes.length !== end - at) throw new Error('the file ends early');        // cut short on the disk: not a short save
       at = end;
       ctl.enqueue(bytes);
     },
   }, { highWaterMark: 0 });
 }
 
+// A save as a stream to pack: in pieces, for blob.stream() above took 870 MB more in WebKit's tab for a save of 210 MB packed and fingerprinted at
+// once (27 December 2026; in pieces 600). Chromium takes the file's own stream: a stored file cut there can close the tab (partsfile.js).
+export const steady = (blob) => (isChromium(globalThis.navigator?.userAgent) ? blob.stream() : pieceStream(blob));
+
 // Files left by a visit that ended in the middle (a closed tab): those older than an hour go (a younger one may be
 // another tab's work in progress).
 export async function sweepDisk({ olderThan = 3600e3 } = {}) {
-  const dir = await tempDir();
-  if (!dir) return 0;
   let n = 0;
+  if (isWebKit() && typeof indexedDB !== 'undefined') {
+    try {
+      const ids = new Set((await parts('readonly', (s) => s.getAllKeys())).map((k) => k.slice(0, k.lastIndexOf(':'))));
+      const locks = await navigator.locks?.query?.().catch(() => null), open = locks && new Set((locks.held ?? []).map((l) => l.name));
+      for (const id of ids) if (open ? !open.has(LOCK + id.split('-')[1]) : Date.now() - Number(id.split('-')[0]) > olderThan) { await parts('readwrite', (s) => s.delete(allOf(id))); n++; }
+    } catch { /* nothing to sweep */ }
+  }
+  const dir = await tempDir();
+  if (!dir) return n;
   try {
     for await (const [name, handle] of dir.entries()) {
       const at = Number(name.split('-')[0]);

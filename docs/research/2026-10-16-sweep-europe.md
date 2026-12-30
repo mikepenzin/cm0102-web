@@ -221,7 +221,7 @@ Each club's European competition is club field +0x1db (a comp record id) and its
 
 ### 3.5 Registration deadlines
 
-`check_registration_deadlines` (0x9058e0) resets European squad flags on 5 August, 1 September and 2 February of the game year (`squad_manager_reset_player_flags` 0x85a9b0). The third is skipped in 2001.
+`check_registration_deadlines` (0x9058e0) resets European squad flags on the Friday nearest 4 August, the Friday nearest 1 September and the Tuesday nearest 2 February of the game year (`squad_manager_reset_player_flags` 0x85a9b0; the last argument of the date 0x549f70 is a weekday, 0 = Monday). Seen in the game: 31 August 2001 and 5 February 2002. The third is skipped in 2001.
 
 ### 3.6 Other confederations
 

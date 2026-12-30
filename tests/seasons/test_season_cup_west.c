@@ -12,6 +12,7 @@
  *   them, a division before no division, then reputation;
  * - Coppa Italia: a Serie A of 20 whose clubs placed 15 to 17 the original leaves out: each takes the pool place of
  *   the Serie C club with the highest last position;
+ * - Coppa Italia on data of another season: the upper places that no club of last season takes go to Serie A's clubs;
  * - French League Cup: a National of 17 with two Ligues of 18 leaves a place: the best French club from below the
  *   National with 15 players takes it, first in the list, and the cup returns 1;
  * - Danish Cup with too few clubs of 15 players: the clubs with the most players fill the rest;
@@ -254,6 +255,46 @@ static void italy_cup(void)
               g_mem[cs[i] + 0x5f]);
 }
 
+/* Data of another season: few clubs have last season's place that the 16 upper places ask for (0x63fdca..0x63feee), so
+ * the original wrote only the first of them and the rest is what the block held (box comp_stats 1664). */
+static void italy_cup_short(void)
+{
+    for (int changes = 0; changes < 2; changes++) {
+        reset();
+        game = changes;
+        uint32_t ita = nation(0x9cf360u, 7), other = nation(0x9cf300u, 8), junk = LIST + 0x1000u, list = LIST;
+        uint32_t a = division(0x9cf570u, 40, 10), b = division(0x9cf574u, 41, 9), c1 = division(0x9cf578u, 42, 8);
+        uint32_t as[18];
+        int n = 0;
+        for (int i = 0; i < 32; i++) wr32(g_mem, list + 4u * (uint32_t)n++, club(ita, i < 20 ? b : c1, 50, 20));
+        for (int i = 0; i < 18; i++) as[i] = club(ita, a, 100 - i, 20);
+        club(other, a, 200, 20);
+        uint32_t second = club(ita, b, 70, 20);
+        wr32(g_mem, second + 0x5b, b), g_mem[second + 0x5f] = 2;            /* taken: B, 2nd */
+        wr32(g_mem, as[5] + 0x5b, a), g_mem[as[5] + 0x5f] = 14;             /* taken: A, 14th */
+        wr32(g_mem, as[6] + 0x5b, a), g_mem[as[6] + 0x5f] = 15;             /* not taken: A, 15th */
+        wr32(g_mem, as[7] + 0x5b, b), g_mem[as[7] + 0x5f] = 3;              /* not taken: B, 3rd */
+        wr32(g_mem, list + 4u * (uint32_t)n++, second);
+        wr32(g_mem, list + 4u * (uint32_t)n++, as[5]);
+        for (; n < 48; n++) wr32(g_mem, list + 4u * (uint32_t)n, n & 1 ? junk : 0);
+        wr32(g_mem, CUP + 0xee, list);
+        wr32(g_mem, CUP + 0xf2, 48);
+        season_cup_sizes_ita_cup_short(CUP);
+        CHECK(rd32(g_mem, list + 4u * 32u) == second && rd32(g_mem, list + 4u * 33u) == as[5],
+              "Coppa Italia short: the two clubs of last season keep their places");
+        for (int j = 34, i = 0; j < 48; j++, i++) {
+            if (i == 5) i++;
+            CHECK(rd32(g_mem, list + 4u * (uint32_t)j) == as[i], "Coppa Italia short: place %d is Serie A's club %d", j, i);
+        }
+        /* a full list stays as it is */
+        for (int i = 0; i < 14; i++) wr32(g_mem, as[i] + 0x5b, a), g_mem[as[i] + 0x5f] = (uint8_t)(i + 1);
+        wr32(g_mem, as[14] + 0x5b, b), g_mem[as[14] + 0x5f] = 1;
+        wr32(g_mem, list + 4u * 40u, junk);
+        season_cup_sizes_ita_cup_short(CUP);
+        CHECK(rd32(g_mem, list + 4u * 40u) == junk, "Coppa Italia: a full list is not touched");
+    }
+}
+
 /* FraCup::collect_entrants, as 0x5baa50 does it: 200 lower places (some left empty), then Ligue 2 and Ligue 1. */
 static uint32_t fra_lower[200], fra_top[36];
 static int nfra_lower;
@@ -385,6 +426,7 @@ int main(void)
     denmark();
     italy_c();
     italy_cup();
+    italy_cup_short();
     france_short();
     france_league_cup();
     denmark_few();

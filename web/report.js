@@ -4,8 +4,8 @@
 // server signs, as the cloud saves do; when the store does not let the page in (its CORS rules: the first try on the
 // live site failed so, 13 November 2026), it goes through the server (saveBody). The admin page lists the report.
 import { openModal } from './modal.js';
-import { SAVE_HEADER, listSaves, readBlob } from './saves.js';
-import { toDisk } from './disk.js';
+import { SAVE_HEADER, listSaves, readSave } from './saves.js';
+import { packed, steady } from './disk.js';
 import { onLanguage, t } from './i18n.js';
 
 export const REPORT_LOG_LINES = 2000;
@@ -25,21 +25,45 @@ export const pageInfo = ({ width = 0, height = 0, memory = 0, touch = false, rel
   `${width}x${height}, ${memory ? `${memory} GB of memory` : 'memory not told'}${touch ? ', touch' : ''}, page ${release || 'not told'}`;
 const pageNow = (release) => pageInfo({ width: innerWidth, height: innerHeight, memory: navigator.deviceMemory, touch: matchMedia('(pointer: coarse)').matches, release: release() });
 
+// What the player wrote in a report that was not sent, kept in this browser for a month so that a reload does not lose it:
+// the box has it again when it opens. false: this browser keeps nothing (a private window, blocked storage).
+const DRAFT = 'cm0102-report-draft', DRAFT_MS = 30 * 86400e3;
+// storage is read inside the try: where it is blocked, reading localStorage itself throws.
+export function keepDraft(text, storage = null, now = Date.now()) {
+  try {
+    storage ??= globalThis.localStorage;
+    if (text.trim()) storage.setItem(DRAFT, JSON.stringify({ text, at: now })); else storage.removeItem(DRAFT);
+    return true;
+  } catch { return false; }
+}
+export function draftKept(storage = null, now = Date.now()) {
+  try {
+    storage ??= globalThis.localStorage;
+    const d = JSON.parse(storage.getItem(DRAFT));
+    if (typeof d?.text === 'string' && now - d.at < DRAFT_MS) return d.text.slice(0, 2000);
+    if (d) storage.removeItem(DRAFT);
+  } catch { /* none */ }
+  return '';
+}
+
 async function post(path, body) {
   const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
     body: JSON.stringify(body) });
   let j = {};
   try { j = await r.json(); } catch { /* no body */ }
-  if (!r.ok) throw j.error ? new Error(j.error) : Object.assign(new Error(`the server answered ${r.status}`), { key: 'the server answered {status}', vars: { status: r.status } });
+  if (!r.ok) throw j.error ? Object.assign(new Error(j.error), j.limit ? { limit: j.limit } : {}) : Object.assign(new Error(`the server answered ${r.status}`), { key: 'the server answered {status}', vars: { status: r.status } });
   return j;
 }
 
 // The save packed with gzip, read from its Blob in pieces (a save of the vault from disk), into a file on the browser's
-// disk where it can (disk.js): { blob, done, onDisk }, done() once it is sent. onBytes(n): read so far.
+// disk where it can (disk.js): { blob, done, onDisk }, done() once it is sent. onBytes(n): read so far; from the start again
+// when the disk had no room and it is packed in memory.
 export function pack(blob, onBytes = () => {}) {
-  let done = 0;
-  const count = new TransformStream({ transform(chunk, c) { done += chunk.byteLength; onBytes(done); c.enqueue(chunk); } });
-  return toDisk(blob.stream().pipeThrough(count).pipeThrough(new CompressionStream('gzip')));
+  return packed(() => {
+    let done = 0;
+    const count = new TransformStream({ transform(chunk, c) { done += chunk.byteLength; onBytes(done); c.enqueue(chunk); } });
+    return steady(blob).pipeThrough(count).pipeThrough(new CompressionStream('gzip'));
+  });
 }
 
 // An upload with progress (fetch tells none for an upload). onPart(0..1). who: 'the store' or 'the server', for the
@@ -88,10 +112,12 @@ export function watchSaveInPlay(FS) {
 
 // Wires the dialog of index.html (#report). FS(): the engine's FS or null; lines(): the engine log; who(): what the
 // statistics may add ({ anon, session, engine, vault, cloud }); inPlay(): the path of the save in play, or null.
+// answerBy(): how the developer's answer to a report sent now would come: { signedIn, anon (the report carries this browser's
+// id), mail (this site sends answers by email) }.
 // open({ message, where, files, shown }): files are Files the player gave the page that it refused (an upload): they are
 // offered first, so the file that did not load can go to the developer as it is. message goes in the report as it is
 // (English); shown(), when given, is the same in the page's language, for the dialog.
-export function mountReport({ release = () => '', FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, log = () => {} }) {
+export function mountReport({ release = () => '', FS = () => null, lines = () => [], who = () => ({}), inPlay = () => null, answerBy = () => ({}), log = () => {} }) {
   const dialog = $('report'), note = $('report-note'), choice = $('report-save'), state = $('report-state');
   const sendBtn = $('report-send');
   let context = { message: '', where: '' }, sending = false, offered = [];
@@ -105,6 +131,13 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
   const BUTTON = { send: () => t('Send'), sent: () => t('Sent'), again: () => t('Send the save again') };
   let button = 'send';
   const setButton = (b) => { button = b; sendBtn.textContent = BUTTON[b](); };
+
+  function answerWords() {
+    const { signedIn = false, anon = false, mail = false } = answerBy();
+    if (signedIn) return mail ? t('If the developer answers, you find the answer in Help, and it can come by email to the address of your account.') : t('If the developer answers, you find the answer in Help when you are signed in.');
+    if (!anon) return t('This report does not say who sent it, so the developer cannot answer you. Sign in first to get an answer.');
+    return mail ? t('If the developer answers, you find the answer in Help, in this browser. Sign in first, and it can come by email too.') : t('If the developer answers, you find the answer in Help, in this browser.');
+  }
 
   function open({ message = '', where = '', files = [], shown = null } = {}) {
     if (sending) { openModal(dialog); return; }
@@ -121,9 +154,11 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         saves.map((f) => `<option value="${esc(f.path)}"${f.path === pick ? ' selected' : ''}>${f.path === playing ? t('{name} ({size}), in play', { name: esc(f.name), size: size(f.size) })
           : `${esc(f.name)} (${size(f.size)})`}</option>`).join('')}`;
       if (chosen !== undefined) choice.value = chosen;
+      $('report-answer').textContent = answerWords();
       $('report-error').textContent = message ? t('The error: {message}', { message: typeof shown === 'function' ? shown() : message }) : '';
     };
     render();
+    if (!note.value) note.value = draftKept();
     $('report-error').hidden = !message;
     unsent = null;
     say(() => '');
@@ -131,6 +166,10 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
     setButton('send');
     openModal(dialog);
   }
+
+  draftKept();                               // one older than a month goes at the next visit
+  // Written after a report that was not sent: kept too.
+  note.oninput = () => { if (draftKept()) keepDraft(note.value); };
 
   sendBtn.onclick = async () => {
     if (sending) return;
@@ -145,7 +184,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         if (f) save = { name: f.name, size: f.size, blob: async () => f, uploaded: true };
       } else if (value && fs) {
         const f = listSaves(fs).saves.find((x) => x.path === value);
-        if (f) save = { name: f.name, size: f.size, blob: () => readBlob(fs, f.path) };
+        if (f) save = { name: f.name, size: f.size, blob: () => readSave(fs, f.path) };
       }
     }
     try {
@@ -155,6 +194,7 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
         sent = await post('/api/report/send', { ...who(), message: context.message, where: [context.where, pageNow(release)].filter(Boolean).join('; '), note: note.value,
           log: lines().slice(-REPORT_LOG_LINES).map((l) => String(l).slice(0, LINE_MAX)) });
         log(`page: report sent (${sent.key})`);
+        keepDraft('');
       }
       if (save && !sent.saves) {
         const name = save.name;
@@ -195,7 +235,12 @@ export function mountReport({ release = () => '', FS = () => null, lines = () =>
       log(`page: report: ${err.message}`);
       const name = save?.name;
       const error = () => errorWords(err);
-      if (!sent) say(() => t('Nothing was sent: {error}. Try again in a moment.', { error: error() }), true);
+      const kept = !sent && keepDraft(note.value), wrote = Boolean(note.value.trim());
+      if (err.limit) {
+        say(() => [t('You sent {n} reports today, the most for one day, so this one was not sent.', { n: err.limit }),
+          !wrote ? t('Send it tomorrow.') : kept ? t('What you wrote is kept in this browser: open this box tomorrow and send it.')
+            : t('Copy what you wrote to keep it, and send it tomorrow.')].join(' '), true);
+      } else if (!sent) say(() => t('Nothing was sent: {error}. Try again in a moment.', { error: error() }), true);
       else if (!save) say(() => t('The log was sent, but the save was not: {error}. Send the save again, or download it in Saved games and send it another way.', { error: error() }), true);
       else if (save.uploaded) say(() => t('The log was sent, but {name} was not: {error}. Send the save again, or send the file another way.', { name, error: error() }), true);
       else say(() => t('The log was sent, but {name} was not: {error}. Send the save again, or download it in Saved games and send it another way.', { name, error: error() }), true);

@@ -31,7 +31,7 @@
 2004	down	rus_first (Russian First Division), row rus-tur-31: game 3 (+0 play-off places), table 5 (5)
 2004	down	tur_second_b (Second League Category B), row rus-tur-220: game 0 (+0 play-off places), table 6 (6 (16th and 17th of each of three groups))
 2004	down	wel_first (Welsh Premier League), row wal-nir-irl-79: game 0 (+0 play-off places), table 2 (2 (pos 17,18))
-2004	idle	oceania_nations (OFC Nations Cup final), row int-continental-43: the game waits for 2008, the table holds it
+2004	idle	oceania_nations (OFC Nations Cup), row int-continental-43: the game waits for 2008, the table holds it
 2004	meetings	ire_first (League of Ireland First Division), row wal-nir-irl-92: game 3, table 4
 2004	meetings	ire_prm (League of Ireland Premier Division), row wal-nir-irl-91: game 4, table 3
 2004	no_row	friendly (Friendly): no table row

@@ -3,9 +3,11 @@
 // Run: cd web && npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { ATTRIBUTES, DataSet } from '../dataset.js';
 import { STYLES, clubDefaults, leagueProfile, makePlayer, makeSquad, pickName, positionGroup, random } from '../clubgen.js';
 import { fakeDataSet } from './fakes.mjs';
+import { clubData } from './ownclub-fake.mjs';
 
 // Juventus (Serie A) with 48 more players: CA 52, 54, ... 146 (one in four Argentinian), PA CA + 30, born 1970..1983.
 function league() {
@@ -209,4 +211,38 @@ test('C63: a club alone for its nation in a division of many nations: the nation
   assert.deepEqual([plata.basis, plata.ca.length], ['nation', 2], 'Del Piero and Buffon');
   assert.equal(leagueProfile(ds, 2, { exclude: 2 }).basis, 'nation-in-division', 'Pro Test: Roma Test, as before');
   assert.equal(leagueProfile(ds, 1).basis, 'league');
+});
+
+// C547: a foreign nation can run out of free names (the checks' sample data has 3 first names and 3 surnames of Argentina).
+const pairs = (squad) => squad.map((p) => `${p.names.first},${p.names.second}`);
+
+test('C547: a nation out of names does not refuse the squad: no seed is refused, no name twice', () => {
+  const ds = new DataSet(clubData('1'));
+  const before = createHash('sha256'), was = [25, 198, 215];          // the seeds the squad was refused for
+  for (let seed = 1; seed <= 300; seed++) {
+    const s = makeSquad(ds, 1, { style: 'pro', seed, from: 0 });
+    assert.equal(new Set(pairs(s)).size, 22, `seed ${seed}`);
+    if (!was.includes(seed)) before.update(JSON.stringify(s.map((p) => [p.names, p.nation, p.ca, p.pa, p.born, p.positions, p.attrs])));
+  }
+  // The other 297 squads are what they were before the fix (a change to the generator itself changes this).
+  assert.equal(before.digest('hex'), '10ba97927ba3c72ebbd2dfef574965f6dc7f01ee71341e2bee3d93883be60487');
+});
+
+test('C547: names of the club\'s nation next, then of any nation; refused only when there is none', () => {
+  const ds = new DataSet(clubData('1'));
+  const squad = (nation) => Array.from({ length: 144 }, (_, k) => ({ names: { first: firsts(nation)[Math.floor(k / 12)], second: seconds(nation)[k % 12] } }));
+  const rows = (t, nation) => Array.from({ length: ds.count(t) }, (_, i) => i).filter((i) => ds.row(t, i).at(0x37) === nation && ds.name(t, i));
+  const firsts = (n) => rows(13, n), seconds = (n) => rows(14, n);
+  const argentine = firsts(1).flatMap((f) => seconds(1).map((s) => ({ names: { first: f, second: s } })));
+  const italian = squad(0);
+  // a league all of foreigners from Argentina, fitted to a club of Italy
+  const profile = { ...leagueProfile(ds, 0), foreign: 1, foreignNations: [1], foreignWeights: [1] };
+  const make = (used) => makePlayer(ds, 1, { pos: 'F', side: 'C', from: 0 }, { style: 'pro', seed: 5, squad: used, profile });
+  const next = make(argentine);
+  assert.equal(next.nation, 1, 'still an Argentinian');
+  assert.ok(firsts(0).includes(next.names.first) && seconds(0).includes(next.names.second), 'a name of Italy');
+  const any = make([...argentine, ...italian]);
+  assert.ok(!pairs([...argentine, ...italian]).includes(pairs([any])[0]));
+  const all = Array.from({ length: ds.count(13) }, (_, f) => Array.from({ length: ds.count(14) }, (_, s) => ({ names: { first: f, second: s } }))).flat();
+  assert.throws(() => make(all), /no free name/);
 });

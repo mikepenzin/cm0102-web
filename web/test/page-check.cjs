@@ -120,6 +120,10 @@ const NO_CARD = { timeout: 300 };
     check('without a Worker the check runs in the page, and blocks the same way',
       /This browser does not give a page the 896 MB of memory that the engine needs/.test(g.box) && g.start === 0 && g.asked.length === 0
         && /page: the memory check \(896 MB at the engine's start, in the page\): could not allocate memory/.test(g.log), g.box.slice(0, 120));
+    check('a computer that refuses the memory is told to close other programs, and nothing of the browser\'s version',
+      !/Chrome 137|Safari 27|TV box/.test(g.box) && /Close other programs and browser tabs/.test(g.box), g.box.slice(0, 400));
+    g = await gate('no memory, a TV box', { init: inWorkersToo(REFUSE_ALL),
+      ctx: { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36' } });
     check('a memory-only block says nothing of the browser\'s version (a TV box with Chrome 158), only that the device cannot give that memory',
       !/Chrome 137|Safari 27/.test(g.box) && /This device can't give a browser page that much memory/.test(g.box), g.box.slice(0, 400));
     g = await gate('no JSPI and no memory', { suspend: 'jspi', init: `delete WebAssembly.Suspending;\n${inWorkersToo(REFUSE_ALL)}` });
@@ -228,6 +232,30 @@ const NO_CARD = { timeout: 300 };
       const box = (await pg.textContent('#overlay')).replace(/\s+/g, ' ');
       check('an engine refused more memory later: the same words as the check before the download, with what the game needed',
         /This browser cannot run the game/.test(box) && /This browser does not give a page the 912 MB of memory that the engine needs \(the browser gave no more memory: the game needs 912 MB\)/.test(box), box.slice(0, 200));
+      // Review C350: while a new game is made with Load every player on, the option is the cause, and the box names it.
+      {
+        const c3 = await b.newContext({ viewport: { width: 1000, height: 700 } });
+        const p3 = await c3.newPage();
+        const boxAfter = async (on, making) => {
+          await p3.goto(`http://127.0.0.1:${PORT}/`);
+          await p3.click('#consent-no', NO_CARD).catch(() => {});
+          await p3.waitForFunction(() => window.__fake || document.querySelector('#go')?.offsetParent, null, { timeout: 60000 });
+          if (!await p3.evaluate(() => Boolean(window.__fake))) await p3.click('#go');
+          await p3.waitForFunction(() => window.__fake, null, { timeout: 180000 });
+          await p3.evaluate((v) => window.Module.FS.writeFile('/user/settings.txt', `load_all_players = ${v}\n`), on ? 'on' : 'off');
+          await p3.waitForFunction((v) => (localStorage.getItem('cm0102-every-player') === '1') === v, on, { timeout: 8000 }).catch(() => {});
+          await p3.evaluate((m) => { if (m) window.Module.printErr('recomp: progress: Initialising game data'); window.Module.printErr('recomp: the browser gave no more memory: the game needs 905 MB'); window.Module.onExit(70); }, making);
+          return (await p3.textContent('#overlay')).replace(/\s+/g, ' ');
+        };
+        const OPTION = /^ ?Not enough memory for every playerLoad every player is on, and this browser does not give a page the 905 MB of memory that the new game needs with it \(the browser gave no more memory: the game needs 905 MB\)\. Turn off Load every player in Settings, then start the new game again\./;
+        let t = await boxAfter(true, true);
+        check('Load every player on, no memory while a new game is made: the box names the option and what to do', OPTION.test(t) && !/cannot run the game/.test(t), t.slice(0, 300));
+        t = await boxAfter(true, false);
+        check('the same in a game that is played: the words of before', /This browser cannot run the game/.test(t) && !/every player/.test(t), t.slice(0, 200));
+        t = await boxAfter(false, true);
+        check('the option off, a new game: the words of before', /This browser cannot run the game/.test(t) && !/every player/.test(t), t.slice(0, 200));
+        await c3.close();
+      }
       // Review R4: a page kept for the back button and shown again has no game (pagehide let it go): it loads again.
       {
         const c2 = await b.newContext({ viewport: { width: 1000, height: 700 } });
@@ -411,7 +439,10 @@ const NO_CARD = { timeout: 300 };
       // is refused: the page hops once, by itself, and the game starts in the load that comes back.
       const withHop = async (c, query = '') => {
         const hops = [];
-        await c.route('**/files.json', async (route) => { const r = await route.fetch(); const j = await r.json(); j.hop = `http://localhost:${PORT}/hop${query}`; await route.fulfill({ response: r, json: j }); });
+        // Asked once here, not in the route: the page that goes to the other address drops its own request, and an answer read
+        // after that ("Response has been disposed") ended the whole check.
+        const json = { ...await (await fetch(`http://127.0.0.1:${PORT}/files.json`)).json(), hop: `http://localhost:${PORT}/hop${query}` };
+        await c.route('**/files.json', (route) => route.fulfill({ json }).catch(() => {}));
         await c.route(`http://localhost:${PORT}/hop*`, (route) => { const u = new URL(route.request().url()); hops.push(u.search); return route.fulfill({ status: 302, headers: { Location: `http://127.0.0.1:${PORT}/${u.search}`, 'Cache-Control': 'no-store' } }); });
         return hops;
       };
@@ -1057,14 +1088,14 @@ const NO_CARD = { timeout: 300 };
       stored[0] === 0x98ec5e && stored[1] === 0x98ec5c && stored[2] === 0x98ec5c && /Uploaded My 4-4-2, 442_diamond_default, Narrow/.test(tacticsNote)
         && /junk\.tct: it is too short/.test(tacticsNote) && /notes\.txt: it is too short/.test(tacticsNote)
         && /My 4-4-2/.test(await p.textContent('#tactics-list')), `${stored.map((x) => x.toString(16))} | ${tacticsNote}`);
-    // Saved games in tabs: Saves, Tactics, Training, Searches, Printouts (userfiles.js), Databases; the dialog opens on Saves.
+    // Saved games in tabs: Saves, Careers, Tactics, Training, Searches, Printouts (userfiles.js), Databases; the dialog opens on Saves.
     const tabs = await p.evaluate(() => ({ shown: [...document.querySelectorAll('#saves .tabs [data-tab]')].filter((b) => b.offsetParent !== null).map((b) => b.textContent),
       on: document.getElementById('saves').dataset.tab, tactics: document.getElementById('tactics-list').offsetParent !== null }));
     await p.click('#saves .tabs [data-tab="tactics"]');
     const tabbed = await p.evaluate(() => ({ tactics: document.getElementById('tactics-list').offsetParent !== null, saves: document.getElementById('saves-list').offsetParent !== null,
       sets: document.getElementById('sets-list').offsetParent !== null }));
-    check('Saved games in tabs: Saves, Tactics, Training, Searches, Printouts, Databases; Saves first, one tab shown at a time',
-      tabs.shown.join() === 'Saves,Tactics,Training,Searches,Printouts,Databases' && tabs.on === 'saves' && !tabs.tactics && tabbed.tactics && !tabbed.saves && !tabbed.sets, JSON.stringify([tabs, tabbed]));
+    check('Saved games in tabs: Saves, Careers, Tactics, Training, Searches, Printouts, Databases; Saves first, one tab shown at a time',
+      tabs.shown.join() === 'Saves,Careers,Tactics,Training,Searches,Printouts,Databases' && tabs.on === 'saves' && !tabs.tactics && tabbed.tactics && !tabbed.saves && !tabbed.sets, JSON.stringify([tabs, tabbed]));
     const [tdl] = await Promise.all([p.waitForEvent('download'), p.click('#tactics-list button[data-tactic="1"]')]);
     const tdlPath = await tdl.path();
     check('a tactic downloads as its .tct file', tdl.suggestedFilename() === 'My 4-4-2.tct' && fs.readFileSync(tdlPath).equals(tct(0x98ec5e)), tdl.suggestedFilename());
@@ -1888,6 +1919,9 @@ const NO_CARD = { timeout: 300 };
         row && /This browser can no longer read Legia 2001-06-16\.sav/.test(row.text) && row.remove && !row.play, JSON.stringify(row));
       const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-list tr:not(.unreadable) button[data-kind="save"]')]);
       check('the other saves still download', Boolean(dl), dl?.suggestedFilename() ?? 'no download');
+      const [all] = await Promise.all([pg.waitForEvent('download', { timeout: 10000 }).catch(() => null), pg.click('#saves-all')]);
+      const said = await pg.waitForFunction(() => /Left out, because the browser's storage no longer has them: Legia 2001-06-16\.sav/.test(document.getElementById('saves-note').textContent), null, { timeout: 10000 }).then(() => true, () => false);
+      check('Download all gives the others and names the one it lacks', all !== null && said, await pg.textContent('#saves-note'));
       await pg.click('#saves-list button[data-forget]');
       await pg.waitForFunction(() => /is removed from this browser/.test(document.getElementById('saves-note').textContent), null, { timeout: 5000 }).catch(() => {});
       const after = await pg.evaluate(() => new Promise((ok) => {
@@ -1970,7 +2004,7 @@ const NO_CARD = { timeout: 300 };
     // it. On an iPhone every player sees the line, with no badge (no early access: the owner's choice, 6 December
     // 2026); a computer with the same stops sees nothing.
     {
-      const hintFor = async (ctxOpts, before = 1) => {
+      const hintFor = async (ctxOpts, before = 1, every = false) => {
         const ctx = await b.newContext({ serviceWorkers: 'block', ...ctxOpts });
         await ctx.addInitScript((n) => {
           if (sessionStorage.getItem('seeded')) return;
@@ -1978,6 +2012,7 @@ const NO_CARD = { timeout: 300 };
           localStorage.setItem('cm0102-visit', JSON.stringify({ step: 'Loading game data', at: Date.now() - 300000, newGame: true, id: 'an-earlier-visit' }));
           if (n) localStorage.setItem('cm0102-newgame-stops', String(n));
         }, before);
+        if (every) await ctx.addInitScript(() => localStorage.setItem('cm0102-every-player', '1'));
         const pg = await ctx.newPage();
         await pg.goto(`http://127.0.0.1:${PORT}/`);
         await pg.waitForSelector('#go', { timeout: 30000 });
@@ -1993,6 +2028,9 @@ const NO_CARD = { timeout: 300 };
       r = await hintFor(iphone);
       check('a second new-game stop on an iPhone: the start box has the line, with no early-access badge', r.line === 1 && r.badge === 0
         && /An iPhone may not have the memory to make a new game\. An iPad or a computer can\./.test(r.box), r.box.slice(0, 240));
+      r = await hintFor(iphone, 1, true);
+      check('the same with Load every player on: the line says to turn it off', r.line === 1 && !/An iPad or a computer can/.test(r.box)
+        && /Load every player is on, and an iPhone may not have the memory to make a new game with it\. Turn it off in Settings, then start the new game again\./.test(r.box), r.box.slice(0, 300));
       r = await hintFor({ viewport: { width: 1100, height: 760 } });
       check('the same stops on a computer: no line', r.line === 0 && !/An iPhone may not/.test(r.box), r.box.slice(0, 240));
     }

@@ -157,7 +157,7 @@
 2004	name	goldcup (Copa America), row int-continental-44: game 'Copa America', table '2004 Copa América'
 2004	name	inter_amer_cup (Inter-American Cup), row club-world-69: game 'Inter-American Cup', table 'Copa Interamericana'
 2004	name	intertoto_cup (Inter-Toto Cup), row uefa-31: game 'Inter-Toto Cup', table 'UEFA Intertoto Cup'
-2004	name	oceania_nations (Oceania Nations Cup), row int-continental-43: game 'Oceania Nations Cup', table '2004 OFC Nations Cup final'
+2004	name	oceania_nations (Oceania Nations Cup), row int-continental-43: game 'Oceania Nations Cup', table '2004 OFC Nations Cup'
 2004	name	olympics (Olympic Games), row int-world-47: game 'Olympic Games', table 'Football at the 2004 Summer Olympics (men)'
 2004	name	wc_african_cup (World Cup African Qualifying Section), row int-world-42: game 'World Cup African Qualifying Section', table '2006 FIFA World Cup qualification (CAF)'
 2004	name	wc_asia_league (World Cup Asian Qualifying Section), row int-world-43: game 'World Cup Asian Qualifying Section', table '2006 FIFA World Cup qualification (AFC)'
@@ -1211,7 +1211,7 @@
 2021	not_held	world_cup (FIFA World Cup), row int-world-242: the game holds 2022, the table says not held
 2021	not_in_game	eng-232 eng_conf 'National League' (England)
 2021	not_in_game	eng-421 eng_fa_trophy 'FA Trophy' (England)
-2021	not_in_game	int-continental-223 new '2020-21 Finals; 2022-23 UEFA Nations League (start)' (UEFA)
+2021	not_in_game	int-continental-223 new 'UEFA Nations League' (UEFA)
 2021	not_in_game	uefa-161 uefa_seeding 'UEFA access list and seeding' (UEFA)
 2021	not_in_game	uefa-166 new 'UEFA Europa Conference League' (UEFA)
 2021	subs_used	eng_cc_cup (English League Cup), row eng-419: game 3, table 5 (5 (+1 in extra time))
@@ -1357,7 +1357,7 @@
 2023	not_held	world_club_cup (Intercontinental Cup), row club-world-419: the game holds 2023, the table says not held
 2023	not_in_game	eng-252 eng_conf 'National League' (England)
 2023	not_in_game	eng-433 eng_fa_trophy 'FA Trophy' (England)
-2023	not_in_game	int-continental-245 new '2022-23 UEFA Nations League (play-out)' (UEFA)
+2023	not_in_game	int-continental-245 new '2022-23 UEFA Nations League' (UEFA)
 2023	not_in_game	uefa-177 uefa_seeding 'UEFA access list and seeding' (UEFA)
 2023	not_in_game	uefa-182 new 'UEFA Europa Conference League' (UEFA)
 2023	subs_used	eng_cc_cup (English League Cup), row eng-431: game 3, table 5 (5 (+1 in extra time))
@@ -1527,7 +1527,7 @@
 2025	not_in_game	eng-272 eng_conf 'National League' (England)
 2025	not_in_game	eng-445 eng_fa_trophy 'FA Trophy' (England)
 2025	not_in_game	eng-447 new 'National League Cup' (England)
-2025	not_in_game	int-continental-267 new '2024-25 UEFA Nations League (C/D play-offs)' (UEFA)
+2025	not_in_game	int-continental-267 new '2024-25 UEFA Nations League' (UEFA)
 2025	not_in_game	uefa-193 uefa_seeding 'UEFA access list and seeding' (UEFA)
 2025	not_in_game	uefa-198 new 'UEFA Conference League' (UEFA)
 2025	subs_used	eng_auto_cup (English Vans Trophy), row eng-444: game 3, table 5 (5 (+1 in extra time of the final))

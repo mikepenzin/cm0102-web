@@ -12,20 +12,22 @@ const DAY = 86400e3;
 const MADE_AFTER = 120e3;                              // a new game alive this long after its last creation step is made
 const TAIL = 30;                                       // log lines kept with the mark
 
-// The last n lines of the log for the mark, each cut to 300 characters, a line repeated in a row once with its count:
+// The names out, then the cut: a name cut in two would keep its beginning (review C405). WIDE: no pattern gets a longer line.
+const WIDE = 2000;
+// The last n lines of the log for the mark, each cut to 300 characters after scrub (mountVisitMark), a line repeated in a row once with its count:
 // a menu built again and again logged the same line 26 times in 30 (an Android report, 5 December 2026), which left
 // nothing of what the page did before it.
-function foldTail(lines, n) {
-  const out = [];
+function foldTail(lines, n, scrub) {
+  const out = [], times = [];
   for (let i = lines.length - 1; i >= 0 && out.length < n;) {
     const line = String(lines[i]);
     let j = i;
     while (j > 0 && String(lines[j - 1]) === line) j--;
-    const times = i - j + 1;
-    out.push(times > 1 ? `${line.slice(0, 300)} (${times} times in a row)` : line.slice(0, 300));
+    out.push(line.slice(0, WIDE));
+    times.push(i - j + 1);
     i = j - 1;
   }
-  return out.reverse();
+  return scrub(out).map((l, i) => l.slice(0, 300) + (times[i] > 1 ? ` (${times[i]} times in a row)` : '')).reverse();
 }
 
 // storage: localStorage, or a stand-in; it may be missing or throw (a private window), and then nothing is marked.
@@ -85,7 +87,7 @@ export function createLastNote({ idb = globalThis.indexedDB, now = () => Date.no
   };
 }
 
-// note: the last note (createLastNote), or none. scrub(lines): the tail as it may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
+// note: the last note (createLastNote), or none. scrub(lines): the step and the tail as they may be kept and sent with the next visit's automatic report (redact.js: no names of saves).
 export function mountVisitMark({ storage = null, now = () => Date.now(), id = Math.random().toString(36).slice(2), onNewGameMade = () => {}, scrub = (l) => l, note = null } = {}) {
   const read = () => { try { return JSON.parse(storage?.getItem(KEY) ?? 'null'); } catch { return null; } };
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
@@ -100,7 +102,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The last visit's mark when it stopped suddenly within a day: { step, at, device, engine }, else null. It is
     // taken off, so it is told once. last: the last note's { id, how, at }: a page that had closed is no sudden stop (one
     // with a cloud save coming is still given, with closed: true, so that the save stays in the cloud), and one that had gone to the
-    // background is away (byNote: the mark itself did not know). A mark that was alive after the note knows better: the
+    // background is away (byNote: the mark itself did not know), and one that the note too says was on screen has here: true. A mark that was alive after the note knows better: the
     // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
       const found = read();
@@ -115,12 +117,12 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
       if (typeof found.step !== 'string' || !(now() - lastSeen(found) < DAY)) return null;
       const { id: _, ...stop } = found, how = last?.id === found.id && !found.away && !(lastSeen(found) > last.at) ? last.how : null;
       if (judged || how === 'closed') return stop.cloudFile ? { ...stop, closed: true } : null;
-      return how === 'away' ? { ...stop, away: true, byNote: true } : stop;
+      return how === 'away' ? { ...stop, away: true, byNote: true } : last?.id === found.id && last.how === 'here' ? { ...stop, here: true } : stop;
     },
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
-    step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: String(step).slice(0, 120), at: now() }; write(); },
+    step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: scrub([String(step).slice(0, WIDE)])[0].slice(0, 120), at: now() }; write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
     // back-forward cache) keeps its mark in memory, and resume() writes it again.
     end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (kept && !kept.hidden) say('closed'); if (hide && kept) mark = { ...kept, hidden: true }; },
@@ -134,7 +136,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // since the last call, so the tail it made stays (no fold, no scrub), when there is one (a begin drops it).
     alive(lines = [], extra = {}, { same = false } = {}) {
       if (!mark || mark.hidden) return;
-      const tail = same && seen?.tail ? seen.tail : scrub(foldTail(Array.from(lines), TAIL));
+      const tail = same && seen?.tail ? seen.tail : foldTail(Array.from(lines), TAIL, scrub);
       seen = { ...extra, seenAt: now(), tail };
       if (doneAt !== null && now() - doneAt >= MADE_AFTER) {
         doneAt = null;
@@ -150,6 +152,8 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // The download breadcrumb (breadcrumb.js cleanDownload): where the start was, written at once and kept with the mark
     // through its steps and heartbeats, until the game runs (null: taken off).
     download(d) { if (!mark || mark.hidden) return; dl = d ? cleanDownload(d) : null; write(); },
+    // The game itself runs from now on: a stop of this visit is a stop of the game (game: true, stopsave.js).
+    gameRuns() { if (!mark || mark.hidden) return; base.game = true; mark = { ...mark, game: true }; write(); },
     // A new game is being made (its first creation step): a stop from now on is a stop during a new game.
     newGame() { if (!mark || mark.hidden) return; base.newGame = true; mark = { ...mark, newGame: true }; write(); },
     // Its last creation step is done: still alive MADE_AFTER later (alive), the new game counts as made.

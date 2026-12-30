@@ -121,6 +121,7 @@ static int which(uint32_t obj)
 }
 
 int season_nat_qual_is(uint32_t obj) { return which(obj) >= 0; }
+int season_nat_qual_nothing(uint32_t obj) { return which(obj) >= 0 && g_mem[obj + F_BASE_DONE] && !rd32(g_mem, obj + F_STAGE_COUNT); }
 
 int season_nat_qual_record(uint32_t rec)
 {
@@ -204,10 +205,11 @@ int season_nat_qual_enters(int gold, int finals, uint32_t nation)
 }
 
 /* The places of one league (0 is A) of the CONCACAF Nations League of `year`, the best first: the rows of season_nl_rank.
- * Its own groups must be over; the leagues end on different days, so season_nl_concacaf_results (every group) comes too
- * late for the play-in of November. The layout of season_nl.c: group g is the object (g 0) or stage g - 1, the groups of
+ * Its own groups must be over, or with part 1 half played by every nation (F189: a career whose League C an older program drew with
+ * match days up to 17 November, after the draw of the play-in). The leagues end on different days, so season_nl_concacaf_results
+ * (every group) comes too late for the play-in of November. The layout of season_nl.c: group g is the object (g 0) or stage g - 1, the groups of
  * the leagues in order; the stage count is the groups, and one more with quarter-finals. */
-static int league_rows(int year, int league, SeasonNlRow *rows)
+static int league_rows(int year, int league, int part, SeasonNlRow *rows)
 {
     uint32_t self = season_comps_object(&season_nl_concacaf_comp);
     const SeasonNlEdition *e = NULL;
@@ -224,7 +226,7 @@ static int league_rows(int year, int league, SeasonNlRow *rows)
         int teams = readable(table) ? (int16_t)rd16(g_mem, st + F_TEAMS) : 0, want = teams ? (int16_t)rd16(g_mem, st + 0xa7u) : 0;
         if (teams <= 0 || want <= 0) return 0;
         for (int r = 0; r < teams; r++)
-            if ((int8_t)g_mem[table + (uint32_t)r * ROW_SIZE + 0x11u] < want) return 0;
+            if ((int8_t)g_mem[table + (uint32_t)r * ROW_SIZE + 0x11u] * (part ? 2 : 1) < want) return 0;
         uint32_t zero[1] = {0};
         call_this(TABLE_SORT, st, 1, zero);
         if (rt_unwinding) return 0;
@@ -250,23 +252,31 @@ static uint32_t ranked(const SeasonNlRow *rows, int n, int pos, int rank)
 
 /* The Nations League edition that gives the places of the Gold Cup of a year: the one of the year before, after the table
  * (item 209: only two in four autumns hold one) the one before it. */
-static int nl_year(int finals, int league, SeasonNlRow *rows, int *n)
+static int nl_year(int finals, int league, int part, SeasonNlRow *rows, int *n)
 {
     int y = finals == 2021 ? 2019 : finals - 1;
-    *n = league_rows(y, league, rows);
-    if (!*n && finals > 2027 && !rt_unwinding) *n = league_rows(--y, league, rows);
+    *n = league_rows(y, league, part, rows);
+    if (!*n && finals > 2027 && !rt_unwinding) *n = league_rows(--y, league, part, rows);
     return *n && !rt_unwinding ? y : 0;
+}
+
+static int listed(const uint32_t *team, int n, uint32_t t)
+{
+    for (int i = 0; i < n; i++)
+        if (team[i] == t) return 1;
+    return 0;
 }
 
 /* The entrants from the Nations League. Returns 0 when the game holds no such edition (then the real entrants play). */
 static int nl_teams(int finals, int phase, uint32_t *out)
 {
     SeasonNlRow a[NL_MAX_NATIONS], b[NL_MAX_NATIONS], c[NL_MAX_NATIONS], all[NL_MAX_NATIONS];
-    int na = 0, nb = 0, nc = 0, n = 0, year = finals >= 2021 ? nl_year(finals, 0, a, &na) : 0;
+    int na = 0, nb = 0, nc = 0, n = 0, part = finals >= 2025;
+    int year = finals >= 2021 ? nl_year(finals, 0, part, a, &na) : 0;
     if (!year || rt_unwinding) return 0;
-    nc = league_rows(year, 2, c);
+    nc = league_rows(year, 2, part, c);
     if (finals < 2025) {
-        nb = league_rows(year, 1, b);
+        nb = league_rows(year, 1, 0, b);
         if (rt_unwinding || !nb || !nc) return 0;
         for (int k = 0; k < 4; k++) out[n++] = ranked(a, na, 3, k);
         for (int k = 0; k < 4; k++) out[n++] = ranked(b, nb, 2, k);
@@ -277,9 +287,17 @@ static int nl_teams(int finals, int phase, uint32_t *out)
     /* W 2024-25 CONCACAF Nations League Play-in, "Summary". */
     uint32_t low[4] = {ranked(c, nc, 2, 0), ranked(c, nc, 1, 2), ranked(c, nc, 1, 1), ranked(c, nc, 1, 0)};
     for (int k = 0; k < 4; k++) out[n++] = low[k], out[n++] = ranked(a, na, k < 2 ? 5 : 6, k % 2);
+    /* F189: League A has no fifth or sixth place when the data cannot field some of its nations (two groups of four). The next ones of
+     * League C play then; without them nobody would have an opponent. */
+    for (int i = 0, r = 0; i < n; i++)
+        for (; !out[i] && r < nc; r++) {
+            uint32_t t = season_nl_nation_can_play(c[r].nation) ? season_nl_nation_team(c[r].nation) : 0;
+            if (rt_unwinding) return 0;
+            if (t && !listed(out, n, t)) out[i] = t;
+        }
     if (phase < 1) return n;
     int winners[4], nw = 0, m = season_nl_concacaf_results(year, all, winners, &nw);
-    nb = league_rows(year, 1, b);
+    nb = league_rows(year, 1, 0, b);
     if (rt_unwinding || m < 8 || nw < 4 || !nb) return 0;
     for (int i = 0; i < m && n < 12; i++) {                 /* the byes (group 0) and the first two of each group that lost */
         if (all[i].league || (all[i].group > 0 && all[i].pos > 2)) continue;
@@ -346,6 +364,15 @@ int season_nat_qual_direct(int finals, uint32_t *out, int max)
 {
     uint32_t obj = object_of(1);
     return readable(obj) && year_of(obj) == season_nat_qual_start(1, finals) ? kept(obj, 1, out, max) : 0;
+}
+
+int season_nat_qual_has_place(uint32_t obj, uint32_t team)
+{
+    uint32_t direct[16];
+    int n = which(obj) == NATQ_C_GOLD ? kept(obj, 1, direct, 16) : 0;
+    for (int i = 0; i < n; i++)
+        if (direct[i] == team) return 1;
+    return 0;
 }
 
 /* The entrants of an edition into out (the chain's list): from the Nations League, else the real ones. The count. */
@@ -580,6 +607,26 @@ long season_nat_qual_last_day(int gold, int finals)
     return s ? season_chain_abs(&s->day[s->days - 1], start) : 0;
 }
 
+long season_nat_qual_gold_draw(int finals)
+{
+    int start = season_nat_qual_start(1, finals);
+    const SeasonChain *c = in_game(1, finals) ? season_chain(season_nat_qual_file(1), start) : NULL;
+    return c ? season_nat_qual_draw_from(c, start) : 0;
+}
+
+long season_nat_qual_match_bound(uint32_t obj, int code, int *neutral)
+{
+    int comp = which(obj);
+    const SeasonChain *c = comp >= 0 ? playing(obj) : NULL;
+    *neutral = 0;
+    if (!c) return 0;
+    int start = year_of(obj);
+    long draw = season_nat_qual_draw_from(c, start);
+    if (comp == 1) draw = season_gold_cup_drawn_on(finals_of(1, start), draw);       /* a running career has its own day */
+    else if (by_table(comp) && !c->step[c->phases - 1][0].neutral) draw = 0;
+    return season_nat_qual_bound(c, start, code, draw, neutral);
+}
+
 /* ---- The finals of Africa and Asia (slice 29c, C36) ---- */
 
 #define COMPS 0xadadfcu                 /* competition objects by key id ([0xadadfc][key], 0x90fc89) */
@@ -696,6 +743,37 @@ void season_nat_qual_form(int gold, int finals, char *out, int room)
 
 /* ---- The object ---- */
 
+/* C557. A round can begin with the real teams (the groups of the Nations League were not over) and the next one with the teams
+ * of the game's own Nations League, so a team of the list can have played in the round before (F189: the loser is out too), or have
+ * a place in the Gold Cup.
+ * The next team of the ranking takes its place, one that did not enter yet. An empty place stays empty (L28). */
+static void no_team_twice(uint32_t obj, const SeasonChain *c, int ph, int finals, uint32_t *team, int from, int n,
+                          const uint32_t *direct, int m)
+{
+    uint32_t won[NATQ_MAX], skip[2 * NATQ_MAX + 16];
+    int w = ph && season_chain_decided(obj, c, ph - 1) ? season_chain_through(obj, c, ph - 1, 1, won, NATQ_MAX) : 0;
+    for (int i = from; i < n && !rt_unwinding; i++) {
+        if (!team[i] || !(listed(direct, m, team[i]) || listed(won, w, team[i]) || listed(team, i, team[i]))) continue;
+        int k = 0;
+        for (int j = 0; j < m; j++) skip[k++] = direct[j];
+        for (int j = 0; j < w; j++) skip[k++] = won[j];
+        for (int j = 0; j < n; j++) skip[k++] = team[j];
+        team[i] = season_gold_cup_next(finals, skip, k);
+    }
+}
+
+/* The log when a first round has the real nations although the game holds that Nations League (gold_cup_qualifying_run.py). */
+static void note_real(int gold, int finals, int ph)
+{
+    static int noted;
+    uint32_t nl = season_comps_object(&season_nl_concacaf_comp), arr = readable(nl) ? rd32(g_mem, nl + F_STAGES) : 0;
+    uint32_t st0 = readable(arr) ? rd32(g_mem, arr) : 0, out[NATQ_MAX];
+    if (gold != NATQ_C_GOLD || ph || finals < 2025 || noted == finals || !readable(st0) || !rd32(g_mem, nl + F_DRAWN)) return;
+    if ((int16_t)rd16(g_mem, st0 + F_YEAR) != finals - 1 || nl_teams(finals, 0, out) || rt_unwinding) return;
+    noted = finals;
+    fprintf(stderr, "recomp: national qualifying: gold cup %d: the real nations beside the game's own Nations League\n", finals);
+}
+
 /* Each day from 12 days before the first match of a phase to its draw: the teams of the edition as they are now. The places
  * of a phase that is drawn do not change. */
 static void refresh(uint32_t obj)
@@ -708,12 +786,14 @@ static void refresh(uint32_t obj)
         if (c->step[p][0].stage == now + 1) ph = p;
     if (ph < 0 || season_chain_today() < season_chain_abs(&c->step[ph][0].day[0], year_of(obj)) - 12) return;
     uint32_t have[NATQ_MAX], team[NATQ_MAX], direct[16];
+    note_real(gold, finals, ph);
     int n = entrants(gold, finals, ph, team, 0), m = 0, h = kept(obj, 0, have, NATQ_MAX);
     if (rt_unwinding || !n) return;
     int drawn = ph ? season_chain_list_at(c, ph, 0) : 0;
     for (int i = 0; i < drawn && h; i++) team[i] = have[i];
     if (gold == NATQ_C_GOLD && finals >= 2021) m = season_gold_cup_direct(finals, direct, 16);
     if (gold == NATQ_C_GOLD && !m && !rt_unwinding) m = kept(obj, 1, direct, 16);
+    if (gold == NATQ_C_GOLD && finals >= 2021 && !rt_unwinding) no_team_twice(obj, c, ph, finals, team, drawn, n, direct, m);
     if (!rt_unwinding) keep(obj, team, n > drawn ? n : drawn, direct, m);
 }
 
@@ -783,6 +863,7 @@ static void qual_update(void)                               /* slot 5, thiscall 
         uint32_t obj = cpu.ecx;
         next_edition(obj);
         if (!rt_unwinding) refresh(obj);
+        if (!rt_unwinding && which(obj) == NATQ_C_GOLD) season_gold_cup_draw_later();
         if (rt_unwinding) return;
         cpu = saved;
     }

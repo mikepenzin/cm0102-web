@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Saves on demand: a sketch for the plan</title>
+<style>
+  :root { --bg: #14171c; --panel: #1d2229; --line: #313946; --text: #e7eaee; --dim: #8e98a6; --gold: #e2b24a;
+    --blue: #7fb2e8; --green: #86c48a; --red: #e58a82; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 60px; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 34px 0 4px; color: var(--gold); }
+  p.about, p.what { color: var(--dim); margin: 0 0 12px; max-width: 78ch; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .panel + .panel { margin-top: 12px; }
+  .title { font-weight: 600; font-size: 16px; margin: 0 0 2px; }
+  .small { color: var(--dim); font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 640px; }
+  th { text-align: left; font-weight: 500; color: var(--dim); font-size: 12px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  td.name { white-space: normal; min-width: 150px; }
+  tr.away td.name, tr.away td.num { color: var(--dim); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mark { color: var(--green); }
+  .mark.here { color: var(--dim); }
+  .mark.up { color: var(--blue); }
+  .not { display: block; color: var(--gold); font-size: 13px; }
+  .btn { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: #262d37;
+    color: var(--text); font-size: 13px; }
+  .btn.main { background: var(--gold); border-color: var(--gold); color: #1a1500; font-weight: 600; }
+  .btn.plain { background: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; }
+  .spacer { flex: 1; }
+  .radio { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--dim); display: inline-block; }
+  .dot.on { border-color: var(--gold); background: radial-gradient(var(--gold) 45%, transparent 50%); }
+  .menu { display: inline-block; border: 1px solid var(--line); border-radius: 8px; background: #232a33; padding: 4px 0;
+    margin-top: 10px; min-width: 250px; }
+  .menu div { padding: 6px 14px; }
+  .menu div.new { color: var(--gold); }
+  .menu div.sep { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; color: var(--red); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; background: #0f1216; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 12px; }
+  .bar .logo { color: var(--dim); font-size: 13px; }
+  .note { background: #2a2413; border: 1px solid #5d4d1c; border-radius: 6px; padding: 5px 10px; font-size: 13px; }
+  .meter { height: 8px; border-radius: 4px; background: #2c3440; overflow: hidden; min-width: 160px; flex: 1; }
+  .meter i { display: block; height: 100%; width: 34%; background: var(--gold); }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #232a33; max-width: 560px; }
+  .box + .box { margin-top: 10px; }
+  .box p { margin: 0 0 8px; }
+  .box p:last-child { margin-bottom: 0; }
+  .ok { color: var(--green); }
+  .warn { color: var(--gold); }
+  .bad { color: var(--red); }
+  .check { display: inline-block; width: 13px; height: 13px; border: 1.5px solid var(--dim); border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  .tag { display: inline-block; font-size: 11px; color: var(--gold); border: 1px solid #5d4d1c; border-radius: 10px; padding: 0 7px; margin-left: 6px; }
+  ol.legend { color: var(--dim); font-size: 13px; padding-left: 20px; margin: 10px 0 0; }
+  /* A list as blocks, one save under the other: the Make room list always, every list on a narrow screen. */
+  table.stack { min-width: 0; }
+  table.stack tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  table.stack td { display: inline-block; border: 0; padding: 2px 10px 2px 0; white-space: normal; }
+  table.stack td.name { display: block; font-weight: 600; }
+  table.stack td:last-child { display: block; padding-top: 6px; }
+  @media (max-width: 640px) {
+    table { min-width: 0; }
+    tr.head { display: none; }
+    tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    td { display: inline-block; border: 0; padding: 2px 10px 2px 0; white-space: normal; }
+    td.name { display: block; font-weight: 600; }
+    td:last-child { display: block; padding-top: 6px; }
+    .num { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cloud Saves on demand: a sketch</h1>
+  <p class="about">Drawn for <a href="plan.md" style="color:inherit">the plan</a> beside it. It is not the site and not
+    a screen of the game: every club and every save here is invented, and the colours are the sketch's own. It shows
+    where things would stand and what they would say. Gold marks what is new.</p>
+
+  <h2>1. Saved games: every save of the cloud is in the list</h2>
+  <p class="what">A save that is not on the device is dimmed and says so, with what a fetch would download. Everything
+    stays in this one window. The device drawn here works the new way: a new device, or one whose player chose it.</p>
+  <div class="panel">
+    <div class="title">Saved games</div>
+    <div class="small">7 saved games: 4 on this device, 3 in your cloud.<span class="tag">new line</span></div>
+    <div class="scroll">
+    <table>
+      <tr class="head"><th>Name</th><th class="num">Size</th><th>Saved</th><th>Cloud</th><th></th></tr>
+      <tr><td class="name">Tarnwick 2031</td><td class="num">200 MB</td><td>today 21:40</td><td><span class="mark">In the cloud</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Season review</span> <span class="btn">Download</span> <span class="btn plain">⋯</span></td></tr>
+      <tr><td class="name">Pellam Harbour</td><td class="num">131 MB</td><td>yesterday</td><td><span class="mark up">Saving…</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Season review</span> <span class="btn">Download</span> <span class="btn plain">⋯</span></td></tr>
+      <tr><td class="name">Pellam Harbour (auto)</td><td class="num">131 MB</td><td>yesterday</td><td><span class="mark here">Only here</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Season review</span> <span class="btn">Download</span> <span class="btn plain">⋯</span></td></tr>
+      <tr><td class="name">Kestrel Park, first try</td><td class="num">38 MB</td><td>12 Dec</td><td><span class="mark">In the cloud</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Season review</span> <span class="btn">Download</span> <span class="btn plain">⋯</span></td></tr>
+      <tr class="away"><td class="name">Saltmarsh United 2029</td><td class="num">214 MB</td><td>20 Dec</td>
+        <td><span class="mark">In the cloud</span><span class="not">Not on this device · 92 MB to get</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Get it here</span> <span class="btn plain">⋯</span></td></tr>
+      <tr class="away"><td class="name">Brindlecombe Athletic, ten seasons</td><td class="num">448 MB</td><td>2 Dec</td>
+        <td><span class="mark">In the cloud</span><span class="not">Not on this device · 193 MB to get</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Get it here</span> <span class="btn plain">⋯</span></td></tr>
+      <tr class="away"><td class="name">Old Mill Rovers</td><td class="num">82 MB</td><td>14 Nov</td>
+        <td><span class="mark">In the cloud</span><span class="not">Not on this device · 35 MB to get</span></td>
+        <td><span class="btn main">Play</span> <span class="btn">Get it here</span> <span class="btn plain">⋯</span></td></tr>
+    </table>
+    </div>
+    <div class="row">
+      <span class="small">On this device:<span class="tag">new</span></span>
+      <span class="radio"><span class="dot on"></span> only the saves I play here</span>
+      <span class="radio"><span class="dot"></span> every save of my cloud</span>
+      <span class="spacer"></span>
+      <span class="btn">Bring all here (320 MB)</span>
+      <span class="btn">Download all</span>
+    </div>
+    <div class="small" style="margin-top:10px">Saved games take 500 MB on this device. The browser allows about 2.1 GB more.</div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <div class="panel">
+      <div class="small">⋯ of a save that is here and in the cloud</div>
+      <div class="menu">
+        <div>Edit in Squad Hub</div>
+        <div>Download for the PC game</div>
+        <div>Remove from the cloud <span class="small">· it stays here</span></div>
+        <div class="new">Remove from this device <span class="small">· it stays in the cloud</span></div>
+        <div class="sep">Delete</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="small">⋯ of a save that is not on this device</div>
+      <div class="menu">
+        <div>Season review <span class="small">· gets it first</span></div>
+        <div>Download <span class="small">· from your cloud, as a file</span></div>
+        <div class="sep">Delete</div>
+      </div>
+      <ol class="legend"><li>No "Remove from the cloud" here: it would delete the only copy.</li></ol>
+    </div>
+  </div>
+
+  <h2>2. Play gets that one save first</h2>
+  <p class="what">The size stands in the row and in the question, before anything starts. A game in play goes on while
+    it comes. If it breaks, nothing was changed.</p>
+  <div class="panel">
+    <div class="box"><p><b>Saltmarsh United 2029</b> is in your cloud and not on this device.</p>
+      <p>It comes from your cloud first: 92 MB.</p>
+      <p><span class="btn">Cancel</span> <span class="btn main">Get it and play</span></p></div>
+    <div class="row">
+      <span style="min-width:190px">Saltmarsh United 2029</span>
+      <span class="small">Getting it: 31 of 92 MB</span>
+      <span class="meter"><i></i></span>
+      <span class="btn">Cancel</span>
+    </div>
+    <div class="row small">
+      <span class="ok">Saltmarsh United 2029 is on this device now.</span>
+    </div>
+    <div class="row small">
+      <span class="bad">Saltmarsh United 2029 did not come: the connection broke. Nothing was changed. Try again.</span>
+    </div>
+    <div class="row small">
+      <span class="bad">Saltmarsh United 2029 did not come: this device has no room for 214 MB. Make room, or play it on another device.</span>
+    </div>
+  </div>
+
+  <h2>3. The start downloads nothing the device lacks, and offers the newest</h2>
+  <p class="what">Before the game starts, in the place where "Getting your cloud saves" stands today, here on a second
+    device that has an older save only. So the game's own button for the last saved game never opens an older one
+    without the player having been asked. After "Start without it" the bar's one cloud note keeps saying it. No new
+    button in the bar.</p>
+  <div class="panel">
+    <div class="small">before the game starts</div>
+    <div class="box" style="margin:8px 0 14px">
+      <p class="title">Your newest saved game is in your cloud</p>
+      <p>Tarnwick 2031 · saved today 21:40 · 200 MB, 86 MB to get</p>
+      <p class="small">The newest one on this device is Kestrel Park, first try, from 12 December.</p>
+      <p><span class="btn main">Get it and play (86 MB)</span> <span class="btn">Start without it</span></p>
+    </div>
+    <div class="small" style="margin-bottom:6px">after "Start without it", while the game runs</div>
+    <div class="bar">
+      <span class="logo">the page's bar</span>
+      <span class="btn plain">Saved games</span><span class="btn plain">Squad Hub</span><span class="btn plain">Online</span>
+      <span class="spacer"></span>
+      <span class="note">Your newest saved game, Tarnwick 2031, is in your cloud. <span class="btn main">Get it and play (86 MB)</span> <span class="btn plain">✕</span></span>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <span class="logo">while it comes</span>
+      <span class="spacer"></span>
+      <span class="note">Getting Tarnwick 2031: 31 of 86 MB <span class="btn plain">Cancel</span></span>
+    </div>
+  </div>
+
+  <h2>4. Remove from this device: the player's button, and the cloud is asked first</h2>
+  <p class="what">A copy leaves only after the server has read the cloud's copy back and it is the same. If that cannot
+    be checked, it stays.</p>
+  <div class="grid">
+    <div class="panel">
+      <div class="box"><p><b>Remove Tarnwick 2031 from this device?</b></p>
+        <p>It stays in your cloud. To play it here again you need a connection, and Cloud Saves.</p>
+        <p class="small"><span class="check"></span>Also delete its 2 older copies (398 MB). They are on this device only.</p>
+        <p><span class="btn">Cancel</span> <span class="btn main">Remove from this device</span></p></div>
+      <div class="box"><p class="small">Checking the copy in your cloud…</p></div>
+      <div class="box"><p class="ok">Tarnwick 2031 is in your cloud and no longer on this device. 200 MB are free.</p></div>
+      <div class="box"><p class="warn">Tarnwick 2031 stays on this device: the copy in your cloud could not be checked now.</p></div>
+    </div>
+    <div class="panel">
+      <div class="title">Make room</div>
+      <div class="small">This device is short of room. These are here and safely in your cloud, the one not played for the longest first.</div>
+      <table class="stack">
+        <tr><td class="name">Kestrel Park, first try</td><td class="small">last played here 12 Dec</td><td class="small">38 MB</td><td><span class="btn">Remove from this device</span></td></tr>
+        <tr><td class="name">Tarnwick 2031</td><td class="small">last played here today</td><td class="small">200 MB</td><td><span class="btn">Remove from this device</span></td></tr>
+      </table>
+      <div class="small" style="margin-top:8px">Both would free 238 MB.</div>
+      <ol class="legend"><li>Never in this list: the save in play, an Auto Save file, a save that is only here, one that is still going up.</li>
+        <li>Nothing in it goes by itself.</li></ol>
+    </div>
+  </div>
+
+  <h2>5. The full disk: an upload that the browser refuses goes to the cloud</h2>
+  <p class="what">Today it is refused and nothing else happens. The message says where the file is and where it is not.</p>
+  <div class="grid">
+    <div class="panel">
+      <div class="small">on a computer</div>
+      <div class="box"><p><b>This device has no room for Wexley Town.sav (131 MB). It is in your cloud now.</b></p>
+        <p class="small">It plays from this tab's memory and is not stored on this device; if the tab closes, get it from your cloud again.</p>
+        <p><span class="btn">Make room</span> <span class="btn main">Play</span></p></div>
+    </div>
+    <div class="panel">
+      <div class="small">on a phone</div>
+      <div class="box"><p><b>This device has no room for Wexley Town.sav (131 MB). It is in your cloud now.</b></p>
+        <p class="small">To play it here, make room.</p>
+        <p><span class="btn main">Make room</span></p></div>
+    </div>
+  </div>
+
+  <h2>6. The smaller sentences</h2>
+  <div class="grid">
+    <div class="panel"><div class="small">after Download all</div>
+      <div class="box"><p>Not in this zip, because they are in your cloud and not on this device: Saltmarsh United 2029, Brindlecombe Athletic, ten seasons, Old Mill Rovers.</p>
+        <p><span class="btn">Bring all here (320 MB)</span></p></div></div>
+    <div class="panel"><div class="small">a new save under the name of a save that is not here</div>
+      <div class="box"><p>Old Mill Rovers was also saved on another device. That version is kept as Old Mill Rovers (other device).</p></div></div>
+    <div class="panel"><div class="small">without a connection</div>
+      <div class="box"><p style="color:var(--dim)">Saltmarsh United 2029 · 214 MB</p><p class="small">In your cloud. It needs a connection.</p></div></div>
+    <div class="panel"><div class="small">before the game starts, without a connection</div>
+      <div class="box"><p>Your newest saved game, Tarnwick 2031, is in your cloud. It needs a connection.</p>
+        <p><span class="btn">Start without it</span></p></div></div>
+    <div class="panel"><div class="small">a deleted save, under the list of Saved games</div>
+      <div class="box"><p>Deleted on 3 January, kept until 2 February: Old Mill Rovers</p>
+        <p><span class="btn">Bring back</span> <span class="btn">Delete for good</span></p></div></div>
+    <div class="panel"><div class="small">in Squad Hub and Add leagues, under their lists</div>
+      <div class="box"><p>3 more saved games are in your cloud. Saved games brings one here.</p></div></div>
+    <div class="panel"><div class="small">when Cloud Saves have ended</div>
+      <div class="box"><p class="warn">3 saved games are only in your cloud. They go on 12 January: bring them here or download them.</p>
+        <p><span class="btn main">Bring all here (320 MB)</span></p></div></div>
+    <div class="panel"><div class="small">when a day is known on which Cloud Saves end</div>
+      <div class="box"><p class="warn">Your Cloud Saves end on 2 January. Until then every save is kept on this device too, and none can be removed from it.</p></div></div>
+    <div class="panel"><div class="small">Delete account</div>
+      <div class="box"><p>Delete your account and every save of it in the cloud? 3 saved games are only in your cloud and go with the account.</p>
+        <p><span class="btn main">Bring all here (320 MB)</span> <span class="btn">Cancel</span> <span class="btn">Delete account</span></p></div></div>
+    <div class="panel"><div class="small">a device in use, short of room</div>
+      <div class="box"><p>This device keeps every save of your cloud.</p>
+        <p><span class="btn">Only the saves I play here</span> <span class="btn">Make room</span></p></div></div>
+    <div class="panel"><div class="small">Delete of a save that is not here</div>
+      <div class="box"><p>Delete Old Mill Rovers? It is in your cloud and not on this device. It can be brought back for 30 days.</p>
+        <p><span class="btn">Cancel</span> <span class="btn">Delete</span></p></div></div>
+  </div>
+</main>
+</body>
+</html>

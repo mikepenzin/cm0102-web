@@ -4,6 +4,8 @@ One folder per patch of Nick's CM0102Patcher (or per group of patches that chang
 
 Nothing of the patcher is copied (no licence). Every function name here is a hint of the function map: read the code and cite the address before a spec or a change relies on it.
 
+**How many are built:** [COUNT.md](COUNT.md), each patch of the rules groups with its option.
+
 ## Already in the Bosman Edition
 
 - SeeAnyTeamsFinancesV2: option `any_club_finances`
@@ -28,22 +30,26 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 | [all-jobs-in-one-place](all-jobs-in-one-place/README.md) | option `all_jobs_together`: Job Information lists the open and insecure jobs of every chosen nation on each nation's page, and on International with the national sides (asked for as "AllJobsTogether") |
 | [chairman-attributes](chairman-attributes/README.md) | option `chairman_attributes`: a chairman's Profile tab shows his seven chairman lines (a forum patch, not in the patcher's repository) |
 
+Not in the patcher, asked for as if it were (23 December 2026): players who get unhappy when their asking price is raised. No patch does it under any name; the option `no_price_complaints` is our own (docs/research/2026-12-23-asking-price.md).
+
+Nor are these two in it, asked for the same day: the squad status of a computer club's player on his profile, and a club's training facilities as a number. The options `any_squad_status` and `facilities_number` are our own (docs/research/2026-12-23-squad-status-and-facilities.md).
+
 ## A screen only (the kind of the earlier options)
 
 | Folder | What it does |
 |---|---|
 | [combined-appearances](combined-appearances/README.md) | Player History shows 20 appearances instead of 10(10); a second form counts league games only |
-| [no-comparison-question](no-comparison-question/README.md) | no "are you sure" when a player is set as the first or second player of a comparison |
-| [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m |
-| [future-line-transparent](future-line-transparent/README.md) | a player's Future section: a line naming another person no longer sits on a dark block |
-| [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen |
-| [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 |
-| [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) |
-| [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer |
-| [position-in-tactics-view](position-in-tactics-view/README.md) | the tactics view shows each player's position |
-| [hidden-attributes-italian](hidden-attributes-italian/README.md) | the hidden attributes column with tighter spacing so its Italian names are not cut |
-| [bigger-fonts](bigger-fonts/README.md) | every font of the game one size bigger |
-| [page-down-key](page-down-key/README.md) | a key patch; the patcher has no description of it |
+| [no-comparison-question](no-comparison-question/README.md) | no "are you sure" when a player is set as the first or second player of a comparison (done: option `compare_without_asking`) |
+| [more-offer-amounts](more-offer-amounts/README.md) | the transfer offer's drop-down has more amounts, up to 175m (done: option `more_offer_amounts`) |
+| [future-line-transparent](future-line-transparent/README.md) | a player's Future section: a line naming another person no longer sits on a dark block (done: option `clear_future_line`) |
+| [scoreboard-look](scoreboard-look/README.md) | another look for the scoreboard of the match screen (done: option `middle_scores`) |
+| [attributes-as-stars](attributes-as-stars/README.md) | attributes as 1 to 5 stars on the player screen instead of 1 to 20 (done: option `attribute_display`, value `stars`) |
+| [blind-mode](blind-mode/README.md) | "blind mode": the player screen shows no attributes (search and training still do) (done: option `attribute_display`, value `hidden` (on every screen of the game)) |
+| [highlight-good-players](highlight-good-players/README.md) | search results: good players a little brighter, poor ones greyer (already there for everyone: search_marks.c) |
+| [position-in-tactics-view](position-in-tactics-view/README.md) | the tactics view shows each player's position (done: option `tactics_positions`) |
+| [hidden-attributes-italian](hidden-attributes-italian/README.md) | the hidden attributes column with tighter spacing so its Italian names are not cut (done: a fix of `hidden_attributes`, every language) |
+| [bigger-fonts](bigger-fonts/README.md) | every font of the game one size bigger (already there: options `text_size` and `side_bar_text` (widescreen)) |
+| [page-down-key](page-down-key/README.md) | a key patch; the patcher has no description of it (left: Page Down already scrolls, and Space continues) |
 
 ## Close, but it changes what happens
 
@@ -51,7 +57,7 @@ Nothing of the patcher is copied (no licence). Every function name here is a hin
 |---|---|
 | [pause-on-minor-injury](pause-on-minor-injury/README.md) | the match stops for a minor knock too, so you can bring on a substitute |
 | [private-bids](private-bids/README.md) | the original tells you of bids meant to be private; hide them (or keep them) |
-| [first-name-only](first-name-only/README.md) | Start new game accepts a manager with no second name |
+| [first-name-only](first-name-only/README.md) | Start new game accepts a manager with no second name (already there for everyone (0.8.0)) |
 | [attribute-masking-off](attribute-masking-off/README.md) | attribute masking starts off in a new game (a choice in the game anyway) |
 
 ## Changes the game's rules

@@ -23,6 +23,11 @@ int season_bra_pick_record(BraPickClub *c, int n, int known, int want);
  * edition of a form. have clubs with the record; known and form: the last edition is known and played a form. */
 int season_bra_pick_class_acts(int have, int count, int known, int form);
 
+/* Who gets the places when a state has more clubs than its championship has places (F184): the clubs of the higher national
+ * division first (level 0 Série A, 1 B, 2 C, 3 none), then the order of the list. The clubs with a place come first in club[],
+ * the others after them, both in the order of the list, so nothing changes where the same clubs play. */
+void season_bra_pick_places(uint32_t *club, const int *level, int have, int places);
+
 /* The first row that goes down of n rows when `down` do, or -1 (no such table). */
 int season_bra_pick_class_last(int n, int down);
 

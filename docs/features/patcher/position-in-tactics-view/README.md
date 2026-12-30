@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `position-in-tactics-view`.
 
+**State (22 December 2026):** done: option `tactics_positions`. See docs/research/2026-12-22-patch-screens-2.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Main window checkbox "Position in tactics view" (Patcher.cs, `positionintacticsview`).

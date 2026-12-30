@@ -23,6 +23,16 @@ CALL_SITES = {
     # each attribute row (0x87af90..0x87afc9), after its name label at 0x87af08; the attributes come from
     # staff_compute_non_player_attribute 0x543fd0 (0x87ad6b..0x87adb4).
     "staff_value": (0x87AFC9, 0x804100),
+    # attribute_display (columns.c): the other "%d" labels of an attribute, each after 0x5431e0 and the format 0x98806c:
+    # the squad numbers screen (0x47a519..0x47a55c), the part exchange list (0x480e14..0x480e53), the player search
+    # (0x80e0a1..0x80e0fe, "-" for an unknown one through the same call) and training (0x8b8158..0x8b81ba).
+    "numbers_attribute": (0x47A55C, 0x804100),
+    "exchange_attribute": (0x480E53, 0x804100),
+    "search_attribute": (0x80E0FE, 0x804100),
+    "training_attribute": (0x8B81BA, 0x804100),
+    # The original's comparison 0x876520 (Team views off): the difference of the two players in an attribute, " %d" without
+    # its sign (0x87a281..0x87a2ff). The other texts of the same call are no numbers ("  -", "B ~ R", "0 - 0").
+    "compare_difference": (0x87A2FF, 0x804100),
     # Attributes above 20 (uncap.c): the value of each attribute cell of the player profile 0x87a510, from
     # staff_get_player_attribute_for_viewer (fog of war on) or staff_compute_player_attribute (off).
     "profile_attr_viewer": (0x87A754, 0x543440),
@@ -41,6 +51,22 @@ CALL_SITES = {
     "tactics_status": (0x89E01A, 0x8AADB0),
     # Match columns (#23): the Player Ratings area of the match screen 0x722ed0, 16 columns.
     "ratings_area": (0x722FA3, 0x55FBA0),
+    # Scores in the middle (scoreboard.c): the boxes of the teams' names and scores, the links over the names and the
+    # aggregate score, in the match screen build 0x718e90 and the past match's 0x71b630.
+    "score_home_name": (0x7190DF, 0x803FD0),
+    "score_home_link": (0x719106, 0x804030),
+    "score_home": (0x719170, 0x803FD0),
+    "score_away_name": (0x71921E, 0x803FD0),
+    "score_away_link": (0x719248, 0x804030),
+    "score_away": (0x7192B4, 0x803FD0),
+    "score_aggregate": (0x719329, 0x803FD0),
+    "past_home_name": (0x71B969, 0x803FD0),
+    "past_home_link": (0x71B98E, 0x804030),
+    "past_home": (0x71B9F9, 0x803FD0),
+    "past_away_name": (0x71BA5C, 0x803FD0),
+    "past_away_link": (0x71BA84, 0x804030),
+    "past_away": (0x71BAF1, 0x803FD0),
+    "past_aggregate": (0x71BB3C, 0x803FD0),
     # Data set choice (#39): the menu builder call of the Setup Game build 0x81bab0, with 9 items.
     "setup_menu": (0x81BCC5, 0x5ED300),
     # Setup Game menu B (0.6.0, Max's play test): the sub-heading "Setup Game" of the build 0x81bab0. The
@@ -113,7 +139,12 @@ CALL_SITES = {
     # popups of 0x8e9760; the two own club tests of the club info tab 0x460590; the sub-heading and the
     # International item of Job Information 0x6b0b10; the name of a row of the player search 0x808690; the commentary
     # step of the match screen input 0x71a240.
+    # The Future line that names a team mate (future_line.c): the link and the text box over it, in the Transfer tab
+    # 0x87dd80 (0x87f771..0x87f7ce).
+    "future_link": (0x87F799, 0x8040A0),
     "bid_amount": (0x8EC339, 0x55F990),
+    # The Asking Price popup of Set Transfer Status 0x8f6a10, the same ten amounts (0x8f757b..0x8f7604; bid_list.c).
+    "price_amount": (0x8F75FA, 0x55F990),
     # Player History's appearances (history_apps.c): the one call of format_record_field 0x7c2750 that writes a
     # career row's cells (0x886e22, after the two pushes of 0x886dec..0x886e1b; docs/research/2026-12-07-history-appearances.md).
     "history_apps": (0x886E22, 0x7C2750),

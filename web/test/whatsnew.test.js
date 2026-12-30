@@ -41,6 +41,16 @@ test('a Club Legend: the features early for them are new for them, nothing to co
   assert.equal(c.join, null);
 });
 
+test('new for a Club Legend from the day it was released to them, not from the site\'s release; not released: nowhere', () => {
+  const me = { early: { legend: true, features: { c: '2026-12-30', d: '9999-12-31' }, opened: {}, released: { c: '2026-12-01', d: '2026-12-15' }, hidden: ['a'] } };
+  const c = panelContent(me, { news, features, seen: '2026-12-07', day: DAY });
+  assert.deepEqual(c.fresh.map((f) => f.key), ['d'], 'c was theirs before 7 December; d since, also with no day for everyone');
+  for (const legend of [true, false]) {
+    const x = panelContent({ early: { legend, features: {}, opened: { a: '2026-12-15' }, hidden: ['a'] } }, { news, features, seen: '2026-12-07', day: DAY });
+    assert.deepEqual([x.fresh, x.soon], [[], []], 'a is not released: neither new nor coming');
+  }
+});
+
 test('from Help, the latest seen: the latest release, features opened since the release before it; nothing for none', () => {
   const me = { early: { legend: false, features: {}, opened: { a: '2026-12-01', b: '2026-12-10' } } };
   const c = panelContent(me, { news, features, seen: '2026-12-20', day: DAY });
@@ -55,7 +65,7 @@ test('the site\'s own news and features: an id per release, newest first, and ev
   assert.ok(NEWS.every((r) => /^\d{4}-\d{2}-\d{2}[a-z]?$/.test(r.id) && /^\d{4}-\d{2}-\d{2}$/.test(r.date)));
   assert.deepEqual(NEWS.map((r) => r.id), [...NEWS.map((r) => r.id)].sort().reverse(), 'newest first');
   assert.match(NEWS.at(-1).game, /Off means the original game\.$/);
-  const places = ['squad-hub', 'saves', 'options', 'patches', 'colours', 'backgrounds', 'online', 'online-games', 'online-mine', 'pinch'];
+  const places = ['squad-hub', 'saves', 'careers', 'options', 'patches', 'colours', 'backgrounds', 'online', 'online-games', 'online-mine', 'pinch', 'my-reports', 'install'];
   // Every feature of What's new's list has its words and place; a Club Legends' "for good" (legends: true) is not on it.
   for (const f of FEATURES.filter(listed)) assert.ok(f.title && f.line && places.includes(f.where), f.key);
 });

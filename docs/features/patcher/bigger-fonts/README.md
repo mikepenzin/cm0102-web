@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `bigger-fonts`.
 
+**State (22 December 2026):** already there: options `text_size` and `side_bar_text` (widescreen). See docs/research/2026-12-22-patch-screens-1.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Patch Increase_Font_Size_By_1 (champman0102.net viewtopic.php?p=83113).

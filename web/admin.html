@@ -42,7 +42,7 @@
 
   main { padding: 18px 20px 48px; max-width: 1280px; margin: 0 auto; }
   .view { display: none; }
-  body[data-tab="overview"] #view-overview, body[data-tab="insights"] #view-insights, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="backgrounds"] #view-backgrounds, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw { display: block; }
+  body[data-tab="overview"] #view-overview, body[data-tab="insights"] #view-insights, body[data-tab="people"] #view-people, body[data-tab="errors"] #view-errors, body[data-tab="library"] #view-library, body[data-tab="backgrounds"] #view-backgrounds, body[data-tab="members"] #view-members, body[data-tab="early"] #view-early, body[data-tab="draw"] #view-draw, body[data-tab="polls"] #view-polls { display: block; }
   body.gated .view, body.gated nav.tabs { display: none; }
   .msg { padding: 48px 0; text-align: center; color: var(--muted); }
   #oops { display: none; margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: var(--warn-dim); color: var(--warn); font-size: 13px; }
@@ -117,7 +117,6 @@
   .plan .lv { display: block; }
   .plan .lv + .lv { margin-top: 2px; }
   .early-day { width: 150px; }
-  #view-early .opened td { color: var(--muted); }
   td.more { width: 36px; text-align: right; color: var(--muted); }
   tr.open td.more { color: var(--text); }
   .chev { display: inline-block; transition: transform 150ms; } tr.open .chev { transform: rotate(180deg); }
@@ -131,14 +130,31 @@
   .more-row { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
   .empty { padding: 28px 0; text-align: center; color: var(--muted); }
 
-  /* Error reports: the messages that come most, then each report. */
+  /* Error reports: their causes, then each report. */
   .groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; align-items: start; }
+  .stops section { border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: 10px; padding: 12px; background: var(--bg); display: grid; gap: 8px; }
+  .stops section[data-stops="crash"] { border-top-color: var(--bad); }
+  .stops section[data-stops="unclear"] { border-top-color: var(--warn); }
+  .stops h3 { margin: 0; font-size: 14px; }
+  .stops .big { font-size: 24px; font-weight: 600; line-height: 1.2; }
+  .stops .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .stops button { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; width: 100%; text-align: left; white-space: normal; min-height: 0; padding: 8px 10px; }
+  .stops button b { grid-row: span 2; min-width: 26px; }
+  #ends { grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 18px 28px; margin-top: 10px; }
+  #ends th, #ends td { padding: 6px; } #ends th { white-space: normal; vertical-align: bottom; } #ends td:first-child { overflow-wrap: anywhere; } #ends .num { width: 62px; }
+  .stops button[aria-pressed="true"] { border-color: var(--warn); }
   .group { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 8px 12px; min-height: 0; background: var(--bg); white-space: normal; }
   .group[aria-pressed="true"] { border-color: var(--warn); }
   .group .times { flex: none; min-width: 42px; padding: 2px 8px; border-radius: 10px; background: var(--bad-dim); color: var(--bad); font-weight: 600; text-align: center;
     font-variant-numeric: tabular-nums; font-size: 12px; }
   .group .text { flex: 1; min-width: 0; }
   .group .text div:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group .text div:first-child .tag { margin-right: 6px; }
+  #messages-panel { margin-top: 10px; }
+  #messages-panel summary { cursor: pointer; padding: 6px 0; }
+  .cause-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 12px 10px; }
+  .cause-history { margin: 0; padding: 0 12px 8px; list-style: none; flex-basis: 100%; }
   .reports .rep td { vertical-align: top; }
   .reports .when { white-space: nowrap; }
   #err-picked[hidden], #pick-msg[hidden] { display: none; }
@@ -150,6 +166,8 @@
   .reports .message a { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .reports .note { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
   .reports .answered { font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: 6px; }
+  .reports .answer-box label { display: inline-flex; align-items: center; gap: 6px; }
+  .reports .answer-box input[type=checkbox] { min-height: 0; width: 16px; height: 16px; margin: 0; padding: 0; }
   .reports .answer-box textarea { width: 100%; min-height: 70px; box-sizing: border-box; font: inherit; }
   .reports .actions { white-space: nowrap; text-align: right; }
   .linkish { background: none; border: 0; padding: 0; min-height: 0; color: inherit; text-align: left; text-decoration: underline dotted var(--line2); text-underline-offset: 3px;
@@ -157,9 +175,14 @@
   .linkish:hover:not(:disabled) { background: none; color: var(--accent); }
 
   /* The report window: its log, Copy, the save. */
-  dialog#report-dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line2); border-radius: 14px;
+  dialog#report-dialog, dialog#person-reports { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line2); border-radius: 14px;
     background: var(--panel); color: var(--text); flex-direction: column; overflow: hidden; }
-  dialog#report-dialog[open] { display: flex; }
+  dialog#report-dialog[open], dialog#person-reports[open] { display: flex; }
+  #person-reports .dlg-tools label { display: inline-flex; align-items: center; gap: 6px; }
+  #person-reports .dlg-tools input { min-height: 0; width: 16px; height: 16px; margin: 0; padding: 0; }
+  #person-rows [data-who] { text-align: left; }
+  #person-rows .message { min-width: 180px; }
+  #person-reports .person-list { flex: 1; overflow: auto; padding: 0 16px 16px; }
   dialog::backdrop { background: rgba(0, 0, 0, .6); }
   .dlg-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 8px; }
   .dlg-head h3 { margin: 0; font-size: 15px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -168,6 +191,7 @@
   #report-head { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #report-head[hidden] { display: none; }
   #report-head button { margin-left: 4px; }
+  #report-key { overflow-wrap: anywhere; }
   pre#report { flex: 1; margin: 0; padding: 12px 16px 16px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; font: 12px/1.45 ui-monospace, Menlo, monospace;
     background: var(--bg); min-height: 120px; }
   .copied { font-size: 12px; color: var(--accent); }
@@ -255,7 +279,7 @@
     #library tr { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 2px 12px; }
     #library td:first-child { grid-row: span 5; }
     .lib-actions { text-align: left; padding-top: 6px; }
-    dialog#report-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; margin: 0; }
+    dialog#report-dialog, dialog#person-reports { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; margin: 0; }
   }
   @media (max-width: 720px) {
     .hrow, .ins-grid .hrow { grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; gap: 8px; }
@@ -274,11 +298,12 @@
     <a href="#insights" data-tab="insights">Insights</a>
     <a href="#people" data-tab="people">People<span class="count" id="n-people"></span></a>
     <a href="#members" data-tab="members">Members<span class="count" id="n-members"></span></a>
-    <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span></a>
+    <a href="#errors" data-tab="errors">Error<span class="long"> report</span>s<span class="count" id="n-errors"></span><span class="count alert" id="n-waiting" title="Sent by players, not answered" hidden></span></a>
     <a href="#library" data-tab="library">Library<span class="count" id="n-library"></span></a>
     <a href="#backgrounds" data-tab="backgrounds">Backgrounds<span class="count" id="n-backgrounds"></span></a>
     <a href="#early" data-tab="early">Early access<span class="count" id="n-early"></span></a>
     <a href="#draw" data-tab="draw">Draw<span class="count" id="n-draw"></span></a>
+    <a href="#polls" data-tab="polls">Polls<span class="count" id="n-polls"></span></a>
   </nav>
 </header>
 <main>
@@ -307,15 +332,21 @@
   </div>
 
   <div class="view" id="view-errors">
+    <div class="panel" id="stops-panel" hidden><h2>Sudden stops and crashes <span class="spacer"></span><span class="small muted" id="stops-note"></span></h2><div class="stops" id="stops"></div><p class="small muted" id="stops-start" style="margin:10px 0 0"></p>
+      <details id="ends-panel" hidden><summary>Which visits stop more often <span class="small muted">stopped while on the screen, of the visits that told how they ended in the same days</span></summary><div class="stops" id="ends"></div></details></div>
     <div class="panel" id="crash-panel" hidden><h2>Chrome's crash reports <span class="spacer"></span><span class="small muted">the last 30 days, sent by the browser itself</span></h2><div class="small" id="crash-counts"></div></div>
-    <div class="panel" id="groups-panel"><h2>Messages that come most <span class="spacer"></span><span class="small muted" id="groups-note"></span></h2><div class="groups" id="groups"></div></div>
+    <div class="panel" id="groups-panel"><h2>Causes <span class="spacer"></span><span class="small muted" id="groups-note"></span></h2><div class="groups" id="groups"></div><div class="more-row" id="groups-more"></div>
+      <details id="messages-panel"><summary>Messages that come most <span class="small muted" id="messages-note"></span></summary><div class="groups" id="messages"></div></details></div>
     <div class="panel">
       <div class="tools">
         <input id="err-filter" type="search" placeholder="Search a message, a note, an email" aria-label="Search error reports">
         <div class="chips" id="err-states"></div>
         <div class="chips" id="err-kinds"></div>
+        <label class="small muted">Kind <select id="err-ckind" class="small" aria-label="Kind of cause"></select></label>
+        <label class="small muted">Engine <select id="err-engine" class="small" aria-label="Engine version"></select></label>
       </div>
       <div class="tools" id="err-active"></div>
+      <p class="small" id="err-older" hidden></p>
       <p class="status" id="errors-status"></p>
       <div class="tools" id="err-picked" hidden>
         <b id="pick-count" style="font-weight:500"></b>
@@ -333,9 +364,24 @@
   <div class="view" id="view-members"><p class="msg">Loading…</p></div>
   <div class="view" id="view-early"><p class="msg">Loading…</p></div>
   <div class="view" id="view-draw"><p class="msg">Loading…</p></div>
+  <div class="view" id="view-polls"><p class="msg">Loading…</p></div>
   <div class="view" id="view-library"><div id="library" hidden></div><p class="msg" id="library-none" hidden></p></div>
   <div class="view" id="view-backgrounds"><p class="msg">Loading…</p></div>
 </main>
+
+<dialog id="person-reports" aria-labelledby="person-title">
+  <div class="dlg-head"><h3 id="person-title"></h3><button id="person-x" class="small" aria-label="Close">Close</button></div>
+  <div class="dlg-tools">
+    <span id="person-status" role="status"></span>
+    <button id="person-stop" class="small">Stop</button><button id="person-on" class="small primary" hidden>Go on</button>
+    <label class="small"><input type="checkbox" id="person-sent"> Only those the player sent</label>
+  </div>
+  <div class="person-list">
+    <p class="small muted">The count on a person's card also has reports older than 90 days, which are deleted, and automatic ones past a day's limits, which are never kept. A report sent signed out, with the statistics off, says no person, so it is not found here.</p>
+    <table class="stack reports"><thead><tr><th>When</th><th>From</th><th>Message</th><th>Browser</th><th></th></tr></thead><tbody id="person-rows"></tbody></table>
+    <div class="more-row" id="person-more"></div>
+  </div>
+</dialog>
 
 <dialog id="report-dialog" aria-labelledby="report-title">
   <div class="dlg-head"><h3 id="report-title"></h3><button id="report-x" class="small" aria-label="Close">Close</button></div>
@@ -344,7 +390,9 @@
     <button id="report-copy" class="primary">Copy report</button>
     <button id="report-copy-log">Copy log only</button>
     <button id="report-txt">Download .txt</button>
+    <button id="report-copy-key">Copy key</button>
     <span class="copied" id="report-copied" aria-live="polite"></span>
+    <code class="small muted" id="report-key"></code>
   </div>
   <div id="report-head" hidden></div>
   <pre id="report"></pre>
@@ -366,7 +414,7 @@ const DAY_MS = 86400000;
 let data = null, library = null, coffee = null;
 
 // ---- Tabs: the address's #part picks one, so a link or a reload opens the same part. ----
-const TABS = ['overview', 'insights', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw'];
+const TABS = ['overview', 'insights', 'people', 'members', 'errors', 'library', 'backgrounds', 'early', 'draw', 'polls'];
 const tabOf = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
 // A part is drawn only while its tab shows: one whose data changes behind another tab waits, and is drawn when its
 // tab opens (each minute's refresh drew every part, shown or not).
@@ -496,6 +544,7 @@ function renderAll(at = data.at) {
   $('n-people').textContent = num(data.totals.people);
   const week = data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= Date.now() - 7 * DAY_MS).length;
   $('n-errors').textContent = week || '';
+  renderWaiting();
   $('n-errors').className = `count${data.reports.filter(isOpen).some((r) => Date.parse(r.at) >= Date.now() - DAY_MS) ? ' alert' : ''}`;
   for (const tab of ['overview', 'insights', 'people', 'errors']) redraw(tab);
   if (coffee) redraw('members');
@@ -559,12 +608,28 @@ function attention() {
   if (day1.length) items.push({ tone: 'warn', text: `<b>${day1.length} error ${day1.length === 1 ? 'report' : 'reports'}</b> in the last 24 hours`,
     sub: `the last ${ago(day1[0].at)}: ${day1[0].message}`, act: 'errors', label: 'Open' });
   const top = groups(data.reports.filter(isOpen).filter((r) => Date.parse(r.at) >= t - 7 * DAY_MS))[0];
-  if (top && top.n >= 2) items.push({ tone: 'warn', text: `<b>One message came ${top.n} times</b> in 7 days, from ${top.who.size} ${top.who.size === 1 ? 'person' : 'people'}`,
-    sub: top.message, act: `msg`, msg: top.message, label: 'Show' });
+  for (const c of (data.causes ?? []).filter((c) => c.back)) items.push({ tone: 'bad', text: '<b>A fixed cause came back</b>, from a version with the fix',
+    sub: c.label, act: 'cause', cause: c.id, label: 'Show' });
+  if (top && top.n >= 2) items.push({ tone: 'warn', text: `<b>One cause came ${top.n} times</b> in 7 days, from ${top.who.size} ${top.who.size === 1 ? 'person' : 'people'}`,
+    sub: top.label, act: 'cause', cause: top.id, label: 'Show' });
   const noCard = (library ?? []).filter((e) => e.card === undefined).length;
   if (noCard) items.push({ tone: 'warn', text: `<b>${noCard} ${noCard === 1 ? 'database has' : 'databases have'} no picture yet</b> in the library`, sub: 'Library, Make their pictures', act: 'library', label: 'Go' });
   if (!items.length) items.push({ tone: 'good', text: '<b>Nothing to look at.</b> No open error reports in the last 24 hours, none sent by a player in 7 days.' });
   return items;
+}
+
+// How the newest version does (stats.mjs byVersion): what to look at in the first hours after a deploy (docs/live-readiness.md, part 6).
+// Per 100 visits, beside the week before; below 50 visits a share says little.
+const FEW_VISITS = 50;
+function versionsHtml(b) {
+  if (!b?.versions?.length) return '';
+  const of = (n, all) => (all ? `${(100 * n / all).toFixed(1).replace(/\.0$/, '')}` : '–');
+  const rows = b.versions.map((v, i) => `<tr${i ? '' : ' data-newest'}><td>${i ? '' : '<b>'}${esc(when(v.live))}${i ? '' : '</b>'}<div class="small muted">${esc([v.game, v.release].filter(Boolean).join(' · '))}</div></td><td class="num">${num(v.visits)}</td><td class="num">${
+    v.visits ? `${of(v.games, v.visits)}%` : '–'}</td><td class="num">${num(v.reports)}</td><td class="num">${of(v.reports, v.visits)}</td><td class="num">${num(v.stops)}</td><td class="num">${of(v.stops, v.visits)}</td><td class="num">${num(v.people)}</td></tr>`).join('');
+  const w = b.before;
+  return `<div class="panel" id="by-version"><h2>Versions <span class="spacer"></span><span class="small muted">by the day each went live, the last 14 days</span></h2><div style="overflow-x:auto"><table><thead><tr><th>Live since</th><th class="num">Visits</th><th class="num">Reached the game</th><th class="num">Error reports</th><th class="num">per 100 visits</th><th class="num">Sudden stops</th><th class="num">per 100 visits</th><th class="num">People last seen on it</th></tr></thead><tbody>${rows}${
+    w ? `<tr data-before><td>The ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} before the newest<div class="small muted">every version</div></td><td class="num">${num(w.visits)}</td><td class="num">–</td><td class="num">${num(w.reports)}</td><td class="num">${of(w.reports, w.visits)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>` : ''}</tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">${b.versions[0].visits < FEW_VISITS ? `<span class="warn">Only ${num(b.versions[0].visits)} visits so far: too few to compare.</span> ` : ''}Visits only of players who allowed statistics; the reports with those that players sent. A sudden stop is told at the next visit, so the first ones on a new version can be from the version before.</p></div>`;
 }
 
 function renderOverview() {
@@ -575,6 +640,7 @@ function renderOverview() {
   const drawnNew = setHtml($('view-overview'), `
     <div class="panel"><h2>To look at</h2><div class="attention">${attention().map((a, i) => `<div class="item t-${a.tone}"><span class="dot"></span>
       <div class="what">${a.text}${a.sub ? `<span class="small muted">${esc(a.sub)}</span>` : ''}</div>${a.act ? `<button class="small" data-act="${i}">${a.label}</button>` : ''}</div>`).join('')}</div></div>
+    ${versionsHtml(data.byVersion)}
     <div class="cards">
       ${card('People', num(t.people), `${num(t.accounts)} with an account · ${num(t.anonymous)} anonymous`, '#people')}
       ${t.moved ? card('Moved to the new address', num(t.moved), `browsers · ${num(t.movedSaves)} saves`) : ''}
@@ -596,6 +662,9 @@ function renderOverview() {
       `<b>${esc(l.lang === '?' ? 'not told' : l.lang)}</b> ${num(l.people)}`).join(' · ')}</p>
       <p class="small muted" style="margin:8px 0 0">People of the last 30 days by their browser's language (pt-BR and pt-PT count as pt); only those who allowed statistics.</p>`
       : '<p class="small muted" style="margin:0">No browser languages yet: the page sends them from its next version.</p>'}</div>
+    ${data.browsers ? `<div class="panel" id="browser-versions"><h2>Browsers</h2><table><tbody>${data.browsers.map((b) => `<tr><td>${esc(b.family)}</td><td>${b.versions.map((v) =>
+      `${esc(v.name)} <b>${typeof v.people === 'number' ? num(v.people) : esc(v.people)}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table>
+      <p class="small muted" style="margin:8px 0 0">People of the last 30 days by the last browser they used and its version; only those who allowed statistics.</p></div>` : ''}
     <div class="panel"><h2>Days <span class="spacer"></span><span class="seg" role="group" aria-label="How many days">${[7, 30, 90].map((n) =>
       `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</span></h2>
       <div class="charts">${METRICS.map(chartHtml).join('')}</div>
@@ -606,7 +675,7 @@ function renderOverview() {
     b.onclick = () => {
       const a = items[Number(b.dataset.act)];
       if (a.act === 'library') { go('library'); return; }
-      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', msg: a.act === 'msg' ? a.msg : null, who: null, shown: 25 };
+      errState = { ...errState, kind: a.act === 'sent' ? 'sent' : 'all', state: 'open', cause: a.act === 'cause' ? a.cause : null, msg: null, ckind: '', engine: '', who: null, stop: null, shown: 25 };
       redraw('errors');
       go('errors');
     };
@@ -716,9 +785,11 @@ const COLS = [['who', 'Who'], ['plan', 'Membership'], ['last', 'Last seen'], ['s
 const LEVELS = ['free', 'supporter', 'squad', 'legend'];
 const LEVEL_NAME = { free: 'Free', supporter: 'Supporter', squad: 'Squad Player', legend: 'Club Legend' };
 const rankOf = (level) => Math.max(0, LEVELS.indexOf(level));
-const levelOf = (p) => (p.kind === 'account' ? p.plan?.level ?? (p.cloud ? 'squad' : 'free') : null);
+// A tester counts by their own level, never as a member (cloud.mjs ownLevel).
+const levelOf = (p) => (p.kind === 'account' ? (p.plan?.tester ? p.plan.ownLevel : p.plan?.level) ?? (p.cloud ? 'squad' : 'free') : null);
 const KINDS = [['all', 'All', () => true], ['account', 'Accounts', (p) => p.kind === 'account'], ['anon', 'Anonymous', (p) => p.kind !== 'account'],
   ...LEVELS.map((l) => [l, LEVEL_NAME[l], (p) => levelOf(p) === l]),
+  ['tester', 'Testers', (p) => Boolean(p.plan?.tester)],
   ['errors', 'With errors', (p) => p.reports > 0], ['week', 'Seen in 7 days', (p) => p.last >= Date.now() - 7 * DAY_MS]];
 const PAGE = 50;
 let sortKey = 'last', sortDir = -1, filter = '', kind = 'all', showLinked = false, peopleShown = PAGE;
@@ -745,10 +816,14 @@ $('people').onclick = (e) => {
   if (e.target.closest('[data-show-all]')) { kind = 'all'; peopleShown = PAGE; renderPeople(); return; }
   const give_ = e.target.closest('[data-give]');
   if (give_) { e.stopPropagation(); give(give_.dataset.give, give_.dataset.giveLevel); return; }
+  const test_ = e.target.closest('[data-tester]');
+  if (test_) { e.stopPropagation(); setTester(test_.dataset.tester, test_.dataset.on === '1'); return; }
   const back = e.target.closest('[data-take-back]');
   if (back) { e.stopPropagation(); give(back.dataset.takeBack, null); return; }
   const errs = e.target.closest('[data-their-errors]');
   if (errs) { showErrorsOf(errs.dataset.theirErrors); return; }
+  const every = e.target.closest('[data-all-reports]');
+  if (every) { e.stopPropagation(); openAllReports(every.dataset.allReports); return; }
   const bk = e.target.closest('[data-backups]');
   if (bk) { e.stopPropagation(); showBackups(bk.dataset.backups); return; }
   const rs = e.target.closest('[data-restore]');
@@ -776,15 +851,38 @@ function planCell(p) {
   if (pl.givenLevel) lines.push([pl.givenLevel, `${LEVEL_NAME[pl.givenLevel]} · gift${pl.givenAt ? ` · ${esc(day(pl.givenAt))}` : ''}`]);
   if (pl.admin) lines.push(['legend', 'Club Legend · admin']);
   // Christmas 2026 (christmas.js): Club Legend for the week; the account's own level (and the gifts it can get) apart.
-  const base = pl.christmasUntil ? pl.ownLevel ?? 'free' : pl.level;
-  if (!lines.length) lines.push([base, pl.christmasUntil ? (pl.cloudOwn ? `${LEVEL_NAME[base]} · server list` : LEVEL_NAME[base] ?? 'Free')
+  const own = pl.christmasUntil || pl.tester, base = own ? pl.ownLevel ?? 'free' : pl.level;
+  if (!lines.length) lines.push([base, own ? (pl.cloudOwn ? `${LEVEL_NAME[base]} · server list` : LEVEL_NAME[base] ?? 'Free')
     : pl.cloud ? `${LEVEL_NAME[pl.level]} · server list` : LEVEL_NAME[pl.level] ?? 'Free']);
   if (pl.christmasUntil) lines.push(['legend', `Club Legend · Christmas, to ${esc(new Date(Date.parse(pl.christmasUntil) - 1).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }))}`]);
   lines.sort((x, y) => rankOf(y[0]) - rankOf(x[0]));
+  if (pl.tester) lines.unshift(['legend', testerSince(pl)]);
   const buttons = [pl.givenLevel ? `<button class="give small" data-take-back="${esc(p.id)}">Take back</button>` : '',
     ...['squad', 'legend'].filter((l) => rankOf(l) > rankOf(base)).map((l) =>
       `<button class="give small primary" data-give="${esc(p.id)}" data-give-level="${l}">Give ${LEVEL_NAME[l]}</button>`)].join('');
   return `${lines.map(([l, text]) => `<span class="lv ${tone(l)}">${text}</span>`).join('')}${buttons}`;
+}
+
+// The tester's role (cloud.mjs setTester): what the list and the person's card say of it, and the card's button.
+const testerSince = (pl) => `Tester${pl.tester.since ? ` · since ${esc(day(pl.tester.since))}` : ''}`;
+function testerFact(p) {
+  const pl = p.plan;
+  if (!pl?.tester) return '';
+  const paid = pl.paidLevel ? `Also has a paid membership (${LEVEL_NAME[pl.paidLevel]}): it goes on at Buy Me a Coffee` : `Without the role: ${LEVEL_NAME[pl.ownLevel ?? 'free']}`;
+  return `<div data-tester-fact><dt>Role</dt><dd>${testerSince(pl)}<br><span class="small">${paid}</span></dd></div>`;
+}
+const testerButton = (p) => (!p.plan || (p.plan.admin && !p.plan.tester) ? ''
+  : `<button class="small" data-tester="${esc(p.id)}" data-on="${p.plan.tester ? 0 : 1}">${p.plan.tester ? 'Take the tester role back' : 'Make tester'}</button>`);
+async function setTester(id, on) {
+  const p = data.people.find((x) => x.id === id), who = p?.email ?? id;
+  if (!confirm(on ? `Make ${who} a tester? They get everything a Club Legend has, free and with no end date, and every feature that is not released yet. They do not get Admin. It counts from their next page load.`
+    : `Take the tester role back from ${who}? At their next page load they are at their own level (${LEVEL_NAME[p?.plan?.ownLevel ?? 'free']}) and the features that are not released are gone. If that level has no Cloud Saves, they get an email, and their cloud saves are kept for two more weeks.`)) return;
+  const r = await fetch('/api/admin/tester', { method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ id, on }) }).catch(() => null);
+  const j = await r?.json().catch(() => ({}));
+  if (!r?.ok) { alert(`Not changed: ${j?.error ?? `the server answered ${r?.status ?? 'nothing'}`}`); return; }
+  if (p) { p.plan = j.plan; p.cloud = j.plan.cloud; }
+  renderPeople();
 }
 
 async function give(id, level) {
@@ -808,7 +906,8 @@ function whoHtml(p, byId, browsersOf) {
     : `<div class="sub">${esc(p.browser)}</div>`}`;
 }
 
-// The 30-day backups of an account's deleted cloud files (cloud.mjs backupsOf): listed by date on a click, restored by a click.
+// The 30-day backups of an account's cloud files (cloud.mjs backupsOf): deleted ones, and saves that a later one of another
+// device went over (replaced: their names). Listed by date on a click, restored by a click.
 const backupLists = {};
 const subOf = (p) => (/^g:/.test(p.id) ? p.id.slice(2) : null);
 async function showBackups(sub) {
@@ -819,21 +918,25 @@ async function showBackups(sub) {
   renderPeople();
 }
 async function restoreBackup(sub, at) {
-  if (!confirm(`Restore the cloud files of ${at.slice(0, 10)} to this account? Files that exist again are not overwritten. If the account has no Cloud Saves, they go under the normal rules again (told first, two weeks).`)) return;
+  const replaced = backupLists[sub]?.find((b) => b.at === at)?.replaced;
+  if (!confirm(replaced ? `Bring back ${replaced.join(', ')} of ${at.slice(0, 10)}? It comes beside the save that went over it, as "… (other device)"; nothing is overwritten.` : `Restore the cloud files of ${at.slice(0, 10)} to this account? Files that exist again are not overwritten. If the account has no Cloud Saves, they go under the normal rules again (told first, two weeks).`)) return;
   const r = await fetch('/api/admin/backups', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ sub, at }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { alert(`Not restored: ${j.error ?? `the server answered ${r.status}`}`); return; }
-  alert(`Restored ${j.restored} files${j.skipped ? `; ${j.skipped} not (they exist again)` : ''}.`);
+  alert(`Restored ${j.restored} files${j.skipped ? `; ${j.skipped} not (they exist again)` : ''}${j.names ? `: ${j.names.join(', ')}` : ''}.`);
   await showBackups(sub);
 }
 const backupsHtml = (p) => {
   const sub = subOf(p);
   if (!sub) return '';
   const list = backupLists[sub];
-  const rows = list ? (list.length ? list.map((b) => `<li>${esc(b.at.slice(0, 10))} ${esc(b.at.slice(11, 16).replace('-', ':'))} UTC · ${num(b.files)} files · ${mb(b.bytes)} <button class="small" data-restore="${esc(sub)}" data-at="${esc(b.at)}">Restore</button></li>`).join('')
-    : '<li>No backups (they are kept 30 days after a deletion).</li>') : '';
+  const rows = list ? (list.length ? list.map((b) => `<li>${esc(b.at.slice(0, 10))} ${esc(b.at.slice(11, 16).replace('-', ':'))} UTC · ${b.replaced ? `replaced by a later save: ${esc(b.replaced.join(', '))}` : `${num(b.files)} files`} · ${mb(b.bytes)} <button class="small" data-restore="${esc(sub)}" data-at="${esc(b.at)}">Restore</button></li>`).join('')
+    : '<li>No backups (they are kept 30 days after a deletion, or after a later save of another device went over one).</li>') : '';
   return `<button class="small" data-backups="${esc(sub)}">Cloud backups</button>${rows ? `<ul class="browsers">${rows}</ul>` : ''}`;
 };
+
+// n: how many were counted for the person, the browsers of an account with it.
+const allReportsButton = (p, n = 0) => `<button class="small" data-all-reports="${esc(p.id)}" title="Looks in the report files of the last 90 days, also for those no longer in the Errors list">All reports${n ? ` (${num(n)})` : ''}</button>`;
 
 function detailHtml(p, browsersOf) {
   const mine = browsersOf[p.id] ?? [];
@@ -842,16 +945,16 @@ function detailHtml(p, browsersOf) {
   const reports = p.reports + mine.reduce((a, b) => a + (b.reports ?? 0), 0);
   // An account with no play record (not counted, or not played since): only what its account record holds.
   if (p.noStats) return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
-    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'No play statistics recorded')}${fact('Id', `<code>${esc(p.id)}</code>`)}
-  </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${backupsHtml(p)}</div></td></tr>`;
+    ${fact('Signed up', esc(when(p.first)))}${fact('Last sign-in', esc(when(p.last)))}${fact('Play', 'No play statistics recorded')}${testerFact(p)}${fact('Id', `<code>${esc(p.id)}</code>`)}
+  </dl><div class="detail-tools"><button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${allReportsButton(p)} ${testerButton(p)} ${backupsHtml(p)}</div></td></tr>`;
   return `<tr class="detail"><td colspan="${COLS.length + 1}"><dl class="facts">
     ${fact('First seen', esc(when(p.first)))}${fact('Last seen', esc(when(p.last)))}${fact('Played', `${hours(p.seconds)} in ${num(p.sessions)} visits, ${num(p.days)} days`)}
     ${fact('Saves', sized(p.saves))}${fact('Older copies', sized(p.older))}${fact('Data sets', sized(p.sets))}
     ${fact('Browser', esc(p.browser) || '–')}${fact('Engine', `<span class="small">${esc(p.engine) || '–'}</span>`)}
-    ${fact('Vault', p.vault ? 'on' : '<span class="warn">off in the last visit</span>')}${fact('Id', `<code>${esc(p.id)}</code>`)}
+    ${fact('Vault', p.vault ? 'on' : '<span class="warn">off in the last visit</span>')}${testerFact(p)}${fact('Id', `<code>${esc(p.id)}</code>`)}
   </dl>${mine.length ? `<ul class="browsers">${mine.map((b) => `<li>Browser <code>${esc(b.id.slice(2, 10))}</code> · ${esc(b.browser)} · seen ${esc(ago(b.last))} · ${hours(b.seconds)} before it signed in</li>`).join('')}</ul>` : ''}
-  <div class="detail-tools">${reports ? `<button class="small" data-their-errors="${esc(p.id)}">Their error reports (${reports})</button>` : ''}
-    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${backupsHtml(p)}</div></td></tr>`;
+  <div class="detail-tools">${allReportsButton(p, reports)}${reports ? ` <button class="small" data-their-errors="${esc(p.id)}" title="The newest reports only: those the Errors tab lists">Show in Errors</button>` : ''}
+    <button class="small" data-copy-id="${esc(p.email || p.id)}">Copy ${p.email ? 'email' : 'id'}</button> ${testerButton(p)} ${backupsHtml(p)}</div></td></tr>`;
 }
 
 function renderPeople() {
@@ -898,43 +1001,111 @@ function renderPeople() {
 DRAW.people = renderPeople;
 
 // ---- Error reports ----
-let errState = { kind: 'all', state: 'open', msg: null, who: null, text: '', shown: 25, answering: null, draft: null };
+let errState = { kind: 'all', state: 'open', cause: null, msg: null, ckind: '', engine: '', who: null, stop: null, text: '', shown: 25, answering: null, draft: null, mail: null, note: '', allCauses: false, setting: null };
 // A report's state, set here or with the support token (PUT /api/admin/errors): open until someone sets another.
 const isOpen = (r) => (r.state ?? 'open') === 'open';
+function renderWaiting() {
+  const waiting = data.reports.filter(isWaiting).length;
+  $('n-waiting').hidden = !waiting;
+  $('n-waiting').textContent = `${waiting} to answer`;
+}
+// Sent by a player who can be answered, and not answered. "No need to fix" says that none is needed.
+const isWaiting = (r) => Boolean(r.sent) && !r.answer && answerable(r) && r.state !== 'notneeded';
 const STATES = [['open', 'Open'], ['fixed', 'Fixed'], ['nofix', 'No fix'], ['notneeded', 'No need to fix'], ['feature', 'Feature request'], ['claude', 'Ask Claude']];
 $('pick-state').innerHTML = STATES.map(([k, label]) => `<option value="${k}"${k === 'fixed' ? ' selected' : ''}>${label}</option>`).join('');
+// The causes of some of the reports, the most reports first (the overview's; the Errors tab has the server's data.causes).
 const groups = (reports) => {
   const by = new Map();
   for (const r of reports) {
-    const g = by.get(r.message) ?? { message: r.message, n: 0, last: r.at, who: new Set(), sent: 0 };
+    if (!r.cause || r.cause.kind === 'note') continue;
+    const g = by.get(r.cause.id) ?? { id: r.cause.id, label: r.cause.label, n: 0, last: r.at, who: new Set() };
+    g.n++; g.who.add(r.id); if (r.at > g.last) g.last = r.at;
+    by.set(r.cause.id, g);
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1));
+};
+// The messages that come most, by their exact text (a cause may have several: a sudden stop says where the visit was).
+const messageGroups = (reports) => {
+  const by = new Map();
+  for (const r of reports) {
+    const g = by.get(r.message) ?? { message: r.message, n: 0, sent: 0, last: r.at, who: new Set() };
     g.n++; g.who.add(r.id); if (r.sent) g.sent++; if (r.at > g.last) g.last = r.at;
     by.set(r.message, g);
   }
   return [...by.values()].sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : -1));
 };
+let shownMessages = [];
+$('messages').onclick = (e) => {
+  const m = shownMessages[e.target.closest('[data-message]')?.dataset.message]?.message;
+  if (m !== undefined) { errState.msg = errState.msg === m ? null : m; errState.shown = 25; renderErrors(); }
+};
+const CAUSE_KINDS = { box: 'The game\'s error box', crash: 'Crash', badcall: 'Bad call', memory: 'Memory', page: 'Page', device: 'Browser cannot run it', stop: 'Sudden stop', note: 'From Help' };
 const emailOf = (id) => peopleById.get(id)?.email;
 const whoOf = (id) => { const p = peopleById.get(id); return p?.email ?? (p?.account ? emailOf(p.account) : null) ?? `anonymous ${id.slice(2, 10)}`; };
 function showErrorsOf(id) {
   const ids = new Set([id, ...data.people.filter((p) => p.account === id).map((p) => p.id)]);
-  errState = { ...errState, kind: 'all', state: 'all', msg: null, who: { ids, label: whoOf(id) }, shown: 25 };
+  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: { id, ids, label: whoOf(id) }, stop: null, shown: 25 };
   redraw('errors');
   go('errors');
 }
 $('err-filter').oninput = (e) => { errState.text = e.target.value; errState.shown = 25; renderErrors(); };
-$('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; errState.shown = 25; renderErrors(); } };
+$('err-kinds').onclick = (e) => { const b = e.target.closest('[data-ek]'); if (b) { errState.kind = b.dataset.ek; if (errState.kind === 'waiting') errState.state = 'all'; errState.shown = 25; renderErrors(); } };
+$('err-older').onclick = (e) => { const b = e.target.closest('[data-older]'); if (b) openAllReports(b.dataset.older); };
 $('err-active').onclick = (e) => { const b = e.target.closest('[data-clear]'); if (b) { errState[b.dataset.clear] = null; renderErrors(); } };
-$('groups').onclick = (e) => { const b = e.target.closest('[data-group]'); if (b) { const m = shownGroups[Number(b.dataset.group)].message; errState.msg = errState.msg === m ? null : m; errState.shown = 25; renderErrors(); } };
+for (const [id, field] of [['err-ckind', 'ckind'], ['err-engine', 'engine']]) $(id).onchange = (e) => { errState[field] = e.target.value; errState.shown = 25; renderErrors(); };
+$('groups-more').onclick = () => { errState.allCauses = !errState.allCauses; renderErrors(); };
+$('groups').onclick = (e) => {
+  const of = (attr) => e.target.closest(`[${attr}]`)?.getAttribute(attr);
+  const show = of('data-group');
+  if (show) { errState.cause = errState.cause === show ? null : show; errState.setting = null; errState.shown = 25; renderErrors(); return; }
+  const wait = of('data-cause-waiting');
+  if (wait) { errState = { ...errState, cause: wait, kind: 'waiting', state: 'all', shown: 25 }; renderErrors(); return; }
+  const set = of('data-cause-open');
+  if (set) { errState.setting = errState.setting?.id === set ? null : { id: set, state: 'fixed', fixedIn: 'next', note: '' }; renderErrors(); return; }
+  if (of('data-cause-save')) saveCause();
+};
+$('groups').onchange = (e) => {
+  if (!errState.setting) return;
+  if (e.target.matches('[data-cause-state]')) errState.setting.state = e.target.value;
+  if (e.target.matches('[data-cause-fix]')) errState.setting.fixedIn = e.target.value;
+  renderErrors();
+};
+// A whole cause to a state (PUT /api/admin/errors { cause, state, fixedIn }): its reports, and those that come later. key: one
+// of its reports, for the machine that has not heard of it yet.
+async function saveCause() {
+  const { id, state, fixedIn } = errState.setting, mine = data.reports.filter((r) => r.cause?.id === id);
+  const say = (note) => { if (errState.setting?.id === id) errState.setting.note = note; renderErrors(); };
+  say('Saving…');
+  try {
+    const res = await fetch('/api/admin/errors', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' },
+      body: JSON.stringify({ cause: id, state, ...(state === 'fixed' && fixedIn ? { fixedIn } : {}), key: mine[0]?.key }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  } catch (err) { say(`Not saved: ${err.message}`); return; }
+  const at = Date.now();
+  mineCauses.set(id, { state, at });
+  for (const r of mine) mineStates.set(r.key, { state, at });
+  applyMine(at);
+  errState.setting = null;
+  renderErrors();
+}
 $('err-states').onclick = (e) => { const b = e.target.closest('[data-es]'); if (b) { errState.state = b.dataset.es; errState.shown = 25; renderErrors(); } };
 // What the admin set here, kept for a while over what an answer of the statistics says: an answer asked before the
 // change (it took most of a minute before 12 December 2026, so nearly every change met one), or one from the other
 // machine inside its 10 s copy of the states, still has the old state, and the report showed as it was before.
 const mineStates = new Map();            // report key -> { state, at }
+const mineCauses = new Map();            // cause id -> { state, at }
 const KEEP_MINE = 15000;
 function applyMine(asked) {
   for (const [key, m] of mineStates) {
     if (m.at < asked - KEEP_MINE) { mineStates.delete(key); continue; }
     const r = data.reports.find((x) => x.key === key);
-    if (r) r.state = m.state;
+    if (r) { r.state = m.state; delete r.back; delete r.again; }
+  }
+  for (const [id, m] of mineCauses) {
+    if (m.at < asked - KEEP_MINE) { mineCauses.delete(id); continue; }
+    const c = (data.causes ?? []).find((x) => x.id === id);
+    if (c) { c.state = m.state; c.again = 0; delete c.back; }
   }
 }
 // Sets these reports to a state (PUT /api/admin/errors { keys, state }, 100 at a time): { saved: [key], failed:
@@ -953,7 +1124,7 @@ async function saveStates(keys, state) {
   for (const key of saved) {
     mineStates.set(key, { state, at: Date.now() });
     const r = data.reports.find((x) => x.key === key);
-    if (r) r.state = state;
+    if (r) { r.state = state; delete r.back; delete r.again; }
   }
   return { saved, failed };
 }
@@ -962,12 +1133,7 @@ $('reports').onchange = async (e) => {
   if (pick) { pick.checked ? picked.add(pick.dataset.pick) : picked.delete(pick.dataset.pick); $('pick-msg').hidden = true; renderPicked(); return; }
   const sel = e.target.closest('[data-state]');
   if (!sel) return;
-  const r = data.reports[Number(sel.dataset.state)], was = r.state ?? 'open';
-  sel.disabled = true;
-  const { failed } = await saveStates([r.key], sel.value);
-  if (failed.length) { sel.value = was; alert(`The state was not saved: ${failed[0].error}`); }
-  sel.disabled = false;
-  renderErrors();
+  await changeState(sel, data.reports[Number(sel.dataset.state)], renderErrors, errState);
 };
 // The selection: reports ticked in the list, set to one state together. It is kept by report key, so it stays through
 // the minute's refresh, a filter and "Show more"; a report that left the page's list leaves it.
@@ -998,40 +1164,151 @@ $('pick-set').onclick = async () => {
 };
 $('errors-more').onclick = () => { errState.shown += 25; renderErrors(); };
 // What the admin types in an answer box stays when the list is drawn again (the page refreshes each minute).
-$('reports').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) errState.draft = e.target.value; });
+$('reports').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) errState.draft = e.target.value; if (e.target.closest('[data-answer-mail]')) errState.mail = e.target.checked; });
 // The developer's answer to a report (PUT /api/admin/report-answer): the player whose id the report carries sees it in
 // Help on the page's next start. A report with no id (a:unknown) can't be answered.
+// The ready answer for a fixed report, to be edited and saved by hand: the version of its cause's fix, when that is known.
+function readyAnswer(r) {
+  const fix = (data.causes ?? []).find((c) => c.id === r.cause?.id)?.history.findLast((h) => !h.auto && h.state === 'fixed')?.fix;
+  const live = fix && !fix.next && fix.live && !r.soon ? new Date(fix.live).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  return `The fault you reported is fixed ${live ? `in the version of ${live}` : fix ? 'in the next version of the site' : 'now'}. Your save should go on from there. If it does not, please send a new report with the save.`;
+}
 const answerable = (r) => /^g:/.test(r.id ?? '') || /^a:[0-9a-f-]{36}$/.test(r.id ?? '');
-async function saveAnswer(i, text) {
-  const r = data.reports[i], note = document.querySelector(`[data-answer-note="${i}"]`);
-  for (const b of document.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = true;
+// box: the table body it stands in; state: { answering, draft } of its list; draw: draws the list again.
+async function saveAnswer(r, i, text, box, state, draw) {
+  const email = Boolean(text.trim()) && Boolean(box.querySelector(`[data-answer-mail="${i}"]`)?.checked);
+  const buttons = (on) => { for (const b of box.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = !on; };
+  buttons(false);
   try {
-    const res = await fetch('/api/admin/report-answer', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, text }) });
+    const res = await fetch('/api/admin/report-answer', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, body: JSON.stringify({ key: r.key, text, ...(email ? { email } : {}) }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-    if (body.answer) r.answer = body.answer; else delete r.answer;
-    errState.answering = null; errState.draft = null;
-    renderErrors();
+    for (const x of [r, data.reports.find((y) => y.key === r.key)]) if (x) { if (body.answer) x.answer = body.answer; else delete x.answer; }
+    // Saved, and the email did not go: the box stays, with why, to try again.
+    if (body.mail?.error) {
+      state.draft = text; state.mail = true; state.note = `The answer is saved. The email was not sent: ${body.mail.error}.`;
+      draw();
+      buttons(true);
+      return;
+    }
+    state.answering = null; state.draft = null; state.mail = null; state.note = '';
+    draw();
   } catch (err) {
+    const note = box.querySelector(`[data-answer-note="${i}"]`);
     if (note) note.textContent = `Not saved: ${err.message}`;
-    for (const b of document.querySelectorAll(`[data-answer-save="${i}"], [data-answer-remove="${i}"]`)) b.disabled = false;
+    buttons(true);
   }
 }
+// What a report's row does in both lists (Open, Copy, the answer). true: the click was one of these.
+function reportClick(e, list, state, draw) {
+  const box = e.currentTarget, at = (k) => { const el = e.target.closest(`[data-${k}]`); return el && [el, Number(el.getAttribute(`data-${k}`))]; };
+  const open = at('report');
+  if (open) { e.preventDefault(); openReport(list[open[1]]); return true; }
+  const cp = at('copy');
+  if (cp) { copy(fullReport(list[cp[1]]).then((f) => (f ? reportText(f) : Promise.reject(new Error('not in the store')))), cp[0]); return true; }
+  const ans = at('answer');
+  if (ans) { const r = list[ans[1]]; state.answering = state.answering === r.key ? null : r.key; state.draft = null; state.mail = null; state.note = ''; draw(); return true; }
+  const ready = at('answer-ready');
+  if (ready) { state.draft = readyAnswer(list[ready[1]]); draw(); return true; }
+  const save = at('answer-save'), remove = at('answer-remove'), i = (save ?? remove)?.[1];
+  if (i === undefined) return false;
+  saveAnswer(list[i], i, save ? box.querySelector(`[data-answer-text="${i}"]`).value : '', box, state, draw);
+  return true;
+}
+// What the admin typed and ticked in an answer box, again in one that was built anew.
+function keepTyped(tbody, state) {
+  const text = tbody.querySelector('[data-answer-text]'), mail = tbody.querySelector('[data-answer-mail]'), note = tbody.querySelector('[data-answer-note]');
+  if (text && state.draft !== null && text.value !== state.draft) text.value = state.draft;
+  if (mail && typeof state.mail === 'boolean') mail.checked = state.mail;
+  if (note && state.note) note.textContent = state.note;
+}
+async function changeState(sel, r, draw, state) {
+  const was = r.state ?? 'open';
+  sel.disabled = true;
+  const { failed } = await saveStates([r.key], sel.value);
+  if (failed.length) { sel.value = was; alert(`The state was not saved: ${failed[0].error}`); } else {
+    r.state = sel.value; delete r.back; delete r.again;
+    // Fixed, and the player waits: the ready answer is offered in the box; it goes only when the admin saves it.
+    if (sel.value === 'fixed' && isWaiting(r) && !state.answering) { state.answering = r.key; state.draft = readyAnswer(r); state.mail = null; state.note = ''; }
+  }
+  sel.disabled = false;
+  draw();
+}
 $('reports').onclick = (e) => {
-  const open = e.target.closest('[data-report]');
-  if (open) { e.preventDefault(); openReport(data.reports[Number(open.dataset.report)]); return; }
-  const cp = e.target.closest('[data-copy]');
-  if (cp) { const r = data.reports[Number(cp.dataset.copy)]; copy(fullReport(r).then((f) => (f ? reportText(f) : Promise.reject(new Error('not in the store')))), cp); return; }
-  const ans = e.target.closest('[data-answer]');
-  if (ans) { const r = data.reports[Number(ans.dataset.answer)]; errState.answering = errState.answering === r.key ? null : r.key; errState.draft = null; renderErrors(); return; }
-  const save = e.target.closest('[data-answer-save]');
-  if (save) { const i = Number(save.dataset.answerSave); saveAnswer(i, document.querySelector(`[data-answer-text="${i}"]`).value); return; }
-  const remove = e.target.closest('[data-answer-remove]');
-  if (remove) { saveAnswer(Number(remove.dataset.answerRemove), ''); return; }
+  if (reportClick(e, data.reports, errState, renderErrors)) return;
   const who = e.target.closest('[data-who]');
   if (who) { filter = who.dataset.who; $('filter').value = filter; kind = 'all'; showLinked = true; $('linked').checked = true; peopleShown = PAGE; redraw('people'); go('people'); }
 };
-let shownGroups = [];
+
+// ---- All reports of a person (People, a person's details): every report file of the last 90 days that carries their account
+// or one of their browsers, also those the list above no longer has (POST /api/admin/person-reports, a step at a time: the
+// server has players to serve, so a step reads a few hundred files and the page asks on, with a pause). ----
+const PERSON_FILES = 20000, PERSON_PAUSE = 250;      // files read, then it asks before it goes on; ms between two steps
+let person = null;                       // { id, list, looked, read, failed, before, from, running, why, shown, answering, draft, sentOnly }
+function openAllReports(id) {
+  if (person) stopReports(person);
+  person = { id, list: [], looked: 0, read: 0, failed: 0, before: '', from: null, running: false, why: '', shown: 50, answering: null, draft: null, mail: null, note: '', sentOnly: false };
+  $('person-title').textContent = `All reports of ${whoOf(id)}`;
+  $('person-sent').checked = false;
+  $('person-reports').showModal();
+  findReports(person);
+}
+async function findReports(p) {
+  // Its own mark: a loop that was stopped ends, also when Go on started another before its last step was back (review C294).
+  const upTo = p.read + PERSON_FILES, mine = p.search = new AbortController(), stopped = () => p.search !== mine;
+  p.running = true; p.why = '';
+  renderPerson();
+  for (let busy = 0; p.before !== null;) {
+    try {
+      const res = await fetch('/api/admin/person-reports', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cm': '1' }, signal: mine.signal, body: JSON.stringify({ id: p.id, before: p.before }) });
+      const r = await res.json().catch(() => ({}));
+      if (stopped()) return;
+      if (res.status === 429 && busy++ < 20) { await new Promise((ok) => setTimeout(ok, 1000)); if (stopped()) return; continue; }      // another admin's search
+      if (!res.ok) throw new Error(r.error ?? `the server answered ${res.status}`);
+      busy = 0;
+      p.list.push(...r.reports);
+      for (const k of ['looked', 'read', 'failed']) p[k] += r[k];
+      p.before = r.before; p.from = r.from;
+    } catch (err) { if (stopped()) return; p.why = `Stopped: ${err.message}.`; break; }
+    if (p.read >= upTo && p.before !== null) { p.why = `Stopped after ${num(PERSON_FILES)} files read.`; break; }
+    renderPerson();
+    if (p.before !== null) await new Promise((ok) => setTimeout(ok, PERSON_PAUSE));
+    if (stopped()) return;
+  }
+  p.running = false;
+  renderPerson();
+}
+function stopReports(p) {
+  p.search?.abort();
+  p.search = null; p.running = false; p.why = '';
+}
+function renderPerson() {
+  const p = person;
+  if (!p || !$('person-reports').open) return;
+  const n = p.list.length, sent = p.list.filter((r) => r.sent).length, back = /^reports\/([\d-]+)/.exec(p.before ?? '')?.[1];
+  const where = back ? ` It got back to ${back}.` : '';
+  $('person-status').textContent = `${p.before === null ? `All 90 days looked at, back to ${p.from}.` : p.running ? `Looking…${back ? ` Back to ${back}.` : ''}` : `${p.why || 'Stopped.'}${where}`} ${
+    num(n)} ${n === 1 ? 'report' : 'reports'} found, ${num(sent)} sent by the player, in ${num(p.looked)} files.${p.failed ? ` ${num(p.failed)} could not be read.` : ''}`;
+  $('person-stop').hidden = !p.running;
+  $('person-on').hidden = p.running || p.before === null;
+  const list = p.list.map((r, i) => [r, i]).filter(([r]) => !p.sentOnly || r.sent), page = list.slice(0, p.shown);
+  setRows($('person-rows'), page.length ? page.flatMap(([r, i]) => reportRows(r, i, p.answering === r.key, false))
+    : [['!none', `<tr><td colspan="5" class="empty">${p.running ? 'None so far.' : p.sentOnly && n ? 'None sent by the player.' : 'No reports.'}</td></tr>`]]);
+  keepTyped($('person-rows'), p);
+  setHtml($('person-more'), list.length > page.length ? `<button>Show ${Math.min(50, list.length - page.length)} more</button>` : '');
+}
+$('person-stop').onclick = () => { stopReports(person); renderPerson(); };
+$('person-on').onclick = () => { if (!person.running) findReports(person); };
+$('person-sent').onchange = (e) => { person.sentOnly = e.target.checked; renderPerson(); };
+$('person-more').onclick = (e) => { if (e.target.closest('button')) { person.shown += 50; renderPerson(); } };
+$('person-rows').addEventListener('input', (e) => { if (e.target.closest('[data-answer-text]')) person.draft = e.target.value; if (e.target.closest('[data-answer-mail]')) person.mail = e.target.checked; });
+$('person-rows').onclick = (e) => {
+  if (reportClick(e, person.list, person, renderPerson)) return;
+  if (e.target.closest('[data-who]')) $('person-reports').close();
+};
+$('person-rows').onchange = (e) => { const sel = e.target.closest('[data-state]'); if (sel) changeState(sel, person.list[Number(sel.dataset.state)], renderPerson, person); };
+$('person-x').onclick = () => $('person-reports').close();
+$('person-reports').addEventListener('close', () => { if (person) stopReports(person); person = null; renderErrors(); });
 
 // What Chrome said of a tab it closed (stats.mjs crash: a crash report's reason, or an intervention's id). Under a
 // sudden stop it is a match by browser and time (stats.mjs crashOfStops), so it is worded as one (review C184).
@@ -1040,63 +1317,182 @@ const crashLabel = (g) => (g.type === 'crash' ? (CHROME_SAID[g.reason ?? 'none']
 function renderCrashes() {
   const list = data.crashes ?? [];
   $('crash-panel').hidden = !list.length;
-  setHtml($('crash-counts'), list.map((g) => `<span data-crash-count="${esc(g.type)}:${esc(g.reason ?? '')}">${esc(g.type === 'crash' ? `Crash, ${crashLabel(g)}` : crashLabel(g))} <b>×${num(g.n)}</b></span>`).join(' · '));
+  setHtml($('crash-counts'), list.map((g) => `<span data-crash-count="${esc(g.type)}:${esc(g.reason ?? '')}">${esc(g.type === 'crash' ? `Crash, ${crashLabel(g)}` : crashLabel(g))} <b>×${num(g.n)}</b>${g.words ? ` (${g.words.map((w) => `${esc(w.text)}${g.n > 1 ? ` ×${num(w.n)}` : ''}`).join('; ')})` : ''}</span>`).join(' · '));
+}
+// The sudden stops and crashes in three groups (stopgroups.mjs). A row pressed shows its reports in the list below.
+const STOPS = {
+  crash: ['Crashes', { error: ['The game stopped with an error', 'Certain: the game\'s own error box'], memory: ['The memory was full', 'Certain: the game\'s own error box'], page: ['An error of the page ended the game', 'Certain: the error box'],
+    chrome: ['The browser reported a crash at that time', 'Very likely the same one: matched by browser and time, so one of several can be chance'] }],
+  unclear: ['Not clear', { noword: ['Gone while on screen, no crash reported', 'Chrome and Edge usually report a crash, and none came: closed by the player, or a crash that was not sent. In the first days after an update of the site also normal closes of the version before'],
+    silent: ['Gone while on screen, the browser never says why', 'Safari, Firefox, and every browser on an iPhone or iPad'],
+    away: ['Ended in the background while a cloud save was coming', 'Why is not known'],
+    old: ['From a version that counts normal closes too', 'One from before the last note: do not read these as crashes'] }],
+  start: ['', { start: ['The game did not start', 'the connection, a file, or a browser that can\'t run it'] }],
+};
+const stopName = (k) => Object.values(STOPS).map(([, rows]) => rows[k]?.[0]).find(Boolean) ?? k;
+const players = (n) => `${num(n)} ${n === 1 ? 'player' : 'players'}`, stopsOf = (n) => `${num(n)} ${n === 1 ? 'stop' : 'stops'}`;
+function renderStops() {
+  const s = data.stops;
+  $('stops-panel').hidden = !s?.since;
+  if (!s?.since) return;
+  $('stops-note').textContent = `since ${dayLabel(s.since.slice(0, 10), true)}, in the newest ${num(s.of)} automatic reports, whatever their state`;
+  const pressed = (k) => `data-stop="${k}" aria-pressed="${errState.stop === k}" title="Show these reports in the list below"`;
+  const card = (g) => {
+    const [title, texts] = STOPS[g], all = s.groups[g];
+    return `<section data-stops="${g}"><h3>${title}</h3><div class="big">${num(all.n)} <small>${all.n === 1 ? 'stop' : 'stops'}${all.n ? ` · ${players(all.people)}` : ''}</small></div>${s.rows.filter((r) => r.group === g).map((r) => {
+      const why = r.reasons ? Object.entries(r.reasons).map(([k, n]) => `${k === 'none' ? 'none given' : esc(CHROME_SAID[k] ?? k)} ×${num(n)}`).join(', ') : '', of = `${players(r.people)}${r.many ? `; ${players(r.many.people)} had ${stopsOf(r.many.n)}` : ''}`;
+      return `<button ${pressed(r.key)}><b>${num(r.n)}</b><span>${esc(texts[r.key]?.[0] ?? r.key)}</span><span class="small muted">${of}${why ? `. Reason: ${why}` : ''}. ${esc(texts[r.key]?.[1] ?? '')}.</span></button>`; }).join('')}</section>`;
+  };
+  const start = s.rows.find((r) => r.key === 'start');
+  // How visits ended (visitend.js), in the same days: { closed, background, screen } of all, and by each range.
+  const ends = new Map();
+  for (const d of data.days) if (d.day >= s.since.slice(0, 10)) for (const [k, n] of Object.entries(d.ends ?? {})) { const [of, how] = k.includes('|') ? k.split('|') : ['', k], e = ends.get(of) ?? { closed: 0, background: 0, screen: 0 }; e[how] += n; ends.set(of, e); }
+  const told = ends.get('');
+  setHtml($('stops'), `${card('crash')}${card('unclear')}<section data-stops="closed"><h3>Closed normally</h3>${told ? `<div class="big">${num(told.closed)} <small>${told.closed === 1 ? 'visit' : 'visits'}</small></div><div class="small">${num(told.background)} more closed in the background, ${num(told.screen)} stopped while on the screen.</div><div class="small muted">Told by the player's next visit in the same browser, so a visit after which nobody came back is not here. A page loaded again counts as closed. Versions of before 26 December tell nothing.`
+    : '<div class="big"><small>Not counted</small></div><div class="small muted">No visit has told how it ended yet: versions of the page of before 26 December do not.'}${
+    s.visits ? ` To compare: ${num(s.visits)} ${s.visits === 1 ? 'visit' : 'visits'} in these days, of players who allowed statistics.` : ''}</div></section>`);
+  setHtml($('ends'), endsHtml(ends));
+  $('ends-panel').hidden = !told;
+  setHtml($('stops-start'), start ? `Not in the groups: <button class="linkish small" ${pressed('start')}>${STOPS.start[1].start[0]}, ${num(start.n)} ×</button> (${players(start.people)}): ${STOPS.start[1].start[1]}.` : '');
+}
+// The ends of visits by what is known of them: how many stopped while on the screen, of 100.
+const END_KINDS = { app: ['Tab or app', { tab: 'In a tab', app: 'The installed app' }], system: ['System'], mb: ['Size of the save, MB'], leagues: ['Leagues in the game'], season: ['Season of the game'], set: ['Data set of the game', { own: 'A set of the player\'s own' }],
+  work: ['The game\'s files in memory, MB'], cache: ['Read cache, MB'] };
+const END_RANGES = { mb: [0, 25, 50, 100, 200], leagues: [1, 4, 8, 16], work: [0, 50, 100, 200], cache: [0, 10, 30] };
+function endName(kind, v) {
+  const list = END_RANGES[kind], from = Number(v);
+  if (kind === 'season') return `${v}/${String((from + 1) % 100).padStart(2, '0')}`;
+  if (!list) return END_KINDS[kind]?.[1]?.[v] ?? v;
+  const next = list[list.indexOf(from) + 1];
+  return next === undefined ? `${from} or more` : kind === 'leagues' ? `${from} to ${next - 1}` : from ? `${from} to ${next}` : `under ${next}`;
+}
+function endsHtml(ends) {
+  return Object.entries(END_KINDS).map(([kind, [title]]) => {
+    const rows = [...ends].filter(([k]) => k.startsWith(`${kind}:`)).map(([k, e]) => ({ v: k.slice(kind.length + 1), e, n: e.closed + e.background + e.screen }));
+    rows.sort((a, b) => (END_RANGES[kind] || kind === 'season' ? a.v - b.v : b.n - a.n));
+    return rows.length ? `<table data-ends="${kind}"><thead><tr><th>${title}</th><th class="num">Visits</th><th class="num">Stopped</th><th class="num">of 100</th></tr></thead><tbody>${rows.map(({ v, e, n }) =>
+      `<tr><td>${esc(endName(kind, v))}</td><td class="num">${num(n)}</td><td class="num">${num(e.screen)}</td><td class="num">${n < 20 ? '<span class="muted" title="Fewer than 20 visits: too few to say">–</span>' : (100 * e.screen / n).toFixed(1)}</td></tr>`).join('')}</tbody></table>` : '';
+  }).join('');
+}
+$('stops-panel').onclick = (e) => {
+  const k = e.target.closest('[data-stop]')?.dataset.stop;
+  if (!k) return;
+  errState = { ...errState, kind: 'all', state: 'all', cause: null, msg: null, ckind: '', engine: '', who: null, stop: errState.stop === k ? null : k, shown: 25 };
+  renderErrors();
+};
+// A cause that came back after its fix, or was reported again from a version that cannot be told (causestate.mjs reportState).
+const backTag = (x) => (x.back ? '<span class="tag warn" title="It came from a version with the fix">Came back</span> '
+  : x.again ? '<span class="tag" title="After the fix, from a version that cannot be told: maybe an old tab">Reported again</span> ' : '');
+const stateLabel = (k) => STATES.find(([s]) => s === k)?.[1] ?? k;
+const versionName = (v) => `${v.game ? `${v.game}, ` : ''}${v.live || v.preview ? when(v.live ?? v.preview) : ''}${v.live ? '' : ', preview'} · ${v.release}`;
+const fixText = (f) => (!f ? '' : f.next ? ' in the next live version' : ` in ${versionName(f)}`);
+const historyHtml = (list) => list.slice().reverse().map((h) => `<li>${esc(when(h.at))}: ${h.auto ? `opened again by itself (${esc(h.engine ?? '')})`
+  : `${esc(stateLabel(h.state))}${esc(fixText(h.fix))}${h.by ? ` · ${esc(h.by)}` : ''}`}</li>`).join('');
+function causeHtml(c) {
+  const set = errState.setting?.id === c.id ? errState.setting : null, open = errState.cause === c.id;
+  const waiting = data.reports.filter((r) => r.cause?.id === c.id && isWaiting(r)).length;
+  const states = c.state ? stateLabel(c.state) : Object.entries(c.states).map(([k, n]) => `${stateLabel(k)} ${n}`).join(', ');
+  return `<div data-cause="${c.id}"><button class="group" data-group="${c.id}" aria-pressed="${open}">
+    <span class="times">×${num(c.n)}</span><span class="text"><div title="${esc(c.label)}">${backTag(c)}${esc(c.label)}</div><div class="small muted">${esc(states)} · last ${esc(ago(c.last))} · first ${
+    esc(new Date(c.first).toLocaleDateString())} · ${c.people} ${c.people === 1 ? 'person' : 'people'}${c.sent ? ` · ${c.sent} sent by the player` : ''}</div></span></button>${
+    open ? `<div class="cause-tools small">${c.known ? `<button class="small" data-cause-open="${c.id}">Set the state of this cause</button>`
+      : '<span class="muted">No cause is known for these, they may be several faults: tick the reports below to set them.</span>'}${
+      set ? `<select class="small" data-cause-state aria-label="State for the cause">${STATES.map(([k, label]) => `<option value="${k}"${k === set.state ? ' selected' : ''}>${label}</option>`).join('')}</select>${
+        set.state === 'fixed' ? `<label class="muted">in <select class="small" data-cause-fix aria-label="Fixed in">${[['next', 'the next version of the live site'], ...['live', 'preview'].flatMap((on) => (data.versions ?? []).filter((v) => v.runs?.includes(on)).map((v) => [on, `what ${on === 'live' ? 'the site' : 'the preview'} runs now: ${versionName(v)}`])),
+          ['', 'no version said'], ...(data.versions ?? []).filter((v) => !v.runs).map((v) => [v.release, versionName(v)])].map(([k, label]) => `<option value="${k}"${k === set.fixedIn ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>` : ''}
+        <button class="small primary" data-cause-save="${c.id}">Set state</button><span class="muted">Its reports, and those that come later.</span><span role="status">${esc(set.note)}</span>` : ''}
+      ${waiting ? `<button class="small" data-cause-waiting="${c.id}">${waiting} sent, not answered: answer them one by one</button>` : ''}
+      <span class="muted">${esc(CAUSE_KINDS[c.kind] ?? c.kind)} · ${esc(c.engines.join(', '))}</span>${c.history.length ? `<ul class="cause-history muted" data-cause-history>${historyHtml(c.history)}</ul>` : ''}</div>` : ''}</div>`;
+}
+// A report's rows in a list, i its place there: the report, and its answer box while it is open. pick: with the box to
+// select it (the Errors tab; not a person's reports).
+function reportRows(r, i, answering, pick = true) {
+  return [[r.key, `<tr class="rep">${pick ? `<td class="pick"><input type="checkbox" data-pick="${esc(r.key)}" aria-label="Select this report"></td>` : ''}<td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
+  <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
+  <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}${backTag(r)}<a href="#" data-report="${i}">${esc(r.message)}</a>${
+    r.chrome ? `<div class="small" data-chrome-said title="Matched by browser and time, not by the visit: it may be another player's tab">A Chrome crash on the same browser near that time: ${esc(CHROME_SAID[r.chrome] ?? r.chrome)}${
+      r.chromeVisibility === 'visible' ? ', the tab was on screen' : r.chromeVisibility === 'hidden' ? ', the tab was in the background' : ''}${r.chromeWord ? `. The page: ${esc(r.chromeWord)}` : ''}</div>` : ''}${
+    r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
+    r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${r.answer.by === 'support' ? '<b data-answer-by>by support</b> ' : ''}${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}${r.answer.emailed ? ` · <span data-emailed title="${esc(when(r.answer.emailed))}">emailed ${esc(ago(r.answer.emailed))}${r.answer.at > r.answer.emailed ? ', before the last change' : ''}</span>` : ''}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
+  <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
+  <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${(r.state ?? 'open') === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
+    <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
+    <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>`],
+  ...(answering ? [[`${r.key} answer`, `<tr class="answer-box"><td colspan="${pick ? 6 : 5}"><label class="small" for="answer-text-${pick ? '' : 'p'}${i}">Your answer to this report</label>
+    <textarea id="answer-text-${pick ? '' : 'p'}${i}" data-answer-text="${i}" maxlength="2000">${esc(r.answer?.text ?? '')}</textarea>
+    <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
+      No personal data: no names, emails or saved game names. At most 2000 characters.</p>
+    ${/^g:/.test(r.id ?? '') ? `<p class="small"><label><input type="checkbox" data-answer-mail="${i}"${data.answerMail ? (r.sent && !r.answer ? ' checked' : '') : ' disabled'}> Also send it by email</label>
+      <span class="muted">${data.answerMail ? `One email, when you press Save answer${r.answer ? ': tick it to send this text' : ''}.` : 'This server sends no emails.'}</span></p>`
+    : '<p class="small muted">Sent signed out: no email, the answer shows in Help in that browser.</p>'}
+    <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${(r.state ?? 'open') === 'fixed' ? ` <button class="small" data-answer-ready="${i}">Use the ready answer</button>` : ''}${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
+      <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>`]] : [])];
 }
 function renderErrors() {
   if (!data) return;
+  renderWaiting();
   renderCrashes();
+  renderStops();
   const all = data.reports;
-  // The messages that come most among the reports of the chosen state (Open at first): a fixed one leaves the list.
-  const inState = all.filter((r) => errState.state === 'all' || (r.state ?? 'open') === errState.state);
-  shownGroups = groups(inState).slice(0, 6);
-  $('groups-panel').hidden = !inState.length;
-  const stateName = (STATES.find(([k]) => k === errState.state)?.[1] ?? '').toLowerCase();
-  $('groups-note').textContent = inState.length ? `of the ${inState.length} ${stateName ? `${stateName} ` : ''}${inState.length === 1 ? 'report' : 'reports'}` : '';
-  setHtml($('groups'), shownGroups.map((g, i) => `<button class="group" data-group="${i}" aria-pressed="${errState.msg === g.message}">
-    <span class="times">×${g.n}</span><span class="text"><div>${esc(g.message)}</div><div class="small muted">last ${esc(ago(g.last))} · ${g.who.size} ${g.who.size === 1 ? 'person' : 'people'}${g.sent ? ` · ${g.sent} sent by the player` : ''}</div></span></button>`).join(''));
-  const f = errState.text.trim().toLowerCase();
-  const byText = all.filter((r) => !f || `${r.message} ${r.note ?? ''} ${whoOf(r.id)} ${r.browser ?? ''}`.toLowerCase().includes(f))
-    .filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id));
   const stateOf = (r) => r.state ?? 'open';
+  // The causes with a report in the chosen state (Open at first): a fixed one leaves the list. "Reported again" (after a fix,
+  // from a version that cannot be told) is no open report, so it shows under Open too: someone has to look.
+  const inState = all.filter((r) => errState.state === 'all' || stateOf(r) === errState.state);
+  const count = new Map();
+  for (const r of inState) if (r.cause) count.set(r.cause.id, (count.get(r.cause.id) ?? 0) + 1);
+  const shownCauses = (data.causes ?? []).filter((c) => count.has(c.id) || (errState.state === 'open' && (c.again || c.back)))
+    .filter((c) => !errState.ckind || c.kind === errState.ckind);
+  $('groups-panel').hidden = !shownCauses.length && !inState.length;
+  shownMessages = messageGroups(inState).slice(0, 6);
+  $('messages-panel').hidden = !inState.length;
+  $('messages-note').textContent = `of the ${inState.length} ${inState.length === 1 ? 'report' : 'reports'} in this state`;
+  setHtml($('messages'), shownMessages.map((g, i) => `<button class="group" data-message="${i}" aria-pressed="${errState.msg === g.message}"><span class="times">×${g.n}</span><span class="text"><div title="${esc(g.message)}">${esc(g.message)}</div><div class="small muted">last ${esc(ago(g.last))} · ${g.who.size} ${g.who.size === 1 ? 'person' : 'people'}${g.sent ? ` · ${g.sent} sent by the player` : ''}</div></span></button>`).join(''));
+  const some = errState.allCauses ? shownCauses : shownCauses.filter((c, i) => i < 6 || c.id === errState.cause);
+  $('groups-note').textContent = `${shownCauses.length} ${shownCauses.length === 1 ? 'cause' : 'causes'}; the count is of the last 90 days`;
+  setHtml($('groups'), some.map(causeHtml).join(''));
+  setHtml($('groups-more'), shownCauses.length > 6 ? `<button>${errState.allCauses ? 'Show fewer' : `Show all ${shownCauses.length}`}</button>` : '');
+  const f = errState.text.trim().toLowerCase();
+  // Under Open, a chosen cause shows its reports "Reported again" too: the cause is there because of them.
+  const inChip = (r, k) => k === 'all' || (r.state ?? 'open') === k || (k === 'open' && Boolean(r.again) && r.cause?.id === errState.cause);
+  const byText = all.filter((r) => !f || `${r.message} ${r.note ?? ''} ${whoOf(r.id)} ${r.browser ?? ''}`.toLowerCase().includes(f))
+    .filter((r) => !errState.cause || r.cause?.id === errState.cause).filter((r) => !errState.msg || r.message === errState.msg).filter((r) => !errState.who || errState.who.ids.has(r.id)).filter((r) => !errState.stop || r.stop === errState.stop)
+    .filter((r) => !errState.ckind || r.cause?.kind === errState.ckind).filter((r) => !errState.engine || r.engine === errState.engine);
+  const options = (list, now, any) => `<option value="">${any}</option>${list.map(([v, label, n]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(label)}${n ? ` (${n})` : ''}</option>`).join('')}`;
+  setHtml($('err-ckind'), options(Object.entries(CAUSE_KINDS).map(([k, label]) => [k, label, all.filter((r) => r.cause?.kind === k).length]).filter(([k, , n]) => n || k === errState.ckind), errState.ckind, 'Any'));
+  setHtml($('err-engine'), options([...new Set(all.map((r) => r.engine).filter(Boolean))].sort().reverse().map((v) => [v, v]), errState.engine, 'Any'));
   setHtml($('err-states'), [...STATES, ['all', 'Any state']].map(([k, label]) =>
-    `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => k === 'all' || stateOf(r) === k).length}</span></button>`).join(''));
-  const byState = byText.filter((r) => errState.state === 'all' || stateOf(r) === errState.state);
-  setHtml($('err-kinds'), [['all', 'All'], ['sent', 'Sent by the player']].map(([k, label]) =>
-    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${byState.filter((r) => k === 'all' || r.sent).length}</span></button>`).join(''));
-  const list = byState.filter((r) => errState.kind === 'all' || r.sent);
-  setHtml($('err-active'), [errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
-    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
-  $('err-active').hidden = !errState.msg && !errState.who;
+    `<button class="chip" data-es="${k}" aria-pressed="${errState.state === k}">${label}<span class="n">${byText.filter((r) => inChip(r, k)).length}</span></button>`).join(''));
+  const byState = byText.filter((r) => inChip(r, errState.state));
+  // "Sent, not answered" counts every state, and choosing it shows every state: the number on the tab. The oldest first.
+  const ofKind = (r, k) => k === 'all' || (k === 'waiting' ? isWaiting(r) : r.sent);
+  setHtml($('err-kinds'), [['all', 'All'], ['sent', 'Sent by the player'], ['waiting', 'Sent, not answered']].map(([k, label]) =>
+    `<button class="chip" data-ek="${k}" aria-pressed="${errState.kind === k}">${label}<span class="n">${(k === 'waiting' ? byText : byState).filter((r) => ofKind(r, k)).length}</span></button>`).join(''));
+  const oldest = errState.kind === 'waiting';
+  const list = byState.filter((r) => ofKind(r, errState.kind) || (oldest && errState.answering === r.key));
+  if (oldest) list.sort((a, b) => (a.at < b.at ? -1 : 1));
+  setHtml($('err-active'), [errState.cause && `<span class="filter-on"><span>Cause: ${esc((data.causes ?? []).find((c) => c.id === errState.cause)?.label ?? 'no longer listed')}</span><button data-clear="cause" aria-label="Clear">×</button></span>`,
+    errState.msg && `<span class="filter-on"><span>Message: ${esc(errState.msg)}</span><button data-clear="msg" aria-label="Clear">×</button></span>`,
+    errState.who && `<span class="filter-on"><span>From ${esc(errState.who.label)}</span><button data-clear="who" aria-label="Clear">×</button></span>`,
+    errState.stop && `<span class="filter-on"><span>${esc(stopName(errState.stop))}${((n) => (n > all.filter((r) => r.stop === errState.stop).length ? ` (the newest of ${num(n)})` : ''))(data.stops?.rows.find((r) => r.key === errState.stop)?.n ?? 0)}</span><button data-clear="stop" aria-label="Clear">×</button></span>`].filter(Boolean).join(''));
+  $('err-active').hidden = !errState.cause && !errState.msg && !errState.who && !errState.stop;
+  // A person's count has reports that this list no longer has: it says where they are.
+  const w = errState.who, counted = w ? data.people.filter((p) => w.ids.has(p.id)).reduce((n, p) => n + (p.reports ?? 0), 0) : 0;
+  const listed = w ? all.filter((r) => w.ids.has(r.id)).length : 0;
+  $('err-older').hidden = !(listed < counted);
+  setHtml($('err-older'), listed < counted ? `This list has ${num(listed)} of the ${num(counted)} reports counted for ${esc(w.label)}: it keeps the newest only. Older ones are in <button class="small" data-older="${esc(w.id)}">All reports</button>` : '');
   const page = list.slice(0, errState.shown);
   shownKeys = page.map((r) => r.key);
   for (const key of picked) if (!all.some((r) => r.key === key)) picked.delete(key);
-  $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the newest first` : '';
+  $('errors-status').textContent = all.length ? `${page.length < list.length ? `${page.length} of ` : ''}${list.length} ${list.length === 1 ? 'report' : 'reports'}, the ${oldest ? 'oldest' : 'newest'} first` : '';
   // A report's row, and the answer box under it as a row of its own (what the admin types there stays in its
   // element while the report's row above is drawn again: its "3 min ago" changes each minute).
   const indexOf = new Map(all.map((r, i) => [r, i]));
   setRows($('reports'), page.length ? page.flatMap((r) => {
     const i = indexOf.get(r);
-    return [[r.key, `<tr class="rep"><td class="pick"><input type="checkbox" data-pick="${esc(r.key)}" aria-label="Select this report"></td><td class="when" data-label="" title="${esc(when(r.at))}">${esc(ago(r.at))}<div class="small muted">${esc(when(r.at))}</div></td>
-      <td data-label="From"><button class="linkish small" data-who="${esc(emailOf(r.id) ?? r.id)}" title="Find in People">${esc(whoOf(r.id))}</button></td>
-      <td class="message">${r.sent ? '<span class="tag sent">Sent by the player</span>' : ''}<a href="#" data-report="${i}">${esc(r.message)}</a>${
-        r.chrome ? `<div class="small" data-chrome-said title="Matched by browser and time, not by the visit: it may be another player's tab">A Chrome crash on the same browser near that time: ${esc(CHROME_SAID[r.chrome] ?? r.chrome)}${
-          r.chromeVisibility === 'visible' ? ', the tab was on screen' : r.chromeVisibility === 'hidden' ? ', the tab was in the background' : ''}</div>` : ''}${
-        r.note ? `<div class="note">“${esc(r.note)}”</div>` : ''}${r.save ? `<div class="small">Save: ${esc(r.save.name)} (${mb(r.save.rawSize ?? r.save.size)})</div>` : ''}${
-        r.answer ? `<div class="answered" data-answered="${i}"><span class="small muted">Answered ${esc(ago(r.answer.at))} · ${r.answer.seen ? 'seen' : 'not seen yet'}:</span> ${esc(r.answer.text)}</div>` : ''}</td>
-      <td class="small muted" data-label="">${esc(r.browser)}<div>${esc(r.engine)}</div>${r.channel === 'preview' ? `<div><span class="warn" data-preview-tag>Preview ${esc(r.game ?? '')}</span></div>` : ''}</td>
-      <td class="actions"><select class="small" data-state="${i}" aria-label="State">${STATES.map(([k, label]) => `<option value="${k}"${stateOf(r) === k ? ' selected' : ''}>${label}</option>`).join('')}</select>
-        <button class="small" data-report="${i}">Open</button> <button class="small" data-copy="${i}">Copy</button>
-        <button class="small" data-answer="${i}"${answerable(r) ? '' : ' disabled title="No player id: an answer cannot reach this player"'}>${r.answer ? 'Edit answer' : 'Answer'}</button></td></tr>`],
-      ...(errState.answering === r.key ? [[`${r.key} answer`, `<tr class="answer-box"><td colspan="6"><label class="small" for="answer-text-${i}">Your answer to this report</label>
-        <textarea id="answer-text-${i}" data-answer-text="${i}" maxlength="2000">${esc(r.answer?.text ?? '')}</textarea>
-        <p class="small muted">The player sees this text as you write it, in English, in Help on their next visit (their account, or this browser).
-          No personal data: no names, emails or saved game names. At most 2000 characters.</p>
-        <p class="row"><button class="small" data-answer-save="${i}">Save answer</button>${r.answer ? ` <button class="small" data-answer-remove="${i}">Remove the answer</button>` : ''}
-          <span class="small" data-answer-note="${i}" role="status"></span></p></td></tr>`]] : [])];
+    return reportRows(r, i, errState.answering === r.key);
   }) : [['!none', `<tr><td colspan="6" class="empty">${all.length ? 'No report matches.' : 'No error reports.'}</td></tr>`]]);
   // An answer box built again (the list moved) gets what the admin had typed.
-  const box = errState.draft === null ? null : $('reports').querySelector('[data-answer-text]');
-  if (box && box.value !== errState.draft) box.value = errState.draft;
+  keepTyped($('reports'), errState);
   renderPicked();
   setHtml($('errors-more'), list.length > page.length ? `<button>Show ${Math.min(25, list.length - page.length)} more</button>` : '');
 }
@@ -1118,7 +1514,7 @@ const reportText = (full) => `${full.at} · ${full.id}${emailOf(full.id) ? ` (${
 // Copy to the clipboard. A text that is still coming (a report from the store) goes as a promise, so Safari keeps the click.
 async function copy(text, button) {
   const say = (t) => {
-    const out = button.id === 'report-copy' || button.id === 'report-copy-log' ? $('report-copied') : null;
+    const out = ['report-copy', 'report-copy-log', 'report-copy-key'].includes(button.id) ? $('report-copied') : null;
     if (out) { out.textContent = t; clearTimeout(out.timer); out.timer = setTimeout(() => { out.textContent = ''; }, 2000); return; }
     const was = button.dataset.label ?? button.textContent;
     button.dataset.label = was;
@@ -1156,7 +1552,9 @@ async function openReport(r) {
   const turn = ++openTurn;
   const dlg = $('report-dialog'), box = $('report'), head = $('report-head');
   $('report-title').textContent = r.message;
-  $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  $('report-key').textContent = r.key;
+  $('report-meta').innerHTML = [esc(when(r.at)), esc(whoOf(r.id)), esc(r.browser), `<span>${esc(r.engine)}</span>`, r.channel === 'preview' ? `<span class="warn">Preview ${esc(r.game ?? '')}</span>` : '', r.sent ? '<span class="good">sent by the player</span>' : '', `${backTag(r)}${esc(stateLabel(r.state ?? 'open'))}`, r.cause && r.cause.kind !== 'note' ? `Cause: ${esc(r.cause.label)}` : '',
+    r.past?.length ? `Before: ${esc(r.past.map((p) => `${stateLabel(p.state)} (${p.noTime ? 'set on the other site' : when(p.at)}${p.by ? `, ${p.by}` : ''}${p.cause ? ', with its cause' : ''})`).join(', '))}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   head.hidden = true;
   box.textContent = 'Loading…';
   openFull = null;
@@ -1204,6 +1602,7 @@ $('report-x').onclick = () => $('report-dialog').close();
 $('report-dialog').addEventListener('close', () => { openTurn++; openFull = null; $('report').textContent = ''; $('report-head').innerHTML = ''; });
 $('report-dialog').onclick = (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); };   // a click on the backdrop
 $('report-copy').onclick = (e) => openFull && copy(reportText(openFull), e.currentTarget);
+$('report-copy-key').onclick = (e) => copy($('report-key').textContent, e.currentTarget);
 $('report-copy-log').onclick = (e) => openFull && copy((openFull.log ?? []).join('\n'), e.currentTarget);
 $('report-txt').onclick = () => {
   if (!openFull) return;
@@ -1457,6 +1856,7 @@ function renderMembers() {
   const siteLevel = (m) => m.known === false ? `<span class="warn">not in CM_LEVELS: counted as Supporter</span>` : esc(LEVEL_NAME[m.siteLevel] ?? m.siteLevel ?? '–');
   const last = c.last
     ? `<b style="font-weight:500">${esc(c.last.type ?? 'a notification')}</b> · ${esc(ago(c.last.at))} · <span class="${/^refused/.test(c.last.result) ? 'bad' : 'muted'}">${esc(c.last.result)}</span>`
+    : c.webhook === false ? '<span class="muted">None. The webhook is another site\'s; this server only reads the memberships of the store.</span>'
     : '<span class="warn">None yet.</span> Buy Me a Coffee has sent nothing here: in Buy Me a Coffee, Integrations, Webhooks, the address is this site + /api/coffee/webhook with the membership events, and Send test event shows here.';
   // Two parts, each drawn when it changes: the last notification (its "5 min ago" moves each minute), and the table,
   // whose rows keep their elements while they say the same (an account id typed into a row's Link box stays).
@@ -1500,53 +1900,29 @@ $('view-members').addEventListener('click', (e) => {
   }
 });
 
-// ---- Early access (early.mjs): each feature of features.js and each library database with a day, before which only
-// Club Legends have it. A day opens at 00:00 UTC; Open now writes today (a feature) or clears it (a database). ----
+// ---- Early access (admin-early.js, served beside this page): the features' two days, and each library database's one. A day
+// opens at 00:00 UTC; Open now writes today for a database. ----
 const todayUTC = () => new Date().toISOString().slice(0, 10);
 const addDaysUTC = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
-let earlyData = null;
+const earlyPart = import('/admin-early.js').then((m) => m.mountEarly({ el: $('view-early'), count: $('n-early'),
+  send: async (url, method, body) => {
+    try {
+      const r = await fetch(url, { method, credentials: 'same-origin', headers: method === 'GET' ? {} : CHANGE, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return { ok: r.ok, status: r.status, body: await r.json().catch(() => null) };
+    } catch { return { ok: false, status: 0, body: null }; }
+  },
+  setDatabase: async (id, day) => {
+    const r = await fetch(`/api/admin/library/${id}`, { method: 'PATCH', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ early: day ?? todayUTC() }) });
+    if (!r.ok) { alert(`Not changed: ${(await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`}`); return; }
+    await loadLibrary();
+  } }));
+earlyPart.catch(() => { $('view-early').innerHTML = '<p class="msg">This part of the page did not load. Load the page again.</p>'; });
 async function loadEarly() {
   const r = await get('early', '/api/admin/early');
-  if (!r) return;
-  earlyData = r.ok ? r.body : { features: [], today: todayUTC(), none: r.status === 404 };
-  renderEarly();
+  if (!r || (!r.ok && r.status !== 404)) return;       // no answer: what is shown stays
+  (await earlyPart).show(r.ok ? r.body : { features: [], today: todayUTC(), none: true }, library ?? []);
 }
-function renderEarly() {
-  if (!earlyData) return;
-  const today = earlyData.today ?? todayUTC();
-  // A feature for Club Legends for good (features.js legends: true, the preview): no day, listed apart.
-  const forGood = earlyData.features.filter((f) => f.legends);
-  const rows = [...earlyData.features.filter((f) => !f.legends).map((f) => ({ id: `f:${f.key}`, kind: 'Feature', name: f.name, day: f.day })),
-    ...(library ?? []).filter((e) => e.early).map((e) => ({ id: `db:${e.id}`, kind: 'Database', name: e.name, day: e.early }))];
-  const still = rows.filter((x) => x.day && x.day > today), opened = rows.filter((x) => !(x.day && x.day > today));
-  $('n-early').textContent = still.length || '';
-  const row = (x, open) => `<tr data-early-row="${esc(x.id)}"${open ? ' class="opened"' : ''}><td><b style="font-weight:500">${esc(x.name)}</b></td><td data-label="Kind">${x.kind}</td>
-    <td data-label="${open ? 'Opened' : 'Club Legends only until'}">${open ? esc(x.day ?? '–') : `<input type="date" class="early-day" value="${esc(x.day)}" min="${esc(addDaysUTC(today, 1))}"> <button class="small" data-save-day>Save</button>`}</td>
-    <td>${open ? '' : '<button class="small primary" data-open-now>Open now</button>'}</td></tr>`;
-  const table = (list, open) => `<table class="stack"${open ? ' data-open-list' : ''}><thead><tr><th>Name</th><th>Kind</th><th>${open ? 'Opened' : 'Club Legends only until'}</th><th></th></tr></thead><tbody>${list.map((x) => row(x, open)).join('')}</tbody></table>`;
-  $('view-early').innerHTML = `<div class="panel"><h2>In early access <span class="count">${still.length}</span></h2>
-    <p class="small muted" style="margin:0 0 10px">Club Legends have these now; everyone else sees them with the day they open (00:00 UTC). A new feature
-      (web/features.js) gets 14 days by itself; a new database gets the day set in the library form.${earlyData.none ? ' <span class="warn">Early access needs the bucket.</span>' : ''}</p>
-    ${still.length ? table(still, false) : '<p class="empty">Nothing in early access now.</p>'}</div>
-    ${forGood.length ? `<div class="panel" data-for-good><h2>Club Legends for good</h2><p class="small muted" style="margin:0 0 10px">These never open to everyone.</p>
-      <ul>${forGood.map((f) => `<li>${esc(f.name)}</li>`).join('')}</ul></div>` : ''}
-    ${opened.length ? `<div class="panel"><h2>Open to everyone</h2>${table(opened, true)}</div>` : ''}`;
-  const setDay = async (id, value) => {
-    const [kind, key] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
-    const r = kind === 'f'
-      ? await fetch('/api/admin/early', { method: 'PUT', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ key, day: value }) })
-      : await fetch(`/api/admin/library/${key}`, { method: 'PATCH', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ early: value ?? todayUTC() }) });
-    if (!r.ok) { alert(`Not changed: ${(await r.json().catch(() => ({}))).error ?? `HTTP ${r.status}`}`); return; }
-    if (kind === 'db') await loadLibrary();
-    await loadEarly();
-  };
-  $('view-early').querySelectorAll('[data-early-row]').forEach((tr) => {
-    const id = tr.dataset.earlyRow;
-    const save = tr.querySelector('[data-save-day]'), now = tr.querySelector('[data-open-now]');
-    if (save) save.onclick = () => { const v = tr.querySelector('input').value; if (v) setDay(id, v); };
-    if (now) now.onclick = () => { if (confirm(`Open ${tr.querySelector('b').textContent} to everyone now?`)) setDay(id, null); };
-  });
-}
+const renderEarly = () => { earlyPart.then((p) => p.show(null, library ?? [])).catch(() => {}); };
 
 // ---- The monthly draw (draw.mjs): On / Paused, Skip a month, Draw now; this month's entries; each draw with its
 // winner's use of the prize month and level now; the new accounts of each month. ----
@@ -1577,6 +1953,7 @@ function renderDraw() {
     <td data-label="Drawn" class="small muted" title="${esc(x.hash ?? '')}">${esc((x.at ?? '').slice(0, 16).replace('T', ' '))} · ${esc(x.by ?? '')}</td></tr>`;
   const months = Object.entries(d.newAccounts ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 12);
   const winners = d.draws.filter((x) => x.winner), paying = winners.filter((x) => x.plan?.paidLevel).length;
+  const gone = d.entries.filter((e) => e.gone).length;
   $('view-draw').innerHTML = `<div class="panel"><h2>The monthly draw ${d.paused ? '<span class="warn">Paused</span>' : '<span class="good">On</span>'}</h2>
     <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, among everyone in it. Next: the ${esc(drawName(due))}, on ${esc(d.drawOn)}.
       Emails ${d.mailOn ? 'by Resend' : '<span class="warn">off (RESEND_API_KEY)</span>'}. <a href="/draw-rules" target="_blank">The rules</a></p>
@@ -1589,9 +1966,21 @@ function renderDraw() {
       <p class="small muted" style="margin:0 0 10px">${winners.length ? `${num(paying)} of ${num(winners.length)} winners pay now.` : 'No winner yet.'} Use: the winner's prize month, counted by the server.</p>
       ${d.draws.length ? `<table class="stack"><thead><tr><th>Month</th><th>Winner</th><th class="num">Entries</th><th>Prize</th><th>Use</th><th>Now</th><th>Drawn</th></tr></thead><tbody>${d.draws.map(drawRow).join('')}</tbody></table>` : '<p class="empty">No draw yet.</p>'}</div>
     <div class="panel"><h2>In the draw <span class="count">${d.entries.length}</span></h2>
+      ${gone ? `<p class="small" style="margin:0 0 10px"><span class="warn">${gone === 1 ? '1 entry of a deleted account' : `${num(gone)} entries of deleted accounts`}</span>: never drawn and sent no email, but the email address and the name are still kept. Remove deletes them.</p>`
+        : d.accountsRead === false && d.entries.length ? '<p class="small muted" style="margin:0 0 10px">The accounts could not be read now, so an entry of a deleted account is not marked.</p>' : ''}
       ${d.entries.length ? `<table class="stack"><thead><tr><th>Player</th><th>News</th><th>Joined</th></tr></thead><tbody>${d.entries.map((e) => `<tr>
-        <td>${esc(e.email ?? '')}<div class="sub small muted">${esc(e.shown)}</div></td>        <td data-label="News">${e.news ? 'yes' : 'no'}</td><td data-label="Joined">${esc((e.joined ?? '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No one has joined yet.</p>'}</div>
+        <td>${esc(e.email ?? '')}<div class="sub small muted">${esc(e.shown)}</div>${e.gone ? `<div class="sub small"><span class="warn">account deleted</span> <button class="small" data-draw-remove="${esc(e.sub)}">Remove</button></div>` : ''}</td>        <td data-label="News">${e.news ? 'yes' : 'no'}</td><td data-label="Joined">${esc((e.joined ?? '').slice(0, 10))}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No one has joined yet.</p>'}</div>
     <div class="panel"><h2>New accounts a month</h2>${months.length ? `<table class="stack"><tbody>${months.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="num">${num(n)}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">–</p>'}</div>`;
+  $('view-draw').querySelectorAll('[data-draw-remove]').forEach((b) => {
+    b.onclick = async () => {
+      const sub = b.dataset.drawRemove, e = d.entries.find((x) => x.sub === sub);
+      if (!confirm(`Remove the entry of ${e?.email || e?.shown || 'this player'}? The account is deleted. The email address and the name go from the draw for good.`)) return;
+      b.disabled = true;
+      const r = await fetch('/api/admin/draw', { method: 'POST', credentials: 'same-origin', headers: CHANGE, body: JSON.stringify({ action: 'remove-entry', sub }) }).catch(() => null);
+      if (!r?.ok) alert(`Not removed: ${(await r?.json().catch(() => null))?.error ?? (r ? `HTTP ${r.status}` : 'the server did not answer')}`);
+      await loadDraw();
+    };
+  });
   $('view-draw').querySelectorAll('[data-draw-act]').forEach((b) => {
     b.onclick = async () => {
       const action = b.dataset.drawAct, month = b.dataset.month ?? null;
@@ -1605,9 +1994,17 @@ function renderDraw() {
   });
 }
 
+// ---- The site's polls (admin-polls.js, served beside this page): each poll's counts. ----
+const pollsPart = import('/admin-polls.js').then((m) => m.mountPolls({ el: $('view-polls'), count: $('n-polls') }));
+pollsPart.catch(() => { $('view-polls').innerHTML = '<p class="msg">This part of the page did not load. Load the page again.</p>'; });
+async function loadPolls() {
+  const r = await get('polls', '/api/admin/polls');
+  if (r) (await pollsPart).show(r.ok ? r.body : null, r.status);
+}
+
 // The parts, each with its own request. The statistics (they open the page, or say who may not see it) and the part
 // of the tab that shows go first; the others once those have their answers, or when their tab opens before that.
-const PARTS = { members: loadMembers, library: () => loadLibrary().then(loadEarly), backgrounds: loadBackgrounds, draw: loadDraw };
+const PARTS = { members: loadMembers, library: () => loadLibrary().then(loadEarly), backgrounds: loadBackgrounds, draw: loadDraw, polls: loadPolls };
 const partOf = (tab) => (tab === 'early' ? 'library' : PARTS[tab] ? tab : null);
 let toLoad = new Set();
 loadRest = () => { const parts = [...toLoad]; toLoad = new Set(); for (const k of parts) PARTS[k](); };

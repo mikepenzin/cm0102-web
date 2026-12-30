@@ -1,0 +1,668 @@
+# Calls of fwrite and zwrite that write no team as a plain number (save_sites.py): address after the call, what, function, why.
+# none: read in the code, or counted (rows seen in 11 careers of 2001 to 2026, no column with more teams than chance);
+# pointer: a save with moved ids shows it; other: never writes a part of a save (refused when it does).
+0x417740 none AWARD_SHORTLIST::save: 11 rows seen
+0x4177e0 none AWARD_SHORTLIST::save: 176 rows seen
+0x417828 none AWARD_SHORTLIST::save: 11 rows seen
+0x418a5d none AWOL::save: 11 rows seen
+0x418af0 none AWOL::save: 373,523 rows seen
+0x418b8d none AWOL::save: 11 rows seen
+0x418bf4 none AWOL::save: 2 rows seen
+0x418c27 none AWOL::save: 11 rows seen
+0x418cf8 none AWOL::save: 775 rows seen
+0x418d2c none AWOL::save: 11 rows seen
+0x420ea9 none BelSecond::save_extra_data: 1 rows seen
+0x420eba none BelSecond::save_extra_data: 1 rows seen
+0x420ecb none BelSecond::save_extra_data: 1 rows seen
+0x420edc none BelSecond::save_extra_data: 2 rows seen
+0x424299 none BelThird::save_extra_data: 2 rows seen
+0x4242aa none BelThird::save_extra_data: 2 rows seen
+0x4242bb none BelThird::save_extra_data: 2 rows seen
+0x4242cc none BelThird::save_extra_data: 4 rows seen
+0x444066 none Club_History::save: 11 rows seen
+0x4440ee none Club_History::save: 42,506 rows seen
+0x452106 none Club_Records::save_fragment_452070: 11 rows seen
+0x45218d none Club_Records::save_fragment_452070: 11 rows seen
+0x4522a8 none Club_Records::save_fragment_452070: 11 rows seen
+0x45232f none Club_Records::save_fragment_452070: 11 rows seen
+0x45244a none Club_Records::save_fragment_452070: 11 rows seen
+0x4524d2 none Club_Records::save_fragment_452070: 42,506 rows seen
+0x45255a none Club_Records::save_fragment_452070: 11 rows seen
+0x4525e1 none Club_Records::save_fragment_452070: 11 rows seen
+0x452671 none Club_Records::save_fragment_452070: a list of six bytes, no reader turns one into a team
+0x4ac572 none Comp_Stats::save: 485 rows seen
+0x4ac5f5 none Comp_Stats::save: 485 rows seen
+0x4ac705 none Comp_Stats::save: 485 rows seen
+0x4ac788 none Comp_Stats::save: 485 rows seen
+0x4ac89b none Comp_Stats::save: 485 rows seen
+0x4aca30 none Comp_Stats::save: 485 rows seen
+0x4acab6 none Comp_Stats::save: 485 rows seen
+0x4acb3c none Comp_Stats::save: 485 rows seen
+0x4acbc2 none Comp_Stats::save: 485 rows seen
+0x4acc48 none Comp_Stats::save: 485 rows seen
+0x4accf1 none Comp_Stats::save: 485 rows seen
+0x4acd78 none Comp_Stats::save: 485 rows seen
+0x4c6be5 none ConmebolSeeding::save_to_temp_file: 11 rows seen
+0x4c6c2d none ConmebolSeeding::save_to_temp_file: 121 rows seen
+0x4c6c77 none ConmebolSeeding::save_to_temp_file: 11 rows seen
+0x4c6cbd none ConmebolSeeding::save_to_temp_file: 11 rows seen
+0x4dc450 none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc4fa none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc5a1 none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc5f8 none CONTRACT_MANAGER::save_to_disk: 30,683 rows seen
+0x4dc64a none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc6b0 none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc78b none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x4dc81d none CONTRACT_MANAGER::save_to_disk: 11 rows seen
+0x52122d none Cup::save_cup_to_disk: 209 rows seen
+0x52123c none Cup::save_cup_to_disk: 209 rows seen
+0x521266 none Cup::save_cup_to_disk: 209 rows seen
+0x521274 none Cup::save_cup_to_disk: 209 rows seen
+0x521282 none Cup::save_cup_to_disk: 209 rows seen
+0x521290 none Cup::save_cup_to_disk: 209 rows seen
+0x5212a1 none Cup::save_cup_to_disk: 209 rows seen
+0x5212af none Cup::save_cup_to_disk: 209 rows seen
+0x5212bd none Cup::save_cup_to_disk: 209 rows seen
+0x5212cb none Cup::save_cup_to_disk: 209 rows seen
+0x5212dc none Cup::save_cup_to_disk: 209 rows seen
+0x5212ed none Cup::save_cup_to_disk: 209 rows seen
+0x5212fb none Cup::save_cup_to_disk: 209 rows seen
+0x521309 none Cup::save_cup_to_disk: 209 rows seen
+0x52131a none Cup::save_cup_to_disk: 209 rows seen
+0x52132b none Cup::save_cup_to_disk: 209 rows seen
+0x52133c none Cup::save_cup_to_disk: 209 rows seen
+0x52134a none Cup::save_cup_to_disk: 209 rows seen
+0x52135b none Cup::save_cup_to_disk: 209 rows seen
+0x521369 none Cup::save_cup_to_disk: 209 rows seen
+0x521377 none Cup::save_cup_to_disk: 209 rows seen
+0x521385 none Cup::save_cup_to_disk: 209 rows seen
+0x521396 none Cup::save_cup_to_disk: 209 rows seen
+0x5213ad none Cup::save_cup_to_disk: dates of a round
+0x5213c2 none Cup::save_cup_to_disk: 209 rows seen
+0x521436 none Cup::save_cup_to_disk: one number of a cup
+0x52144d none Cup::save_cup_to_disk: 722 rows seen
+0x521496 pointer Cup::save_cup_to_disk: columns +0
+0x521523 none Cup::save_cup_to_disk: 722 rows seen
+0x521540 none Cup::save_cup_to_disk: 209 rows seen
+0x52154e none Cup::save_cup_to_disk: 209 rows seen
+0x52155c none Cup::save_cup_to_disk: 209 rows seen
+0x52157f none Cup::save_cup_to_disk: 322 rows seen
+0x52159e none Cup::save_cup_to_disk: 33 rows seen
+0x5215b2 none Cup::save_cup_to_disk: 33 rows seen
+0x5215e0 none Cup::save_cup_to_disk: 94 rows seen
+0x52161e none Cup::save_cup_to_disk: 289 rows seen
+0x521635 none Cup::save_cup_to_disk: 289 rows seen
+0x52165e none Cup::save_cup_to_disk: 209 rows seen
+0x52166c none Cup::save_cup_to_disk: 209 rows seen
+0x5216b1 none Cup::save_cup_to_disk: 2,938 rows seen
+0x523f03 none Cup_Stage::save_to_file: 68 rows seen
+0x523f11 none Cup_Stage::save_to_file: 68 rows seen
+0x523f1f none Cup_Stage::save_to_file: 68 rows seen
+0x523f2d none Cup_Stage::save_to_file: 68 rows seen
+0x523f41 none Cup_Stage::save_to_file: 68 rows seen
+0x523f4f none Cup_Stage::save_to_file: 68 rows seen
+0x523f5d none Cup_Stage::save_to_file: 68 rows seen
+0x523f6b none Cup_Stage::save_to_file: 68 rows seen
+0x523f7f none Cup_Stage::save_to_file: 68 rows seen
+0x523f90 none Cup_Stage::save_to_file: 68 rows seen
+0x523f9e none Cup_Stage::save_to_file: 68 rows seen
+0x523fac none Cup_Stage::save_to_file: 68 rows seen
+0x523fbd none Cup_Stage::save_to_file: 68 rows seen
+0x523fcb none Cup_Stage::save_to_file: 68 rows seen
+0x523fd9 none Cup_Stage::save_to_file: 68 rows seen
+0x523fee none Cup_Stage::save_to_file: 68 rows seen
+0x524062 none Cup_Stage::save_to_file: one number of a stage
+0x524079 none Cup_Stage::save_to_file: 159 rows seen
+0x5240bd pointer Cup_Stage::save_to_file: columns +0
+0x52414d none Cup_Stage::save_to_file: 159 rows seen
+0x531349 none save_database: 11 rows seen
+0x53135b none save_database: 11 rows seen
+0x531370 none save_database: 242 rows seen
+0x531377 none save_database: index.dat: see the names
+0x531389 none save_database: index.dat: see the names
+0x53139e none save_database: index.dat: see the names
+0x531418 none save_database: 11 rows seen
+0x531430 none save_database: 11 rows seen
+0x53143c none save_database: index.dat: see the names
+0x531454 none save_database: index.dat: see the names
+0x53147b none save_database: 11 rows seen
+0x53148d none save_database: 11 rows seen
+0x5314aa none save_database: index.dat: see the names
+0x5314bc none save_database: index.dat: see the names
+0x5314d4 none save_database: 11 rows seen
+0x5314f6 none save_database: index.dat: see the names
+0x54d702 none db_files_write_continents: 66 rows seen
+0x54d729 none db_files_write_continents: the same rows as its other call
+0x54d862 none db_files_write_nations: 2,399 rows seen
+0x54d889 none db_files_write_nations: the same rows as its other call
+0x54d9bf none db_files_write_cities: 76,851 rows seen
+0x54d9e3 none db_files_write_cities: the same rows as its other call
+0x54db0f none db_files_write_stadiums: 103,294 rows seen
+0x54db33 none db_files_write_stadiums: the same rows as its other call
+0x54e5f2 pointer db_files_write_clubs: columns +0, +179, +183, +187
+0x54e619 pointer db_files_write_clubs: the rows of 0x54e5f2 in one block
+0x54e73f pointer db_files_write_staff: columns +36
+0x54e763 pointer db_files_write_staff: the rows of 0x54e73f in one block
+0x54efef none db_files_write_players: 95,844 rows seen
+0x54f013 none db_files_write_players: the same rows as its other call
+0x54fbcf none db_files_write_non_players: 280,519 rows seen
+0x54fbf3 none db_files_write_non_players: the same rows as its other call
+0x54fd1f pointer db_files_write_staff_extra: columns +4, +16, +20, +24
+0x54fd43 pointer db_files_write_staff_extra: the rows of 0x54fd1f in one block
+0x54fe6f none db_files_write_staff_history: the same rows as its other call
+0x54fe93 none db_files_write_staff_history: the same rows as its other call
+0x5501ef none db_files_write_comps: 6,790 rows seen
+0x550213 none db_files_write_comps: the same rows as its other call
+0x55033f pointer db_files_write_comp_history: columns +10, +14, +18, +22
+0x550363 pointer db_files_write_comp_history: the rows of 0x55033f in one block
+0x55048f none db_files_write_staff_comps: 5,973 rows seen
+0x5504b3 none db_files_write_staff_comps: the same rows as its other call
+0x5506cf none db_files_write_officials: 15,487 rows seen
+0x5506f3 none db_files_write_officials: the same rows as its other call
+0x55081f none db_files_write_records_0x3a: 374 rows seen
+0x550843 none db_files_write_records_0x3a: the same rows as its other call
+0x55096f none db_files_write_or_read_records_0x3c: 2,139,442 rows seen
+0x550993 none db_files_write_or_read_records_0x3c: the same rows as its other call
+0x555eac none Discipline::save: 373,523 rows seen
+0x555f5e none Discipline::save: 11 rows seen
+0x555fb5 none Discipline::save: 265 rows seen
+0x556003 none Discipline::save: 11 rows seen
+0x55605a none Discipline::save: 32 rows seen
+0x5560f4 none Discipline::save: 11 rows seen
+0x556180 none Discipline::save: held bans of a player on loan (0x5564a4)
+0x569bbd none DISPUTE::save: 11 rows seen
+0x569c50 none DISPUTE::save: 373,523 rows seen
+0x569cab none DISPUTE::save: 11 rows seen
+0x5708b9 none EngFaCup::save_extra_data: 11 rows seen
+0x5708ca none EngFaCup::save_extra_data: 11 rows seen
+0x5708db none EngFaCup::save_extra_data: 11 rows seen
+0x57c5fa none EuroChamp::save_extra_data: 11 rows seen
+0x57c60b none EuroChamp::save_extra_data: 11 rows seen
+0x58047c none EuroChampQual::save_extra_data: a count
+0x580586 none EuroChampQual::save_extra_data: 15 rows seen
+0x580616 none EuroChampQual::save_extra_data: 15 rows seen
+0x58065f none EuroChampQual::save_extra_data: 15 rows seen
+0x58db56 none FIFA_RANKINGS::save_dat: 2,399 rows seen
+0x58dbb3 none FIFA_RANKINGS::save_dat: 2,399 rows seen
+0x58dbda none FIFA_RANKINGS::save_dat: 7,942 rows seen
+0x58dc0b none FIFA_RANKINGS::save_dat: 11 rows seen
+0x58dcbb none FIFA_RANKINGS::save_dat: 11 rows seen
+0x58e417 other FILE_LLIST::add_node: history files: see PARTS
+0x58e46c other FILE_LLIST::add_node: history files: see PARTS
+0x58e56e other FILE_LLIST::add_node: history files: see PARTS
+0x58e7b2 other FILE_LLIST::add_node: history files: see PARTS
+0x58e82f other FILE_LLIST::add_node: history files: see PARTS
+0x58e880 other FILE_LLIST::add_node: history files: see PARTS
+0x58e8de other FILE_LLIST::add_node: history files: see PARTS
+0x58ea8b other FILE_LLIST::add_node_list: history files: see PARTS
+0x58eace other FILE_LLIST::add_node_list: history files: see PARTS
+0x58ec2c other FILE_LLIST::add_node_list: history files: see PARTS
+0x58ed82 other FILE_LLIST::add_node_list: history files: see PARTS
+0x58edab other FILE_LLIST::add_node_list: history files: see PARTS
+0x58ede5 other FILE_LLIST::add_node_list: history files: see PARTS
+0x58edff other FILE_LLIST::add_node_list: history files: see PARTS
+0x58ee2b other FILE_LLIST::add_node_list: history files: see PARTS
+0x594fe5 none FinFirst::save_extra_data: four numbers of a Finnish division
+0x5a54b6 none Fine::save: 11 rows seen
+0x5a5519 none Fine::save: 557 rows seen
+0x5a5542 none Fine::save: 11 rows seen
+0x5a563a none Fine::save: 42,506 rows seen
+0x5a5696 none Fine::save: 11 rows seen
+0x5a56fb none Fine::save: a person and a date (0x5a5f23)
+0x5ac130 none FIXTURE_MANAGER::save_fixtures: a count
+0x5ac2c8 none FIXTURE_MANAGER::save_fixtures: 11 rows seen
+0x5af0fb none fix_man_save_club_dates: 42,506 rows seen
+0x5af4f2 none fix_man_save_fixture_leg_checks: a count
+0x5afb84 none FOG_OF_WAR::save: 11 rows seen
+0x5afbfb none FOG_OF_WAR::save: 11 rows seen
+0x5afc1b none FOG_OF_WAR::save: 165 rows seen
+0x5b0199 none FOG_OF_WAR_MAP::save: 11 rows seen
+0x5b01e4 none FOG_OF_WAR_MAP::save: 373,523 rows seen
+0x5b6a25 other Formation::save_to_disk: formation file of its own
+0x5b6b1b other Formation::save_to_disk: formation file of its own
+0x5b6c1d other Formation::save_to_disk: formation file of its own
+0x5b6c94 other Formation::save_to_disk: formation file of its own
+0x5b6d0b other Formation::save_to_disk: formation file of its own
+0x5b6d81 other Formation::save_to_disk: formation file of its own
+0x5b6df8 other Formation::save_to_disk: formation file of its own
+0x5b6e6f other Formation::save_to_disk: formation file of its own
+0x5b6f2c other Formation::save_to_disk: formation file of its own
+0x5b6fda other Formation::save_to_disk: formation file of its own
+0x5b7078 other Formation::save_to_disk: formation file of its own
+0x5c9706 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9717 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9728 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9739 none Friendly::save_to_temp_file: 11 rows seen
+0x5c974d none Friendly::save_to_temp_file: 11 rows seen
+0x5c97bd none Friendly::save_to_temp_file: 1,397 rows seen
+0x5c9855 none Friendly::save_to_temp_file: 11 rows seen
+0x5c990a pointer Friendly::save_to_temp_file: friendly matches: +16, +20 (0x5c7060)
+0x5c99a6 none Friendly::save_to_temp_file: a count
+0x5c9a05 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9a7f none Friendly::save_to_temp_file: one byte
+0x5c9aa8 none Friendly::save_to_temp_file: a count
+0x5c9b07 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9b94 none Friendly::save_to_temp_file: a date
+0x5c9b9f pointer Friendly::save_to_temp_file: the club (0x5c9baf)
+0x5c9bf0 none Friendly::save_to_temp_file: a count
+0x5c9c51 none Friendly::save_to_temp_file: 11 rows seen
+0x5c9d42 pointer Friendly::save_to_temp_file: open dates a club asks for: ten rows of 25 bytes (0x5c9cf8)
+0x5c9e57 none Friendly::save_to_temp_file: a count
+0x5c9eaf none Friendly::save_to_temp_file: 11 rows seen
+0x5c9f14 none Friendly::save_to_temp_file: 2,399 rows seen
+0x5c9f48 none Friendly::save_to_temp_file: 8,118 rows seen
+0x5d8882 other Config::apply_and_save: config file
+0x5d88ca other Config::apply_and_save: config file
+0x5d8914 other Config::apply_and_save: config file
+0x5d895f other Config::apply_and_save: config file
+0x5d89aa other Config::apply_and_save: config file
+0x5d89f8 other Config::apply_and_save: config file
+0x5d8a3f other Config::apply_and_save: config file
+0x5d8a8d other Config::apply_and_save: config file
+0x5e9fca none GreCup::save_extra_data: 8 rows seen
+0x5ea00a none GreCup::save_extra_data: 268 rows seen
+0x5f0153 other HallOfFame::save: hall of fame file
+0x5f0270 other HallOfFame::save: hall of fame file
+0x5f034a other HallOfFame::save: hall of fame file
+0x5f508a none HolCup::save_extra_data: 1 rows seen
+0x5f50ce none HolCup::save_extra_data: 86 rows seen
+0x5f75c9 none HolFirst::save_extra_data: 1 rows seen
+0x5f75da none HolFirst::save_extra_data: 1 rows seen
+0x5f75eb none HolFirst::save_extra_data: 1 rows seen
+0x5f75fc none HolFirst::save_extra_data: 1 rows seen
+0x5fb3c4 none HostCountry::save_temp_file: 11 rows seen
+0x5fb3d3 none HostCountry::save_temp_file: 2,166 rows seen
+0x5ffabb none HUMAN_MANAGER::save: 11 rows seen
+0x5ffb5d none HUMAN_MANAGER::save: 352 rows seen
+0x5ffb75 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffb8d none HUMAN_MANAGER::save: 176 rows seen
+0x5ffba5 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffbc0 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffbd8 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffbf0 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffc08 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffc23 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffc3b none HUMAN_MANAGER::save: 8,800 rows seen
+0x5ffc53 none HUMAN_MANAGER::save: 8,800 rows seen
+0x5ffc6b none HUMAN_MANAGER::save: 176 rows seen
+0x5ffc86 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffc9e none HUMAN_MANAGER::save: 176 rows seen
+0x5ffcb9 none HUMAN_MANAGER::save: 45,760 rows seen
+0x5ffcd4 none HUMAN_MANAGER::save: 183,040 rows seen
+0x5ffcf2 none HUMAN_MANAGER::save: 45,760 rows seen
+0x5ffd0d none HUMAN_MANAGER::save: 183,040 rows seen
+0x5ffd28 none HUMAN_MANAGER::save: 45,760 rows seen
+0x5ffd40 none HUMAN_MANAGER::save: 176 rows seen
+0x5ffd5b none HUMAN_MANAGER::save: 880 rows seen
+0x5ffd73 none HUMAN_MANAGER::save: 2,816 rows seen
+0x5ffd8b none HUMAN_MANAGER::save: 176 rows seen
+0x5ffda9 none HUMAN_MANAGER::save: nicknames, a person and a text (0x6002f4)
+0x5ffdd2 none HUMAN_MANAGER::save: 11 rows seen
+0x5ffe61 none HUMAN_MANAGER::save: 11 rows seen
+0x5fff00 none HUMAN_MANAGER::save: 528 rows seen
+0x62b378 none Injury::save: 373,523 rows seen
+0x62b409 none Injury::save: 11 rows seen
+0x62b4a3 none Injury::save: 11 rows seen
+0x62b4f4 none Injury::save: return news of a player (0x62e1b5)
+0x62b53e none Injury::save: 11 rows seen
+0x62b675 none Injury::save: 11 rows seen
+0x62b71a none Injury::save: a knock in a match: a person (0x62be90)
+0x633f65 none IntertotoCup::save_extra_data: 11 rows seen
+0x63acc5 none IrePrm::save_extra_data: 10 rows seen
+0x689304 none League::save_to_temp_file: 277 rows seen
+0x689313 none League::save_to_temp_file: 277 rows seen
+0x689340 none League::save_to_temp_file: 277 rows seen
+0x689351 none League::save_to_temp_file: 277 rows seen
+0x689362 none League::save_to_temp_file: 277 rows seen
+0x689370 none League::save_to_temp_file: 277 rows seen
+0x689384 none League::save_to_temp_file: 277 rows seen
+0x689395 none League::save_to_temp_file: 277 rows seen
+0x6893a6 none League::save_to_temp_file: 277 rows seen
+0x6893b4 none League::save_to_temp_file: 277 rows seen
+0x6893c5 none League::save_to_temp_file: 277 rows seen
+0x6893d3 none League::save_to_temp_file: 277 rows seen
+0x6893e1 none League::save_to_temp_file: 277 rows seen
+0x6893ef none League::save_to_temp_file: 277 rows seen
+0x689400 none League::save_to_temp_file: 277 rows seen
+0x68940e none League::save_to_temp_file: 277 rows seen
+0x68941f none League::save_to_temp_file: 277 rows seen
+0x689430 none League::save_to_temp_file: 277 rows seen
+0x689441 none League::save_to_temp_file: 277 rows seen
+0x689452 none League::save_to_temp_file: 277 rows seen
+0x689460 none League::save_to_temp_file: 277 rows seen
+0x68946e none League::save_to_temp_file: 277 rows seen
+0x68947f none League::save_to_temp_file: 277 rows seen
+0x68948d none League::save_to_temp_file: 277 rows seen
+0x68949b none League::save_to_temp_file: 277 rows seen
+0x6894a9 none League::save_to_temp_file: 277 rows seen
+0x6894be none League::save_to_temp_file: 277 rows seen
+0x68952b none League::save_to_temp_file: one number of a league
+0x68953f none League::save_to_temp_file: 277 rows seen
+0x689550 none League::save_to_temp_file: 277 rows seen
+0x689561 none League::save_to_temp_file: 277 rows seen
+0x689572 none League::save_to_temp_file: 277 rows seen
+0x689586 none League::save_to_temp_file: 277 rows seen
+0x689597 none League::save_to_temp_file: 277 rows seen
+0x6895a8 none League::save_to_temp_file: 277 rows seen
+0x6895b9 none League::save_to_temp_file: 277 rows seen
+0x6895cd none League::save_to_temp_file: 277 rows seen
+0x6895db none League::save_to_temp_file: 277 rows seen
+0x6895e9 none League::save_to_temp_file: 277 rows seen
+0x6895fa none League::save_to_temp_file: 277 rows seen
+0x689610 none League::save_to_temp_file: 4,693 rows seen
+0x68961e none League::save_to_temp_file: 277 rows seen
+0x68962c none League::save_to_temp_file: 277 rows seen
+0x689643 none League::save_to_temp_file: 25 rows seen
+0x689704 pointer League::save_to_temp_file: columns +0
+0x689713 none League::save_to_temp_file: 164 rows seen
+0x689745 pointer League::save_to_temp_file: columns +0
+0x689780 none League::save_to_temp_file: 164 rows seen
+0x6897ce none League::save_to_temp_file: 2,235 rows seen
+0x6897f6 none League::save_to_temp_file: one number of a league
+0x6898e7 none League::save_to_temp_file: 277 rows seen
+0x6898f5 none League::save_to_temp_file: 277 rows seen
+0x689903 none League::save_to_temp_file: 277 rows seen
+0x689926 none League::save_to_temp_file: 279 rows seen
+0x689945 none League::save_to_temp_file: 35 rows seen
+0x689959 none League::save_to_temp_file: 35 rows seen
+0x689987 none League::save_to_temp_file: 65 rows seen
+0x6899c5 none League::save_to_temp_file: 244 rows seen
+0x6899dc none League::save_to_temp_file: 244 rows seen
+0x689a05 none League::save_to_temp_file: 277 rows seen
+0x689a13 none League::save_to_temp_file: 277 rows seen
+0x689a56 pointer League::save_to_temp_file: columns +0
+0x68ca90 none League_Stage::save_to_file: 533 rows seen
+0x68ca9e none League_Stage::save_to_file: 533 rows seen
+0x68caaf none League_Stage::save_to_file: 533 rows seen
+0x68cac0 none League_Stage::save_to_file: 533 rows seen
+0x68cad1 none League_Stage::save_to_file: 533 rows seen
+0x68cadf none League_Stage::save_to_file: 533 rows seen
+0x68caed none League_Stage::save_to_file: 533 rows seen
+0x68cafb none League_Stage::save_to_file: 533 rows seen
+0x68cb0c none League_Stage::save_to_file: 533 rows seen
+0x68cb1a none League_Stage::save_to_file: 533 rows seen
+0x68cb28 none League_Stage::save_to_file: 533 rows seen
+0x68cb36 none League_Stage::save_to_file: 533 rows seen
+0x68cb47 none League_Stage::save_to_file: 533 rows seen
+0x68cb5c none League_Stage::save_to_file: 533 rows seen
+0x68cbc9 none League_Stage::save_to_file: one number of a stage
+0x68cbdd none League_Stage::save_to_file: 533 rows seen
+0x68cbee none League_Stage::save_to_file: 533 rows seen
+0x68cbff none League_Stage::save_to_file: 533 rows seen
+0x68cc10 none League_Stage::save_to_file: 533 rows seen
+0x68cc24 none League_Stage::save_to_file: 533 rows seen
+0x68cc35 none League_Stage::save_to_file: 533 rows seen
+0x68cc46 none League_Stage::save_to_file: 533 rows seen
+0x68cc57 none League_Stage::save_to_file: 533 rows seen
+0x68cc6b none League_Stage::save_to_file: 533 rows seen
+0x68cc79 none League_Stage::save_to_file: 533 rows seen
+0x68cc87 none League_Stage::save_to_file: 533 rows seen
+0x68cc95 none League_Stage::save_to_file: 533 rows seen
+0x68ccac none League_Stage::save_to_file: 3,116 rows seen
+0x68ccba none League_Stage::save_to_file: 533 rows seen
+0x68ccc8 none League_Stage::save_to_file: 533 rows seen
+0x68cce0 none League_Stage::save_to_file: dates of a round
+0x68cd9a pointer League_Stage::save_to_file: columns +0
+0x68cda9 none League_Stage::save_to_file: 533 rows seen
+0x68cdda pointer League_Stage::save_to_file: columns +0
+0x68ce2f none League_Stage::save_to_file: 527 rows seen
+0x68ce5c none League_Stage::save_to_file: 2,546 rows seen
+0x68ce83 none League_Stage::save_to_file: 6 rows seen
+0x68e9f8 none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68eabd none MANAGER_MANAGER::save_man_conf: 42,506 rows seen
+0x68eb59 none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68ebf6 none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68ecfb none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68edcc none MANAGER_MANAGER::save_man_conf: a list that nothing adds to (0x68dd4a, 0x68e6eb)
+0x68ee00 none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68ef05 none MANAGER_MANAGER::save_man_conf: 11 rows seen
+0x68f012 none MANAGER_MANAGER::save_man_conf: a ban appeal: a person (0x6abe33)
+0x6d9ba2 other Match_Events::save_event_log: human/computer events: see PARTS
+0x6d9bb1 other Match_Events::save_event_log: human/computer events: see PARTS
+0x6d9bc0 other Match_Events::save_event_log: human/computer events: see PARTS
+0x6d9c01 other Match_Events::save_event_log: human/computer events: see PARTS
+0x6d9c28 other Match_Events::save_event_log: human/computer events: see PARTS
+0x7292d5 other Match_Stats::Match_Stats: match_stats_matches.tmp: see PARTS
+0x729b0f other Match_Stats::write_match_record: match_stats_matches.tmp: see PARTS
+0x72af06 none Match_Stats::save: 11 rows seen
+0x72b023 none Match_Stats::save: 44 rows seen
+0x72b06f none Match_Stats::save: 11 rows seen
+0x72b0b8 none Match_Stats::save: 11 rows seen
+0x72b694 none Media::save_media_dat: 11 rows seen
+0x72b72f none Media::save_media_dat: 11 rows seen
+0x7664d9 none MiniCup::save_extra_data: 3 rows seen
+0x7664ea none MiniCup::save_extra_data: 3 rows seen
+0x766da5 none MiniLeague::save_extra_data: 2 rows seen
+0x76708f none MONTH_AWARD::save_to_disk: 2,028 rows seen
+0x7670da none MONTH_AWARD::save_to_disk: 169 rows seen
+0x767d80 none MONTH_RATINGS::save_to_disk: 21 rows seen
+0x767dcf none MONTH_RATINGS::save_to_disk: 12,163 rows seen
+0x767e1a none MONTH_RATINGS::save_to_disk: 21 rows seen
+0x767e62 none MONTH_RATINGS::save_to_disk: 21 rows seen
+0x76a3cd none NationAwards::save: 70 rows seen
+0x776aad none NationalTeams::save_dat: 2,399 rows seen
+0x776afe none NationalTeams::save_dat: 11 rows seen
+0x776b75 none NationalTeams::save_dat: 55,740 rows seen
+0x776bf3 none NationalTeams::save_dat: 11 rows seen
+0x776c6a none NationalTeams::save_dat: 55,740 rows seen
+0x776cfd none NationalTeams::save_dat: 11 rows seen
+0x776d8d none NationalTeams::save_dat: 37,708 rows seen
+0x776e5e none NationalTeams::save_dat: 3,103 rows seen
+0x776e8d none NationalTeams::save_dat: 2,399 rows seen
+0x776f12 none NationalTeams::save_dat: 2,399 rows seen
+0x787d46 none News::save_to_zip: 11 rows seen
+0x787e60 none News::save_to_zip: 11 rows seen
+0x787ee8 none News::save_to_zip: 176 rows seen
+0x787f70 none News::save_to_zip: 11 rows seen
+0x794ff0 none Notes::save_notes: 176 rows seen
+0x79502c none Notes::save_notes: a note: a person, dates, text (0x7953d0)
+0x79505f none Notes::save_notes: 176 rows seen
+0x79509d none Notes::save_notes: a note: a list that nothing adds to
+0x79bc5b none OfficialsManager::save_official_stats: 11 rows seen
+0x79bd21 none OfficialsManager::save_official_stats: 15,487 rows seen
+0x79bd70 none OfficialsManager::save_official_stats: 11 rows seen
+0x79be04 none OfficialsManager::save_official_stats: 2,399 rows seen
+0x79be9b none OfficialsManager::save_official_stats: 15,487 rows seen
+0x7ad896 none PLAYER_REGEN::save_retire_dat: 11 rows seen
+0x7ad9a0 none PLAYER_REGEN::save_retire_dat: 11 rows seen
+0x7ada29 none PLAYER_REGEN::save_retire_dat: 1,135 rows seen
+0x7adaaa none PLAYER_REGEN::save_retire_dat: 11 rows seen
+0x7adb33 none PLAYER_REGEN::save_retire_dat: 30 rows seen
+0x7adbb4 none PLAYER_REGEN::save_retire_dat: 11 rows seen
+0x7adc3d none PLAYER_REGEN::save_retire_dat: 279 rows seen
+0x7b23b7 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2400 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b244c none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2497 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b24e3 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b252e none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b257a none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b25c6 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2611 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b265d none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b26f4 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2740 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b278c none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b27d7 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2823 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b286f none PLAYER_SEARCH::save: 17,600 rows seen
+0x7b28c2 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b290e none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b295e none PLAYER_SEARCH::save: the players a scout has found (0x7b62a0)
+0x7b29ae none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b29fa none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2a45 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2a91 none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b2ada none PLAYER_SEARCH::save: 1,760 rows seen
+0x7b3752 other PLAYER_SEARCH::save_to_file: player search file
+0x7b37be other PLAYER_SEARCH::save_to_file: player search file
+0x7b3817 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3875 other PLAYER_SEARCH::save_to_file: player search file
+0x7b38d2 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3958 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3a07 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3a66 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3aee other PLAYER_SEARCH::save_to_file: player search file
+0x7b3b50 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3bb3 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3c0d other PLAYER_SEARCH::save_to_file: player search file
+0x7b3c63 other PLAYER_SEARCH::save_to_file: player search file
+0x7b3cf2 other PLAYER_SEARCH::save_to_file: player search file
+0x7c56b6 none PlayerStats::save_stats: 11 rows seen
+0x7c573d none PlayerStats::save_stats: 11 rows seen
+0x7c57c5 none PlayerStats::save_stats: 368,641 rows seen
+0x7c584d none PlayerStats::save_stats: 11 rows seen
+0x7c58d5 none PlayerStats::save_stats: 280,519 rows seen
+0x7c595d none PlayerStats::save_stats: 11 rows seen
+0x7c59e4 none PlayerStats::save_stats: 11 rows seen
+0x7c5a6b none PlayerStats::save_stats: 11 rows seen
+0x7c5af2 none PlayerStats::save_stats: 11 rows seen
+0x7c5b79 none PlayerStats::save_stats: 11 rows seen
+0x7c5c00 none PlayerStats::save_stats: 11 rows seen
+0x7c5c4c none PlayerStats::save_stats: 11 rows seen
+0x7c5cdb none PlayerStats::save_stats: 317,300 rows seen
+0x7e7ba3 none RulingBody::save: 93 rows seen
+0x7e7bf7 none RulingBody::save: 5,467 rows seen
+0x7e7c56 none RulingBody::save: 93 rows seen
+0x7e7cba none RulingBody::save: bans that start later, a copy of the match with two clubs at +0x2c and +0x30 (0x7e7a9e, 0x7e7b0b): league clubs, no national team
+0x7ec205 none RusPrm::save_extra_data: 17 rows seen
+0x7f80fe none SCOUT_MANAGER::save: 11 rows seen
+0x7f81a5 none SCOUT_MANAGER::save: 11 rows seen
+0x7f81ca none SCOUT_MANAGER::save: 176 rows seen
+0x82e7a0 none save_game_data: 11 rows seen
+0x82e7d0 none save_game_data: 11 rows seen
+0x82e7ed none save_game_data: 11 rows seen
+0x82e809 none save_game_data: 11 rows seen
+0x82e826 none save_game_data: 11 rows seen
+0x82e843 none save_game_data: 11 rows seen
+0x82e85f none save_game_data: 11 rows seen
+0x82e87c none save_game_data: 11 rows seen
+0x82e898 none save_game_data: 11 rows seen
+0x82e8b5 none save_game_data: 11 rows seen
+0x82e8d2 none save_game_data: 11 rows seen
+0x82e908 none save_game_data: 11 rows seen
+0x82e925 none save_game_data: 11 rows seen
+0x82e949 none save_game_data: 373,523 rows seen
+0x82e973 none save_game_data: 42,506 rows seen
+0x839680 none save_fifa_transfer_rules: 11 rows seen
+0x8396ca none save_fifa_transfer_rules: 11 rows seen
+0x83b395 none Shortlist_Manager::save: 11 rows seen
+0x83b42f none Shortlist_Manager::save: 176 rows seen
+0x83b450 none Shortlist_Manager::save: 11 rows seen
+0x83b4ee none Shortlist_Manager::save: 1,215,952 rows seen
+0x83b53a none Shortlist_Manager::save: 42,506 rows seen
+0x83b5d2 none Shortlist_Manager::save: 1,700,240 rows seen
+0x84c6ea none SimulatedStats::save: 11 rows seen
+0x859d30 none SQUAD_MANAGER::save: 11 rows seen
+0x85bf19 none Stadium::save_to_temp_file: 11 rows seen
+0x85bf62 none Stadium::save_to_temp_file: 11 rows seen
+0x85bfaf none Stadium::save_to_temp_file: 1,918 rows seen
+0x85bff9 none Stadium::save_to_temp_file: 11 rows seen
+0x85c041 none Stadium::save_to_temp_file: 11 rows seen
+0x85c08a none Stadium::save_to_temp_file: 11 rows seen
+0x85c108 none Stadium::save_to_temp_file: 94,320 rows seen
+0x85c1d0 none Stadium::save_to_temp_file: 11 rows seen
+0x8700a5 none Staff_Records::save: 373,523 rows seen
+0x8700fb none Staff_Records::save: 42,506 rows seen
+0x87014d none Staff_Records::save: 11 rows seen
+0x870197 none Staff_Records::save: 11 rows seen
+0x893715 none SweSecond::save_extra_data: twelve numbers of a Swedish division
+0x8996af none Tactics::write_to_save: 11 rows seen
+0x899744 none Tactics::write_to_save: 308 rows seen
+0x899794 none Tactics::write_to_save: 11 rows seen
+0x8997e7 none Tactics::write_to_save: 187 rows seen
+0x899879 none Tactics::write_to_save: 11 rows seen
+0x8998cc none Tactics::write_to_save: 43,466 rows seen
+0x899919 none Tactics::write_to_save: 11 rows seen
+0x899965 none Tactics::write_to_save: 495 rows seen
+0x8999af none Tactics::write_to_save: 110 rows seen
+0x8af88f none TEAM_AWARD::save_to_disk: 192 rows seen
+0x8af92b none TEAM_AWARD::save_to_disk: 192 rows seen
+0x8af978 none TEAM_AWARD::save_to_disk: 192 rows seen
+0x8af9c3 none TEAM_AWARD::save_to_disk: 192 rows seen
+0x8b14fd none TRAINING_MANAGER::save_training_dat: 280,519 rows seen
+0x8b1552 none TRAINING_MANAGER::save_training_dat: 11 rows seen
+0x8b15a2 none TRAINING_MANAGER::save_training_dat: 1,837 rows seen
+0x8b15f4 none TRAINING_MANAGER::save_training_dat: 11 rows seen
+0x8b1648 none TRAINING_MANAGER::save_training_dat: training: a person and a schedule
+0x8b1696 none TRAINING_MANAGER::save_training_dat: 1,056 rows seen
+0x8b540d other TRAINING_SCHEDULE::save_to_file: training file
+0x8b5433 other TRAINING_SCHEDULE::save_to_file: training file
+0x8b5459 other TRAINING_SCHEDULE::save_to_file: training file
+0x8b547f other TRAINING_SCHEDULE::save_to_file: training file
+0x8b54a5 other TRAINING_SCHEDULE::save_to_file: training file
+0x8b54cb other TRAINING_SCHEDULE::save_to_file: training file
+0x8bd5a0 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd677 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd773 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd7c6 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd85c none TRANSFER_MANAGER::save_to_disk: 1,650 rows seen
+0x8bd888 none TRANSFER_MANAGER::save_to_disk: 916 rows seen
+0x8bd8bd none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd94c none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bd9a2 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bda08 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bda5e none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdb0c none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdb63 none TRANSFER_MANAGER::save_to_disk: 1,388 rows seen
+0x8bdbbf none TRANSFER_MANAGER::save_to_disk: 373,523 rows seen
+0x8bdc29 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdcb2 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdd99 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bde47 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdefa none TRANSFER_MANAGER::save_to_disk: 42,506 rows seen
+0x8bdf64 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8bdfc5 none TRANSFER_MANAGER::save_to_disk: free transfers to come: a person (0x8c1757)
+0x8bdfed none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8be07d none TRANSFER_MANAGER::save_to_disk: 1,379 rows seen
+0x8be156 none TRANSFER_MANAGER::save_to_disk: 11 rows seen
+0x8c3fee other TRANSFER_MANAGER::clear_old_past_transfers: transfers_<year>.tmp: see PARTS
+0x8e5bae none TRANSFER_OFFER::save: 2,447 rows seen
+0x8e5c0b none TRANSFER_OFFER::save: 1,715 rows seen
+0x8e5c73 none TRANSFER_OFFER::save: 2,447 rows seen
+0x8e5cd6 none TRANSFER_OFFER::save: players in part exchange (0x8c8f0c)
+0x903355 none UefaCup::save_extra_data: 26 rows seen
+0x905588 none UefaSeeding::save_to_temp_file: 11 rows seen
+0x9055d0 none UefaSeeding::save_to_temp_file: 577 rows seen
+0x90561f none UefaSeeding::save_to_temp_file: 11 rows seen
+0x90566a none UefaSeeding::save_to_temp_file: 11 rows seen
+0x9056bf none UefaSeeding::save_to_temp_file: a count
+0x90570b none UefaSeeding::save_to_temp_file: 550 rows seen
+0x90c1be other utils_append_u32_to_file: a file of its own
+0x90cd03 other utils_copy_file: copies a file
+0x91112a none WcAfricanCup::save_extra_data: 11 rows seen
+0x91113b none WcAfricanCup::save_extra_data: 11 rows seen
+0x91117b pointer WcAfricanCup::save_extra_data: columns +0
+0x91442a none WcAsiaLeague::save_extra_data: 22 rows seen
+0x91443b none WcAsiaLeague::save_extra_data: 22 rows seen
+0x91447b pointer WcAsiaLeague::save_extra_data: columns +0
+0x917cea none WcConcacafCup::save_extra_data: 11 rows seen
+0x917cfb none WcConcacafCup::save_extra_data: 11 rows seen
+0x917d0c none WcConcacafCup::save_extra_data: 11 rows seen
+0x917d1d none WcConcacafCup::save_extra_data: 11 rows seen
+0x917d5d pointer WcConcacafCup::save_extra_data: columns +0
+0x91aeaa none WcEuropeLeague::save_extra_data: 11 rows seen
+0x91aefe none WcEuropeLeague::save_extra_data: a count
+0x91b009 none WcEuropeLeague::save_extra_data: 11 rows seen
+0x91b097 none WcEuropeLeague::save_extra_data: 11 rows seen
+0x91b119 none WcEuropeLeague::save_extra_data: 11 rows seen
+0x91b159 pointer WcEuropeLeague::save_extra_data: columns +0
+0x92f17a none WorldCup::save_extra_data: 11 rows seen
+0x92f18b none WorldCup::save_extra_data: 11 rows seen
+0x93020f none YEAR_AWARD::save_to_disk: 400 rows seen
+0x930257 none YEAR_AWARD::save_to_disk: 400 rows seen
+0x931500 none YEAR_RATINGS::save_to_disk: 22 rows seen
+0x93154c none YEAR_RATINGS::save_to_disk: 74,521 rows seen
+0x93280e other zopen: the container
+0x932b30 other zclose: the container
+0x932ba6 other zclose: the container
+0x932bc6 other zclose: the container
+0x932bd8 other zclose: the container
+0x932bfe other zclose: the container
+0x932ee3 other zwrite: the container
+0x932f2a other zwrite: the container
+0x932fc6 other zwrite: the container
+0x93300d other zwrite: the container
+0x93306b other zwrite: the container
+0x933565 other zextract_matching_files: unpacks files
+0x933706 other zadd_matching_files: copies packed files

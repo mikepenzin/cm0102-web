@@ -1,6 +1,8 @@
 /* The monkey manager (speed track H5): test runs only. Without RECOMP_MONKEY every function here returns at once and
  * changes nothing.
  *
+ * RECOMP_MONKEY_NATIONS=<id>,...: the players and clubs of the actions come from the clubs of these nations only, and a
+ * manager whose club is in one of them applies for no other job.
  * RECOMP_MONKEY_ONLY=<kind>,...: only these kinds of action. RECOMP_MONKEY_DEBUG=1: each click and detail at once.
  *
  * RECOMP_MONKEY=<seed>: at the first human turn of each game day (testrun.c, before the original turn 0x5cde40) the
@@ -125,6 +127,12 @@
 #define BID_CONFIRM 0x008ef9f0u
 #define LIST_INPUT 0x008f8450u
 #define APPLY_INPUT 0x006b1c30u
+#define LOAN_INPUT 0x008fac30u      /* the loan bid screen: 5 Cancel (-9, 0x8fad05), 6 Offer (0x8fad6d); an offer to answer:
+                                     * 0xa Negotiate (0x8fb161), 0xb Accept (0x8fb1e2), 0xc Reject (0x8fb2a7) */
+#define LOAN_CONFIRM 0x008fb9e0u    /* 1 No (-9, 0x8fba4d), 2 Yes (0x8fba97) */
+#define ROLE_INPUT 0x004ddf20u      /* Set Role At Club, after an accepted bid (0x8f1950): 2 Set (0x4de0be) */
+#define OFFER_INPUT 0x004e01e0u     /* Offer Contract: 1 Offer (0x4e0513), 2 Cancel, 0x1b Back */
+#define OFFER_CONFIRM 0x004e4ea0u   /* 0x14 Yes (0x4e4f03), 0x15 No */
 #define CHANGED_INPUT 0x008f2800u   /* transfer_screens_handle_offer_changed_action: 3 is Ok (-10) */
 #define BACK_INPUT 0x008f16c0u      /* transfer_screens_handle_back_dialog_action: 1 is Ok (-9) */
 
@@ -393,10 +401,21 @@ static void follow(void)
             int id = shown_id(BID_IDS, 4);
             if (!id) return;
             r = press(id);
+        } else if (input == LOAN_INPUT) {
+            static const int LOAN_IDS[] = {6, 0xa, 0xb, 0xb, 0xc};
+            int id = shown_id(LOAN_IDS, 5);
+            if (!id) return;
+            r = press(id);
         } else if (input == BID_CONFIRM) {
             r = press(monkey_below(&rng, 5) ? 3 : 2);      /* Yes, now and then No */
-        } else if (input == LIST_INPUT || input == APPLY_INPUT) {
+        } else if (input == LIST_INPUT || input == APPLY_INPUT || input == LOAN_CONFIRM) {
             r = press(2);
+        } else if (input == ROLE_INPUT) {
+            r = press(2);
+        } else if (input == OFFER_INPUT) {
+            r = press(1);
+        } else if (input == OFFER_CONFIRM) {
+            r = press(0x14);
         } else if (input == CHANGED_INPUT) {
             r = press(3);
         } else if (input == BACK_INPUT) {
@@ -434,13 +453,27 @@ static uint32_t staff_row(int id) { return rd32(g_mem, STAFF_TABLE) + (uint32_t)
 
 static int is_player(uint32_t s) { return readable(rd32(g_mem, s + 0x61)); }
 
+/* 1 when the club is of a nation of RECOMP_MONKEY_NATIONS (club +0x53, the nation's id at +0), or without the switch. */
+static int nation_wanted(uint32_t c)
+{
+    const char *p = getenv("RECOMP_MONKEY_NATIONS");
+    if (!p || !*p) return 1;
+    uint32_t nation = rd32(g_mem, c + 0x53u);
+    if (!readable(nation)) return 0;
+    for (int id = (int)rd32(g_mem, nation); p; p = strchr(p, ',') ? strchr(p, ',') + 1 : NULL)
+        if (atoi(p) == id) return 1;
+    return 0;
+}
+
+static int tries(int plain) { return getenv("RECOMP_MONKEY_NATIONS") ? 100 * plain : plain; }
+
 /* A player of a club other than `not_club`, at random; 0 when none was found in 64 tries. */
 static uint32_t any_player(uint32_t not_club)
 {
     int n = (int)rd32(g_mem, STAFF_COUNT) - 16;
-    for (int t = 0; t < 64 && n > 0; t++) {
+    for (int t = 0; t < tries(64) && n > 0; t++) {
         uint32_t s = staff_row(monkey_below(&rng, n)), c = rd32(g_mem, s + 0x39);
-        if (is_player(s) && readable(c) && c != not_club) return s;
+        if (is_player(s) && readable(c) && c != not_club && nation_wanted(c)) return s;
     }
     return 0;
 }
@@ -465,11 +498,12 @@ static uint32_t any_club(void)
 /* A club the manager may apply to: no manager, and the game lets a human manage it. 0 when none in 200 tries. */
 static uint32_t vacancy(uint32_t not_club)
 {
-    for (int t = 0; t < 200; t++) {
+    if (getenv("RECOMP_MONKEY_NATIONS") && not_club && nation_wanted(not_club)) return 0;
+    for (int t = 0; t < tries(200); t++) {
         uint32_t c = any_club(), a[1] = {c};
-        if (!c || c == not_club) continue;
+        if (!c || c == not_club || !nation_wanted(c)) continue;
         if (call(CLUB_MANAGER, 1, a) || rt_unwinding) continue;
-        if (call(CLUB_CAN_MANAGE, 1, a) && !rt_unwinding) return c;
+        if ((call(CLUB_CAN_MANAGE, 1, a) & 0xffu) && !rt_unwinding) return c;     /* it answers in al alone (0x5448b3) */
     }
     return 0;
 }
@@ -500,6 +534,11 @@ static int act(int kind, uint32_t manager, uint32_t club)
     }
     switch (kind) {
     case A_SQUAD: case A_FINANCES: {
+        /* Sacked: 0x454900 stops without a club (club_screens..cpp 1046), and no person gets there. Four of the game's six calls
+         * of 0x4542f0 (0x5cdf86, 0x5ce006, 0x6b49ab, 0x763da2) open the news 0x788010 instead when the manager has neither club
+         * (+0x39) nor national team (+0x24); the two of the match day (0x6b458c, 0x6b45f8) are for a club of the match that he
+         * controls (0x600a50). */
+        if (!club) return 0;
         uint32_t a[5] = {manager, 0, 0, kind == A_FINANCES, 0};
         call(OPEN_MANAGER_CLUB, 5, a);
         break;

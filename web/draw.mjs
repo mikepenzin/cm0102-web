@@ -24,8 +24,12 @@
 // for Club Legend already.
 import { createHash, randomInt } from 'node:crypto';
 import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
+import { careersCount } from './careerfiles.mjs';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
 
+// Whether testers (cloud.mjs setTester) are left out: not drawn, not invited, no news of the draw, as the rules say (draw-rules.html,
+// "Who can join"; the owner's yes of 27 December 2026). The two change together only (test/tester.test.js).
+export const TESTERS_OUT = true;
 export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const GRACE_DAYS = 14;                // the original rules: a prize's cloud saves deleted this long after it ends
@@ -58,13 +62,16 @@ const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
 const dayText = (iso, lang) => new Date(iso).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthText = (m, lang) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+// An account's entry, with its email and name.
+export const entryKey = (sub) => `draw/entries/${sub}.json`;
+
 // s3: the store; cloud: { planOfSub, accounts }; mail: mail.mjs; first: the first month drawn ('YYYY-MM'); site: the
 // address the emails name; pick(n): a random index (crypto's, a test's).
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
 // newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
 // Without them no news is sent (an email with no way to stop it is not sent). pace: ms between two news emails (Resend
 // takes 10 a second).
-export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
+export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
   newsToken = null, newsSub = null, pace = 250 }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
@@ -74,7 +81,6 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     return out.filter(Boolean);
   };
   const settings = async () => ({ paused: false, skip: [], ...(await getJson('draw/state.json').catch(() => null)) });
-  const entryKey = (sub) => `draw/entries/${sub}.json`;
   let entriesCache = null;                                          // { at, list }: the banner's count, a minute old at most
   const entries = async (fresh = false) => {
     if (!fresh && entriesCache && now() - entriesCache.at < 60000) return entriesCache.list;
@@ -146,7 +152,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       if (r?.winner) { last = { month: m, shown: r.winner.shown, ...(user && r.winner.sub === user.sub ? { you: true } : {}) }; break; }
     }
     const prize = user ? await prizeOf(user.sub) : null;
-    return { on: !st.paused, month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),
+    return { on: !st.paused, ...(testersOut ? { testersOut } : {}), month, drawOn: `${nextMonth(month)}-01`, entries: list.length, joined: Boolean(mine), news: Boolean(mine?.news),
       last, prize: prize?.active ? { month: prize.month, until: prize.until } : null };
   }
 
@@ -163,13 +169,13 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
     const can = [];
     for (const e of all.sort((a, b) => (a.sub < b.sub ? -1 : 1))) {
       if (recent.includes(e.sub)) continue;
-      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), or an admin (the
+      // Not drawn: an account gone, one that pays for Club Legend (the prize would give it nothing), a tester, or an admin (the
       // rules: not open to us). A Club Legend given by an admin can win. A plan not read (the lookup threw, or a part of it was not read) could leave out a player who can
       // win: no draw now, the next hour tries again.
       let plan;
       try { plan = await cloud.planOfSub(e.sub); } catch (err) { log(`draw: ${month} waits: the plan of ${e.sub} not read: ${err.message}`); return null; }
       if (plan?.readFailed) { log(`draw: ${month} waits: the plan of ${e.sub} not read in full`); return null; }
-      if (!plan || plan.paidLevel === 'legend' || plan.admin) continue;
+      if (!plan || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) continue;
       can.push(e);
     }
     const hash = createHash('sha256').update(can.map((e) => e.sub).join('\n')).digest('hex');
@@ -196,7 +202,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
   }
 
   // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
-  // the winner (the prize's email), nor to one who pays for Club Legend or is an admin, nor to one whose plan was not
+  // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin, nor to one whose plan was not
   // read. One email at a time (pace), in the background.
   let news = Promise.resolve();
   async function announce(month, w, list) {
@@ -212,7 +218,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       try { e = await getJson(entryKey(listed.sub)); } catch (err) { log(`draw: the news to ${listed.sub} not sent: the entry not read: ${err.message}`); continue; }
       if (!e?.news || !e.email) continue;
       const plan = await cloud.planOfSub(e.sub).catch(() => null);
-      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin) continue;
+      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) continue;
       const tok = encodeURIComponent(newsToken(e.sub));
       const tr = translator(e.lang);
       const m = resultsMail(tr, { name: e.shown.split(' ')[0], winner: w.shown, month: monthText(nextMonth(month), e.lang),
@@ -297,7 +303,10 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       // it is tried again at the next hour (a wrong level would tell a member the cloud saves go).
       const plan = await cloud.planOfSub(p.sub).catch((err) => { log(`draw: the plan of ${p.sub} not read: ${err.message}`); return undefined; });
       if (plan === undefined || plan?.readFailed) continue;
-      const own = plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
+      const own = plan?.tester ? 'legend' : plan?.cloudOwn ? (plan.ownLevel === 'legend' ? 'legend' : 'squad') : null;
+      // The careers of the diary that go with the cloud saves: named. Not read: the next hour, as the plan.
+      const careers = own ? 0 : await careersCount(s3, p.sub).catch((err) => { log(`draw: the careers of ${p.sub} not read: ${err.message}`); return null; });
+      if (careers === null) continue;
       // An award under the original rules (originalTerms): the email and the schedule of 505b650f. No deleteAfter, so the draw
       // never deletes; the cloud saves are kept until the prize end + 1 year, the day the email names (none for a winner
       // who pays: they stay with the membership), then the rule for every account (cloudend.mjs) tells first.
@@ -305,7 +314,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
         const keep = new Date(p.until);
         keep.setUTCFullYear(keep.getUTCFullYear() + 1);
         const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
-          surely: false, own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+          surely: false, own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
         if (!sent) continue;
         await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter: null, terms: 'original',
           ...(own ? {} : { keepUntil: keep.toISOString() }) }), { type: 'application/json' });
@@ -316,7 +325,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       const deleteAfter = own ? null : deleteAfterOf(now(), p.until);
       // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
       const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: deleteAfter ? dayText(deleteAfter, lang) : '',
-        own, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
+        own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
       if (!sent) continue;
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter }), { type: 'application/json' });
       done.push({ reminded: p.sub });
@@ -325,7 +334,26 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
   }
 
   // The admin's switches: 'pause', 'resume', 'skip'/'unskip' a month, 'draw' a month now.
-  async function admin(action, month = null) {
+  // Whether an account is gone, for sure: its record is not in the store (cloud.mjs accounts/<id>.json). Throws when the
+  // store does not answer.
+  const accountGone = async (sub) => !(await s3.getBuffer(`accounts/${sub}.json`));
+  // An admin removes the entry of a deleted account (deleted on the preview before 22 December 2026, it stayed). Only
+  // such a one: the account is looked up again now, as its player may have signed in again.
+  async function removeEntry(sub) {
+    if (typeof sub !== 'string' || !/^[\w-]{1,100}$/.test(sub)) return { status: 400, error: 'sub: the account of the entry' };
+    try {
+      if (!(await getJson(entryKey(sub)))) return { status: 404, error: 'no such entry' };
+      if (!(await accountGone(sub))) return { status: 409, error: 'that account is there: its entry stays' };
+      await forget(sub);
+    } catch (err) {
+      log(`draw: the entry of the deleted account ${sub} not removed: ${err.message}`);
+      return { status: 503, error: 'the store did not answer: nothing removed, try again' };
+    }
+    log(`draw: the entry of the deleted account ${sub} removed by an admin`);
+    return { ok: true };
+  }
+  async function admin(action, month = null, sub = null) {
+    if (action === 'remove-entry') return removeEntry(sub);
     const st = await settings();
     if (action === 'pause' || action === 'resume') st.paused = action === 'pause';
     else if (action === 'skip' || action === 'unskip') {
@@ -338,7 +366,7 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       if (await record(month)) return { status: 409, error: 'that month is drawn already' };
       const r = await drawMonth(month, { by: 'an admin' });
       return r ?? { status: 409, error: 'that month is drawn already' };
-    } else return { status: 400, error: 'action: pause, resume, skip, unskip or draw' };
+    } else return { status: 400, error: 'action: pause, resume, skip, unskip, draw or remove-entry' };
     await s3.put('draw/state.json', json(st), { type: 'application/json' });
     log(`draw: ${action}${month ? ` ${month}` : ''} by an admin`);
     return { ok: true, ...st };
@@ -385,10 +413,19 @@ export function createDraw({ s3, cloud, mail = null, log = () => {}, now = () =>
       d.plan = await cloud.planOfSub(d.winner.sub).catch(() => null);
     }
     const newAccounts = {};
-    for (const a of await cloud.accounts().catch(() => [])) if (a.created) { const m = a.created.slice(0, 7); newAccounts[m] = (newAccounts[m] ?? 0) + 1; }
+    const accounts = await cloud.accounts().catch(() => null);
+    for (const a of accounts ?? []) if (a.created) { const m = a.created.slice(0, 7); newAccounts[m] = (newAccounts[m] ?? 0) + 1; }
+    // The entries whose account is gone. An account missing from the list is looked up itself (its record may only not
+    // have been read); accountsRead: false when that cannot be told, and then none is marked.
+    const listed = new Set((accounts ?? []).map((a) => a.sub));
+    let gone = null;
+    if (accounts) try {
+      gone = new Set();
+      for (const e of list) if (!listed.has(e.sub) && await accountGone(e.sub)) gone.add(e.sub);
+    } catch (err) { gone = null; log(`draw: the accounts of the entries not read: ${err.message}`); }
     const month = drawMonthOf(now());
-    return { first, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on),
-      entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined }))
+    return { first, ...(testersOut ? { testersOut } : {}), paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
+      entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined, ...(gone?.has(e.sub) ? { gone: true } : {}) }))
         .sort((a, b) => (a.joined < b.joined ? 1 : -1)), draws, newAccounts };
   }
 

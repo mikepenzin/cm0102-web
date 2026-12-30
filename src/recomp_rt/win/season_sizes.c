@@ -5,10 +5,12 @@
 #include "../rt_host.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_comps.h"
 #include "season_names.h"
 #include "season_rules.h"
 #include "season_arg_cal.h"
 #include "season_sizes.h"
+#include "season_sco_pyramid.h"
 #include "season_closed.h"
 #include "season_closed_step.h"
 #include "season_sizes_rus.h"
@@ -755,6 +757,7 @@ static void schedule(uint32_t self, int stage, uint32_t count_at)
  * question set the league up again as at the start of an edition: the meetings +0x3c went back to the row's, which
  * is the state before the split (season_split.c), so the next day made the matches after the split a second time. */
 void season_sizes_listing(int on) { listing = on; }
+int season_sizes_asked(void) { return listing; }
 
 void season_sizes_schedule(uint32_t self, int stage, uint32_t count_at)
 {
@@ -1453,6 +1456,7 @@ RT_WRAP(00689c80, promote_relegate)
         if (exp_down != -1 && exp_down != moved_down) wr32(g_mem, cpu.esp + 4 + 4 * 5, 0xffu);
     }
     o_00689c80();
+    if (!rt_unwinding) season_sco_pyramid_exchange(lower);       /* League Two's 10th and the club that beat it */
 }
 
 /* ---- The size step (0.7.2 league sizes, slice 3, D13 and D18; season_size_step.h) ----
@@ -1735,7 +1739,7 @@ static int pool_division(uint32_t c, uint32_t now)
 
 /* The clubs with no division (or in a spare division) of the nation of record rec that the step may take into it:
  * the same clubs as the pool of size_step_run. */
-static int lone_pool(uint32_t rec)
+int season_sizes_free_clubs(uint32_t rec, uint32_t *out, int max)
 {
     uint32_t table = rd32(g_mem, CLUBS), nation = rd32(g_mem, rec + REC_NATION);
     int count = (int)rd32(g_mem, CLUB_COUNT), national_from = count - 2 * (int)rd32(g_mem, NATION_COUNT), n = 0;
@@ -1743,10 +1747,14 @@ static int lone_pool(uint32_t rec)
     for (int i = 0; readable(table) && i < count && i < national_from && !rt_unwinding; i++) {
         uint32_t c = table + (uint32_t)i * CLUB_SIZE, now = current_division(c);
         if (now && pool_division(c, now)) now = 0;
-        if (!now && rd32(g_mem, c + CLUB_NATION) == nation && up_ok(c, rec)) n++;
+        if (now || rd32(g_mem, c + CLUB_NATION) != nation || !up_ok(c, rec)) continue;
+        if (n < max) out[n] = c;
+        n++;
     }
     return n;
 }
+
+static int lone_pool(uint32_t rec) { return season_sizes_free_clubs(rec, NULL, 0); }
 
 /* Test switch RECOMP_TEST_LONE_HUMAN=1 (tests/seasons/league_size_run.py): the worst club of a lone exchange counts as
  * a club with a human manager. A test switch only. */
@@ -2292,8 +2300,12 @@ static void sizes_loaded(int start_year)
     season_sizes_cro_loaded();          /* release set sp2021: the empty South needs its table */
     uint32_t comps[512];
     int n = season_change_comps(comps, 512);
-    for (int i = 0; i < n && !rt_unwinding; i++)
-        if (size_file(season_change_file(comps[i]))) note(comps[i]);
+    for (int i = 0; i < n && !rt_unwinding; i++) {
+        if (!size_file(season_change_file(comps[i]))) continue;
+        /* Leagues added to a career: made by this load, so they need the second pass of sizes_new_game. */
+        if (season_comps_entry_added(season_change_entry_of(comps[i]))) season_sizes_rules(comps[i]);
+        note(comps[i]);
+    }
 }
 
 const SeasonRuleKind season_kind_sizes = {"sizes", sizes_new_game, sizes_loaded, NULL, NULL, NULL, sizes_after};

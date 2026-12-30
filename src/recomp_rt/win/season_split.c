@@ -545,6 +545,50 @@ static int make_section(uint32_t obj, const uint32_t *clubs, int size, int meeti
     return made && !rt_unwinding;
 }
 
+/* A split made after its first section date: a table match put back past that date delays the split (the Super
+ * League 2025/26 of a 2025 start: a match moved by clashes from day 66 to day 90, the sections began on day 67),
+ * and a section fixture of a date already past was never played, so the table was never complete and the
+ * nation's season change waited for ever. The dates of the block (+0 s16 day of the year, +2 s16 year
+ * offset from the edition, as in the template, DATE_SIZE bytes each) then move on together so that the first is tomorrow, in the same year; their order and
+ * gaps stay. */
+static void move_on(uint32_t obj, uint32_t dates, int days, int today, int this_year, int tell)
+{
+    const char *file = season_change_file(obj);
+    int year = (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    int first = (int16_t)rd16(g_mem, dates), first_year = year + (int16_t)rd16(g_mem, dates + 2u);
+    int last = (int16_t)rd16(g_mem, dates + (uint32_t)(days - 1) * DATE_SIZE);
+    int last_year = year + (int16_t)rd16(g_mem, dates + (uint32_t)(days - 1) * DATE_SIZE + 2u);
+    int shift = first_year == this_year && last_year == this_year && first <= today ? today + 1 - first : 0;
+    if (shift > 0 && last + shift < 365) {
+        for (int k = 0; k < days; k++) {
+            uint32_t d = dates + (uint32_t)k * DATE_SIZE;
+            wr16(g_mem, d, (uint16_t)((int16_t)rd16(g_mem, d) + shift));
+        }
+        if (tell) fprintf(stderr, "recomp: league sizes: %s split %d: made on day %d, after its first section date (day "
+                        "%d): the section dates move on %d days (%.50s)\n", file, year, today, first, shift,
+                record_name(obj));
+    } else if (first_year < last_year && (first_year < this_year || (first_year == this_year && first <= today))) {
+        /* A block over the winter (the Russian second stage of 2011/12: two rounds in November, the rest from
+         * March): its dates up to today move on, 3 days apart, also into the next year. The later dates stay. */
+        int at = season_template_day(first_year, this_year - first_year, today) - 2, moved = 0;
+        for (int k = 0; k < days; k++) {
+            uint32_t d = dates + (uint32_t)k * DATE_SIZE;
+            int day = season_template_day(first_year, year + (int16_t)rd16(g_mem, d + 2u) - first_year,
+                                          (int16_t)rd16(g_mem, d));
+            if (moved ? day > at : day > at + 2) break;
+            int yoff, doy;
+            at += 3;
+            season_template_split(first_year, at, &yoff, &doy);
+            wr16(g_mem, d, (uint16_t)doy);
+            wr16(g_mem, d + 2u, (uint16_t)(first_year - year + yoff));
+            moved++;
+        }
+        if (tell) fprintf(stderr, "recomp: league sizes: %s split %d: made on day %d of %d, after its first section date (day "
+                        "%d of %d): %d section dates move on (%.50s)\n", file, year, today, this_year, first,
+                first_year, moved, record_name(obj));
+    }
+}
+
 static void split(uint32_t obj, const SeasonSplit *sp)
 {
     const char *file = season_change_file(obj);
@@ -585,47 +629,7 @@ static void split(uint32_t obj, const SeasonSplit *sp)
                 sp->after, record_name(obj));
         return;
     }
-    /* A split made after its first section date: a table match put back past that date delays the split (the Super
-     * League 2025/26 of a 2025 start: a match moved by clashes from day 66 to day 90, the sections began on day 67),
-     * and a section fixture of a date already past was never played, so the table was never complete and the
-     * nation's season change waited for ever. The dates of the block (+0 s16 day of the year, +2 s16 year
-     * offset from the edition, as in the template, DATE_SIZE bytes each) then move on together so that the first is tomorrow, in the same year; their order and
-     * gaps stay. */
-    {
-        int today = (int16_t)rd16(g_mem, TODAY), this_year = (int16_t)rd16(g_mem, TODAY + 2u);
-        int first = (int16_t)rd16(g_mem, dates), first_year = year + (int16_t)rd16(g_mem, dates + 2u);
-        int last = (int16_t)rd16(g_mem, dates + (uint32_t)(days - 1) * DATE_SIZE);
-        int last_year = year + (int16_t)rd16(g_mem, dates + (uint32_t)(days - 1) * DATE_SIZE + 2u);
-        int shift = first_year == this_year && last_year == this_year && first <= today ? today + 1 - first : 0;
-        if (shift > 0 && last + shift < 365) {
-            for (int k = 0; k < days; k++) {
-                uint32_t d = dates + (uint32_t)k * DATE_SIZE;
-                wr16(g_mem, d, (uint16_t)((int16_t)rd16(g_mem, d) + shift));
-            }
-            fprintf(stderr, "recomp: league sizes: %s split %d: made on day %d, after its first section date (day "
-                            "%d): the section dates move on %d days (%.50s)\n", file, year, today, first, shift,
-                    record_name(obj));
-        } else if (first_year < last_year && (first_year < this_year || (first_year == this_year && first <= today))) {
-            /* A block over the winter (the Russian second stage of 2011/12: two rounds in November, the rest from
-             * March): its dates up to today move on, 3 days apart, also into the next year. The later dates stay. */
-            int at = season_template_day(first_year, this_year - first_year, today) - 2, moved = 0;
-            for (int k = 0; k < days; k++) {
-                uint32_t d = dates + (uint32_t)k * DATE_SIZE;
-                int day = season_template_day(first_year, year + (int16_t)rd16(g_mem, d + 2u) - first_year,
-                                              (int16_t)rd16(g_mem, d));
-                if (moved ? day > at : day > at + 2) break;
-                int yoff, doy;
-                at += 3;
-                season_template_split(first_year, at, &yoff, &doy);
-                wr16(g_mem, d, (uint16_t)doy);
-                wr16(g_mem, d + 2u, (uint16_t)(first_year - year + yoff));
-                moved++;
-            }
-            fprintf(stderr, "recomp: league sizes: %s split %d: made on day %d of %d, after its first section date (day "
-                            "%d of %d): %d section dates move on (%.50s)\n", file, year, today, this_year, first,
-                    first_year, moved, record_name(obj));
-        }
-    }
+    move_on(obj, dates, days, (int16_t)rd16(g_mem, TODAY), (int16_t)rd16(g_mem, TODAY + 2u), 1);
     for (int k = 0; k < sp->parts; k++) {
         /* The clubs of the section by their places after match N (gap 35: a group of places apart). */
         uint32_t clubs[MAX_CLUBS];
@@ -719,35 +723,76 @@ static void split(uint32_t obj, const SeasonSplit *sp)
     game_free(dates);
 }
 
-/* 1 when the store holds a match of the league's own table after today (fixture: the record at +0x14, the stage at +0x42, -1
- * for the table and for the sections of make_section). The store [0xae2a58] is a ring of year blocks: 366 days of 3 times, each
- * a list of fixtures for each type (checks_core.c, invariant 10). */
+/* The matches of the league's own table in the store by their day, from 1 January of the edition's year (fixture: the record at
+ * +0x14, the stage at +0x42, -1 for the table and for the sections of make_section). The store [0xae2a58] is a ring of year
+ * blocks: 366 days of 3 times, each a list of fixtures for each type (checks_core.c, invariant 10). */
 #define FIXTURES 0xae2a58u
 #define FIXTURE_TYPES 0xb64738u     /* s8 */
 #define NEXT_YEAR 0x112cu
 #define BLOCK_YEAR 0x1130u          /* s16 */
 #define FIX_RECORD 0x14u
 #define FIX_STAGE 0x42u             /* s8 */
-static int matches_to_come(uint32_t obj)
+#define STORE_DAYS (3 * 366)
+static void table_matches(uint32_t obj, int *on)
 {
     uint32_t first = rd32(g_mem, FIXTURES), block = first, rec = rd32(g_mem, obj + COMP_RECORD);
-    int today = (int16_t)rd16(g_mem, TODAY), this_year = (int16_t)rd16(g_mem, TODAY + 2u), types = (int8_t)g_mem[FIXTURE_TYPES];
+    int edition = (int16_t)rd16(g_mem, obj + COMP_YEAR), types = (int8_t)g_mem[FIXTURE_TYPES];
+    memset(on, 0, STORE_DAYS * sizeof *on);
     for (int b = 0; b < 8 && readable(block); b++) {
         int year = (int16_t)rd16(g_mem, block + BLOCK_YEAR);
-        for (int i = year < this_year ? 366 * 3 : year == this_year ? 3 * (today + 1) : 0; i < 366 * 3; i++) {
+        for (int i = year < edition || year > edition + 2 ? 366 * 3 : 0; i < 366 * 3; i++) {
             uint32_t lists = rd32(g_mem, block + 4u * (uint32_t)i);
             for (int t = 0; readable(lists) && t < types; t++) {
                 uint32_t l = rd32(g_mem, lists + 4u * (uint32_t)t), node = readable(l) ? rd32(g_mem, l + 2) : 0;
                 for (int k = 0; readable(node) && k < 5000; node = rd32(g_mem, node + 6), k++) {
                     uint32_t f = rd32(g_mem, node);
-                    if (readable(f) && rd32(g_mem, f + FIX_RECORD) == rec && (int8_t)g_mem[f + FIX_STAGE] == -1) return 1;
+                    int day = season_template_day(edition, year - edition, i / 3);
+                    if (readable(f) && rd32(g_mem, f + FIX_RECORD) == rec && (int8_t)g_mem[f + FIX_STAGE] == -1 && day < STORE_DAYS) on[day]++;
                 }
             }
         }
         block = rd32(g_mem, block + NEXT_YEAR);
         if (block == first) break;
     }
+}
+
+static int matches_to_come(uint32_t obj)
+{
+    int on[STORE_DAYS], edition = (int16_t)rd16(g_mem, obj + COMP_YEAR);
+    int day = season_template_day(edition, (int16_t)rd16(g_mem, TODAY + 2u) - edition, (int16_t)rd16(g_mem, TODAY)) + 1;
+    table_matches(obj, on);
+    for (day = day < 0 ? 0 : day; day < STORE_DAYS; day++)
+        if (on[day]) return 1;
     return 0;
+}
+
+/* C468: the days of the matches after the split for the list of match dates (season_match_dates.c): those that split() takes.
+ * Once it is made they are the days it took, moved on from the day of the table's last match, which was the split's. */
+int season_split_days(uint32_t obj, int (*day)[2], int max)
+{
+    SeasonSplit sp;
+    int st = readable(obj) && season_sizes_on() ? state(obj, &sp) : 0, days = 0;
+    if (!st) return 0;
+    uint32_t code, dates = season_sizes_split_dates(obj, sp.meetings, &days, &code);
+    if (rt_unwinding || !dates) return 0;
+    int year = (int16_t)rd16(g_mem, obj + COMP_YEAR), left = (int16_t)rd16(g_mem, obj + COMP_CLUBS) * sp.after / 2;
+    if (st == 2) {
+        int on[STORE_DAYS], last = 0;
+        table_matches(obj, on);
+        while (last < STORE_DAYS && (left -= on[last]) > 0) last++;
+        int yoff, doy;
+        if (last < STORE_DAYS) {
+            season_template_split(year, last, &yoff, &doy);
+            move_on(obj, dates, days, doy, year + yoff, 0);
+        }
+    }
+    int n = 0;
+    for (; n < days && n < sp.rounds_max && n < max; n++) {
+        day[n][0] = year + (int16_t)rd16(g_mem, dates + (uint32_t)n * DATE_SIZE + 2u);
+        day[n][1] = (int16_t)rd16(g_mem, dates + (uint32_t)n * DATE_SIZE);
+    }
+    game_free(dates);
+    return n;
 }
 
 /* F169: a save made on the day that an older build asked such a league for its match dates (the Schedule tab, a scout) says "not

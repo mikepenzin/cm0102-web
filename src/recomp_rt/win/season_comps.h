@@ -129,6 +129,9 @@ uint32_t season_comps_make_late(const SeasonCompDef *d, int season);
  * or 0: not a def's object, or made at a load or before this run's season changes (0.6.2 item 135). */
 int season_comps_made_in(uint32_t comp);
 
+/* 1 when comp is an object of a def that the table does not hold in the season (the second Greek group in 2026/27). */
+int season_comps_not_held(uint32_t comp, int season);
+
 /* The object of a def in the game that runs, or 0 (not made, or the game has none). */
 uint32_t season_comps_object(const SeasonCompDef *d);
 /* The record of a def's competition: its object's, or at a load before the objects exist, the record whose saved
@@ -197,5 +200,15 @@ void season_comps_reset(void);
 /* The load step of build_comp_object_table 0x8386f0 (each def's object made again from its save file). The one wrap
  * of 0x8386f0 is in season_names.c and calls this before the original. */
 void season_comps_before_comp_table(void);
+
+/* 1: the game begins to make its competitions; season_comps_before_comp_table ends it. */
+void season_comps_making(int on);
+
+/* 1 when this load has met the nation of league table entry `entry` for the first time (RECOMP_ADD_LEAGUES=1 only). */
+int season_comps_entry_added(int entry);
+
+/* 1 while such a load makes the competition of record `rec` for the first time (it has no saved file): the division above may
+ * not exist yet, and the second pass comes later. */
+int season_comps_first_made(uint32_t rec);
 
 #endif

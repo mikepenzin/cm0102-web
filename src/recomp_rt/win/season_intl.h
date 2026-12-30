@@ -124,6 +124,8 @@ const SeasonNlGoldCup *season_intl_gold_edition(int year);
 /* 0.7.4 slice 28c (season_gold_cup.c): the draw day after the qualifying; 1 when the quarter-finals and semi-finals have no
  * extra time. */
 void season_gold_cup_draw_day(uint32_t self);
+void season_gold_cup_draw_later(void);                  /* the same for a running career, before its draw */
+long season_gold_cup_drawn_on(int year, long none);      /* the day of that draw (days since 1970), none when the object has another year */
 int season_gold_cup_pens(uint32_t self);
 
 /* 1 when day doy of year y lies in the days of a Gold Cup after the start year, from 2 days before its first day
@@ -249,6 +251,11 @@ uint32_t season_intl_marks_size(void);         /* 0: no mark, no field */
 void season_intl_marks_write(uint8_t *out);
 int season_intl_marks_read(const uint8_t *in, uint32_t n);
 
+/* The pool of a Euro qualifying at its draw, after the original's collect_entrants 0x57f600 (season_intl_euroq.c;
+ * called by its wrap in season_nl.c): every European nation enters, with changing rules on. 1 when it acted. */
+int season_intl_euroq_pool(uint32_t self);
+void season_intl_euroq_log_groups(uint32_t self);     /* after the draw 0x57dab0: a test log */
+
 /* The classes of the code sites (cls of the calls above). */
 enum {
     INTL_WORLD_CUP, INTL_EURO, INTL_CONFED, INTL_COPA, INTL_ACN, INTL_ASIAN, INTL_OFC, INTL_OLYMPICS,
@@ -265,10 +272,36 @@ typedef struct {
 extern const SeasonIntlRename season_intl_renames[];
 extern const int season_intl_rename_count;
 
+/* The name that a rename gives in another language of the game (2 to 10, game.cfg +8), or NULL when the nation keeps its
+ * name there. adjective: NULL when it stays. short_name: NULL when it is the long one; the tables show it, in some 200 of
+ * 800 pixels, and leave out the words that do not fit. The header of a match (build_match_screen 0x718e90) shows it too:
+ * the score covers what goes past 277 pixels, and a name of some 300 loses its last word. */
+typedef struct {
+    const char *name, *adjective;
+    int gender;
+    const char *short_name;
+} SeasonIntlLocalName;
+const SeasonIntlLocalName *season_intl_local_name(const char *english, int language);
+/* The name in another language of a nation that a season database has and the game's .lng files do not (Kosovo), or have wrong (Guyana in French), by its
+ * English name in the database without case, or NULL. Every field but short_name is there. */
+#define SEASON_INTL_PLURAL (-1)         /* a gender: a plural with an article ("les Comores") */
+const SeasonIntlLocalName *season_intl_set_name(const char *english, int language);
+/* The article byte of its long name, or of the short one (brief). */
+int season_intl_article(const SeasonIntlLocalName *local, int language, int brief);
+/* The word for the people of the new country in place of one of the program's for the old country, or NULL. */
+const char *season_intl_local_word(const char *old, int language);
+
+/* The nations and their sides take the names of the season again (season_change_language_changed). */
+void season_intl_language_changed(int season);
+
 /* 1 when the game renamed a nation from old to now: old is an earlier name of now in a chain of the rename table
  * (Turkey for T\xfcrkiye), without case, and no nation record holds old any more. A database that holds Serbia
  * beside its dead record Yugoslavia gives 0 for Yugoslavia: that nation was never renamed. */
 int season_intl_renamed_from(const char *old, const char *now);
+
+/* The first old name of a renamed nation (Yugoslavia for Serbia), or NULL for a nation with none, or when a record holds
+ * that old name. */
+const char *season_intl_first_name(const char *now);
 
 /* 1 when the data holds a later name of the chain of rename row i (Serbia for Yugoslavia), by held(name, ctx),
  * which compares names without case (the databases from 2019 write "eSwatini"). The record of the old name is

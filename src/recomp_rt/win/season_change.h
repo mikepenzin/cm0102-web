@@ -184,6 +184,9 @@ int season_change_is_creating(void);
 /* The source file of a competition object's class (eng_first), or "?" for a class that is not known. */
 const char *season_change_file(uint32_t obj);
 
+/* The first league table entry (0 to 34) that holds the competition object, or -1. */
+int season_change_entry_of(uint32_t obj);
+
 /* Puts a competition object that a kind has made (in the game's heap) into the array of a league table
  * entry, so the pass starts its seasons from then on. Only inside an entry hook of that entry, before the
  * pass reads the array. The array is made again with the game's operator new 0x944cf1, and the old one goes
@@ -212,6 +215,14 @@ int season_change_late_start(uint32_t comp);
 
 /* season_starts.c calls it around each start_new_season (this, 0 before and 1 after). */
 int season_change_start(uint32_t comp, int after);   /* 1 before: a kind skips this season */
+
+/* The language of the names has changed (0x5339a0): a load in another language, or the player's choice in a career. The
+ * names of <lang>.lng are those of the data ("English Premier Division", "Yugoslavia"), so each competition and nation
+ * takes the name of the season it is in again, by the hooks that gave it at its season change, without news (F171). */
+void season_change_language_changed(void);
+
+/* Before it: keeps the names that the competitions have. */
+void season_change_language_before(void);
 
 /* season.c calls these. */
 void season_change_new_game(void);                            /* a new game is made */

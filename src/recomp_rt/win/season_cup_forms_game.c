@@ -27,6 +27,7 @@
 #include "season_cup_engine.h"
 #include "season_cup_forms.h"
 #include "season_cup_forms_game.h"
+#include "season_match_dates.h"
 #include "season_cups.h"
 #include "season_shape.h"
 #include "season_uefa_league.h"
@@ -1606,4 +1607,23 @@ void season_cup_forms_day(void)
         if (why && today() == until - 1) fprintf(stderr, "recomp: cup forms: %s %d does not start: %s\n", d->file, next, why);
         if (!why) fprintf(stderr, "recomp: cup forms: %s starts the edition %d (after %d)\n", d->file, year_of(cup), year);
     }
+}
+
+/* The days of the steps that are not drawn yet (season_match_dates.h). */
+int season_cup_forms_dates(uint32_t cup, int now, SeasonDates *d)
+{
+    const CupForm *f;
+    const CupFormPlan *skip;
+    if (!owned(cup, &f, &skip)) return 0;
+    for (int i = 0; i < f->steps; i++) {
+        const CupFormStep *s = &f->step[i];
+        if (skip->slot[i] <= now || skip->slot[i] < 0) continue;       /* made, or not played */
+        for (int k = 0; k < s->days; k++) {
+            int y, m, day, knockout = s->kind == 'K';
+            season_cup_form_date(season_cup_form_abs(&s->day[k], year_of(cup)), &y, &m, &day);
+            season_dates_add(d, skip->slot[i], knockout ? 0 : k, y, m, day, knockout ? 0 : SEASON_DATES_GROUPS,
+                             !knockout ? 0 : s->days == 2 ? round_code(f, i) + 3 + k : round_code(f, i));
+        }
+    }
+    return 1;
 }

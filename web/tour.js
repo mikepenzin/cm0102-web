@@ -6,7 +6,7 @@
 // focus (keyboard.js's guard keeps the card's keys from the game).
 
 import { onLanguage, t } from './i18n.js';
-import { earlyState } from './early.js';
+import { earlyState, isHidden } from './early.js';
 
 export const TOUR_KEY = 'cm0102-tour-seen';
 
@@ -27,7 +27,8 @@ export const TOUR_STEPS = [
     text: t('Change the players of a saved game, or make a database of your own for new games. In a saved game, the Scout finds players by age, potential and attributes.') })),
   step('online-open', () => ({ title: t('Online'),
     // Open games is early access (features.js online-open-games): only a player who can open it is told to pick from it.
-    text: earlyState(account(), 'online-open-games') === 'locked'
+    text: isHidden(account(), 'online-play') ? t('Play with friends. Join a friend\'s game with a code or link, free and without an account.')
+      : earlyState(account(), 'online-open-games') === 'locked'
       ? t('Play with friends. Join a friend\'s game with a code or link, free and without an account. Hosting a game is part of Membership.')
       : t('Play with friends. Join a friend\'s game with a code or link, free and without an account, or pick one from Open games. Hosting a game is part of Membership.') })),
   step('kbd-open', () => ({ title: t('Keyboard'),

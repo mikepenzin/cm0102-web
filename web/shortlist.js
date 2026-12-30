@@ -59,7 +59,7 @@ export function scoutManager(game) {
   const s = game.staff;
   const nameOf = (id) => {
     if (id < 0 || id >= s.count) return '';
-    const o = id * STAFF_SIZE, n = (k, list) => { const x = s.dv.getInt32(o + k, true); return x >= 0 && x < list.length ? list[x] : ''; };
+    const o = id * STAFF_SIZE, n = (k, list) => { const x = s.dv.getInt32(o + k, true); return x >= 0 && x < list.length ? list.at(x) : ''; };
     return (n(0x0c, game.commonNames) || `${n(0x04, game.firstNames)} ${n(0x08, game.secondNames)}`).trim();
   };
   // A place is a human manager when his staff row has a name; the reserved places have none.

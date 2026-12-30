@@ -17,3 +17,9 @@ const char *season_round_name(const char *comp_file, int round_code, int season,
     }
     return best ? best->name : NULL;            /* a row with no name ends a name: the original's again */
 }
+
+int season_round_name_code(const char *comp_file, int code)
+{
+    if (code / 10 != 11 || !comp_file || (strcmp(comp_file, "hol_first") && strcmp(comp_file, "nor_first"))) return code;
+    return code - 100;
+}

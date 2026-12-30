@@ -43,8 +43,10 @@ reports already in the --keep folder again without a new run.
 """
 import collections
 import concurrent.futures
+import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,20 +85,23 @@ LOAD_PLAY = [                               # the time of a step counts from the
     "6500 click 45 165",                    # the manager's name: "Return from holiday ?" (the loaded game goes on
                                             # with its holiday, about 2.5 days a second, until the box is open)
     "wait screen:0x591b70 60000",           # the confirm box
-    "1000 click 705 572",                   # Yes
+    "1000 click 705 572",                   # Yes: the game stops on the news screen or, in an evening with
+                                            # matches, on the day's results (0x717db0), which have no news list
+    "wait continue 60000",
+    "500 click 45 569",                     # You Have News; the news screen has nothing at that place
     "wait news 60000",                      # the news screen of the day
     "2000 click 531 97",                    # the Competitions filter
 ] + [f"{3000 + 800 * k} click 717 230" for k in range(60)] + [   # Next Unread, item by item: the runtime logs
     "52000 dump {d}/item.bmp",                                    # the text of the season item when it shows
-] + [f"{54000 + 400 * k} press space" for k in range(400)] + [   # Space: the next news item, then Continue
-#                     Game (space_to_continue); the save comes 8 days after the load (check_load)
-    # The original's news item "<player> seeks assurances" (a player of the save, on 29 June or 6 July 2009 as the
-    # holiday runs) wants a reply and greys out Continue Game: Respond, "a backup for the first team", Set, then
-    # Space again. Where no reply is due, the clicks hit an empty part, the item text and Next of the news screen.
-    "216000 click 172 230",                 # Respond
-    "219000 click 360 343",                 # This player is a backup for the first team
-    "221000 click 705 572",                 # Set
-] + [f"{224000 + 400 * k} press space" for k in range(200)]
+] + [step for n in range(6) for step in      # Space: the next news item, then Continue Game (space_to_continue);
+     # the save comes 8 days after the load (check_load) and ends the run.
+     # The original's news item "<player> seeks assurances" (a player of the save, on 29 June or 6 July 2009 as the
+     # holiday runs) wants a reply and greys out Continue Game: Respond, "a backup for the first team", Set. It can
+     # come in any round. Where no reply is due, the clicks hit an empty part, the item text and Next of the news.
+     [f"{54000 + 50000 * n + 400 * k} press space" for k in range(100)] +
+     [f"{96000 + 50000 * n} click 172 230",                 # Respond
+      f"{99000 + 50000 * n} click 360 343",                 # This player is a backup for the first team
+      f"{101000 + 50000 * n} click 705 572"]]               # Set
 
 
 def load_and_save(program, game, save, out, days, env):
@@ -116,7 +121,7 @@ def load_and_save(program, game, save, out, days, env):
     with open(os.path.join(out, "stderr.txt"), "w") as f:
         f.write(r.stderr)
     for f in sorted(os.listdir(out)):
-        if f.endswith(".bmp"):
+        if f.endswith(".bmp") and shutil.which("sips"):        # macOS only, as fixtures.play
             subprocess.run(["sips", "-s", "format", "png", os.path.join(out, f), "--out",
                             os.path.join(out, f[:-4] + ".png")], capture_output=True)
     saved = os.path.join(user, smoke_run.SAVE_NAME)
@@ -125,7 +130,6 @@ def load_and_save(program, game, save, out, days, env):
 
 def check_load(program, game, keep):
     """The load run (module docstring)."""
-    import shutil
     work = os.path.join(keep, "load") if keep else tempfile.mkdtemp(prefix="cm0102-season-change-load-")
     year, database, _ = RUNS["load"]
     code, _ = rrc.run(program, game, year + 2, year, database, ["England"], [], work, 7200, {"changing_rules": "on"},
@@ -224,6 +228,34 @@ def season_names():
     return make_names.names_by_key(make_rules.read_rows())
 
 
+# A competition that the runtime adds: const SeasonCompDef x = {"England:Conference League Cup", "new_conf_cup", ...
+COMP_DEF = re.compile(r'const SeasonCompDef \w+ = \{"([^"]+)",\s*"(new_\w+)"')
+
+
+def added_names():
+    """{file: {season: name}} of the competitions that the runtime adds (season_comps.h). They are not in the names
+    table: season_comps.c gives them the name of their row of the rules table as it stands (table_name), so with the
+    year of an edition ("2009 CONCACAF Gold Cup"; "CONCACAF Gold Cup" in a season with no edition)."""
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "tools", "seasons"))
+    import make_rules
+    rows = make_rules.read_rows()
+    out = {}
+    for path in glob.glob(os.path.join(HERE, "..", "..", "src", "recomp_rt", "win", "season*.c")):
+        with open(path, encoding="utf-8") as f:
+            for comp, file in COMP_DEF.findall(f.read()):
+                nation, _, name = comp.rpartition(":")
+                out[file] = {r["season"]: r["name"] for r in rows
+                             if r["comp"] == name and nation in ("", r["nation"])}
+    return out
+
+
+def added_name_of(added, season, file):
+    """The name of an added competition in a season: the latest row up to it (row_of), None for no name."""
+    seasons = [s for s in added.get(file, {}) if s <= season]
+    name = added[file][max(seasons)] if seasons else None
+    return None if name in (None, "", "n/a") else name
+
+
 def name_of(names, season, file, n):
     """The name that the game gives the n-th object of a file (season_names.c season_names_get_nth): the row n,
     no name for a gap, the last row for an object after it."""
@@ -265,7 +297,9 @@ def check_run(name, program, game, keep, reuse=False):
             fails.append(f"{name}: the item of {season} was sent on day {day} of {y}, not at its season point")
     end = [c for c in comps if c["season"] == year and c["phase"] == "end"]
     start = {c["slot"]: c for c in comps if c["season"] == year + 1 and c["phase"] == "end"}
-    names = season_names()
+    names, added = season_names(), added_names()
+    if not {"new_concacaf_gold_cup", "new_conf_cup"} <= set(added):
+        fails.append(f"{name}: the added competitions are not found in the source: {sorted(added)}")
     expected = []
     count = collections.Counter()
     for c in end:                       # the report order is that of season_comp_objects (season_names.c)
@@ -274,7 +308,8 @@ def check_run(name, program, game, keep, reuse=False):
         n = start.get(c["slot"])
         if not n:
             continue
-        after = name_of(names, year + 1, c["file"], k)
+        after = added_name_of(added, year + 1, c["file"]) if c["file"] in added else \
+            name_of(names, year + 1, c["file"], k)
         changes = rules == "on" and after and c["name"] != after[:50]
         want = after[:50] if changes else c["name"]
         if n["name"] != want:

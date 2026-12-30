@@ -2,7 +2,7 @@
  * every game, the base game too (Q23, Q24, Q27). The test switch RECOMP_ORIGINAL_FAULTS turns them off: "keep" all
  * of them, "keep:" with a list of groups some of them ("keep:money,age"). The groups are managers, money, age,
  * olympics, ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, squad_moves, squad_loans,
- * club_keys, callup_counts and stale_terms. */
+ * club_keys, callup_counts, stale_terms and injury_levels. */
 #include "win.h"
 #include "inflation.h"
 #include "season.h"
@@ -21,7 +21,7 @@
 #define NATION_COUNT 0xae2350u
 
 enum { MANAGERS, MONEY, AGE, OLYMPICS, IRE_SUPER, NSL, HOLIDAY, CALLUPS, WC_POTS, CONFED, CLUB_REGULARS, MATCH_NUMBERS,
-       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, STALE_TERMS, GROUPS };
+       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, STALE_TERMS, INJURY_LEVELS, GROUPS };
 
 static int fixes_on_group(int group)
 {
@@ -30,7 +30,7 @@ static int fixes_on_group(int group)
         static const char *const names[GROUPS] = {"managers", "money", "age", "olympics", "ire_super", "nsl",
                                                    "holiday", "callups", "wc_pots", "confed", "club_regulars",
                                                    "match_numbers", "squad_moves", "squad_loans", "club_keys",
-                                                   "callup_counts", "stale_terms"};
+                                                   "callup_counts", "stale_terms", "injury_levels"};
         const char *v = getenv("RECOMP_ORIGINAL_FAULTS");
         if (v && strcmp(v, "keep") && strncmp(v, "keep:", 5))
             fprintf(stderr, "recomp: RECOMP_ORIGINAL_FAULTS=%s is not keep or keep:<groups>: every fix acts\n", v);
@@ -43,7 +43,7 @@ static int fixes_on_group(int group)
                 fprintf(stderr,
                         "recomp: RECOMP_ORIGINAL_FAULTS: unknown group %.*s (managers, money, age, olympics, "
                         "ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, "
-                        "squad_moves, squad_loans, club_keys, callup_counts, stale_terms)\n",
+                        "squad_moves, squad_loans, club_keys, callup_counts, stale_terms, injury_levels)\n",
                         (int)n, p);
         }
         for (int g = 0; g < GROUPS; g++) {
@@ -59,6 +59,9 @@ static int fixes_on_group(int group)
     }
     return on[group];
 }
+
+/* Group injury_levels (F175, injury_init.c), in new games with changing rules on. */
+int rt_injury_levels(void) { return fixes_on_group(INJURY_LEVELS); }
 
 /* Group stale_terms (original_faults.py). TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 (thiscall on
  * [0xde1f54]: person, offer index, ...; ret 0x14) takes the offer at the index and looks for the person in it: the

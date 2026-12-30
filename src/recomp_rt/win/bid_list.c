@@ -6,14 +6,20 @@
  * needs no change there. The runtime adds its amounts with the same calls, after the original's item that comes
  * before them. No heap block: the number and the pounds use the end of the text buffer.
  *
+ * With more_offer_amounts on, 125, 150 and 175 million follow, and the Asking Price popup of Set Transfer Status
+ * 0x8f6a10 gets all the added amounts too: its loop 0x8f757b..0x8f7604 is the same, with the item id 0xb, whose data its
+ * input 0x8f7640 stores as the price (0x8f780d..0x8f785e; docs/research/2026-12-22-patch-screens-1.md).
+ *
  * 20 items of 21 pixels can fit neither below nor above their button. 0x403760 then gives a negative y, which
  * the area check 0x403b73 refuses. The popup of such a button goes beside it, from the top of the screen at the
  * lowest, as the original does for the popup of a popup item. No popup of the original has a negative y there. */
 #include "win.h"
 #include "bid_list.h"
 #include "inflation.h"
+#include "options.h"
 
 extern const uint32_t rt_site_bid_amount;
+extern const uint32_t rt_site_price_amount;
 
 #define DISPLAYS 0xb74c4cu       /* the Display of a player slot, 0x300 bytes apart */
 #define PLAYER_SLOT 0xb77c7au    /* s16: the player slot that has the turn */
@@ -62,11 +68,16 @@ static uint32_t item(int32_t pounds, uint32_t id, uint32_t popup, uint32_t last)
 
 /* The widget create wrap (display.c): before the original for the item 0x8ec339, gives 1 and keeps the item's id,
  * popup and index; after it, adds the amounts that follow. */
-static struct { uint32_t id, popup; int index; } next;
+static struct { uint32_t id, popup; int index, more; } next;
 
+/* In an online game the host builds the lists of its guests too, and its setting holds for all of them: the amounts are
+ * what a manager can do, so nobody's list is longer than another's. */
 int bid_list_before(void)
 {
-    if (rd32(g_mem, cpu.esp) != rt_site_bid_amount) return 0;
+    uint32_t ret = rd32(g_mem, cpu.esp);
+    if (ret != rt_site_bid_amount && ret != rt_site_price_amount) return 0;
+    next.more = options_bool(OPT_MORE_OFFER_AMOUNTS);
+    if (ret == rt_site_price_amount && !next.more) return 0;
     next.id = rt_arg(15), next.popup = rt_arg(17), next.index = (int16_t)cpu.esi;
     return 1;
 }
@@ -75,10 +86,11 @@ void bid_list_after(void)
 {
     if (rt_unwinding) return;
     uint32_t id = next.id, popup = next.popup;
-    int index = next.index;
+    int index = next.index, more = next.more;
     uint32_t last = 0;
     for (int i = 0; i < BID_EXTRA; i++)
         if (bid_extra[i].after == index) last = item(bid_extra[i].pounds, id, popup, last);
+    for (int i = 0; more && index == BID_ORIGINAL - 1 && i < BID_MORE; i++) last = item(bid_more[i], id, popup, last);
 }
 
 void o_00403760(void);

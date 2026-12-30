@@ -285,6 +285,21 @@ int main(void)
             printf("ok    stage_index: %s\n", last);
         }
     }
+    /* Addresses that are not the game's (the browser build's own data; under RECOMP_GUARD a read there stops the run):
+     * a pointer into them is not followed. */
+    {
+        ChecksMem hole = {m, SIZE, on_fail, NULL, NULL, STAGE, STAGE + 0x100};
+        good();
+        w32(LEAGUE + 0x30, 0);
+        w32(*(uint32_t *)(m + LEAGUE + 0xc), STAGE);
+        memset(hits, 0, sizeof hits);
+        if (!checks_run(&hole, 1u << 12) || !hits[12]) {
+            printf("FAIL  stage_index: a stage at an address that is not the game's is read\n");
+            failed++;
+        } else {
+            printf("ok    stage_index: a stage at an address that is not the game's is not read\n");
+        }
+    }
     printf("%s: %d checks, %d failures\n", failed ? "FAIL" : "PASS", checks_count, failed);
     free(m);
     return failed ? 1 : 0;

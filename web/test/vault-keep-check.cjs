@@ -3,7 +3,7 @@
 // Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs
 const { createServer } = require('node:http');
-const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { mkdir, mkdtemp, readdir, readFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const playwright = require('playwright');
@@ -114,6 +114,40 @@ const WHICH = process.env.BROWSER || 'chromium';
       });
       try { return await page.evaluate(body, arg); } catch (e) { return `error: ${e.message.split('\n')[0]}`; } finally { await ctx.close(); await rm(dir, { recursive: true, force: true }); }
     };
+
+    check('the browser deletes the storage under the open page: the lost saves are told once, one still in memory is stored again', await run(async () => {
+      const lost = [], v = await visit({ onLost: (l) => lost.push(l) }), out = [];
+      for (const n of ['A', 'B', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
+      await v.round(true);
+      v.FS.writeFile('/user/B.sav', save(2)); await v.round(true);
+      v.FS.nodes.get('/user/C.sav').vault = 'in';                                 // C is loaded: its bytes are in memory
+      v.FS.nodes.get('/user/C.sav').contents = save(1);
+      v.FS.nodes.get('/user/C.sav').usedBytes = save(1).length;
+      out.push(lost.length);
+      await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('cm0102-vault'); r.onsuccess = ok; r.onerror = no; });
+      await v.round(); await v.round(); await v.round(true);
+      out.push(lost.map((l) => l.join()).join(' | '), v.vault.isLost('/user/A.sav'), v.vault.isLost('/user/C.sav'), await next());
+      return out;
+    }), [0, '/user/A.sav,/user/B.sav', true, false, { 'C.sav': 1 }]);
+
+    check('and with no room to store it again: the page is told of the one in memory, and of no version before (review C363)', await run(async () => {
+      const told = [], v = await visit({ onLost: (l, held) => told.push([l.join(), held.join()]) }), out = [];
+      for (const n of ['A', 'C']) v.FS.writeFile(`/user/${n}.sav`, save(1));
+      await v.round(true);
+      const c = v.FS.nodes.get('/user/C.sav');
+      c.vault = 'in'; c.contents = save(1); c.usedBytes = save(1).length;
+      await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('cm0102-vault'); r.onsuccess = ok; r.onerror = no; });
+      const { put } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.put = () => { throw new DOMException('no room', 'QuotaExceededError'); };
+      out.push(await v.vault.persist({ force: true }).then(() => 'stored', (e) => e.name));
+      IDBObjectStore.prototype.put = put;
+      out.push(told, v.vault.stores('/user/C.sav'), v.vault.hasOlder('/user/C.sav'));
+      safely(v.FS, '/user/A.sav', save(2));
+      out.push(v.vault.hasOlder('/user/A.sav'));
+      await v.round(true);
+      out.push(told.length, await next());
+      return out;
+    }), ['QuotaExceededError', [['/user/A.sav', '/user/C.sav']], false, false, false, 1, { 'A.sav': 2, 'C.sav': 1 }]);
 
     check('Save Safely on: a round too early for the new file leaves the old one', await run(async () => {
       const v = await visit(), X = '/user/X.sav', out = [];
@@ -316,6 +350,30 @@ const WHICH = process.env.BROWSER || 'chromium';
       out.push(await count() === before, (await next())['X.sav']);
       return out;
     }), [true, true, false, true, 1]);
+
+    // A packed file (disk.js): read back whole, gone once it is done with, and nothing of it in the browser's temporary folder. WebKit left a whole copy there.
+    {
+      const dir = await mkdtemp(join(tmpdir(), 'cm-keep-')), temp = join(dir, 'temp');
+      await mkdir(temp);
+      const ctx = await playwright[WHICH].launchPersistentContext(join(dir, 'profile'), { env: { ...process.env, TMPDIR: temp } });
+      const page = await ctx.newPage();
+      await page.goto(url);
+      const got = await page.evaluate(async () => {
+        const { toDisk } = await import('/disk.js'), out = [];
+        for (let i = 1; i <= 3; i++) {
+          const f = await toDisk(new Blob([new Uint8Array(9 << 20).fill(i)]).stream()), b = new Uint8Array(await f.blob.arrayBuffer());
+          out.push(f.onDisk && b.length === 9 << 20 && b.every((x) => x === i));
+          await f.done();
+        }
+        const d = await new Promise((ok) => { const r = indexedDB.open('cm0102-tmp'); r.onsuccess = () => ok(r.result); });
+        out.push(d.objectStoreNames.length ? await new Promise((ok) => { const r = d.transaction(['parts']).objectStore('parts').count(); r.onsuccess = () => ok(r.result); }) : 0);
+        return out;
+      });
+      const left = (await readdir(temp, { recursive: true })).filter((f) => /FileSystemWritable/.test(f));
+      await ctx.close();
+      check('a packed file: on the disk, read back whole, and nothing of it stays, in the browser\'s temporary folder either', [got, left.length], [[true, true, true, 0], 0]);
+      await rm(dir, { recursive: true, force: true });
+    }
   } finally {
     server.close();
   }

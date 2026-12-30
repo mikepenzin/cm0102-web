@@ -328,6 +328,10 @@ _Avoid_: franchise league, expansion league
 A tie between a club of an upper division and a club of the division below it, for one place in the upper division, such as J1's 16th against J2's 3rd, the Portuguese tie of the Primeira Liga and the Segunda Liga, or Serie A's 15th against Serie B's 6th in 2003/04 (a row of the play-off ladder with upper_tie, 0.7.4).
 _Avoid_: promotion/relegation play-off (that can be a play-off inside one division), barrage
 
+**Pyramid play-off**:
+The play-off of Scottish League Two's 10th, from 2014/15: two Scottish clubs with no division meet over two legs, for the Highland and Lowland League champions, and the winner meets the 10th over two legs for the place in League Two.
+_Avoid_: cross play-off (both divisions of that one are in the game)
+
 **Play-off over four**:
 A relegation play-off whose winner meets the winner of a play-off of four clubs of the division below, such as in Norway, Ireland, J1 and J2, and Ligue 2 and Ligue 3 (0.7.3).
 _Avoid_: five-club play-off (in docs for players), ladder
@@ -384,6 +388,10 @@ _Avoid_: evolving rules, dynamic seasons
 The 2001/02 season with the 3.9.68 data set and changing rules off. It plays as the original.
 _Avoid_: vanilla, classic game
 
+**Add leagues**:
+To make a new saved game from a career with the leagues of more nations in it. The career's own saved game does not change.
+_Avoid_: merge leagues, import leagues, unlock leagues
+
 **Start year**:
 The year in which a game's first season starts, such as 2010 for a game that starts in 2010/11. The base game has 2001.
 _Avoid_: start season (for the number), base year
@@ -410,6 +418,10 @@ _Avoid_: tier, plan (for the level), rank
 The highest level: Membership and early access.
 _Avoid_: VIP, top tier
 
+**Tester**:
+A player to whom an admin gave the role of trying what is new: everything of a Club Legend, and the features not released yet. Not a level, and not an admin.
+_Avoid_: beta user, moderator
+
 **Early access**:
 A new feature or a new Library database that only Club Legends have until its day; then everyone has it under its usual rules.
 _Avoid_: beta, preview
@@ -418,13 +430,37 @@ _Avoid_: beta, preview
 The saved games of a member kept in the cloud and the same on every device where the member signs in. One part of Membership.
 _Avoid_: cloud sync, backup
 
+**Career diary**:
+What the page keeps of a player's careers as a manager, season by season, with the player's own notes; it stays when the save is gone. On screen it is the tab **Careers** of Saved games.
+_Avoid_: history, career log, timeline
+
+**Timeline** (of a career):
+A manager's finished seasons as stops on a line, by club, with their trophies and main events: in Season review and in Careers. Its PDF and picture are "the story".
+_Avoid_: history, chronicle
+
 **Squad Hub**:
-The page's dialog for the players of a saved game (Players: view and change them; Scout) and for data sets for new games. Its bar button was called Editor.
+The page's dialog for the players of a saved game (Players: view and change them; Scout; Planner) and for data sets for new games. Its bar button was called Editor.
 _Avoid_: Editor (for the dialog), tools
+
+**Squad planner**:
+Squad Hub's view of the squad of the human manager's club by position and side, with its gaps. On screen it is the tab **Planner**.
+_Avoid_: depth chart, squad builder
+
+**Gap**:
+What the Squad planner says a position of the first team lacks: nobody, nobody first, only one player, every contract or loan ends this season, or nobody under 30.
+_Avoid_: hole, weakness
 
 **Scout**:
 Squad Hub's tab that finds a saved game's players by age, position, potential, ability and attributes. A free player sees the first 3 matches; a member sees the best 100.
 _Avoid_: search (for the Scout), player finder, Genie Scout
+
+**Injuries and bans**:
+The second view of Squad Hub's tab Planner: who can't play for the manager's club and for its next opponent, why, and how long it still takes, in the game's own words for time.
+_Avoid_: unavailable list, suspensions (for bans)
+
+**Progress between saves**:
+What the page shows of how a career's players changed between two of its saves: attributes, value, wage, age, position, and who joined, left and retired. On screen it is the tab **Progress** of Squad Hub.
+_Avoid_: development, history, diff
 
 **Settings file**:
 The file settings.txt in the save folder. Each line sets one option, such as `display = classic`. The options screen writes to the same file.
@@ -482,9 +518,49 @@ _Avoid_: attribute categories, sections
 How Player History's career list shows a player's appearances (option `history_appearances`): `split`, starts with substitute appearances in brackets, as the original ("10 (10)"); `total`, one number ("20"); `league`, his league appearances only. The lower part of the screen keeps the split.
 _Avoid_: combined apps, apps total
 
+**Compare without asking**:
+Option `compare_without_asking`: Set as 1st or 2nd player in comparison, under Compare Players in a player's Action menu, sets him at once, without the original's question. Off by default.
+_Avoid_: quick comparison, comparison prompt
+
+**Attribute display**:
+How the game's screens show attributes (option `attribute_display`): `numbers`, 1 to 20 as the original; `stars`, one to five; `hidden`, a dash for each. It changes no attribute, and Squad Hub keeps its numbers, but for the Squad planner: with `hidden` it leaves the ability out.
+_Avoid_: blind mode, star mode
+
+**Clear Future line**:
+Option `clear_future_line`: on a player's Transfer tab, the Future line that names a team mate is drawn like the other lines, without its darker band. Off by default.
+_Avoid_: transparent line
+
+**More offer amounts**:
+Option `more_offer_amounts`: the lists of a transfer bid go up to 175 million, and the Asking Price list of Set Transfer Status gets the same amounts. Off by default.
+_Avoid_: offer drop-down
+
+**Auto Save file**:
+Option `auto_save_own_file`: the game's Auto Save writes `<name> (auto).sav` (`<name> (auto 2).sav` when a save of the player's own has that name) and leaves the player's own saves as they are. Off by default. Auto Save itself is the original's, in Game Settings.
+_Avoid_: backup (for the auto file), second autosave
+
+**No price complaints**:
+Option `no_price_complaints`: the players of a club a human manages no longer get upset about their asking price. In the original an unsettled player may think the club's valuation of him is unrealistic when the price is far above his value. Off by default. The row is "Any asking price" in the desktop's Options box.
+_Avoid_: valuation patch, happy players
+
+**Any squad status**:
+Option `any_squad_status`: the Contract tab of a profile shows the squad status of a computer club's player too, in the original's words ("This player is used in a squad rotation system"). The original shows the row for the players of your own club only. It is what the club decided when it last assessed its squad; a player of a club that was never assessed shows none. Off by default. The page's row is "Squad status of every player".
+_Avoid_: player importance, hidden status
+
+**Facilities as a number**:
+Option `facilities_number`: a club's General Info shows its training facilities out of 20 after the original's words, as in "Good facilities (15/20)". The words go by the club's reputation, the number does not. Off by default. The page's row is "Training facilities as a number"; the desktop's is "Facilities 1-20".
+_Avoid_: facilities rating, training level
+
 **Contract back**:
 Option `contract_back`: a player you are buying keeps Offer Contract in his Action menu after your contract offer, until he answers, so you can go back to the offer and change it, as the original already lets you do for your own player's contract. And in any contract talks, while no offer of yours waits for the player's answer, Offer Contract lets you choose the squad status again (the original keeps the first status of the talks, so a player with no interest in it can only be offered it again). Off by default.
 _Avoid_: re-offer, renegotiate, contract edit
+
+**Positions in tactics**:
+Option `tactics_positions`: the tactics screen shows each player's positions in every entry of its View menu, between his name and the value. Without it they are in Position(s), and where `match_columns` shows them. Off by default. The row is "Tactics view" in the desktop's Options box.
+_Avoid_: tactics view positions, position column
+
+**Scores in the middle**:
+Option `middle_scores`: the two scores at the top of the match screens stand side by side between the names of the teams, instead of each at the right end of its team's name. Off by default. The row is "Middle scores" in the desktop's Options box.
+_Avoid_: scoreboard style, scoreboard look
 
 **Hidden value**:
 A player value in the data that no screen of the original shows, such as current ability or potential ability. No feature shows it or feeds it into a shown number.

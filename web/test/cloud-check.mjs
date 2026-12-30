@@ -135,7 +135,7 @@ try {
   await a.click(`#saves-list button[data-remove="From iPad.sav"]`);
   await waitFor('the removal', () => !s3fake.objects.has(keyOf('From iPad.sav')));
   check('Remove takes it from the cloud and leaves it here', !s3fake.objects.has(keyOf('From iPad.sav')) && same(await localBytes(a, 'From iPad.sav'), fromIpad));
-  check('it shows as Only here', (await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()))).includes('Only here'));
+  check('it shows as Only here', (await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()))).some((c) => c.startsWith('Only here')));
   await a.click('#saves-close');
 
   // Two devices, the save here the newer: another device sent an older version of Harbour City (saved an hour ago), then
@@ -150,6 +150,14 @@ try {
   check('changed on both sides, the save here the newer: it goes up over the cloud\'s, nothing comes down, no second copy',
     cloudBytes(harbour)?.equals(newerHere) && same(await localBytes(a, harbour), newerHere) && getsAfter === getsBefore
       && !(await localNames(a)).some((n) => /other device/.test(n)), `${getsAfter - getsBefore} downloads; ${(await localNames(a)).join(', ')}`);
+  // The version it went over is kept on the server for 30 days, and the player is told which save, which one stayed and how
+  // to get the other back.
+  const replacedKeys = [...s3fake.objects.keys()].filter((k) => k.startsWith('backup/') && k.includes('/replaced/') && k.endsWith(keyOf(harbour)));
+  check('the other device\'s version is kept in the backup, not in the player\'s list', replacedKeys.length === 1, replacedKeys.join(' '));
+  await waitFor('the line of the later save', async () => /was also saved on another device, earlier/.test(await toasts(a)));
+  check('a message says that the later save was kept, and how to get the other one back',
+    /Harbour City 2001-07-14\.sav was also saved on another device, earlier\. The later save, from this device, was kept\. You can bring the other one back for 30 days: Saved games, ⋯ beside the save\./.test(await toasts(a)), await toasts(a));
+  await shot(a, 'replaced-save');
 
   // Two devices at once, the other device's save the newer: another device saves Harbour City (its time a minute ahead),
   // while this one saves it too. Both versions are kept, so neither device's game is lost.
@@ -160,7 +168,7 @@ try {
   await waitFor('both versions', () => cloudBytes(other) !== null && cloudBytes(harbour)?.equals(here));
   check('changed on both sides: this device\'s save under its name, in both places', same(await localBytes(a, harbour), here) && cloudBytes(harbour)?.equals(here));
   check('the other device\'s save as "(other device)", in both places', same(await localBytes(a, other), elsewhere) && cloudBytes(other)?.equals(elsewhere));
-  await waitFor('the message', async () => /was also saved on another device/.test(await toasts(a)));
+  await waitFor('the message', async () => /was also saved on another device\. That version is kept as/.test(await toasts(a)), 30000);   // the line before it stays 15 s
   check('a message names the kept copy', /That version is kept as Harbour City 2001-07-14 \(other device\)\.sav/.test(await toasts(a)), await toasts(a));
   const removedAgain = s3fake.objects.has(keyOf('From iPad.sav'));
   check('the removed save did not go up again', !removedAgain);
@@ -180,8 +188,8 @@ try {
   await waitFor('the other device\'s version kept, this one\'s refused', async () => cloudBytes(cutOther)?.equals(cutTheirs)
     && /Cut 2001-09-01\.sav up: HTTP 502; it goes at the next sync/.test(await a.textContent('#log')), 60000);
   await waitFor('the bar\'s note', () => a.isVisible('#cloud-status'), 10000);
-  check('a save the cloud did not take: the bar says Not in the cloud yet, its title names it',
-    await a.isVisible('#cloud-status') && /Cut 2001-09-01\.sav is not in the cloud yet\. Keep this page open/.test(await a.getAttribute('#cloud-status', 'title') ?? ''),
+  check('a save the cloud did not take: the bar says Not in the cloud yet, its title is one short line',
+    await a.isVisible('#cloud-status') && /^1 save is not in the cloud yet: keep this page open$/.test(await a.getAttribute('#cloud-status', 'title') ?? ''),
     await a.getAttribute('#cloud-status', 'title'));
   check('one cloud note in the bar: its label says Not in the cloud yet; Saved games tells it too (#saves-behind)', (await a.textContent('#cloud-status-label')) === 'Not in the cloud yet'
     && !(await a.locator('#cloud-behind, #cloud-elsewhere, #cloud-reload').count()) && /Cut 2001-09-01\.sav is not in the cloud yet/.test(await a.textContent('#saves-behind') ?? ''));
@@ -217,13 +225,47 @@ try {
   const awayText = "Away 2001-09-04.sav on iPhone (Safari) isn't in the cloud yet. Open the game there to finish uploading it.";
   await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(66));                 // a save: a sync, and the cloud's list
   await waitFor('the other device\'s note in the bar', () => a.isVisible('#cloud-status'), 20000);
-  check('the bar says a save on another device is not in the cloud yet, its title the whole sentence',
-    await a.isVisible('#cloud-status') && (await a.getAttribute('#cloud-status', 'title')) === awayText, await a.getAttribute('#cloud-status', 'title'));
+  check('the bar says a save on another device is not in the cloud yet, its title one short line',
+    await a.isVisible('#cloud-status') && (await a.getAttribute('#cloud-status', 'title')) === '1 save on another device not uploaded', await a.getAttribute('#cloud-status', 'title'));
   await a.click('#cloud-status');
   await a.waitForSelector('#saves[open]');
-  check('Saved games shows the same warning, asks nothing, and has no Early access badge', (await a.isVisible('#saves-elsewhere')) && (await a.textContent('#saves-elsewhere')).trim() === awayText
-    && !(await a.$('#saves-elsewhere button')) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
+  const lines = () => a.$$eval('#saves-elsewhere p', (l) => l.map((x) => x.textContent.trim())), FOLD = '[data-fold="elsewhere"]';
+  check('Saved games: one line, folded, muted, whose X is that save\'s', (await a.innerText(FOLD)).trim() === '1 save on another device not uploaded' && (await lines()).length === 0 && await a.getAttribute(FOLD, 'aria-expanded') === 'false'
+    && /^Hide this message\. Away 2001-09-04\.sav on iPhone/.test(await a.getAttribute('#saves-elsewhere [data-note-hide="all"]', 'aria-label')));
+  await shot(a, 'unsent-note-folded');
+  await a.click(FOLD);
+  check('opened, it shows the save and its device, says that other saves still upload, and has no Early access badge', (await a.isVisible('#saves-elsewhere'))
+    && JSON.stringify(await lines()) === JSON.stringify([awayText, 'This does not stop your other saves from uploading.']) && !(await a.$('#saves-elsewhere .early-badge, #saves-elsewhere .early-locked')), await a.textContent('#saves-elsewhere'));
   await shot(a, 'unsent-note');
+  // Its X: only an icon, which says what it does; it hides that one message for the account.
+  const second = 'Second 2001-09-04.sav', noteAgain = (n, saved) => a.evaluate(([name, at]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST',
+    headers: { 'x-cm': '1', 'content-type': 'application/json' }, body: JSON.stringify({ device: 'otherphone-0123456789', deviceName: 'iPhone (Safari)', saved: at }) }).then((r) => r.status), [n, saved]);
+  await noteAgain(second, awaySaved);
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(69));
+  await waitFor('the second note', async () => (await lines()).length === 3, 20000);
+  await a.click('#saves-open');
+  check('two of them are still one line', (await a.innerText(FOLD)).trim() === '2 saves on another device not uploaded' && (await lines()).length === 0);
+  await a.click(FOLD);
+  const X = `#saves-elsewhere button[aria-label="Hide this message. ${second} on iPhone (Safari) stays as it is."]`;
+  check('each warning has an X, an icon with a name and a tooltip', (await a.$$('#saves-elsewhere .unfolded [data-note-hide]')).length === 2 && (await a.innerText(X)) === '' && (await a.getAttribute(X, 'title')) === (await a.getAttribute(X, 'aria-label')));
+  await shot(a, 'unsent-notes');
+  await a.route(/unsent=hide/, (r) => r.fulfill({ status: 503, body: '{}' }));
+  await a.click(X);
+  const refused = await waitFor('the message', () => a.evaluate(() => window.__toasts.includes('The message was not hidden. Try again.')), 20000);     // after those before it
+  check('the server did not take it: a message says so, and the warning stays', refused && (await lines()).length === 3 && await a.isEnabled(X), await a.evaluate(() => window.__toasts.slice(-5)));
+  await a.unroute(/unsent=hide/);
+  await a.click(X);
+  await waitFor('the warning hidden', async () => (await lines()).length === 2, 5000);
+  check('the X hides that one, at once, also from the bar; the focus stays in the window', (await lines())[0] === awayText && (await a.getAttribute('#cloud-status', 'title')) === '1 save on another device not uploaded'
+    && await a.evaluate(() => document.activeElement?.matches('#saves-elsewhere .fold')), await lines());
+  await noteAgain(second, awaySaved);                                          // that device's page starts again
+  await a.click('#saves-close');
+  await writeSave0('Nudge 2001-09-05.sav', fakeSaveBytes(70));
+  await waitFor('the save up while a warning stands', () => cloudBytes('Nudge 2001-09-05.sav')?.equals(fakeSaveBytes(70)), 20000);
+  await a.waitForTimeout(1500);
+  check('left again for the same version: still hidden; a save of this device goes up meanwhile', (await lines()).length === 2, await lines());
+  await a.click('#saves-open');
   await a.click('#saves-close');
   // The other device's upload lands (that version, as its page would send it): the next sync's list has no note.
   await putFromElsewhere(away, fakeSaveBytes(67), awaySaved);
@@ -234,12 +276,12 @@ try {
     !(await a.isVisible('#cloud-status')) && !(await a.isVisible('#saves-elsewhere')), await a.textContent('#saves-elsewhere'));
   await a.click('#saves-close');
   // Out of the way of the checks below (the cloud holds 10 saves here).
-  for (const n of [away, 'Nudge 2001-09-05.sav']) {
-    await waitFor(`${n} here`, async () => (await localNames(a)).includes(n), 20000);
-    s3fake.objects.delete(keyOf(n));
-    await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
-  }
-  for (const n of [cut, cutOther, 'Nudge 2001-09-02.sav', twin]) {
+  // Each is waited for: on a busy machine one may still be on its way here. One that never comes is named, with the log.
+  const done = [away, 'Nudge 2001-09-05.sav', cut, cutOther, 'Nudge 2001-09-02.sav', twin];
+  await waitFor('the saves of these steps here', async () => { const here = await localNames(a); return done.every((n) => here.includes(n)); }, 40000);
+  const hereNow = await localNames(a), missing = done.filter((n) => !hereNow.includes(n));
+  check('the saves of these steps are all here, and go', !missing.length, missing.length ? `${missing.join(', ')}; the log ends: ${(await a.textContent('#log')).slice(-1500)}` : '');
+  for (const n of done.filter((x) => !missing.includes(x))) {
     s3fake.objects.delete(keyOf(n));
     await a.evaluate((name) => window.Module.FS.unlink(`/user/${name}`), n);
   }
@@ -263,6 +305,24 @@ try {
     cloudBytes(fine) !== null && cloudBytes(stuck) === null && /Stuck 2001-08-02\.sav is not in the cloud yet/.test(await toasts(a)), await toasts(a));
   check('and no "not reached" message: the cloud was reached', !/was not reached|no connection/.test(await toasts(a)));
   s3fake.faults.failPuts = 0;
+  // The server answers and the sync fails as a whole: the page once said "no connection". Then really none.
+  const listFails = (u) => u.pathname === '/api/saves';
+  await a.route(listFails, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"the server failed"}' }));
+  const unsent = 'Unsent 2001-08-03.sav', NOT_SENT = /Not in the cloud yet: it could not be sent\. It is tried again every minute\. To be safe, download the save now, in Saved games\./;
+  await writeSave(unsent, fakeSaveBytes(47));
+  await waitFor('the message that it could not be sent', async () => NOT_SENT.test(await toasts(a)), 30000);
+  check('the sync fails with a connection: the message says so and to download, not "no connection"', NOT_SENT.test(await toasts(a)) && !/no connection/.test(await toasts(a)), await toasts(a));
+  await a.unroute(listFails);
+  await a.context().setOffline(true);
+  await writeSave(unsent, fakeSaveBytes(48));
+  await waitFor('the message of no connection', async () => /Not in the cloud yet: no connection\./.test(await toasts(a)), 30000);
+  check('really no connection: the message says so', /Not in the cloud yet: no connection\./.test(await toasts(a)), await toasts(a));
+  await a.context().setOffline(false);
+  await writeSave(unsent, fakeSaveBytes(49));
+  await waitFor('the save sent after all', () => cloudBytes(unsent)?.equals(fakeSaveBytes(49)), 40000);
+  check('and it goes up once the cloud answers', cloudBytes(unsent)?.equals(fakeSaveBytes(49)));
+  s3fake.objects.delete(keyOf(unsent));
+  await a.evaluate((n) => window.Module.FS.unlink(`/user/${n}`), unsent);
   // A data set uploaded here goes up to the cloud too.
   const setZipBytes = await writeZip(Object.entries(fakeDataSet()).map(([f, data]) => ({ name: `My squads/${f}`, data })));
   await a.click('#saves-open');
@@ -309,7 +369,7 @@ try {
     && /the cloud store is another one/.test(await a.textContent('#log')));
   await a.click('#saves-open');
   const after = await a.$$eval('#saves-list td.cloud', (tds) => tds.map((t) => t.textContent.trim()));
-  check('and Saved games shows them in the cloud, not Only here', after.length > 0 && !after.includes('Only here'), after.join(', '));
+  check('and Saved games shows them in the cloud, not Only here', after.length > 0 && !after.some((c) => c.startsWith('Only here')), after.join(', '));
   // With the cloud column and the Play button, a window of 820 once squeezed the Saved column to a letter a line (a
   // player's screenshot, 16 November 2026): each date keeps its width, the day over the time.
   await a.setViewportSize({ width: 820, height: 800 });
@@ -372,6 +432,38 @@ try {
   check('a tactic deleted here leaves the cloud, with the time of its removal',
     !cloudTactics()?.tactics?.some((t) => t.name === 'Cloud 4-4-2.tct') && cloudTactics()?.removed?.['Cloud 4-4-2.tct'] > 0, JSON.stringify(cloudTactics()));
   await b.tap('#saves-close');
+  // The X of the warnings about other devices' saves under a finger, on a small phone's width; then a save deleted here takes this
+  // device's own note of it away.
+  {
+    const post = (n, device) => b.evaluate(([name, dev]) => fetch(`/api/saves/${encodeURIComponent(name)}?unsent`, { method: 'POST', headers: { 'x-cm': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ device: dev ?? localStorage.getItem('cm-device'), deviceName: 'iPhone (Safari)', saved: Date.now() + 600000 }) }).then((r) => r.status), [n, device]);
+    const noteKeys = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('unsent/')).map((k) => Buffer.from(k.split('/').pop().split('.')[0], 'base64url').toString());
+    const xs = () => b.$$eval('#saves-elsewhere .unfolded [data-note-hide]', (l) => l.length), mine = 'Only on this iPad.sav';
+    await post('Old phone 1.sav', 'oldphone-0123456789'); await post('Old phone 2.sav', 'oldphone-0123456789');
+    check('this device leaves a note of its own', await post(mine) === 204 && noteKeys().includes(mine), noteKeys().join(', '));
+    await b.evaluate(([n, bytes]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(bytes)), [mine, [...fakeSaveBytes(90)]]);
+    await waitFor('the two warnings', async () => /^2 saves/.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 30000);
+    await b.setViewportSize({ width: 360, height: 740 });
+    await b.tap('#saves-open');
+    await b.tap('[data-fold="elsewhere"]');
+    const finger = await b.$$eval('#saves-elsewhere [data-note-hide]', (l) => l.map((x) => { const r = x.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      return [[0, 0], [-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => document.elementFromPoint(cx + dx, cy + dy) === x); }));
+    check('on a phone each X takes a finger over 44 px, and none lies on the other\'s', finger.length === 3 && finger.every(Boolean), finger);
+    check('and the window is no wider than the phone', await b.evaluate(() => document.getElementById('saves').scrollWidth <= document.getElementById('saves').clientWidth));
+    await shot(b, 'unsent-notes-phone');
+    await b.tap('#saves-elsewhere .unfolded [data-note-hide="0"]');
+    await waitFor('one warning hidden', async () => /^1 save /.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 5000);
+    await post('Old phone 3.sav', 'oldphone-0123456789'); await post('Old phone 4.sav', 'oldphone-0123456789');
+    await b.evaluate(([n, bytes]) => window.Module.FS.writeFile(`/user/${n}`, new Uint8Array(bytes)), ['Nudge note.sav', [...fakeSaveBytes(91)]]);
+    await waitFor('three warnings', async () => /^3 saves/.test((await b.textContent('#saves-elsewhere .fold').catch(() => '')) ?? ''), 30000);
+    check('the X of the line says that it hides them all and leaves the saves', (await b.getAttribute('#saves-elsewhere [data-note-hide="all"]', 'aria-label')) === 'Hide these messages. The saves on your other devices stay as they are.');
+    await b.tap('#saves-elsewhere [data-note-hide="all"]');
+    check('one press hides them all: nothing is left of the line, nor in the bar', await waitFor('the line gone', async () => !(await b.isVisible('#saves-elsewhere')), 5000) && (!(await b.isVisible('#cloud-status')) || (await b.getAttribute('#cloud-status', 'data-state')) !== 'elsewhere'));
+    await b.evaluate((n) => { const row = [...document.querySelectorAll('#saves-list tr')].find((r) => r.textContent.includes(n)); row.querySelector('button[data-delete="save"]').click(); }, mine);
+    check('a save deleted here takes this device\'s own note away', await waitFor('the note gone', () => !noteKeys().includes(mine), 20000).then(() => !noteKeys().includes(mine)), noteKeys().join(', '));
+    await b.tap('#saves-close');
+    await b.setViewportSize({ width: 1180, height: 820 });
+  }
   // Sign out: the saves stay, the cloud column goes.
   await b.tap('#account-open');
   await b.tap('#account-signout');
@@ -410,6 +502,89 @@ try {
   check('a device that signs in with its own, newer version: it goes up over the cloud\'s, no second copy',
     cloudBytes(harbour)?.equals(Buffer.from(mine)) && same(await localBytes(c, harbour), Buffer.from(mine)) && !cloudBytes(other2)
       && !(await localNames(c)).includes(other2) && cloudBytes(other)?.equals(elsewhere), (await localNames(c)).join(', '));
+
+  // The browser holds a later save than another device's in the cloud when it starts: it goes up while the game starts.
+  // The line of it waits until the start box is gone, which would cover it.
+  const late = fakeSaveBytes(77);
+  await putFromElsewhere(harbour, fakeSaveBytes(78), Date.now() - 3600e3);
+  await c.addInitScript(([path, bytes]) => { window.__userSeedUrls = { [path]: URL.createObjectURL(new Blob([Uint8Array.from(atob(bytes), (x) => x.charCodeAt(0))])) }; },
+    [`/user/${harbour}`, late.toString('base64')]);
+  await c.addInitScript(() => {
+    window.__shown = [];
+    new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.classList?.contains('toast'))
+      window.__shown.push({ text: n.textContent, covered: Boolean(document.querySelector('#overlay .box')) }); }).observe(document, { childList: true, subtree: true });
+  });
+  await c.reload();
+  await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+  if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+  await waitFor('the later save up at the start', () => cloudBytes(harbour)?.equals(late), 30000);
+  const lateLine = () => c.evaluate(() => window.__shown.find((x) => /earlier\. The later save/.test(x.text)));
+  await waitFor('its line', lateLine, 30000);
+  check('a later save sent while the game starts: its line shows once the start box is gone', (await lateLine())?.covered === false, JSON.stringify(await c.evaluate(() => window.__shown)));
+
+  // The player's own way back, in the save's ⋯ menu: only for the save that has one; with no connection it says so and
+  // the version stays; then it comes back beside the later save, once, and the item goes.
+  {
+    const menuOf = (name) => `#saves-list tr:has(td:first-child:text-is("${name}"))`;
+    const backOf = (name) => `${menuOf(name)} button[data-back]`;
+    const lateAt = [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/')).sort().at(-1).split('/')[2], lateItem = `${menuOf(harbour)} button[data-back="${lateAt}"]`;
+    const inCloud = () => [...s3fake.objects.keys()].filter((k) => k.startsWith('saves/4000004/')).length;
+    await c.click('#saves-open');
+    await waitFor('the item', async () => (await c.locator(backOf(harbour)).count()) > 0);
+    const items = await c.locator(backOf(harbour)).count();           // this save was gone over before in this check, too: the newest is first
+    check('only the save that a later one went over has the item', (await c.locator('#saves-list button[data-back]').count()) === items && items <= 3, String(items));
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    check('it shows in the menu, with the time of the other device\'s save', await c.isVisible(backOf(harbour))
+      && /^Bring back the other device's version \(.+, .+\)$/.test((await c.textContent(backOf(harbour))).trim()), await c.textContent(backOf(harbour)));
+    await shot(c, 'replaced-menu');
+    const cloudCount = inCloud();
+    await c.context().setOffline(true);
+    await c.click(lateItem);
+    await waitFor('the word of no connection', async () => /The cloud was not reached/.test(await c.textContent('#saves-note')));
+    check('no connection: it says so, and that the version stays kept', /not reached, so the other device's version of Harbour City 2001-07-14\.sav was not brought back\. It stays kept/.test(await c.textContent('#saves-note'))
+      && (await c.locator(backOf(harbour)).count()) === items, await c.textContent('#saves-note'));
+    await c.context().setOffline(false);
+    await c.click(`${menuOf(harbour)} [data-more]`);
+    await c.click(lateItem);
+    await waitFor('the version back', async () => /is back as/.test(await c.textContent('#saves-note')));
+    const backAs = /is back as (.+\.sav), beside the later save\./.exec(await c.textContent('#saves-note'))?.[1];
+    check('it is back beside the later save, in the list and in the cloud, and the later save is as it was',
+      /^Harbour City 2001-07-14 \(other device\).*\.sav$/.test(backAs ?? '') && same(await localBytes(c, backAs), fakeSaveBytes(78)) && cloudBytes(backAs)?.equals(fakeSaveBytes(78))
+        && cloudBytes(harbour)?.equals(late) && (await c.locator(menuOf(backAs)).count()) === 1 && inCloud() === cloudCount + 1, await c.textContent('#saves-note'));
+    check('and its item is gone from the menu', (await c.locator('#saves-list button[data-back]').count()) === items - 1);
+    await shot(c, 'replaced-back');
+    await c.setViewportSize({ width: 320, height: 568 });
+    if (items > 1) { await c.click(`${menuOf(harbour)} [data-more]`); await shot(c, 'replaced-menu-phone'); await c.keyboard.press('Escape'); }
+    await c.setViewportSize({ width: 1200, height: 800 });
+    if (!await c.isVisible('#saves')) await c.click('#saves-open');
+    await c.click('#saves-close');
+
+    // Remove from the cloud leaves the kept version in the menu and says so; Delete takes it, and its question says so.
+    const keptKeys = () => [...s3fake.objects.keys()].filter((k) => k.includes('/replaced/') && k.endsWith(`/${Buffer.from(backAs).toString('base64url')}.gz`));
+    s3fake.objects.set(`backup/4000004/${new Date().toISOString().replace(/[:.]/g, '-')}/replaced/saves/4000004/${Buffer.from(backAs).toString('base64url')}.gz`,
+      { ...[...s3fake.objects].find(([k]) => k.startsWith('saves/4000004/'))[1] });
+    await c.reload();
+    await c.waitForFunction(() => window.__fake || document.querySelector('#go'), null, { timeout: 30000 });
+    if (!await c.evaluate(() => Boolean(window.__fake))) await c.click('#go');
+    await c.waitForFunction(() => window.__fake && !document.querySelector('#overlay .box'), null, { timeout: 30000 });
+    await c.click('#saves-open');
+    await waitFor('the item of the other save', async () => (await c.locator(backOf(backAs)).count()) === 1, 30000);
+    const still = /What is kept from another device can still be brought back for the rest of its 30 days/;
+    check('beside Remove: what is kept from another device stays', still.test(await c.getAttribute(`${menuOf(backAs)} button[data-remove]`, 'title')));
+    await c.click(`${menuOf(backAs)} button[data-remove]`);
+    await waitFor('removed from the cloud', async () => /is no longer in the cloud/.test(await c.textContent('#saves-note')));
+    check('Remove from the cloud: it says so, and the item stays', still.test(await c.textContent('#saves-note')) && keptKeys().length === 1
+      && !cloudBytes(backAs) && (await c.locator(backOf(backAs)).count()) === 1, await c.textContent('#saves-note'));
+    await shot(c, 'replaced-removed');
+    let asked = '';
+    c.once('dialog', (dlg) => { asked = dlg.message(); dlg.accept(); });
+    await c.click(`${menuOf(backAs)} [data-more]`);
+    await c.click(`${menuOf(backAs)} button[data-delete="save"]`);
+    await waitFor('deleted', async () => /is deleted\./.test(await c.textContent('#saves-note')));
+    check('Delete: the question says that it goes too, and it does', /What is kept from another device goes too\./.test(asked) && keptKeys().length === 0
+      && (await c.locator(menuOf(backAs)).count()) === 0, asked);
+    await c.click('#saves-close');
+  }
 
   // ---- A free account: its plan, the two plans and the price. This server sells nothing (no Buy Me a Coffee: the section
   // "Sold as a Buy Me a Coffee membership" below has one), and no script of a payment provider loads. ----
@@ -737,6 +912,8 @@ try {
     await w.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, new Uint8Array(bytes)), [wayName, Array.from(wayBytes)]);
     const wayKey = `saves/9000009/${Buffer.from(wayName).toString('base64url')}.gz`;
     await waitFor('the save to go up the second way', () => s3fake.objects.has(wayKey), 30000);
+    // The page writes its line a moment after the store has the save; without the line the check below fails.
+    await w.waitForFunction((name) => document.querySelector('#log').textContent.includes(`${name} is in the cloud`), wayName, { timeout: 15000 }).catch(() => {});
     const wayLog = await w.textContent('#log');
     check('a save goes from the browser straight to the store at the address that passed, not through the server',
       s3fake.objects.has(wayKey) && gunzipSync(s3fake.objects.get(wayKey).body).equals(wayBytes)
@@ -984,6 +1161,7 @@ try {
     await p.click('#account-open');
     await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
     const text = await p.textContent('#account-body');
+    check('no careers in the cloud: Account has no word of them', !/career|diary/i.test(await p.textContent('#account-body .kept')));
     check('only tactics and a data set: Account names them (no "0 saves"), a Download each, and Download all',
       /2 tactics are still in the cloud/.test(text) && /1 data set is still in the cloud/.test(text) && !/\b0 saves?\b/.test(text)
       && await p.locator('#account-body [data-kept-save]').count() === 2 && await p.locator('#account-kept-all').count() === 1, text.slice(0, 500));
@@ -1004,6 +1182,33 @@ try {
       (await fetch('/api/datasets/My%202002?file=1', { method: 'DELETE', headers: { 'x-cm': '1' } })).status]);
     check('read only: no sync, no write, no removal of tactics or data sets', st.join() === '403,403,403,403', st.join());
     check('and they are all still in the cloud', Boolean(await s3.head('tactics/7400002.json')) && Boolean(await s3.head(`sets/7400002/${Buffer.from('My 2002').toString('base64url')}.zip`)));
+    await fctx.close();
+  }
+
+  // ---- A former member with careers of the Career diary left in the cloud (careerfiles.mjs): counted, one download; none, no word ----
+  {
+    const fctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    const p = await fctx.newPage();
+    p.on('pageerror', (e) => errors.push(`former careers: ${e.message}`));
+    google.user = { sub: '7400004', email: 'former-careers@example.com', email_verified: true, name: 'Former Careers' };
+    const rec = (n, more) => ({ v: 1, id: String(n).padStart(24, '0'), place: 0, life: 0, name: `Manager ${n}`, s: {}, ...more });
+    for (const r of [rec(1), rec(2), rec(3, { gone: 5, name: undefined, s: undefined, keys: [] })]) await s3.put(`careers/7400004/${r.id}.json`, Buffer.from(JSON.stringify(r)), { type: 'application/json' });
+    await s3.put('cloudend/7400004.json', Buffer.from(JSON.stringify({ seen: '2026-12-29T00:00:00Z', told: '2026-12-29T01:00:00Z', deleteAfter: '2027-01-12T01:00:00.000Z' })), { type: 'application/json' });
+    await p.goto(BASE);
+    await p.waitForSelector('#go');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-signin');
+    await Promise.all([p.waitForURL(`${BASE}/`), p.click('#account-signin')]);
+    await p.waitForSelector('#go');
+    await waitFor('the account', async () => (await p.textContent('#account-open span')) !== 'Sign in');
+    await p.click('#account-open');
+    await p.waitForSelector('#account-body [data-kept-save]', { timeout: 10000 }).catch(() => {});
+    const text = await p.textContent('#account-body');
+    check('only careers: Account counts them (not the removed one) with their day, and one Download', /2 careers of your diary are still in the cloud/.test(text)
+      && /can be deleted from/.test(text) && !/\b0 /.test(text) && await p.locator('#account-body [data-kept-save]').count() === 1, text.slice(0, 500));
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }).catch(() => null), p.locator('#account-body [data-kept-save]').first().click({ timeout: 5000 }).catch(() => {})]);
+    const got = dl && JSON.parse(readFileSync(await dl.path(), 'utf8'));
+    check('the careers download as one file, as they are kept', dl?.suggestedFilename() === 'Careers.json' && got.careers.map((c) => c.name).join() === 'Manager 1,Manager 2', JSON.stringify(got));
     await fctx.close();
   }
 
@@ -1110,7 +1315,7 @@ try {
     await waitFor('off', async () => (await meStats()) === 'off');
     check('Settings, Options turns the account off', await meStats() === 'off');
     // An account's No while the server answers late, or not at all (stats.js createAccountTeller): off here at once, kept for the next visit, sent then.
-    const NOTE = "localStorage.getItem('cm0102-stats-no')";
+    const NOTE = "localStorage.getItem('cm0102-stats-no')", KEPT = "['cm0102-visit-facts', 'cm0102-save-sets'].filter((k) => localStorage.getItem(k) !== null).join()";
     const box = () => p.evaluate(() => document.getElementById('help-stats-on').checked), again = async () => {
       await p.reload();
       await p.waitForFunction(() => document.getElementById('go')?.offsetParent || window.__fake, null, { timeout: 30000 });
@@ -1120,6 +1325,7 @@ try {
     await p.check('#help-stats-on');
     await waitFor('on again', async () => (await meStats()) === 'on' && await box());
     await again();
+    await waitFor('the visit\'s note', () => p.evaluate(() => localStorage.getItem('cm0102-visit-facts') !== null));
     const counted = [];
     p.on('request', (r) => { if (/\/api\/(?:stats\/(?:beat|end)|report)$/.test(new URL(r.url()).pathname)) counted.push(r.url()); });
     let letGo; const held = new Promise((r) => { letGo = r; });
@@ -1128,7 +1334,7 @@ try {
     counted.length = 0;
     await p.uncheck('#help-stats-on');
     await p.waitForTimeout(300);
-    check('the request of a No held back: the note of the No is kept', /^\["[0-9a-f]{16}"\]$/.test(await p.evaluate(NOTE) ?? ''), await p.evaluate(NOTE));
+    check('the request of a No held back: nothing of the visit is kept, the note of the No is', await p.evaluate(KEPT) === '' && /^\["[0-9a-f]{16}"\]$/.test(await p.evaluate(NOTE) ?? ''), `${await p.evaluate(KEPT)} ${await p.evaluate(NOTE)}`);
     await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
     letGo();
     const off = p.locator('text=Statistics are off in this browser. The server did not answer');
@@ -1138,7 +1344,7 @@ try {
     await shot(p, 'stats-no-unsent');
     await again();
     await p.waitForTimeout(4500);                      // a visit's first beat is after 3 s
-    check('a new visit, the server still not reached: off, though the account says on', await box() === false && await meStats() === 'on' && counted.length === 0, `${await box()} ${await meStats()} ${counted.join()}`);
+    check('a new visit, the server still not reached: off, though the account says on', await box() === false && await meStats() === 'on' && counted.length === 0 && await p.evaluate(KEPT) === '', `${await box()} ${await meStats()} ${counted.join()}`);
     await p.unroute('**/api/account/stats');
     await again();
     await waitFor('the No is sent again', async () => (await meStats()) === 'off');
@@ -1223,8 +1429,8 @@ try {
     const tabGame = await p.evaluate(async () => (await (await fetch('/files.json')).json()).game);
     await waitFor('the pause', async () => p.isVisible('#cloud-status'));
     check('a tab of another release: the sync names the tab\'s release on each call', games.length > 0 && games.every((g) => g === tabGame), `${games.join(', ')} (tab ${tabGame})`);
-    check('the bar shows Reload to sync, its title the whole sentence', await p.isVisible('#cloud-status')
-      && /Cloud sync is paused until you reload the page/.test(await p.getAttribute('#cloud-status', 'title') ?? '') && (await p.textContent('#cloud-status-label')) === 'Reload to sync');
+    check('the bar shows Reload to sync, its title one short line', await p.isVisible('#cloud-status')
+      && (await p.getAttribute('#cloud-status', 'title')) === 'Cloud sync is paused' && (await p.textContent('#cloud-status-label')) === 'Reload to sync');
     // The owner, 16 December 2026: Reload to sync stays one click: the bar's button reloads (the page asks first, the game runs).
     holdReload = true;
     await p.click('#cloud-status');
@@ -1286,6 +1492,88 @@ try {
     await p.waitForTimeout(500);
     check('C41: once paused, Delete asks the server nothing', deletes === before && (await localNames(p)).includes('C41.sav'), `${deletes - before} more`);
     await dctx2.close();
+  }
+
+  // ---- Review C451: a save deleted while it is on its way to the cloud. Delete waits for it and takes it from both places:
+  // answered while the row says "Saving…", and in the box of a save with an Auto Save file, whose upload ended behind it. ----
+  {
+    const hctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+    let held = [], hold = true, lose = false;
+    await hctx.route('**/api/saves**', async (r) => {
+      const put = r.request().method() === 'PUT';
+      if (hold && put) await new Promise((go) => held.push(go));
+      if (lose && put) await r.abort().catch(() => {}); else await r.continue().catch(() => {});
+    });
+    const letGo = () => { hold = false; for (const go of held.splice(0)) go(); };
+    const p = await hctx.newPage();
+    p.on('pageerror', (e) => errors.push(`C451: ${e.message}`));
+    const asked = [];
+    p.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+    google.user = PLAYER;
+    await p.goto(`${BASE}/auth/google/start?mode=page`);
+    await p.waitForSelector('#go');
+    await p.click('#go');
+    await p.waitForFunction(() => window.__fake, null, { timeout: 30000 });
+    await p.click('#saves-open');
+    const row = (name) => p.locator('#saves-list tr').filter({ has: p.locator('td:first-child', { hasText: new RegExp(`^${name}$`) }) }).first();
+    const state = async (name) => (await row(name).locator('td.cloud').textContent().catch(() => '')).trim();
+    const del = (name) => row(name).locator('button[data-delete]').evaluate((b) => b.click());
+    for (const name of ['C451.sav', 'C451box.sav']) {
+      hold = true;
+      await p.setInputFiles('#saves-file', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(fakeSaveBytes(name.length)) });
+      const box = name === 'C451box.sav';
+      await waitFor(`${name} here`, async () => (await localNames(p)).includes(name));
+      if (box) await p.evaluate(() => { const FS = window.Module.FS, at = '/user/C451box (auto).sav'; FS.writeFile(at, new Uint8Array(3000).fill(5)); FS.writeFile('/user/auto_saves.txt', `${FS.stat(at).size} ${Math.floor(+FS.stat(at).mtime / 1000)} C451box (auto).sav\n`); });
+      await waitFor(`${name} on its way`, async () => await state(name) === 'Saving…' && held.length > 0);
+      const before = await state(name);
+      await del(name);
+      await p.waitForTimeout(600);
+      if (box) {
+        check('C451: the box of a save with an Auto Save file is open while its upload goes on', await p.locator('#delete-save[open]').count() === 1 && before === 'Saving…', before);
+        letGo();
+        await waitFor('the upload', async () => /^In the cloud/.test(await state(name)));
+        await p.click('#delete-save-go').catch(() => {});
+      } else {
+        check('C451: Delete of a save on its way to the cloud says that it waits, and the save is still here', /C451\.sav is on its way to the cloud/.test(await p.textContent('#saves-note')) && (await localNames(p)).includes(name) && before === 'Saving…', `${before}; ${await p.textContent('#saves-note')}`);
+        letGo();
+      }
+      await waitFor(`${name} deleted`, async () => /C451(box)?\.sav is deleted\./.test(await p.textContent('#saves-note')) && !(await localNames(p)).includes(name));
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await p.waitForTimeout(1500);
+      check(`C451: ${name} is gone from here and from the cloud`, !(await localNames(p)).includes(name) && ![...s3fake.objects.keys()].some((k) => k.startsWith('saves/') && k.endsWith(`/${Buffer.from(name).toString('base64url')}.gz`)),
+        JSON.stringify({ here: await localNames(p), asked }));
+    }
+    check('C451: the Auto Save file, not ticked, stays', (await localNames(p)).includes('C451box (auto).sav'));
+    // Review C455: the game saves again under the name while Delete waits: that save stays, a first one and one with an older
+    // version in the cloud. C456: the upload fails: the older version in the cloud goes too.
+    const inCloud = (name) => [...s3fake.objects.keys()].some((k) => k.startsWith('saves/') && k.endsWith(`/${Buffer.from(name).toString('base64url')}.gz`));
+    const write = (name, n) => p.evaluate(([name, bytes]) => window.Module.FS.writeFile(`/user/${name}`, Uint8Array.from(bytes)), [name, [...fakeSaveBytes(n, 4000 + n)]]);
+    const wake = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    for (const [name, older] of [['C455.sav', false], ['C455older.sav', true], ['C456.sav', true]]) {
+      const fails = name === 'C456.sav';
+      hold = !older;
+      await p.setInputFiles('#saves-file', { name, mimeType: 'application/octet-stream', buffer: Buffer.from(fakeSaveBytes(30)) });
+      if (older) {
+        await waitFor(`${name} in the cloud`, async () => { await wake(); return /^In the cloud/.test(await state(name)); }, 60000);
+        hold = true; lose = fails;
+        await write(name, 31);
+        for (let i = 0; i < 20 && await state(name) !== 'Saving…'; i++) { await p.click('#saves-close').catch(() => {}); await p.click('#saves-open'); await wake(); await p.waitForTimeout(500); }
+      }
+      await waitFor(`${name} on its way`, async () => await state(name) === 'Saving…' && held.length > 0);
+      await del(name);
+      await waitFor(`${name}: Delete waits`, async () => /is on its way to the cloud/.test(await p.textContent('#saves-note')));
+      if (!fails) await write(name, 32);
+      letGo();
+      await waitFor(`${name}: the answer`, async () => /was not deleted|sav is deleted\./.test(await p.textContent('#saves-note')), 120000);   // a failed upload has its tries
+      const said = await p.textContent('#saves-note');
+      if (fails) check('C456: the upload that Delete waited for failed: the save goes, and the older version in the cloud too', !(await localNames(p)).includes(name) && !inCloud(name) && /here and in the cloud/.test(asked.at(-1)) && /sav is deleted\./.test(said), `${said}; ${asked.at(-1)}`);
+      else check(`C455: ${older ? 'with an older version in the cloud' : 'a first upload'}: saved again while Delete waits, the new save stays, and the page says why, with nothing to send`,
+        (await localNames(p)).includes(name) && await p.evaluate((n) => window.Module.FS.stat(`/user/${n}`).size, name) === fakeSaveBytes(32, 4032).length && inCloud(name)
+        && new RegExp(`${name.replace('.', '\\.')} was not deleted: it was saved again meanwhile`).test(said) && await p.locator('#saves-report').count() === 0, said);
+      lose = false;
+      if (!fails) { await waitFor(`${name} in the cloud`, async () => { await wake(); return /^In the cloud/.test(await state(name)); }); await del(name); await waitFor(`${name} deleted`, async () => !inCloud(name)); }   // room for the next (10 saves at most)
+    }
+    await hctx.close();
   }
 
   // ---- Delete account (7 December 2026: a member deleted the account twice and lost the paid level): a member is told

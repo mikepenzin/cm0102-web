@@ -22,11 +22,15 @@
     X(FAR_FUTURE_TRANSFERS, 10, 0, "far_future_transfers",    "off|on", 1, "Future transfers further ahead") \
     X(JANUARY_CL,           11, 0, "january_transfers_cl",    "off|on", 1, "January signings in Champions League") \
     X(SHORT_FA_APPEAL,      12, 0, "short_fa_appeals",        "off|on", 1, "Shorter time limit for FA appeals") \
+    X(BASQUE_ANY_PLAYER,    13, 0, "basque_clubs_any_player", "off|on", 1, "Basque clubs sign any player") \
+    X(FOREIGN_LIMITS_LIFTED, 14, 0, "no_foreign_limits_in", \
+      "off|eu|england|poland|portugal|turkey|usa", 1, "No foreign limits in") \
     X(NON_EU_LOANS,         20, 1, "non_eu_loans",            "off|on", 1, "Loans of non-EU players") \
     X(NO_EU_LOAN_RULE,      21, 1, "no_eu_loan_rule",         "off|on", 1, "No EU-only rule for loans") \
     X(MORE_LOANS,           22, 1, "more_loans",              "off|2|3|4|5|6|7|8|9", 2, "More loans per club") \
     X(NO_LOAN_4_MONTHS,     23, 1, "no_loan_4_month_limit",   "off|on", 1, "No 4-month limit for loans") \
     X(LOANS_IN_EUROPE,      25, 1, "loans_in_europe",         "off|on", 1, "Loan players in European cups") \
+    X(LOANS_END_ANY_TIME,   26, 1, "loans_end_any_time",      "off|on", 1, "Loans can be ended at any time") \
     X(LOAD_ALL_PLAYERS,     30, 2, "load_all_players",        "off|on", 1, "Load every player") \
     X(REGEN_FIXES,          31, 2, "regen_fixes",             "off|on", 1, "Regen fixes") \
     X(NO_MASKING,           32, 2, "no_attribute_masking",    "off|on", 1, "No attribute masking") \
@@ -40,11 +44,18 @@
     X(NO_POSITION_COMPLAINTS, 40, 2, "no_position_complaints", "off|on", 1, "No complaints about a new position") \
     X(REAL_PLAYERS,         41, 2, "real_new_players",        "off|on", 1, "Real new players") \
     X(SQUAD_LIMIT,          42, 2, "squad_size_limit",        "off|60|75", 1, "Squad size limit of your club") \
+    X(EUROPEAN_SQUAD_30,    43, 2, "european_squad_30",       "off|on", 1, "30 players for European cups") \
+    X(NATIONAL_SQUADS,      44, 2, "bigger_national_squads",  "off|on", 1, "Bigger national squads") \
     X(JOBS_ABROAD,          50, 3, "easier_jobs_abroad",      "off|on", 1, "Easier jobs abroad") \
     X(POTENTIAL_GROWS,      51, 3, "manager_potential_grows", "off|on", 1, "Manager potential grows") \
     X(MANAGE_ANY_TEAM,      52, 3, "manage_any_team",         "off|on", 1, "Manage any team") \
+    X(RESTRICTED_TACTICS,   53, 3, "restricted_tactics",      "off|on", 1, "Restricted tactics") \
+    X(MANAGER_POTENTIAL_200, 54, 3, "manager_potential_200",  "off|on", 1, "Your manager's potential is 200") \
     X(CREATIVITY_MARKING,   60, 4, "creativity_marking_fix",  "off|on", 1, "Creativity and marking fixes") \
     X(FITNESS,              61, 4, "fitness_fix",             "off|on", 1, "More real fitness") \
     X(KEEPERS,              62, 4, "goalkeeper_fix",          "off|on", 1, "Handling and reflexes less linked") \
+    X(SUBSTITUTES,          63, 4, "substitutes", \
+      "off|7|9_5|9_5_not_england|england|brazil|italy|french_finals|libertadores", 1, "Substitutes") \
+    X(MARKING_LIMIT,        64, 4, "marking_limit",           "off|100|75", 1, "Limit of marking and positioning") \
     X(INFLATION,            70, 5, "inflation",               "off|on", 1, "Inflation") \
     X(FIRST_SEASON_TICKETS, 71, 5, "first_season_tickets",    "off|on", 1, "First-season ticket money")

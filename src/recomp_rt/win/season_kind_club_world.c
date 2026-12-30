@@ -36,6 +36,7 @@
 #include "season.h"
 #include "season_club_chain_game.h"
 #include "season_change.h"
+#include "season_match_dates.h"
 #include "season_club_editions.h"
 #include "season_liber_guest.h"
 #include "season_comps.h"
@@ -688,6 +689,21 @@ static void set_start_date(uint32_t obj, int edition)
     wr16(g_mem, obj + CWC_START_OFFSET, (uint16_t)(y - edition));
 }
 
+/* The knockout's rounds, last the final and the third place match: 5 with 7 clubs, 4 with 6 (no play-off). */
+static int knockout_rounds(int clubs) { return clubs == 7 ? 5 : 4; }
+
+static int knockout_round_id(int clubs, int i)
+{
+    static const int id[5] = {0x14, 0x78, 0x82, 0x96, 0x8c};    /* play-off, quarter-finals, semi-finals, final, third place */
+    return id[clubs == 7 ? i : i + 1];
+}
+
+/* The day of round i with the table's dates (part 26c): 3 days apart from the first day, the last two on the last day. */
+static int knockout_day(const KnockoutDates *kd, int clubs, int i)
+{
+    return i < knockout_rounds(clubs) - 2 ? kd->first + 3 * i : kd->last;
+}
+
 /* The parent: no club, one zeroed table row (see above). Returns 0 when it cannot. */
 static int parent_table(uint32_t obj)
 {
@@ -765,25 +781,24 @@ static int build_knockout(uint32_t obj, int clubs, int host_for_ofc)
     static uint32_t table;
     if (!table) table = win_static_alloc(5u * ROUND_SIZE);
     int n = 0;
-    struct { int tmpl, id, teams, ties, fresh, first, days; } rounds[5];
+    struct { int tmpl, teams, ties, fresh, first, days; } rounds[5];
     if (clubs == 7) {
-        rounds[n++] = (typeof(rounds[0])){0, 0x14, 2, 1, 2, 0, -8};    /* play-off */
-        rounds[n++] = (typeof(rounds[0])){0, 0x78, 4, 2, 3, 2, -4};    /* quarter-finals */
-        rounds[n++] = (typeof(rounds[0])){0, 0x82, 4, 2, 2, 5, 0};     /* semi-finals */
+        rounds[n++] = (typeof(rounds[0])){0, 2, 1, 2, 0, -8};    /* play-off */
+        rounds[n++] = (typeof(rounds[0])){0, 4, 2, 3, 2, -4};    /* quarter-finals */
+        rounds[n++] = (typeof(rounds[0])){0, 4, 2, 2, 5, 0};     /* semi-finals */
     } else {
-        rounds[n++] = (typeof(rounds[0])){0, 0x78, 4, 2, 4, 0, -4};
-        rounds[n++] = (typeof(rounds[0])){0, 0x82, 4, 2, 2, 4, 0};
+        rounds[n++] = (typeof(rounds[0])){0, 4, 2, 4, 0, -4};
+        rounds[n++] = (typeof(rounds[0])){0, 4, 2, 2, 4, 0};
     }
-    rounds[n++] = (typeof(rounds[0])){1, 0x96, 2, 1, 0, 0, 0};        /* final */
-    rounds[n++] = (typeof(rounds[0])){2, 0x8c, 2, 1, 0, 0, 0};        /* third place */
+    rounds[n++] = (typeof(rounds[0])){1, 2, 1, 0, 0, 0};        /* final */
+    rounds[n++] = (typeof(rounds[0])){2, 2, 1, 0, 0, 0};        /* third place */
     int play_year = dated ? kd.year : edition, first_day = dated ? kd.first : 0, last_day = dated ? kd.last : 0;
     for (int i = 0; i < n; i++) {
         uint32_t r = table + (uint32_t)i * ROUND_SIZE;
         memcpy(g_mem + r, g_mem + orig + (uint32_t)rounds[i].tmpl * ROUND_SIZE, ROUND_SIZE);
         if (dated) {
-            int knockout = rounds[i].tmpl == 0;                  /* the rounds before the final */
-            int match = knockout ? first_day + 3 * i : last_day;
-            int draw = i == 0 ? match - 2 : (knockout ? first_day + 3 * (i - 1) : first_day + 3 * (n - 3)) + 1;
+            int match = knockout_day(&kd, clubs, i), before = i > n - 3 ? n - 3 : i - 1;    /* the round before; the last two share it */
+            int draw = i == 0 ? match - 2 : knockout_day(&kd, clubs, before) + 1;
             wr16(g_mem, r + 0x00, (uint32_t)draw);               /* draw day of the year */
             wr16(g_mem, r + 0x03, (uint32_t)match);              /* match day of the year */
             g_mem[r + 0x02] = (uint8_t)kd.offset;                /* year offsets from +0x40 */
@@ -792,7 +807,7 @@ static int build_knockout(uint32_t obj, int clubs, int host_for_ofc)
             wr16(g_mem, r + 0x00, rd16(g_mem, r + 0x00) + (uint32_t)rounds[i].days);
             wr16(g_mem, r + 0x03, rd16(g_mem, r + 0x03) + (uint32_t)rounds[i].days);
         }
-        wr16(g_mem, r + 0x07, (uint32_t)rounds[i].id);
+        wr16(g_mem, r + 0x07, (uint32_t)knockout_round_id(clubs, i));
         wr16(g_mem, r + 0x09, (uint32_t)i);
         /* Match flags: 0x2 extra time, 0x1 penalties; no 0x80 golden goal (is_golden_goal_active 0x6d4269 reads it,
          * cup-round-record doc section 2). */
@@ -1262,6 +1277,21 @@ int season_club_world_history_thunk(void)
 static int is_knockout(uint32_t obj)
 {
     return rd32(g_mem, obj) == CWC_VTABLE && rd32(g_mem, obj + CWC_STAGE_COUNT) == 1;
+}
+
+/* C540: the days of Form K for the list of match dates (season_match_dates.h). The class says its groups of July and August
+ * for stages -1 and 0. Before the draw the days are planned; after it the list takes them from the stage itself. Form G
+ * answers in the class (0x929390 above). */
+int season_club_world_dates(uint32_t cup, int now, SeasonDates *d)
+{
+    if (rd32(g_mem, cup) != CWC_VTABLE) return 0;
+    if (rd32(g_mem, cup + CWC_DRAWN)) return is_knockout(cup);
+    int host, year = (int16_t)rd16(g_mem, cup + YEAR_AT), clubs = knockout_clubs(year, &host);
+    KnockoutDates kd;
+    if (now >= 0 || !clubs || !edition_dates(year, &kd)) return 0;
+    for (int i = 0; i < knockout_rounds(clubs); i++)
+        season_dates_add(d, 0, i, kd.year, 0, knockout_day(&kd, clubs, i) + 1, 0, knockout_round_id(clubs, i));
+    return 1;
 }
 
 /* The stage index argument (a byte) at esp + 4 + 4 * arg: 0 becomes 2 for Form K. For Form G (part 26c) the

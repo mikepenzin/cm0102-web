@@ -11,6 +11,12 @@
     for (const part of p.split('/').filter(Boolean)) { cur += `/${part}`; dirs.add(cur); }
   };
   const enoent = (p) => Object.assign(new Error(`ENOENT ${p}`), { errno: 44 });
+  // This folder is stored nowhere, so each visit's saves are gone at the next one, and the page would say that the browser
+  // deleted them (gonesaves.js). Its list is left out, unless the check is about it (window.__noteSaves).
+  if (!window.__noteSaves) {
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (k, v) { if (k !== 'cm0102-saves-here') setItem.call(this, k, v); };
+  }
   window.__syncs = { load: 0, store: 0, opened: 0 };
   M.FS = {
     mkdirTree,
@@ -30,7 +36,8 @@
     },
     readFile(path) {
       if (!files.has(path)) throw enoent(path);
-      return files.get(path).data;
+      const { data } = files.get(path);
+      return data.slice?.() ?? data;                   // a copy, as the engine's; page-check's file of 3 GB is a length alone
     },
     readdir(dir) {
       if (!dirs.has(dir)) throw enoent(dir);
@@ -38,6 +45,7 @@
       for (const p of [...files.keys(), ...dirs]) if (p.startsWith(`${dir}/`)) names.add(p.slice(dir.length + 1).split('/')[0]);
       return [...names];
     },
+    utime(path, atime, mtime) { files.get(path).mtime = new Date(mtime); },
     stat(path) {
       if (files.has(path)) return { mode: FILE, size: files.get(path).size, mtime: files.get(path).mtime };
       if (dirs.has(path)) return { mode: DIR, size: 0, mtime: new Date(0) };
@@ -54,7 +62,15 @@
     // The order of the folder's syncs in window.__syncLog: 'read' and 'read done' (IDBFS into memory), 'store' (memory
     // into IDBFS, which removes from IndexedDB what memory lacks). window.__slowRead (ms) makes the read slow, as a
     // large folder's is.
+    // Each opens a database first, as the real getDB does: a browser that refuses the page's data fails it (review C273).
     syncfs(populate, cb) {
+      let r;
+      try { r = window.indexedDB?.open('cm0102-stand-in', 1); } catch (e) { setTimeout(() => cb(e), 5); return; }
+      if (!r) { setTimeout(() => cb('Unsupported environment'), 5); return; }
+      r.onerror = (e) => { e.preventDefault(); cb(r.error); };
+      r.onsuccess = () => { r.result.close(); M.FS.syncfsStored(populate, cb); };
+    },
+    syncfsStored(populate, cb) {
       window.__syncs[populate ? 'load' : 'store']++;
       (window.__syncLog ??= []).push(populate ? 'read' : 'store');
       // window.__userSeed: { path: bytes } of files the stored user folder holds (a visit before this one).
@@ -70,8 +86,10 @@
             mkdirTree(path.slice(0, path.lastIndexOf('/')));
             files.set(path, { data: new Uint8Array(size), size, own: false, mtime: new Date() });
           }
-          // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn.
-          if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n', size: 120, own: false, mtime: new Date() });
+          // window.__seedSettings: a settings.txt where the player turned Save backups on again after the page's turn. A text: these lines with it.
+          // The game's settings, which its box of a first start writes on Ok and on Cancel: a player who has started the game before.
+          if (window.__gameCfg) files.set('/user/game.cfg', { data: new Uint8Array(1024), size: 1024, own: false, mtime: new Date() });
+          if (window.__seedSettings) files.set('/user/settings.txt', { data: '# The browser turned save_backups off once (older copies took the browser\'s storage).\nsave_backups = on\n' + (typeof window.__seedSettings === 'string' ? window.__seedSettings : ''), size: 120, own: false, mtime: new Date() });
           window.__syncLog.push('read done'); cb(null);
         }, window.__slowRead ?? 5));
         return;
@@ -86,6 +104,14 @@
       setTimeout(() => { window.__syncLog.push('store done'); window.__storeDoneAt = Date.now(); cb(null); }, window.__slowStore ?? 5);
     },
   };
+  // window.__fsNodes: the folder has nodes, as the real one: the vault's restore (vault.js materialize) sets a file's dates there.
+  if (window.__fsNodes) {
+    M.FS.lookupPath = (path) => {
+      const f = files.get(path);
+      if (!f) throw enoent(path);
+      return { node: { set mtime(v) { f.mtime = new Date(v); }, set atime(v) { /* not kept */ }, set ctime(v) { /* not kept */ } } };
+    };
+  }
   // As newer Emscripten: IDBFS is an exported runtime method (web/web.cmake), and FS has no filesystems table.
   M.IDBFS = { name: 'IDBFS', dbs: {} };
   M.ENV = {};
@@ -112,7 +138,7 @@
     dv.setInt32(8, 1, true);
     dv.setUint32(12, 0x416ec, true);
     save.set(new TextEncoder().encode('Harbour City'), 0x416ec);
-    if (!files.has('/user/Harbour City 2001-07-14.sav')) files.set('/user/Harbour City 2001-07-14.sav', { data: save, size: save.length, own: false, mtime: new Date() });
+    if (!window.__noOwnSave && !files.has('/user/Harbour City 2001-07-14.sav')) files.set('/user/Harbour City 2001-07-14.sav', { data: save, size: save.length, own: false, mtime: new Date() });
     files.set('/user/temp_save_file.sav', { data: new Uint8Array(10), size: 10, own: false, mtime: new Date() });
     window.__fakeSave = Array.from(save.subarray(0x416ec - 4));
     const c = M.canvas, g = c.getContext('2d');
@@ -169,10 +195,12 @@
   // The rules of the game in play (web_options.c rt_web_rules_this_game): each word of the page (1 open, 0 locked).
   window.__rulesThisGame = [];
   window.__optionCalls = [];
-  window.__options = { display: 'widescreen', sharp_picture: 'on', sound: 'on', attribute_colours: 'bosman', condition_colours: 'on',
+  window.__options = { display: 'widescreen', text_size: 'normal', sharp_picture: 'on', sound: 'on', attribute_colours: 'bosman', condition_colours: 'on',
     foreign_colours: 'on', match_columns: 'on', attribute_groups: 'on', space_to_continue: 'on', shortcuts: 'on', clickable_names: 'on',
     squad_views: 'on', full_player_search: 'off', faster_days: 'on', save_backups: 'on', changing_rules: 'on', online_play: 'on',
-    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', remember_window: 'on', save_folder: '' };
+    squad_numbers_99: 'off', uncapped_attributes: 'off', school_wonderkids: 'off', any_club_finances: 'on', manager_attributes: 'off', hidden_attributes: 'off', all_jobs_together: 'off', chairman_attributes: 'off', board_allows_any_fee: 'off', contract_back: 'off', squad_size_limit: 'off', history_appearances: 'split', pause_minor_injury: 'off', quick_result_button: 'on', auto_save_own_file: 'off', marking_limit: 'off', manager_potential_200: 'off', restricted_tactics: 'off', loans_end_any_time: 'off', no_foreign_limits_in: 'off', basque_clubs_any_player: 'off', bigger_national_squads: 'off', european_squad_30: 'off', load_all_players: 'off', substitutes: 'off', remember_window: 'on', save_folder: '', compare_without_asking: 'off', attribute_display: 'numbers', clear_future_line: 'off', more_offer_amounts: 'off', tactics_positions: 'off', middle_scores: 'off', no_price_complaints: 'off',
+    side_bar_text: 'normal', rating_colours: 'off', card_icons: 'normal', assist_icons: 'off', star_players: 'off', position_colours: 'off', key_attributes: 'off', clean_sheets: 'off',
+    scout_rating: 'off', plan_injured: 'off', hide_grey: 'off', squad_columns: 'two', goal_difference: 'off', any_squad_status: 'off', facilities_number: 'off' };
   M.ccall = (name, ret, types, args) => {
     if (name === 'rt_web_type') window.__typed.push(['type', args[0]]);
     else if (name === 'rt_web_key') window.__typed.push(['key', args[0]]);
@@ -195,6 +223,13 @@
   if (!window.__oldEngine) {
     M._rt_web_type = M._rt_web_key = M._rt_web_play = M._rt_web_attribute_scheme = M._rt_web_options = M._rt_web_option = M._rt_web_option_lock = M._rt_web_rules_this_game = () => {};
     M._rt_web_in_game = () => (window.__inGame ? 1 : 0);
+    M._rt_web_save_loaded = () => window.__saveLoaded ?? 0;     // web.c: the size of the save the game loaded, 0: none
+    // The engine's memory, where the real one has it: a global of its script, no view of it on Module (visitend.js gameFacts). Two of five nations have
+    // leagues, the day is in October 2003.
+    window.wasmMemory = { buffer: new ArrayBuffer(177 * 65536) };   // no WebAssembly.Memory: page-check counts those of the page
+    { const v = new DataView(window.wasmMemory.buffer), table = 0xb00000;
+      v.setUint32(0xae23a8, table, true); v.setUint32(0xae2350, 5, true); v.setInt16(0xae2c90, 290, true); v.setInt16(0xae2c92, 2003, true);
+      for (const i of [0, 3]) v.setUint8(table + i * 0x122 + 0x11c, 2); }
     if (window.__savingFlag) M._rt_web_saving = () => (window.__saving ? 1 : 0);   // season.c: a save being written
     M._rt_web_progress = () => window.__progress ?? -1;          // display.c: the share done of a long job, -1: none
     M._rt_web_typing_row = () => window.__typingRow ?? -1;     // user32.c: the row of a text entry that takes keys, -1: none

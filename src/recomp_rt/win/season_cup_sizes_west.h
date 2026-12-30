@@ -8,6 +8,9 @@
  * part (a season game with the sizes on; nothing otherwise). */
 void season_cup_sizes_ita_cup(uint32_t cup);
 
+/* The same list on data of another season, in every game: places that select_entrants never wrote get clubs. */
+void season_cup_sizes_ita_cup_short(uint32_t cup);
+
 /* After FraLgeCup::collect_entrants 0x5bd160 left its 54 places short: French clubs from below the National fill
  * them. Returns 1 when the list is full (0 outside a season game with the sizes on). */
 int season_cup_sizes_fra_lge(uint32_t cup);

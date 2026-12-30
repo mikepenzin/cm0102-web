@@ -33,6 +33,8 @@ The checks (each run):
     - the first draw puts each nation of the real leagues (docs/research/rules-0.6.0/nations-league-tiers.tsv)
       that the log names in its real league and group, and no league holds more nations than the edition
     - each finals line names four nations, all of League A of that edition's draw
+    - no round of the finals has the flag 0x100 (a list of match weekdays), which moved the semi-finals to a Monday (F185);
+      tests/seasons/qualifier_tabs_run.py holds the days of the matches themselves
     - a nation that moves between editions moves one league, and the next draw puts it there
     repair  0.6.2 slice 8 (open items 4 and 21): loads a save of 0.6.1 (October 2018 start, England, changing
             rules on, the save of run "save" made by the 0.6.1 build: September 2019) whose Nations League record
@@ -136,6 +138,7 @@ NO_LINES = ["no path play-off", ": no paths (", "teams of 12", "teams of 16", "n
 BASE_ENV = {"RECOMP_STAFF_RESERVE": "23000", "RECOMP_SEASON_NL_LOG": "1"}
 DRAW = re.compile(r"recomp: season nl: (\S+) draw league ([A-D]) group (\d+):(.*)$")
 FINALS = re.compile(r"recomp: season nl: (\S+) finals:(.*)$")
+ROUND = re.compile(r"recomp: season nl: finals round (\d+): .* flags 0x([0-9a-f]+),")
 MADE = re.compile(r"recomp: season nl: (\S+) \((\d+) groups\), draw day")
 MOVE = re.compile(r"recomp: season nl: (.+) goes from league ([A-D]) to ([A-D])$")
 
@@ -262,6 +265,9 @@ def check(name, work):
             fails.append(f"{name}: {ed} finals: {nations}")
         elif ed in league_a and not set(nations) <= league_a[ed]:
             fails.append(f"{name}: {ed} finals: {nations} not all of League A")
+    for m in (ROUND.search(x) for x in log):
+        if m and int(m[2], 16) & 0x100:
+            fails.append(f"{name}: round {m[1]} of the finals asks for the list of match weekdays, which it has not: a Monday (F185)")
     if len(seen) >= 2:
         before = {n: lg for lg, gs in seen[0][1].items() for g in gs for n in g}
         after = {n: lg for lg, gs in seen[1][1].items() for g in gs for n in g}

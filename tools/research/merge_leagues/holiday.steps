@@ -1,0 +1,6 @@
+# After the load: Go on Holiday (positions for 800x600), as the smoke run (tests/smoke/smoke_run.py STEPS)
+2500 click 45 165
+wait popup
+1000 click 150 427 | 199 474
+wait screen:0x6b2d80
+1000 click 705 572

@@ -3,10 +3,13 @@
 // developer, the tour, the legal pages and the admin page. The stand-in site (demo-site.mjs). With a language
 // (web/README.md, "Languages"), the page in it; and on every screen of the page, a label, tab, dialog button or the
 // tour card whose text is cut or that leaves the window is listed, and the run fails.
+// Build the Angular screens first (Squad Hub's tabs): node web/build-app.mjs --check
 // NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> [de]  → <folder>/<laptop|phone|sideways>-NN-<screen>.png
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appIn } from '../server.mjs';
 import { fakeSaveGame } from './fakes.mjs';
 import { startDemoSite } from './demo-site.mjs';
 
@@ -14,10 +17,12 @@ const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const OUT = resolve(process.argv[2] ?? 'screens');
 const LANG = process.argv[3] ?? '';
+const appDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'dist-check');
+if (!appIn(appDir).main) { console.error('build it: node web/build-app.mjs --check'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
 const TOKEN = 's'.repeat(24);
 // A lobby (online play), so the bar has its Online button and the Online panel is shot; its answers are played below.
-const site = await startDemoSite({ adminToken: TOKEN, online: 'https://online.example.com' });
+const site = await startDemoSite({ appDir, adminToken: TOKEN, online: 'https://online.example.com' });
 const { BASE } = site;
 const browser = await chromium.launch();
 // Six players: the Scout of a free player shows 3 and the invitation.
@@ -26,13 +31,15 @@ const save = await fakeSaveGame(['Alessandro', 'Gianluigi', 'Pavel', 'Filippo', 
   { managers: [{ first: 'Klaus', second: 'Kastelmann' }, { first: 'Mike', second: 'Penzin' }] });   // the Scout's stars and "Shortlist for"
 const errors = [], cut = [];
 // The labels whose text does not fit, and the ones out of the window (left or right).
-const SEL = '#bar > button, #bar > a, #bar > button span, #bar > a span, #status, .tabs button, dialog[open] .row button, dialog[open] .row a.button, dialog[open] h2, #tour, #tour button, #type-chip';
+const SEL = '#bar > button, #bar > a, #bar > button span, #bar > a span, #status, .tabs button, dialog[open] .row button, dialog[open] .row a.button, dialog[open] h2, dialog[open] .ed-head button, #tour, #tour button, #type-chip';
 const notFitting = (sel) => [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden').flatMap((el) => {
   const r = el.getBoundingClientRect(), name = `${el.id ? `#${el.id}` : el.tagName.toLowerCase()} "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
   const out = [];
   // A bar button's box is its icon's when the label is hidden (a phone): its label, the span, is checked for text.
   if (!el.matches('#bar > button, #bar > a') && el.scrollWidth > el.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(`${name}: text cut (${el.scrollWidth} > ${el.clientWidth})`);
   if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name}: out of the window (${Math.round(r.left)}..${Math.round(r.right)} of ${innerWidth})`);
+  const d = el.closest('.ed-head') && el.closest('dialog').getBoundingClientRect();
+  if (d && (r.left < d.left || r.right > d.right)) out.push(`${name}: over the edge of its window (${Math.round(r.left)}..${Math.round(r.right)} of ${Math.round(d.left)}..${Math.round(d.right)})`);
   return out;
 });
 
@@ -147,7 +154,7 @@ async function walk(kind, options) {
   await shot('editor-scout');
   await tap('#editor-tabs [data-pane="players"]');
   await tap('.ed-row');
-  await p.waitForSelector('#editor-form [data-f="Pace"]');
+  await p.waitForSelector('#editor-form [data-cf="Pace"]');
   await shot('editor-player');
   await tap('#editor-close');
   await tap('#editor-open');

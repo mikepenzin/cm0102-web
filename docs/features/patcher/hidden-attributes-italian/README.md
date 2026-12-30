@@ -2,6 +2,8 @@
 
 Category: **A screen only (the kind of the earlier options)**. Folder `hidden-attributes-italian`.
 
+**State (22 December 2026):** done as a fix of `hidden_attributes` in every language, no new option. See docs/research/2026-12-22-patch-screens-2.md.
+
 ## Source
 
 Nick's CM0102Patcher (github.com/nckstwrt/CM0102Patcher). The repository has no licence: nothing of it is copied; the Bosman Edition makes the same change in its own code. Patch "Secret Attributes Tighter Spacing For Italian Language" and the main window form `addadditionalcolumns_italy`.

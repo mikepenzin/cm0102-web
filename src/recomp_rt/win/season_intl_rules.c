@@ -614,6 +614,346 @@ const SeasonIntlRename season_intl_renames[] = {
 };
 const int season_intl_rename_count = (int)(sizeof season_intl_renames / sizeof season_intl_renames[0]);
 
+/* The new names in the nine other languages of the game (the numbers of game.cfg +8), in the letters of code page 1252.
+ * Names and adjectives: the Interinstitutional Style Guide of the EU, Annex A5, in each language
+ * (https://style-guide.europa.eu/<language>/content/-/isg/topic?identifier=annex-a5-list-countries-territories-currencies);
+ * Serbia and Montenegro: the Council's decision 2004/520/EC of 14 June 2004 in each language
+ * (https://eur-lex.europa.eu/eli/dec/2004/520/oj); Norwegian: Store norske leksikon (https://snl.no/Serbia_og_Montenegro,
+ * Serbia, Eswatini, Nord-Makedonia, Cura%C3%A7ao). All read on 2026-12-24. The Norwegian words for a player of
+ * Curacao follow the Danish ones. No adjective: it stays the language's own.
+ * No row: the game's name in that language is still the right one (Tschechien, Tuerkei, Turquia, Turquie, Tyrkia).
+ * gender: the byte after a name in the language's file, which chooses the article (0x5339a0), as the file gives it to the
+ * old name or to a like one: French 1 feminine, 5 masculine before a vowel; Italian 3 feminine, 4 before a vowel;
+ * Spanish 5 feminine; Portuguese 1 feminine, 4 with no article; 0 none or masculine. */
+enum { FRENCH = 2, GERMAN, ITALIAN, SPANISH, DANISH, DUTCH, NORWEGIAN, PORTUGUESE, SWEDISH };
+static const struct {
+    int language;
+    const char *english;
+    SeasonIntlLocalName local;
+} local_names[] = {
+    {FRENCH, "Serbia and Montenegro", {"Serbie-et-Mont\351n\351gro", "Serbe", 1, "Serbie-Mont\351n\351gro"}},
+    {GERMAN, "Serbia and Montenegro", {"Serbien und Montenegro", "Serbisch", 0, "Serbien-Montenegro"}},
+    {ITALIAN, "Serbia and Montenegro", {"Serbia e Montenegro", "Serbo", 3, "Serbia-Montenegro"}},
+    {SPANISH, "Serbia and Montenegro", {"Serbia y Montenegro", "Serbio", 5, "Serbia-Montenegro"}},
+    {DANISH, "Serbia and Montenegro", {"Serbien og Montenegro", "Serber", 0, "Serbien-Montenegro"}},
+    {DUTCH, "Serbia and Montenegro", {"Servi\353 en Montenegro", "Servische", 0, "Servi\353-Montenegro"}},
+    {NORWEGIAN, "Serbia and Montenegro", {"Serbia og Montenegro", "Serbisk", 0, "Serbia-Montenegro"}},
+    {PORTUGUESE, "Serbia and Montenegro", {"S\351rvia e Montenegro", "S\351rvio", 1, "S\351rvia-Montenegro"}},
+    {SWEDISH, "Serbia and Montenegro", {"Serbien och Montenegro", "Serbisk", 0, "Serbien-Montenegro"}},
+    {FRENCH, "Serbia", {"Serbie", "Serbe", 1}},
+    {GERMAN, "Serbia", {"Serbien", "Serbisch", 0}},
+    {ITALIAN, "Serbia", {"Serbia", "Serbo", 3}},
+    {SPANISH, "Serbia", {"Serbia", "Serbio", 5}},
+    {DANISH, "Serbia", {"Serbien", "Serber", 0}},
+    {DUTCH, "Serbia", {"Servi\353", "Servische", 0}},
+    {NORWEGIAN, "Serbia", {"Serbia", "Serbisk", 0}},
+    {PORTUGUESE, "Serbia", {"S\351rvia", "S\351rvio", 1}},
+    {SWEDISH, "Serbia", {"Serbien", "Serbisk", 0}},
+    {FRENCH, "Cura\347ao", {"Cura\347ao", "de Cura\347ao", 0}},
+    {GERMAN, "Cura\347ao", {"Cura\347ao", "von Cura\347ao", 0}},
+    {ITALIAN, "Cura\347ao", {"Cura\347ao", "di Cura\347ao", 0}},
+    {SPANISH, "Cura\347ao", {"Curazao", "Curazole\361o", 0}},
+    {DANISH, "Cura\347ao", {"Cura\347ao", "fra Cura\347ao", 0}},
+    {DUTCH, "Cura\347ao", {"Cura\347ao", "Cura\347aose", 0}},
+    {NORWEGIAN, "Cura\347ao", {"Cura\347ao", "fra Cura\347ao", 0}},
+    {PORTUGUESE, "Cura\347ao", {"Cura\347au", "Cura\347auense", 4}},
+    {SWEDISH, "Cura\347ao", {"Cura\347ao", "fr\345n Cura\347ao", 0}},
+    {FRENCH, "Czechia", {"Tch\351quie", NULL, 1}},
+    {ITALIAN, "Czechia", {"Cechia", NULL, 3}},
+    {SPANISH, "Czechia", {"Chequia", NULL, 5}},
+    {PORTUGUESE, "Czechia", {"Ch\351quia", NULL, 1}},
+    {FRENCH, "Eswatini", {"Eswatini", NULL, 5}},
+    {GERMAN, "Eswatini", {"Eswatini", NULL, 0}},
+    {ITALIAN, "Eswatini", {"Eswatini", NULL, 4}},
+    {SPANISH, "Eswatini", {"Esuatini", NULL, 0}},
+    {DANISH, "Eswatini", {"Eswatini", NULL, 0}},
+    {DUTCH, "Eswatini", {"Eswatini", NULL, 0}},
+    {NORWEGIAN, "Eswatini", {"Eswatini", NULL, 0}},
+    {PORTUGUESE, "Eswatini", {"Essuat\355ni", NULL, 0}},
+    {SWEDISH, "Eswatini", {"Eswatini", NULL, 0}},
+    {FRENCH, "North Macedonia", {"Mac\351doine du Nord", NULL, 1}},
+    {GERMAN, "North Macedonia", {"Nordmazedonien", NULL, 0}},
+    {ITALIAN, "North Macedonia", {"Macedonia del Nord", NULL, 3}},
+    {SPANISH, "North Macedonia", {"Macedonia del Norte", NULL, 5}},
+    {DANISH, "North Macedonia", {"Nordmakedonien", NULL, 0}},
+    {DUTCH, "North Macedonia", {"Noord-Macedoni\353", NULL, 0}},
+    {NORWEGIAN, "North Macedonia", {"Nord-Makedonia", NULL, 0}},
+    {PORTUGUESE, "North Macedonia", {"Maced\363nia do Norte", NULL, 1}},
+    {SWEDISH, "North Macedonia", {"Nordmakedonien", NULL, 0}},
+};
+
+const SeasonIntlLocalName *season_intl_local_name(const char *english, int language)
+{
+    for (size_t i = 0; i < sizeof local_names / sizeof local_names[0]; i++)
+        if (local_names[i].language == language && !strcmp(local_names[i].english, english)) return &local_names[i].local;
+    return NULL;
+}
+
+/* The nations of the season databases that no .lng file of the game has (the sets of October 2021, Winter 2025 and October
+ * 2026: 19 records), by the English name of the set, for French, German, Italian, Spanish, Danish, Dutch, Norwegian,
+ * Portuguese and Swedish (C465). Serbia and Curacao have their rows in local_names. Read on 2026-12-25:
+ * names, genders and adjectives: the Interinstitutional Style Guide of the EU, Annex A5, in the PDF of each language
+ * (https://style-guide.europa.eu/o/opportal-service/isg?resource=pdf-web/ISG_fr_4web.pdf, _de_, _it_ ...);
+ * Norwegian names, Kosovo and Bonaire: Unicode CLDR 49.1 (cldr-localenames-full, territories.json) and
+ * the list of states of Spraakraadet; Norwegian adjectives: Bokmaalsordboka (https://ord.uib.no), "fra" and the name for
+ * those that it does not have;
+ * Kosovo, which the guide leaves out: the name book of the Swedish foreign ministry, 12th edition (Swedish, German, French,
+ * Spanish), Bokmaalsordboka, and https://en.wiktionary.org/wiki/Kosovan (Italian, Dutch, Portuguese);
+ * Great Britain (the side of the Olympics): https://en.wiktionary.org/wiki/Great_Britain and /British.
+ * The guide has one name for Saint-Martin and Sint Maarten in Spanish and Portuguese: the Dutch part keeps "Sint Maarten"
+ * there, as in CLDR, so no two nations have the same name. Danish takes the word for a person, as the game does.
+ * A long name of more than 19 letters has a shorter short name (C464).
+ * French Guiana is "Guyane" in French, as in the guide. The game's fra.lng gives that name to Guyana (french_guyana below).
+ * gender: the bytes of the game's own files, read on 2026-12-25: French 1 "la Suisse", 2 "le Soudan"; German 1 "der Sudan";
+ * Italian 1 "il Sudan", 3 "la Svizzera"; Spanish 2 "la Guyana", for "la Reunion", the one name of these that the guide always
+ * gives an article; the others as in local_names. German Kosovo has none: mostly neuter in Duden, bare in the name book.
+ * PLURAL ("les Comores"): season_intl_article. */
+#define PLURAL SEASON_INTL_PLURAL
+static const struct {
+    const char *english;
+    SeasonIntlLocalName local[SWEDISH - FRENCH + 1];
+} set_names[] = {
+    {"China", {
+        {"Chine", "Chinois", 1},
+        {"China", "Chinesisch", 0},
+        {"Cina", "Cinese", 3},
+        {"China", "Chino", 5},
+        {"Kina", "Kineser", 0},
+        {"China", "Chinese", 0},
+        {"Kina", "Kinesisk", 0},
+        {"China", "Chin\352s", 1},
+        {"Kina", "Kinesisk", 0}}},
+    {"Comoros", {
+        {"Comores", "Comorien", PLURAL},
+        {"Komoren", "Komorisch", PLURAL},
+        {"Comore", "Comoriano", PLURAL},
+        {"Comoras", "Comorense", PLURAL},
+        {"Comorerne", "Comorer", 0},
+        {"Comoren", "Comorese", 0},
+        {"Komorene", "Komorisk", 0},
+        {"Comores", "Comoriano", PLURAL},
+        {"Komorerna", "Komorisk", 0}}},
+    {"Montenegro", {
+        {"Mont\351n\351gro", "Mont\351n\351grin", 2},
+        {"Montenegro", "Montenegrinisch", 0},
+        {"Montenegro", "Montenegrino", 1},
+        {"Montenegro", "Montenegrino", 0},
+        {"Montenegro", "Montenegriner", 0},
+        {"Montenegro", "Montenegrijnse", 0},
+        {"Montenegro", "Montenegrinsk", 0},
+        {"Montenegro", "Montenegrino", 0},
+        {"Montenegro", "Montenegrinsk", 0}}},
+    {"South Sudan", {
+        {"Soudan du Sud", "Sud-Soudanais", 2},
+        {"S\374dsudan", "S\374dsudanesisch", 1},
+        {"Sud Sudan", "Sud-sudanese", 1},
+        {"Sud\341n del Sur", "Sursudan\351s", 0},
+        {"Sydsudan", "Sydsudaner", 0},
+        {"Zuid-Sudan", "Zuid-Sudanese", 0},
+        {"S\370r-Sudan", "S\370rsudansk", 0},
+        {"Sud\343o do Sul", "Sul-sudan\352s", 0},
+        {"Sydsudan", "Sydsudanesisk", 0}}},
+    {"Gibraltar", {
+        {"Gibraltar", "de Gibraltar", 0},
+        {"Gibraltar", "Gibraltarisch", 0},
+        {"Gibilterra", "Gibilterrano", 0},
+        {"Gibraltar", "Gibraltare\361o", 0},
+        {"Gibraltar", "Gibraltarer", 0},
+        {"Gibraltar", "Gibraltarese", 0},
+        {"Gibraltar", "fra Gibraltar", 0},
+        {"Gibraltar", "Gibraltarino", 4},
+        {"Gibraltar", "Gibraltisk", 0}}},
+    {"Great Britain", {
+        {"Grande-Bretagne", "Britannique", 1},
+        {"Gro\337britannien", "Britisch", 0},
+        {"Gran Bretagna", "Britannico", 3},
+        {"Gran Breta\361a", "Brit\341nico", 5},
+        {"Storbritannien", "Brite", 0},
+        {"Groot-Brittanni\353", "Britse", 0},
+        {"Storbritannia", "Britisk", 0},
+        {"Gr\343-Bretanha", "Brit\342nico", 1},
+        {"Storbritannien", "Brittisk", 0}}},
+    {"Martinique", {
+        {"Martinique", "Martiniquais", 1},
+        {"Martinique", "von Martinique", 0},
+        {"Martinica", "Martinicano", 3},
+        {"Martinica", "Martiniqu\351s", 5},
+        {"Martinique", "Martiniquer", 0},
+        {"Martinique", "Martinikaanse", 0},
+        {"Martinique", "fra Martinique", 0},
+        {"Martinica", "Martinicano", 1},
+        {"Martinique", "Martinikisk", 0}}},
+    {"Guadeloupe", {
+        {"Guadeloupe", "Guadeloup\351en", 1},
+        {"Guadeloupe", "von Guadeloupe", 0},
+        {"Guadalupa", "della Guadalupa", 3},
+        {"Guadalupe", "Guadalupe\361o", 5},
+        {"Guadeloupe", "Guadelouper", 0},
+        {"Guadeloupe", "Guadeloupse", 0},
+        {"Guadeloupe", "fra Guadeloupe", 0},
+        {"Guadalupe", "Guadalupino", 1},
+        {"Guadeloupe", "Guadeloupisk", 0}}},
+    {"Bonaire", {
+        {"Bonaire", "de Bonaire", 0},
+        {"Bonaire", "von Bonaire", 0},
+        {"Bonaire", "di Bonaire", 0},
+        {"Bonaire", "de Bonaire", 0},
+        {"Bonaire", "fra Bonaire", 0},
+        {"Bonaire", "van Bonaire", 0},
+        {"Bonaire", "fra Bonaire", 0},
+        {"Bonaire", "de Bonaire", 4},
+        {"Bonaire", "fr\345n Bonaire", 0}}},
+    {"French Guiana", {
+        {"Guyane", "Guyanais", 1},
+        {"Franz\366sisch-Guayana", "von Franz\366sisch-Guayana", 0},
+        {"Guyana francese", "della Guyana francese", 3},
+        {"Guayana Francesa", "Guayan\351s", 5},
+        {"Fransk Guyana", "Franskguyaner", 0},
+        {"Frans-Guyana", "Frans-Guyaanse", 0},
+        {"Fransk Guyana", "fra Fransk Guyana", 0},
+        {"Guiana Francesa", "da Guiana Francesa", 1},
+        {"Franska Guyana", "fr\345n Franska Guyana", 0}}},
+    {"Saint-Martin", {
+        {"Saint-Martin", "Saint-Martinois", 0},
+        {"St. Martin", "von St. Martin", 0},
+        {"Saint-Martin", "di Saint-Martin", 0},
+        {"San Mart\355n", "de San Mart\355n", 0},
+        {"Saint-Martin", "fra Saint-Martin", 0},
+        {"Saint-Martin", "van Saint-Martin", 0},
+        {"Saint-Martin", "fra Saint-Martin", 0},
+        {"S\343o Martinho", "S\343o-martinhense", 4},
+        {"Saint-Martin", "fr\345n Saint-Martin", 0}}},
+    {"Sint Maarten", {
+        {"Sint-Maarten", "de Sint-Maarten", 0},
+        {"Sint Maarten", "von Sint Maarten", 0},
+        {"Sint Maarten", "di Sint Maarten", 0},
+        {"Sint Maarten", "de Sint Maarten", 0},
+        {"Sint-Maarten", "fra Sint-Maarten", 0},
+        {"Sint-Maarten", "Sint-Maartense", 0},
+        {"Sint Maarten", "fra Sint Maarten", 0},
+        {"Sint Maarten", "de Sint Maarten", 4},
+        {"Sint-Maarten", "fr\345n Sint-Maarten", 0}}},
+    {"R\351union", {
+        {"R\351union", "R\351unionnais", 1},
+        {"R\351union", "von R\351union", 0},
+        {"Riunione", "della Riunione", 3},
+        {"Reuni\363n", "Reunion\351s", 2},
+        {"R\351union", "fra R\351union", 0},
+        {"R\351union", "van R\351union", 0},
+        {"R\351union", "fra R\351union", 0},
+        {"Reuni\343o", "Reunionense", 1},
+        {"R\351union", "Reunionisk", 0}}},
+    {"Northern Mariana Islands", {
+        {"\316les Mariannes du Nord", "des Mariannes du Nord", PLURAL, "Mariannes du Nord"},
+        {"N\366rdliche Marianen", "der N\366rdlichen Marianen", PLURAL},
+        {"Isole Marianne settentrionali", "delle Marianne Settentr.", PLURAL, "Marianne Settentr."},
+        {"Islas Marianas del Norte", "de las Marianas del Norte", PLURAL, "Marianas del Norte"},
+        {"Nordmarianerne", "Nordmarianer", 0},
+        {"Noordelijke Marianen", "Mariaanse", 0, "Noordel. Marianen"},
+        {"Nord-Marianene", "fra Nord-Marianene", 0},
+        {"Ilhas Marianas do Norte", "Norte-marianense", PLURAL, "Marianas do Norte"},
+        {"Nordmarianerna", "Nordmariansk", 0}}},
+    {"North Macedonia", {
+        {"Mac\351doine du Nord", "Mac\351donien", 1},
+        {"Nordmazedonien", "Mazedonisch", 0},
+        {"Macedonia del Nord", "Macedone", 3},
+        {"Macedonia del Norte", "Macedonio", 5},
+        {"Nordmakedonien", "Makedoner", 0},
+        {"Noord-Macedoni\353", "Macedonische", 0},
+        {"Nord-Makedonia", "Makedonsk", 0},
+        {"Maced\363nia do Norte", "Maced\363nio", 1},
+        {"Nordmakedonien", "Makedonisk", 0}}},
+    {"Eswatini", {
+        {"Eswatini", "Swazi", 5},
+        {"Eswatini", "Swasil\344ndisch", 0},
+        {"Eswatini", "Swati", 4},
+        {"Esuatini", "Esuatin\355", 0},
+        {"Eswatini", "Swazil\346nder", 0},
+        {"Eswatini", "Eswatinische", 0},
+        {"Eswatini", "Eswatinisk", 0},
+        {"Essuat\355ni", "Essuatiniano", 0},
+        {"Eswatini", "Eswatinisk", 0}}},
+    {"Kosovo", {
+        {"Kosovo", "Kosovar", 2},
+        {"Kosovo", "Kosovarisch", 0},
+        {"Kosovo", "Kosovaro", 1},
+        {"Kosovo", "Kosovar", 0},
+        {"Kosovo", "fra Kosovo", 0},
+        {"Kosovo", "Kosovaarse", 0},
+        {"Kosovo", "Kosovisk", 0},
+        {"Kosovo", "Kosovar", 0},
+        {"Kosovo", "Kosovansk", 0}}},
+};
+#undef PLURAL
+
+/* The bytes of a plural are those of the Seychelles in the same files: French and Portuguese 3, German and Spanish 4,
+ * Italian 7. A nation with no short name of its own in the file has the long name's byte for both (Seychellen 4, 4); a short
+ * form of its own has none in German and Italian (Turks & Caicos 4, 0). Read from the saves of new careers (C538). */
+int season_intl_article(const SeasonIntlLocalName *local, int language, int brief)
+{
+    if (brief && local->short_name && (language == GERMAN || language == ITALIAN)) return 0;
+    if (local->gender != SEASON_INTL_PLURAL) return local->gender;
+    switch (language) {
+    case FRENCH: case PORTUGUESE: return 3;
+    case GERMAN: case SPANISH: return 4;
+    case ITALIAN: return 7;
+    }
+    return 0;
+}
+
+/* The game's fra.lng names Guyana "Guyane Francaise" (with the cedilla), in short "Guyane": that is French Guiana, which
+ * the sets have too. "le Guyana", "Guyanien": the EU guide and the Swedish name book, as above. */
+static const SeasonIntlLocalName french_guyana = {"Guyana", "Guyanien", 2, NULL};
+
+const SeasonIntlLocalName *season_intl_set_name(const char *english, int language)
+{
+    if (language < FRENCH || language > SWEDISH) return NULL;
+    for (size_t i = 0; i < sizeof set_names / sizeof set_names[0]; i++)     /* the sets write "eSwatini" */
+        if (!strcasecmp(set_names[i].english, english)) return &set_names[i].local[language - FRENCH];
+    if (language == FRENCH && !strcmp(english, "Guyana")) return &french_guyana;
+    if (!strcmp(english, "Serbia") || !strcmp(english, "Cura\347ao")) return season_intl_local_name(english, language);
+    return NULL;
+}
+
+/* The words for the people of a nation that the program holds itself, by key nation and form (one or more, man or woman:
+ * nation_get_nationality_adjective 0x6181d0, Yugoslavia at 0x61aa79, 0x61f6ed, 0x62573e, 0x628911 and 0x62a3d2, the
+ * Netherlands Antilles at 0x61d332 and 0x622adc), and those of the new country. The other languages take the
+ * adjective of the record. */
+static const struct {
+    int language;
+    const char *old, *now;
+} local_words[] = {
+    {PORTUGUESE, "Jugoslavo", "S\351rvio"},
+    {PORTUGUESE, "Jugoslava", "S\351rvia"},
+    {PORTUGUESE, "Jugoslavos", "S\351rvios"},
+    {PORTUGUESE, "Jugoslavas", "S\351rvias"},
+    {ITALIAN, "jugoslavo", "serbo"},
+    {ITALIAN, "jugoslavi", "serbi"},
+    {ITALIAN, "jugoslava", "serba"},
+    {ITALIAN, "jugoslave", "serbe"},
+    {SPANISH, "Yugoslavo", "Serbio"},
+    {SPANISH, "Yugoslava", "Serbia"},
+    {SPANISH, "Yugoslavos", "Serbios"},
+    {SPANISH, "Yugoslavas", "Serbias"},
+    {SWEDISH, "Jugoslav", "Serber"},
+    {DANISH, "Jugoslav", "Serber"},
+    {ITALIAN, "antilliano", "di Cura\347ao"},
+    {ITALIAN, "antilliani", "di Cura\347ao"},
+    {ITALIAN, "antilliana", "di Cura\347ao"},
+    {ITALIAN, "antilliane", "di Cura\347ao"},
+    {SPANISH, "Antillano", "Curazole\361o"},
+    {SPANISH, "Antillana", "Curazole\361a"},
+    {SPANISH, "Antillanos", "Curazole\361os"},
+    {SPANISH, "Antillanas", "Curazole\361as"},
+};
+
+const char *season_intl_local_word(const char *old, int language)
+{
+    for (size_t i = 0; i < sizeof local_words / sizeof local_words[0]; i++)
+        if (local_words[i].language == language && !strcmp(local_words[i].old, old)) return local_words[i].now;
+    return NULL;
+}
+
 int season_intl_later_held(int i, int (*held)(const char *name, void *ctx), void *ctx)
 {
     if (i < 0 || i >= season_intl_rename_count) return 0;
@@ -712,7 +1052,7 @@ static const struct { const char *file; int year; const char *teams; } real_draw
                         "Serbia/Serbia and Montenegro/Yugoslavia;Spain;Switzerland;Wales"},
     {"world_cup", 2026, "Canada;Mexico;United States;Japan;Iran;Uzbekistan;Jordan;South Korea;Australia;Qatar;"
                         "Saudi Arabia;Iraq;Morocco;Tunisia;Egypt;Algeria;Ghana;Cape Verde Islands/Cape Verde;Senegal;"
-                        "South Africa;Ivory Coast;Democratic Republic of Congo/DR Congo;Panama;Cura\xe7" "ao;Haiti;"
+                        "South Africa;Ivory Coast;Democratic Republic of Congo/DR Congo;Panama;Cura\xe7" "ao/Netherlands Antilles;Haiti;"
                         "Argentina;Brazil;Ecuador;Paraguay;Uruguay;Colombia;New Zealand;England;France;Croatia;"
                         "Portugal;Norway;Germany;Holland/Netherlands;Switzerland;Scotland;Spain;Austria;Belgium;"
                         "Bosnia-Herzegovina/Bosnia and Herzegovina;Sweden;T\xfcrkiye/Turkey;Czechia/Czech Republic"},

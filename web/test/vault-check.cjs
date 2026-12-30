@@ -71,6 +71,12 @@ const WEB = path.resolve(__dirname, '..');
       const reads = [];
       const realBuffer = Blob.prototype.arrayBuffer;
       Blob.prototype.arrayBuffer = function () { reads.push(this.size); return realBuffer.call(this); };
+      const realStream = Blob.prototype.stream;                  // the first bytes of a part come from its stream (partsfile.js)
+      Blob.prototype.stream = function () {
+        const s = realStream.call(this), reader = s.getReader.bind(s);
+        s.getReader = () => { const r = reader(), next = r.read.bind(r); r.read = async () => { const x = await next(); reads.push(x.value?.length ?? 0); return x; }; return r; };
+        return s;
+      };
       const out = { stored: node.vault };
       const read = async (position, length, salt = 0) => {
         const wait = vault.readForGame(node, position, length);
@@ -107,9 +113,12 @@ const WEB = path.resolve(__dirname, '..');
         out.whole = { all, largest: Math.max(0, ...reads) };
         vault.settle(node);
         // A new version of the save (the game opens it to write it anew, O_TRUNC): the old pieces are not served.
+        out.stores = [vault.stores(name)];
         vault.openForGame(node, 577);
         FS.writeFile(name, make(3));
+        out.stores.push(vault.stores(name));
         await vault.persist();
+        out.stores.push(vault.stores(name), vault.stores('/user/None.sav'));
         const w2 = vault.openForGame(FS.lookupPath(name).node, 0);
         if (w2) await w2;
         out.newVersion = await read(0, 1000, 3);
@@ -165,6 +174,40 @@ const WEB = path.resolve(__dirname, '..');
         await vault.persist();
         const firstOf = async (p) => { const b = new Uint8Array(await (await vault.blob(p)).arrayBuffer()); return [b.length, b[SAVE_HEADER + 1]]; };
         out.renamedThenAdopted = { old: await firstOf('/user/backups/Uploaded 2002-01-05 (before edit).sav'), now: await firstOf('/user/Uploaded 2002-01-05.sav') };
+        // The game's Auto Save (option auto_save_own_file) replaces its file: temp_save_file.sav, renamed over it. The version
+        // the storage has stays there until the new one is stored: over a round that comes too early for the new one
+        // (stable), and when the storage has no room for it. A crash then leaves the last auto save.
+        {
+          const auto = '/user/Career (auto).sav', slow = createVault({ FS, stable: 60000 });
+          await slow.open(); slow.active = true; await slow.mount();
+          FS.writeFile(auto, save(2 * MB, 21));
+          await slow.persist({ force: true });
+          const kept = async () => {                              // what a start after a crash finds
+            const db = await new Promise((yes, no) => { const q = indexedDB.open('cm0102-vault'); q.onsuccess = () => yes(q.result); q.onerror = no; });
+            const get = (k) => new Promise((yes, no) => { const q = db.transaction(['files']).objectStore('files').get(k); q.onsuccess = () => yes(q.result); q.onerror = no; });
+            try {
+              const rec = await get(auto);
+              if (!rec) return 'no file';
+              const first = rec.blob ?? (await get(`~part:${rec.partsId}:000000`))?.blob;
+              return first ? new Uint8Array(await first.arrayBuffer())[SAVE_HEADER + 1] : 'its parts are gone';
+            } finally { db.close(); }
+          };
+          const renew = (fill) => { FS.writeFile('/user/temp_save_file.sav', save(2 * MB, fill)); FS.rename('/user/temp_save_file.sav', auto); };
+          out.auto = [await kept()];
+          renew(22);
+          await slow.persist();                                    // too early for the new file
+          out.auto.push(await kept());
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+          out.auto.push(await slow.persist({ force: true }).then(() => 'stored', (e) => e.name));
+          IDBObjectStore.prototype.put = put;
+          out.auto.push(await kept());
+          await slow.persist({ force: true });
+          out.auto.push(await kept());
+          FS.unlink(auto);
+          await slow.persist({ force: true });
+          out.auto.push(await kept());
+        }
         // The save editor's older copy is a copy of the record (copy): the save keeps its name all the time, so a cloud
         // sync in between never finds it missing; then the edited save is stored under the name (adopt).
         await storeSave(FS, 'Edited.sav', new Blob([save(3 * MB, 4)]));
@@ -372,7 +415,7 @@ const WEB = path.resolve(__dirname, '..');
         out.plainWhy = await storeSave(FS, 'Plain.sav', new Blob([save(1000, 1)]));
         out.plain = { inMemory: nodes.get('/user/Plain.sav')?.contents.length, state: nodes.get('/user/Plain.sav')?.vault ?? null };
       } catch (e) { out.error = e.stack ?? String(e); }
-      Blob.prototype.arrayBuffer = realBuffer;
+      Blob.prototype.arrayBuffer = realBuffer; Blob.prototype.stream = realStream;
       return out;
     });
     // A record the browser can no longer read (7 December 2026: "Legia 2001-06-16.sav", NotReadableError at every read,
@@ -437,8 +480,10 @@ const WEB = path.resolve(__dirname, '..');
         const realBuffer = Blob.prototype.arrayBuffer;
         let failing = true;
         Blob.prototype.arrayBuffer = function () { return failing ? Promise.reject(new DOMException('busy disk', 'NotReadableError')) : realBuffer.call(this); };
+        const realStream = Blob.prototype.stream;
+        Blob.prototype.stream = function () { return failing ? new ReadableStream({ start(c) { c.error(new TypeError('network error')); } }) : realStream.call(this); };
         const FS2 = makeFS(), vault2 = createVault({ FS: FS2, stable: 0 });
-        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; }
+        try { await vault2.open(); vault2.active = true; await vault2.mount(); } finally { failing = false; Blob.prototype.arrayBuffer = realBuffer; Blob.prototype.stream = realStream; }
         out.flakyMarked = vault2.unreadable().some((x) => x.key === '/user/Good.sav') && !FS2.nodes.has('/user/Good.sav');
         out.retry = await vault2.retry('/user/Good.sav');
         out.flakyBack = FS2.nodes.has('/user/Good.sav') && !vault2.unreadable().some((x) => x.key === '/user/Good.sav');
@@ -479,9 +524,11 @@ const WEB = path.resolve(__dirname, '..');
     const MB = 1 << 20, SIZE = 18 * MB + 123;
     check('no error', !r.error, r.error ?? '');
     // One byte is read at the open, to see that the browser can still read the record (an unreadable one fails the open).
-    check('a save opened to be read: nothing is loaded from the storage but one byte', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && JSON.stringify(r.opened.storageReads) === '[1]', JSON.stringify(r.opened));
+    check('stores: a save is in the vault, not its newer version until the round stored it, nor a file that is not there',
+      JSON.stringify(r.stores) === '[true,false,true,false]', JSON.stringify(r.stores));
+    check('a save opened to be read: nothing is loaded from the storage but the first bytes of each part (one read of its stream, at most 2 MB by the browser)', r.opened?.state === 'lazy' && r.opened.inMemory === 0 && r.opened.storageReads.length === 5 && r.opened.storageReads.every((n) => n <= 2 * MB), JSON.stringify(r.opened));
     check('its header (270 KB) comes with one piece of at most 4 MB, not the whole 18 MB',
-      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + 1, JSON.stringify([r.header, r.afterHeader]));
+      r.header?.n === 270336 && r.header.same && r.afterHeader.largest <= 4 * MB && r.afterHeader.total <= 4 * MB + r.opened.storageReads.reduce((a, b) => a + b, 0), JSON.stringify([r.header, r.afterHeader]));
     check('a read across two pieces, and one at the end of the file', r.acrossPieces?.n === 200 && r.acrossPieces.same && r.atEnd?.n === 10 && r.atEnd.same, JSON.stringify([r.acrossPieces, r.atEnd]));
     check('a read whose pieces were not asked for fails, it gives no wrong bytes', /^error/.test(r.unasked ?? ''), r.unasked);
     check('closed, it is a placeholder again; opened again, nothing new is read from the storage',
@@ -511,6 +558,8 @@ const WEB = path.resolve(__dirname, '..');
     check('a save the player picked (Upload) stays readable after its file is deleted (Chromium kept only a reference)',
       r.copiesFiles === false && r.pickedWhy === null && r.pickedSame === true, JSON.stringify([r.copiesFiles, r.pickedWhy, r.pickedSame]));
     check('it stays through the vault\'s round, reads back the same, and the next visit lists it', r.uploadKept === 0 && r.uploadSame && r.nextVisit >= 2, JSON.stringify([r.uploadKept, r.uploadSame, r.nextVisit]));
+    check('the Auto Save\'s file: the last one stays in the storage until the new one is there, also when there is no room',
+      JSON.stringify(r.auto) === JSON.stringify([21, 21, 'QuotaExceededError', 21, 22, 'no file']), JSON.stringify(r.auto));
     check('a renamed save keeps its bytes when a new file is stored under its old name before the vault\'s round',
       JSON.stringify(r.renamedThenAdopted) === JSON.stringify({ old: [0x416ec + 9 * MB, 5], now: [0x416ec + 2 * MB, 9] }), JSON.stringify(r.renamedThenAdopted));
     check('the save editor\'s older copy is a copy of the record: the save stays listed, each keeps its bytes',

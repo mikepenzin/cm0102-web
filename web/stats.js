@@ -84,6 +84,8 @@ export function accountSaysNo(id) {
 // The player's Yes, taken by the server; or the account is deleted, and nothing of it stays here.
 export function accountSaidYes(id) { heldNo.delete(id); sentNo(id); answerChanged(); }
 export const forgetAccountNo = accountSaidYes;
+// A No, not only no answer yet.
+export const saidNo = () => accountSaidNo() || (accountAnswered() ? accountStats === 'off' : statsChoice() === 'off');
 export const accountAnswered = () => accountStats === 'on' || accountStats === 'off' || accountSaidNo();
 
 // Tells the server the account's answer (loader.js). id(): the account signed in, or null; send(on, id): true when the server took it for that account; onNo(): the page's own part of a No.
@@ -193,7 +195,7 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
     if (!no.length && e.key !== CHOICE_KEY) return;
     for (const x of no) heldNo.add(x);
     answerChanged();
-    onElsewhere();
+    onElsewhere(!saidNo());
   });
   setInterval(() => {
     if (!statsCounted(mode)) { played = 0; return; }
@@ -217,9 +219,15 @@ export function startStats({ info, state, extra = () => ({}), isRunning = () => 
       const [msg, ...scrubbed] = withoutNames(cutReport(message, lines, { line: 2000, message: 2000 }), known);   // cut wide, scrub, cut to the server's size
       const [said, ...told] = cutReport(msg, scrubbed);
       post('/api/report', { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, message: said.slice(0, 500), log: told, where,
+        ...(info?.release ? { release: info.release } : {}),            // the version of this page (privacy.html says so)
         ...(play ? { play } : {}), ...extra() }, true)
         .catch((e) => log(`page: the error report was not sent: ${e.message}`));
     },
+    // How the last visit ended (visitend.js): counted for the day, with no id.
+    ended(body) {
+      if (statsCounted(mode)) post('/api/stats/end', body, true).catch((e) => log(`page: how the last visit ended was not sent: ${e.message}`));
+    },
+    get counted() { return statsCounted(mode); },
     // What a report the player sends may say of this browser (report.js): its id only when the statistics are allowed.
     who() { return { ...(statsAllowed(mode) ? { anon: anonId() } : {}), session, ...extra() }; },
     // The player allowed them just now: the visit counts at once.

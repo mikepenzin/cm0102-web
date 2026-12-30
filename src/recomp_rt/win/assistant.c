@@ -82,6 +82,7 @@ void foreign_cell_button(void);
 void search_marks_cell_button(void);
 void side_bar_cell_before(void);
 uint32_t star_players_before(void);
+void future_line_cell_button(void);
 void star_players_made(int widget, uint32_t person);
 
 /* One item of a popup: an id and its data, as the Filter items (0x458b45, 0x458bb6). */
@@ -110,6 +111,7 @@ RT_WRAP(008040a0, cell_button)
     search_marks_cell_button(); /* the names of the player search (search_marks.c) */
     side_bar_cell_before();     /* the side bar font (side_bar.c) */
     foreign_cell_button();      /* the squad list's names (foreign.c) */
+    future_line_cell_button();  /* the Future line that names a team mate (future_line.c) */
     uint32_t site = rd32(g_mem, cpu.esp);
     if (site == rt_site_squad_filter) {
         int other = !clear_made;

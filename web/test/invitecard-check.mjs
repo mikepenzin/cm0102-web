@@ -37,8 +37,8 @@ origins.push(site.BASE);
 const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const LEGEND = { auth: true, user: { email: 'legend@example.com', level: 'legend', cloud: true }, offer, maxSaves: 30,
-  early: { legend: true, features: { 'online-play': LATER, 'online-plain-pc': LATER, 'online-phone-host': LATER }, opened: {} } };
-const FREE = { auth: true, user: { email: 'free@example.com', level: 'free', cloud: false }, offer, maxSaves: 30, early: { legend: false, features: {}, opened: {} } };
+  early: { hidden: [], legend: true, features: { 'online-play': LATER, 'online-plain-pc': LATER, 'online-phone-host': LATER }, opened: {} } };
+const FREE = { auth: true, user: { email: 'free@example.com', level: 'free', cloud: false }, offer, maxSaves: 30, early: { hidden: [], legend: false, features: {}, opened: {} } };
 let games = 0;
 const GAME = () => JSON.stringify({ gameId: `save-web-${String(++games).padStart(4, '0')}`, name: 'Sunday League', hostName: 'Matt',
   version: 'r100', database: '3.9.68', season: 2001, day: '2001-07-14', humanClubs: ['Arsenal'], awayClubs: [], freeSeats: 15,

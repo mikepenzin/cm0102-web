@@ -62,8 +62,11 @@ export function movePhase(move, origin, now = Date.now()) {
 }
 
 // The page's choices that go with the saves (not its state: the tab's turn, the vault's marks, the cloud's notes).
-const SETTINGS = ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-attribute-colours', 'cm0102-bar-folded'];
-export const movableSetting = (k) => SETTINGS.includes(k) || k.startsWith('cm0102-shortlist-manager:');
+const SETTINGS = ['cm0102-lang', 'cm0102-stats', 'cm0102-anon', 'cm0102-tour-seen', 'cm0102-news-seen', 'cm0102-news-seen-features', 'cm0102-attribute-colours', 'cm0102-bar-folded'];
+export const movableSetting = (k) => SETTINGS.includes(k) || k.startsWith('cm0102-shortlist-manager:') || k.startsWith('cm0102-poll:');
+// Whether a choice of the old address is written here. have: what this address has (null: nothing), which stays; only a poll
+// answered at the old one (poll.js: 'sent') wins over one that was just seen here.
+export const takesSetting = (k, v, have) => movableSetting(k) && (have === null || (k.startsWith('cm0102-poll:') && v === 'sent'));
 
 const setOf = (key) => /^\/user\/Databases\/([^/]+)(\/|$)/.exec(key)?.[1] ?? null;
 const SET_ROOT = '/user/Databases/';
@@ -151,7 +154,7 @@ function listOf(stores, db) {
       const v = cur.value, key = cur.key;
       if (typeof key === 'string') {
         if (db === 'vault') out.push(key.startsWith(PART) ? { db, key, part: true } : { db, key, size: v.size, mtime: v.mtime });
-        else out.push(isDir(v.mode) ? { db, key, dir: true } : { db, key, size: v.contents?.length ?? 0, mtime: +new Date(v.timestamp) });
+        else out.push(isDir(v.mode) ? { db, key, dir: true } : { db, key, size: v.contents?.length ?? 0, mtime: +new Date(v.timestamp), empty: !v.contents });
       }
       cur.continue();
     };
@@ -171,24 +174,33 @@ export async function inventory(idb = indexedDB) {
 
 // The player's files of this browser as [{ name, blob }] (name: the path in the user folder), for Download all on the move
 // card when the game no longer runs here (its Saved games are not there): saves, older copies, data sets, tactics. A
-// save kept in parts is one Blob of its parts (read from disk when the zip is written, not now).
-export async function exportFiles(idb = indexedDB) {
+// save kept in parts is one Blob of its parts (read from disk when the zip is written, not now). skip: names not wanted;
+// lost: gets the names of those whose contents the storage no longer has; read false: the names alone, without Blobs.
+export async function exportFiles(idb = indexedDB, { skip = new Set(), lost = [], read = true } = {}) {
   const stores = await openStores(idb);
   try {
-    const out = [];
-    for (const f of [...await listOf(stores, 'idbfs'), ...await listOf(stores, 'vault')]) {
-      if (f.dir || f.part || (/^\/user\/[^/]+$/.test(f.key) && !/\.sav$/i.test(f.key))) continue;
+    const out = [], have = new Set(skip), gone = new Set();
+    const blobOf = async (f) => {
       const v = await done(stores.store(f.db, 'readonly').get(f.key));
-      let blob = null;
-      if (f.db === 'idbfs') blob = v?.contents ? new Blob([v.contents]) : null;
-      else if (v?.blob) blob = v.blob;
-      else if (v?.partsId) {
-        const parts = [];
-        for (let i = 0; i < v.parts; i++) parts.push((await done(stores.store('vault', 'readonly').get(`${PART}${v.partsId}:${String(i).padStart(6, '0')}`)))?.blob);
-        blob = parts.every(Boolean) ? new Blob(parts) : null;
-      }
-      if (blob) out.push({ name: f.key.replace(/^\/user\//, ''), blob, size: blob.size });
+      if (f.db === 'idbfs') return v?.contents ? new Blob([v.contents]) : null;
+      if (v?.blob) return v.blob;
+      if (!v?.partsId) return null;
+      const parts = [];
+      for (let i = 0; i < v.parts; i++) parts.push((await done(stores.store('vault', 'readonly').get(`${PART}${v.partsId}:${String(i).padStart(6, '0')}`)))?.blob);
+      return parts.every(Boolean) ? new Blob(parts) : null;
+    };
+    // A file in both stores (the vault's came back into the user folder) goes once, the newer one.
+    const files = [...await listOf(stores, 'idbfs'), ...await listOf(stores, 'vault')].filter((f) => !f.dir && !f.part);
+    for (const f of files.sort((a, b) => (b.mtime || 0) - (a.mtime || 0))) {
+      const name = f.key.replace(/^\/user\//, '');
+      if ((!name.includes('/') && !/\.sav$/i.test(name)) || have.has(name)) continue;
+      // The first byte is read: a record the browser can no longer read would end the whole zip.
+      const blob = f.empty ? null : !read && f.db === 'idbfs' ? { size: f.size } : await blobOf(f).then(async (b) => { await b?.slice(0, 1).arrayBuffer(); return b; }).catch(() => null);
+      if (!blob) { gone.add(name); continue; }
+      have.add(name);
+      out.push(read ? { name, blob, size: blob.size } : { name, size: blob.size });
     }
+    lost.push(...[...gone].filter((n) => !have.has(n)));
     return out;
   } finally { stores.close(); }
 }
@@ -268,7 +280,7 @@ export async function receiveMove({ from, idb = indexedDB, storage = localStorag
             for (const db of ['idbfs', 'vault']) for (const f of await listOf(stores, db)) existing.set(`${db} ${f.key}`, f);
             plan = planMove(m.items, existing);
             total = [...plan.values()].filter(Boolean).length;
-            for (const [k, v] of Object.entries(m.settings ?? {})) if (movableSetting(k) && storage.getItem(k) === null) storage.setItem(k, String(v));
+            for (const [k, v] of Object.entries(m.settings ?? {})) if (takesSetting(k, v, storage.getItem(k))) storage.setItem(k, String(v));
             say({ t: 'plan', skip: [...plan].filter(([, to]) => !to).map(([id]) => id) });
           } else if (m?.t === 'item' && plan) {
             const to = plan.get(`${m.db} ${m.key}`);

@@ -35,7 +35,7 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: join(SHO
 
 // /api/me as the server answers: a signed-in player, with what the day gives.
 const ME = (user = {}, more = {}) => ({ auth: true, offer: { price: '$5 a month', free: false, url: 'https://example.com/club', coffee: true }, maxSaves: 30,
-  early: { legend: user.level === 'legend', features: {}, opened: {} }, ...more,
+  early: { hidden: [], legend: user.level === 'legend', features: {}, opened: {} }, ...more,
   user: { email: 'player@example.com', name: 'P', level: 'free', cloud: false, cloudFrom: null, stats: 'off', options: {}, shown: { tour: true, news: '2099-01-01' },
     prize: null, christmas: null, kept: null, admin: false, ...user } });
 
@@ -63,15 +63,15 @@ async function page(me, { channel = null, clock = null, local = {}, reduced = fa
   if (clock) await ctx.addInitScript((t) => { const now = Date.now; const off = t - now(); Date.now = () => now() + off; }, Date.parse(clock));
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.route('**/api/draw', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(draw) }));
-  // The signing route (yearlink.mjs), as the server answers it: 'ok' at once, 'slow' after 2.5 s, 'fail' a 500.
+  // The signing route (yearlink.mjs), as the server answers it: 'ok' at once, 'slow' after 2.5 s, 'fail' a 500, 'main' the main site's address.
   await ctx.route('**/api/yearcard/link', async (r) => {
     if (link === 'fail') { await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }); return; }
     if (link === 'slow') await new Promise((ok) => setTimeout(ok, 2500));
     posted.push(r.request().postData());
     const d = Buffer.from(r.request().postData() ?? '').toString('base64url');
     // A short link, as the server makes it, on another address than the page's: the page shares its own site's address
-    // with the id (review C90: a link made on the preview names the preview).
-    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? 'https://elsewhere.example/y/Sh0rtL1nk_9' : null }) }).catch(() => {});
+    // with the id (review C90), or the main site's when the server names that ('main', review C328).
+    await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: d ? `https://${link === 'main' ? 'cm0102.app' : 'elsewhere.example'}/y/Sh0rtL1nk_9` : null }) }).catch(() => {});
   });
   await ctx.route('**/api/saves/kept', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ saves: [{ name: 'Arsenal.sav', size: 1000 }] }) }));
   if (channel) {
@@ -549,10 +549,11 @@ try {
       await p.waitForTimeout(INTRO_MS + 900);
       const still = await intro(p);
       await p.waitForSelector('#yearcard-body[data-slide]', { timeout: 20000 });
-      const t = await p.evaluate(() => window.__t), took = t.slide - t.open;
+      // The two times are read by a script of the page, so a slide on time can measure a few ms early (seen: 7 ms).
+      const EARLY = 60, t = await p.evaluate(() => window.__t), took = t.slide - t.open;
       check('the story\'s loading: slow saves keep it looping, no slide yet', still?.loading && still.playing >= 2, JSON.stringify(still));
       // Each save is read slowly (two saves here): the slide comes at the end of the loop playing when they are all read.
-      check('the story\'s loading: then the first slide at the end of a loop, never in its middle', took >= 2 * INTRO_MS - 60 && took % INTRO_MS <= 700,
+      check('the story\'s loading: then the first slide at the end of a loop, never in its middle', took >= 2 * INTRO_MS - EARLY && (took + EARLY) % INTRO_MS <= EARLY + 700,
         `${Math.round(took)} ms, a loop ${INTRO_MS} ms`);
       await ctx.close();
     }
@@ -954,7 +955,7 @@ try {
   }
   // Signed out: the story is every player's (no Club Legends gate, the owner: a Christmas gift).
   {
-    const { ctx, p } = await page({ auth: false, user: null, early: { legend: false, features: {}, opened: {} } }, { clock: '2026-12-21T10:00:00Z', local: seen });
+    const { ctx, p } = await page({ auth: false, user: null, early: { hidden: [], legend: false, features: {}, opened: {} } }, { clock: '2026-12-21T10:00:00Z', local: seen });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
     await openStory(p);
@@ -1042,7 +1043,7 @@ try {
   }
   // The signed link: asked for as the card is drawn. Failed: the shares carry the bare address. Slow: an icon tapped
   // meanwhile opens its window at once and goes on to the signed link when it comes.
-  for (const mode of ['fail', 'slow']) {
+  for (const mode of ['fail', 'slow', 'main']) {
     const { ctx, p } = await page(ME(), { clock: '2026-12-21T10:00:00Z', local: seen, link: mode });
     await toGame(p);
     await p.evaluate((a) => window.Module.FS.writeFile('/user/Juventus 2002-05-30.sav', new Uint8Array(a)), Array.from(withCareer));
@@ -1052,6 +1053,10 @@ try {
       await p.waitForTimeout(800);
       const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => decodeURIComponent(a.href)));
       check('the signed link failed: each icon shares the bare address', hrefs.every((h) => /https:\/\/cm0102\.app(?!\/y)/.test(h)) && hrefs.every((h) => !/\/y\/2026/.test(h)), hrefs.join(' '));
+    } else if (mode === 'main') {
+      await p.waitForFunction(() => [...document.querySelectorAll('#yearcard-actions [data-post]')].every((a) => /Sh0rtL1nk_9/.test(a.href)), null, { timeout: 5000 }).catch(() => {});
+      const hrefs = await p.$$eval('#yearcard-actions [data-post]', (as) => as.map((a) => decodeURIComponent(a.href)));
+      check('C328: the server names the main site (the preview\'s does): each icon shares that address', hrefs.length > 0 && hrefs.every((h) => h.includes('https://cm0102.app/y/Sh0rtL1nk_9')), hrefs.join(' '));
     } else {
       await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'x' }));
       const [popup] = await Promise.all([ctx.waitForEvent('page', { timeout: 5000 }), p.click('[data-post="x"]')]);

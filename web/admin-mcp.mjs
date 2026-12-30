@@ -1,6 +1,7 @@
 import { limits, inspect } from './admin-content.mjs';
 import { actions } from './admin-actions.mjs';
 import { reads } from './admin-tools.mjs';
+import { reportInLog } from './stats.mjs';
 // Stateless HTTP. Grants and one-time claims are shared by all instances of one issuer.
 import { createHash, randomBytes } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -43,18 +44,19 @@ export const UNTRUSTED_WARNING =
 const reportText = ['message', 'note', 'log', 'lines', 'export', 'browser'];
 const UNTRUSTED_KEYS = {
   report: reportText,
-  investigate: reportText,
+  investigate: [...reportText, 'label', 'engine', 'engines'],
   people: [...reportText, 'name'],
   members: ['name'],
   overview: reportText,
   insights: { keys: ['name'], under: 'sources' },
   draw: ['name', 'shown'],
+  backups: ['replaced'],                                  // the save names of replaced versions
 };
 // A report object (it has a reports/ key) is treated the other way round: only the fields this server sets stay where
 // they are; every other string, a field added later included, goes under "untrusted" (review C225, re-review).
 const REPORT_OWN = new Set([
   'key', 'at', 'id', 'account', 'email', 'sent', 'state', 'channel', 'game', 'aliveAt',
-  'delivery', 'submittedAttachment', 'logAvailable', 'status', 'size', 'rawSize', 'done',
+  'delivery', 'submittedAttachment', 'logAvailable', 'status', 'size', 'rawSize', 'done', 'kind', 'by', 'release',
 ]);
 function markReport(value) {
   if (Array.isArray(value)) return value.map(markReport);
@@ -172,26 +174,33 @@ export function createAdminMcp({
     requireThat(v.exp > now());
     return v;
   }
+  const unspent = async (id) => requireThat(!(await store.getBuffer(key('spent', id))), 409);
   const claim = async (id) => requireThat(await store.put(key('spent', id), Buffer.from('1'), { ifAbsent: true }), 409);
-  // Two previews made from the same observed state of one target, approved at once on different instances, both pass
-  // the stale check. The first approval takes the state (action + current) for PREVIEW_TTL, the longest any such
-  // preview lives, or until the operation ends, so the other is refused. After that, a preview of a state that has
-  // changed fails the stale check; a state seen again later takes the next free link of the chain.
-  async function lockTarget(name, current) {
-    if (current === null || current === undefined) return async () => {};
-    const target = hash(name + '\n' + JSON.stringify(current));
-    for (let i = 0; i < 1000; i++) {
-      const k = key('target', target + '/' + i),
-        b = await store.getBuffer(k);
-      if (b) {
-        requireThat(!(JSON.parse(b).exp > now()), 409);
-        continue;
+  // What an approval changes is held while it runs, whatever tool or request it is (actions name it: target), so that no
+  // two approvals of one target run at once, on any machine: the other gets 409 and may be approved again after. One
+  // record a target, taken and let go with conditional writes; a machine lost mid-operation leaves it to expire. The
+  // state is compared again under the hold, as another approval may have ended just before it.
+  async function hold(targets) {
+    const held = [];
+    const release = async () => {
+      // Only a hold that is still ours: after its time another approval may have it.
+      for (const h of held.splice(0)) await store.put(h.k, Buffer.from(JSON.stringify({ exp: 0 })), { ifMatch: h.etag }).catch(() => {});
+    };
+    try {
+      for (const target of [...new Set(targets)].sort()) {
+        const k = key('target', target),
+          was = await store.getWithEtag(k);
+        requireThat(!was || !(JSON.parse(was.body).exp > now()), 409);
+        const mine = Buffer.from(JSON.stringify({ exp: now() + PREVIEW_TTL, by: random() }));
+        const etag = await store.put(k, mine, was ? { ifMatch: was.etag } : { ifAbsent: true });
+        requireThat(etag, 409);
+        held.push({ k, etag });
       }
-      requireThat(await store.put(k, Buffer.from(JSON.stringify({ exp: now() + PREVIEW_TTL })), { ifAbsent: true }), 409);
-      // Released when the operation ends (its link is ours alone); a machine lost mid-operation leaves it to expire.
-      return () => store.put(k, Buffer.from(JSON.stringify({ exp: 0 }))).catch(() => {});
+    } catch (e) {
+      await release();
+      throw e;
     }
-    requireThat(false, 409);
+    return release;
   }
   async function identity(u) {
     requireThat(u?.sub && admins.has(String(u.email).toLowerCase()), 403);
@@ -234,12 +243,28 @@ export function createAdminMcp({
       res.writeHead(status, { 'Content-Type': type });
       res.end(typeof data === 'string' ? data : JSON.stringify(data));
     };
-    const html = (s) =>
-      send(200, '<!doctype html><meta charset="utf-8"><title>CM Admin</title>' + s, 'text/html; charset=utf-8');
-    const redirect = (u) => {
-      res.writeHead(303, { Location: String(u) });
-      res.end();
-    };
+    const html = (s, status = 200) =>
+      send(status, '<!doctype html><meta charset="utf-8"><title>CM Admin</title>' + s, 'text/html; charset=utf-8');
+    // Back to the client's callback, on another site: a page that goes on by itself, not a redirect. A browser holds every
+    // redirect after a form to the form-action of the page the form was on, so a 303 from here never left the consent
+    // page (Chrome, 23 December 2026), and the next press met a spent ticket. Naming the callback's site there would cover
+    // the first hop only, not where that site sends the browser. This page has no form, and its going on is a new visit.
+    const goOn = (u) =>
+      html(
+        '<meta http-equiv="refresh" content="0;url=' +
+          escape(u) +
+          '"><p>Going back to Claude. <a href="' +
+          escape(u) +
+          '">Continue to Claude</a></p>',
+      );
+    // A ticket of a page that is unknown, too old (400) or spent (409): the person reads it in words.
+    const inWords = (step, next) =>
+      step.catch((e) => {
+        if (e.status === 400 || e.status === 409) e.words = 'This page was already used or is too old: ' + next + '.';
+        throw e;
+      });
+    const FOR_CHANGE = 'ask Claude for the change again',
+      FOR_CONSENT = 'go back to Claude and press Connect again';
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'strict-origin');
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; form-action 'self'");
@@ -259,14 +284,14 @@ export function createAdminMcp({
         if (post) {
           requireThat(req.headers.origin === origin, 403);
           form = fields(new URLSearchParams(String(await body(req))));
-          const t = await get('csrf', form.ticket);
+          const t = await inWords(get('csrf', form.ticket), FOR_CHANGE);
           requireThat(t.sub === user.sub, 403);
           id = t.id;
         }
-        const v = await get('preview', id);
+        const v = await inWords(get('preview', id), FOR_CHANGE);
         requireThat(v.grant.sub === user.sub && v.grant.scope.includes('admin:write'), 403);
         await valid(v.grant);
-        requireThat(!(await store.getBuffer(key('spent', id))), 409);
+        await inWords(unspent(id), FOR_CHANGE);
         if (!post) {
           const ticket = await save('csrf', { sub: user.sub, id }, 300000);
           return html(
@@ -297,27 +322,36 @@ export function createAdminMcp({
             { ifAbsent: true },
           );
         if (form.decision === 'cancel') {
-          await claim(id);
+          await inWords(claim(id), FOR_CHANGE);
           await receipt();
           await record('cancelled');
           return html('Cancelled.');
         }
         requireThat(form.decision === 'approve' && form.confirm === 'CONFIRM', 403);
         const action = actions(api(v.grant), uploads(v.grant), (p) => record('executing', p), now)[v.name];
-        const current = await action.current(v.args);
-        requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
+        const unchanged = async () => {
+          const current = await action.current(v.args);
+          requireThat(JSON.stringify(current) === JSON.stringify(v.preview.current), 409);
+        };
+        await unchanged();
         await valid(v.grant);
         requireThat(now() < v.exp && now() < v.grant.exp, 403);
-        const release = await lockTarget(v.name, current);
-        await claim(id).catch(async (e) => {
+        const release = await hold(action.target(v.args));
+        // The state again, now that it is held: another approval of it may have run to its end, and let go of the hold,
+        // between the check above and the hold.
+        try {
+          await unchanged();
+          requireThat(now() < v.exp && now() < v.grant.exp, 403);
+          await inWords(claim(id), FOR_CHANGE);
+        } catch (e) {
           await release();
           throw e;
-        });
+        }
         await receipt();
         await record('executing');
         try {
           await valid(v.grant);
-          const result = await action.apply(v.args).finally(release);
+          const result = await action.apply(v.args, v.preview.current).finally(release);
           await record('completed', result);
           return html('<h1>Completed</h1><pre>' + escape(JSON.stringify(sanitize(result), null, 2)) + '</pre>');
         } catch (e) {
@@ -390,7 +424,7 @@ export function createAdminMcp({
           requireThat(stream, 404);
           // The panel's report-save line (server.mjs), with the admin as a hash: which report's save was read, and when.
           const when = found.saved ? new Date(found.saved).toISOString() : 'unknown';
-          log(`admin: report-save ${file.key}: ${found.name} (${found.chosen}, saved ${when}) to an admin through the MCP ${hash(grant.sub)}`);
+          log(`admin: report-save ${reportInLog(file.key)}: ${found.name} (${found.chosen}, saved ${when}) to an admin through the MCP ${hash(grant.sub)}`);
           res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': 'attachment' });
           stream.on('error', () => res.destroy()).pipe(res);
           return;
@@ -617,16 +651,15 @@ export function createAdminMcp({
           );
         }
         requireThat(req.headers.origin === origin, 403);
-        const v = await get('consent', p.ticket);
+        const v = await inWords(get('consent', p.ticket), FOR_CONSENT);
         requireThat(v.sub === user.sub && v.email === user.email, 403);
-        await claim(p.ticket);
+        await inWords(claim(p.ticket), FOR_CONSENT);
         const dest = new URL(v.redirect_uri);
         if (v.state !== undefined) dest.searchParams.set('state', v.state);
         if (p.decision === 'allow')
           dest.searchParams.set('code', await save('code', { ...v, family: random() }, 60000));
         else dest.searchParams.set('error', 'access_denied');
-        res.removeHeader('Content-Security-Policy');
-        return redirect(dest);
+        return goOn(dest);
       }
       if (path === '/oauth/revoke') {
         for (const kind of ['access', 'refresh']) {
@@ -672,6 +705,7 @@ export function createAdminMcp({
       }
     } catch (e) {
       if (res.headersSent) return res.destroy();
+      if (e.words) return html('<p>' + escape(e.words) + '</p>', e.status);
       send(e.status || 500, { error: 'request_rejected' });
     }
   };

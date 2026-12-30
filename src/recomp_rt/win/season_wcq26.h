@@ -19,6 +19,11 @@ int season_wcq26_europe_no_asia(void);
  * nation in it with no continent or no players' club. what: the name of the line. */
 void season_wcq26_log_pool(uint32_t self, const char *what);
 
+/* The pool of a Euro qualifying object (euro_champ_qual: the pool +0xee and its size +0xf2 as in the World Cup
+ * section) with every European nation less the hosts (nation ids), the best `room` by the original's compare.
+ * Returns the pool size, or -1 when the call failed. */
+int season_wcq26_euro_pool(uint32_t self, const int *hosts, int n_hosts, int room);
+
 /* The places of each confederation with hosts (0.6.2 slice 5, open item 59; season_wcq26_places.c). Index of a
  * confederation in the arrays. */
 enum { WCQ_UEFA, WCQ_CONMEBOL, WCQ_CONCACAF, WCQ_CAF, WCQ_AFC, WCQ_OFC, WCQ_CONFS };

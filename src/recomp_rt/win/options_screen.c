@@ -99,6 +99,7 @@
 #include "net_core.h"
 #include "net_errors.h"
 #include "rules.h"
+#include "substitutes_rule.h"
 #include "season.h"
 #include "../host.h"
 
@@ -208,6 +209,8 @@ static const char *const cards_text[] = {"Normal", "Small"}, *const cards_word[]
 static const char *const squad_text[] = {"Two", "Three"}, *const squad_word[] = {"two", "three"};
 /* Player History's appearances (history_apps.c): the original's first. */
 static const char *const apps_text[] = {"Split", "Total", "League"}, *const apps_word[] = {"split", "total", "league"};
+/* How attributes show (attr_display.h): the original's first. */
+static const char *const attr_text[] = {"Numbers", "Stars", "Hidden"}, *const attr_word[] = {"numbers", "stars", "hidden"};
 /* Pause on injury (injury_pause.c): Game is the switch's old on, the game's own knock warnings. Under early access only
  * Off and Game show (options_lock_open). */
 /* Short words for the four buttons (the owner, 8 December 2026: no number; knocks_20 is a strength of 20 and up inside). */
@@ -247,6 +250,7 @@ static const Row rows[] = {
     {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
     /* Last on the tab, so no row above moves (docs/specs/2026-12-18-quick-result-option.md). */
     {2, OPT_QUICK_RESULT_BUTTON, ROW_SWITCH, "Quick Result", "When the match screen\nopens next"},
+    {2, OPT_AUTO_SAVE_OWN_FILE, ROW_SWITCH, "Auto Save file", "A file of its own; your own\nsave stays as it is"},
     {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
     {4, OPT_STAR_PLAYERS, ROW_SWITCH, "Star players", "Beside the best three\nof a squad list"},
     {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Numbers 1 to 99", "Squad numbers from now on\nNew games keep database numbers"},
@@ -276,8 +280,17 @@ static const Row rows[] = {
     {4, OPT_ALL_JOBS_TOGETHER, ROW_SWITCH, "All jobs together", "When Job Information opens next"},
     {4, OPT_CHAIRMAN_ATTRIBUTES, ROW_SWITCH, "Chairmen's attributes", "When a profile opens next"},
     {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History appearances", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
+    {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Compare without asking", "Compare Players in the\nAction menu"},
+    {4, OPT_ATTRIBUTE_DISPLAY, ROW_CHOICE3, "Show attributes as", "When a screen opens next", attr_text, attr_word},
+    {4, OPT_CLEAR_FUTURE_LINE, ROW_SWITCH, "Clear Future line", "Transfer tab: a line that\nnames a team mate"},
     {TRANSFERS_TAB, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Board allows any fee", "Deals go through; board\nconfidence still drops"},
     {TRANSFERS_TAB, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
+    {TRANSFERS_TAB, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More offer amounts", "Bids to 175m, and the long\nlist for an asking price"},
+    {TRANSFERS_TAB, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "No price complaints", "Your players accept any\nasking price you set"},
+    {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Positions in tactics", "In every view\nWhen the screen opens next"},
+    {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Scores in the middle", "When a match screen\nopens next"},
+    {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
+    {4, OPT_FACILITIES_NUMBER, ROW_SWITCH, "Facilities as a number", "Training Ground, out of 20\nWhen a club opens next"},
 #else
     {4, OPT_UNCAPPED_ATTRIBUTES, ROW_SWITCH, "Attributes 21+", "Player profile, in blue\nWhen a profile opens next"},
     {4, OPT_SCHOOL_WONDERKIDS, ROW_SWITCH, "Wonderkids", "Find, Player: type School\nlists wonderkids only"},
@@ -287,6 +300,15 @@ static const Row rows[] = {
     {4, OPT_HISTORY_APPEARANCES, ROW_CHOICE3, "History apps", "Player History: 10 (10),\n20, or league only", apps_text, apps_word},
     {4, OPT_BOARD_ALLOWS_ANY_FEE, ROW_SWITCH, "Any fee", "The board allows any fee\nIts confidence still drops"},
     {4, OPT_CONTRACT_BACK, ROW_SWITCH, "Contract back", "Change an offer, or a squad\nstatus he turned down"},
+    {4, OPT_COMPARE_WITHOUT_ASKING, ROW_SWITCH, "Quick compare", "Compare Players in the\nAction menu asks nothing"},
+    {4, OPT_ATTRIBUTE_DISPLAY, ROW_CHOICE3, "Attributes as", "When a screen opens next", attr_text, attr_word},
+    {4, OPT_CLEAR_FUTURE_LINE, ROW_SWITCH, "Clear Future line", "Transfer tab: a line that\nnames a team mate"},
+    {4, OPT_MORE_OFFER_AMOUNTS, ROW_SWITCH, "More amounts", "Bids to 175m, and the long\nlist for an asking price"},
+    {4, OPT_NO_PRICE_COMPLAINTS, ROW_SWITCH, "Any asking price", "Your players do not\ncomplain about it"},
+    {4, OPT_TACTICS_POSITIONS, ROW_SWITCH, "Tactics view", "Positions in every view\nWhen the screen opens next"},
+    {4, OPT_MIDDLE_SCORES, ROW_SWITCH, "Middle scores", "Match: the two scores\nside by side"},
+    {4, OPT_ANY_SQUAD_STATUS, ROW_SWITCH, "Any squad status", "Contract tab of a profile\nAlso at computer clubs"},
+    {4, OPT_FACILITIES_NUMBER, ROW_SWITCH, "Facilities 1-20", "Training Ground, out of 20\nWhen a club opens next"},
 #endif
 #ifndef __EMSCRIPTEN__
     /* The browser page sets it from its Help box, with Squad Hub's colours (rt_web_attribute_scheme). */
@@ -812,12 +834,28 @@ static void rule_text(const RuleRow *r, int n, char *out, int room)
 {
     rule_word(r, n, out, room);
     if (r->id == RULE_SQUAD_LIMIT && n == 0) snprintf(out, (size_t)room, "50");   /* off: the original's 50 */
+    if (r->id == RULE_SUBSTITUTES && n > 0 && n <= SUBS_LIBERTADORES) {          /* the bench + the substitutes used */
+        static const char *const counts[] = {"7", "9+5", "No Eng", "Eng", "Bra", "Ita", "Fra", "Lib"};
+        snprintf(out, (size_t)room, "%s", counts[n - 1]);
+        return;
+    }
+    if (r->id == RULE_FOREIGN_LIMITS_LIFTED && (!strcmp(out, "eu") || !strcmp(out, "usa")))
+        for (char *c = out; *c; c++) *c = (char)(*c - 'a' + 'A');
     if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
     if (strchr(out, '.')) {
         char number[16];
         snprintf(number, sizeof number, "%.15s", out);
         snprintf(out, (size_t)room, "x %s", number);
     }
+}
+
+/* The label of a row. The cell of a value holds 7 letters, so the label says what the short words of Substitutes mean. */
+static const char *rule_label(const RuleRow *r, int word)
+{
+    static const char *const subs[] = {"Substitutes: 7 named", "Substitutes: 9 named, 5 used", "Substitutes: 9 and 5, not in England",
+        "Substitutes: 9 and 5 in England", "Substitutes: 9 named in Brazil", "Substitutes: 9 and 5 in Italy",
+        "Substitutes: 9 and 5, French finals", "Substitutes: 9, Copa Libertadores"};
+    return r->id == RULE_SUBSTITUTES && word > 0 && word <= SUBS_LIBERTADORES ? subs[word - 1] : r->label;
 }
 
 /* The Rules tab (see the head of this file). */
@@ -829,18 +867,18 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         box_text(ROW_X1 + 4, 198, row_x2, 218, 1, 0, 1, 1, light, "They are set on the host's computer.");
         return;
     }
-    int game = season_game_on(), open = rules_open(), now_open = this_game_open();
+    int game = season_game_on(), tab_open = rules_open(), now_open = this_game_open();
     const char *head = game && now_open ? "This game: grey is fixed, a button changes it. Right: next new game."
                        : game ? "Grey: this game, fixed. Buttons: your next new game."
-                       : open ? "For your next new game. A game keeps its rules from start to end."
-                              : "Setup Game sets the rules of a new game.";
+                       : tab_open ? "For your next new game. A game keeps its rules from start to end."
+                                  : "Setup Game sets the rules of a new game.";
     if (failed_rule) head = "Not saved: settings.txt cannot be written";
     box_text(ROW_X1 + 4, 174, row_x2, 194, 1, 0, 1, 1, failed_rule ? colour16(TEXT_YELLOW) : light, head);
     /* In a running game a column more: the game's own value, in grey. Then the default of the next new game. */
     int c1 = game ? 2 : 1;
     int a = area_rows(ROW_X1, 198, row_x2, 505, c1 + 3, game ? weights_game : weights_new, RULE_LINES, 1, 0);
     uint32_t yellow = colour16(TEXT_YELLOW), c[4] = {0x70, 0x80, 0x70, 0};
-    uint32_t grey = call(COLOUR, 4, c) & 0xffff, ink = open ? light : grey, now_ink = open ? yellow : grey;
+    uint32_t grey = call(COLOUR, 4, c) & 0xffff;
     int line = 0, heading = -1;
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
@@ -848,6 +886,11 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             heading = r->heading;
             line_label(a, 0, line++, 1, 0, 1, 3, yellow, rule_headings[heading]);
         }
+        /* A rule in early access, not for this player yet (options_lock): grey and fixed, not a button that does
+         * nothing. A new game takes its default. */
+        int open = tab_open && !options_locked(r->option);
+        uint32_t ink = open ? light : grey, now_ink = open ? yellow : grey;
+        if (open != tab_open) fprintf(stderr, "recomp: options box: rule %s fixed (early access)\n", r->key);
         int word = rule_next_word(r), words = rule_words(r);
         char s[24];
         if (game) {
@@ -856,7 +899,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             if (now_open && rule_game_can_turn(r, !gw)) line_button_id(a, 1, line, green, s, RULE_GAME_ID, i, !gw);
             else line_label(a, 1, line, 1, 0, 0xc, 2, grey, s);
         }
-        line_label(a, 0, line, 1, 0, 1, 2, ink, r->label);
+        line_label(a, 0, line, 1, 0, 1, 2, ink, rule_label(r, word));
         if (words == 2) {
             for (int v = 0; v < 2; v++) {               /* On, then Off, as the other tabs */
                 int w = !v;
@@ -950,6 +993,17 @@ static int tab_scroll(int tab)
     call_this(SET_SCROLL_ROW, area_at(a), 1, row);
     row_x2 = 694;
     return first;
+}
+
+/* One line of small light text on the screen that is being built (first_database.c). The text lies in runtime memory, not
+ * on the game's heap, so no later block of the game moves (Q152). */
+void options_screen_line(int x1, int y1, int x2, int y2, const char *s)
+{
+    static uint32_t at;
+    if (!at) at = win_static_alloc(TEXT_SIZE);
+    win_put_str(at, s, TEXT_SIZE);
+    uint32_t a[11] = {(uint32_t)x1, (uint32_t)y1, (uint32_t)x2, (uint32_t)y2, 1, 0, 1, 1, colour16(TEXT_LIGHT), at, 1};
+    call_this(BOX_TEXT, SCREENS, 11, a);
 }
 
 /* The build of the box: cdecl, no arguments. The frame follows 0x823950. */

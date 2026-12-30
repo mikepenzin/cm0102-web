@@ -51,10 +51,6 @@ All of them work in the ten languages now. "Before" says what they found in anot
 
 The nation and the club of a real new player (`real_players.c`) are the work of F158, with the names of the nations.
 
-## On the live version (`claude/competitions-any-language-live`)
-
-It needs nothing of the branch of the nations' names (F156, F158, F159). Without that branch the nations of a season keep their old names there (German "Jugoslawien", "FJR Mazedonien") and Kazakhstan does not join UEFA by the season code. The draw of the Nations League of 2024/25 is the same in English, German and Portuguese. The commit "A league's dates at the end of the heap are read" (main's 006800c2) is part of it: without it a new English career of 2005 with every league stops at the box "usa_mls..cpp 95", and one of 2024 has 20 clubs in Argentina's first division. A career with those 20 clubs is not changed by a load, and has its 30 clubs from its next season, in January 2026.
-
 Places that need nothing: the nations have functions of their own (`season_lng.c`, F156); `season_records.c`, `season_dates.c` and `season_careers.c` read the files of the data, which are English; the key records are the original's own look-up.
 
 ## The start date

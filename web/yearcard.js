@@ -14,11 +14,13 @@
 import { openModal } from './modal.js';
 import { openCareer } from './career.js';
 import { feeText, SITE } from './review.js';
+import { identityOf } from './yearledger.js';
 import { listSaves } from './saves.js';
+import { oneOf } from './seasonrules.js';
 import { cardOn } from './christmas.js';
 import { language, onLanguage, t, tn } from './i18n.js';
 import { onPageKey } from './keyboard.js';
-import { cardFigures, drawCardArt, drawSlideArt, PORTRAIT, seasonText, typeName } from './yearcardart.js';
+import { cardFigures, drawCardArt, drawSlideArt, PORTRAIT, seasonName, typeName } from './yearcardart.js';
 const PAGE_FONT = (size, weight = 400) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
 export const YEAR = 2026;
@@ -55,12 +57,12 @@ function askLink(f, log) {
   signed = null;
   const mine = asking = fetch('/api/yearcard/link', { method: 'POST', headers: { 'x-cm': '1' }, body: JSON.stringify(f) })
     .then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.url === 'string' ? j.url : null)).catch(() => null)
-    // The short link (/y/<id>) on the address of the site that made it, this page's (review C90: a link made on the
-    // preview names the preview, which serves it; after the promote the main site names itself).
+    // The short link (/y/<id>) on this page's own address (review C90), or on the main site's when the server names it:
+    // the preview's does, as the main site reads the same store and stays (review C328). No other address.
     .then((url) => {
-      let path = null;
-      try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; } catch { /* none */ }
-      if (mine === asking) { signed = path ? `${location.origin}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
+      let path = null, site = location.origin;
+      try { const u = new URL(url); if (/^\/y\/[A-Za-z0-9_-]{11}$/.test(u.pathname)) path = u.pathname; if (u.origin === SITE_URL) site = SITE_URL; } catch { /* none */ }
+      if (mine === asking) { signed = path ? `${site}${path}` : null; if (!path) log('page: year card: no short link, the bare address'); }
       return signed;
     });
   return mine;
@@ -83,24 +85,28 @@ const DOWNLOAD_ICON = '<path fill="none" stroke="currentColor" stroke-width="2" 
 const svg = (paths, size = 22) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${paths}</svg>`;
 
 // The careers of the saves: [{ manager, first: 'year/club' of its first season, seasons: [review or { running }] }].
-// A career in two saves (a copy under another name) counts once: the one with the most seasons.
+// A career in two saves (a copy under another name) counts once: the one with the most seasons. mark (career.js mark)
+// tells two careers with one manager name and first club apart; a career with none (no finished season yet: an older
+// copy) counts with the longest of that name and club.
 // The year's figures, over the finished seasons of every career: the record (matches, wins, draws, losses, goals), the
 // biggest win and worst defeat (by the margin, then the goals, then the earlier), the best scorer of a season (goals),
 // the player of a season (the best average), the biggest signing and sale (fee), the trophies won, the clubs, and the
 // manager type (managerType).
 export function yearSummary(careers) {
   const byKey = new Map();
+  const nameOf = (c) => `${c.manager}|${c.first}`, longest = new Map();
+  for (const c of careers) if (c.mark && !(longest.get(nameOf(c))?.seasons.length >= c.seasons.length)) longest.set(nameOf(c), c);
   for (const c of careers) {
-    const key = `${c.manager}|${c.first}`;
+    const key = `${nameOf(c)}|${c.mark ?? longest.get(nameOf(c))?.mark ?? ''}`;
     if (!byKey.has(key) || byKey.get(key).seasons.length < c.seasons.length) byKey.set(key, c);
   }
   const list = [...byKey.values()];
   const finished = list.flatMap((c) => c.seasons.filter((s) => !s.running));
-  const trophies = finished.flatMap((s) => (s.trophies ?? []).filter((x) => x.won).map((x) => ({ compName: x.compName, clubName: s.clubName, year: s.year })));
+  const trophies = finished.flatMap((s) => (s.trophies ?? []).filter((x) => x.won).map((x) => ({ compName: x.compName, clubName: s.clubName, year: s.year, ...oneOf(s) })));
   const clubs = [...new Set(list.flatMap((c) => c.seasons.map((s) => s.clubName)).filter(Boolean))];
   // The first of the best (a later one only when strictly better: the earlier season wins a tie).
   const best = (xs, by) => xs.reduce((a, x) => (!a || by(x) > by(a) ? x : a), null);
-  const of = (s, x) => ({ ...x, clubName: s.clubName, year: s.year });
+  const of = (s, x) => ({ ...x, clubName: s.clubName, year: s.year, ...oneOf(s) });
   const signing = best(finished.filter((s) => s.signing?.fee > 0).map((s) => of(s, s.signing)), (x) => x.fee);
   const sale = best(finished.filter((s) => s.sale?.fee > 0).map((s) => of(s, s.sale)), (x) => x.fee);
   const scorer = best(finished.filter((s) => s.topScorer?.goals > 0).map((s) => of(s, s.topScorer)), (x) => x.goals);
@@ -112,7 +118,9 @@ export function yearSummary(careers) {
     const x = s.record ?? {};
     return { p: r.p + (x.p ?? 0), w: r.w + (x.w ?? 0), d: r.d + (x.d ?? 0), l: r.l + (x.l ?? 0), gf: r.gf + (x.gf ?? 0), ga: r.ga + (x.ga ?? 0) };
   }, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
-  const out = { careers: list.length, seasons: finished.length, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies,
+  // Both halves of a league with two tables a season (career.js) are one season here.
+  const seasons = list.reduce((n, c) => n + new Set(c.seasons.filter((s) => !s.running).map((s) => `${s.year}/${s.clubName}`)).size, 0);
+  const out = { careers: list.length, seasons, running: list.filter((c) => c.seasons.some((s) => s.running)).length, clubs, trophies,
     signing, sale, scorer, pots, biggestWin, worstDefeat, record };
   out.type = managerType(out);
   return out;
@@ -155,7 +163,7 @@ export function storySlides(s) {
 // snow, kicker, head, headRaw (a name: not translated), big, tone, bigFirst, sub, score, teams, bar, stats, chips, type,
 // line, foot; subRaw: the save's own words, not translated }. i18n: { t, tn, fee(amount), num(n) }.
 export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
-  const where = (g) => [g.compName, seasonText(g.year)].filter(Boolean).join(', ');
+  const where = (g) => [g.compName, seasonName(g.year, g.one)].filter(Boolean).join(', ');
   const teams = (g) => (g.opponent ? t('{club} v {opponent}', { club: g.clubName, opponent: g.opponent }) : g.clubName);
   switch (kind) {
     case 'intro': {
@@ -182,10 +190,10 @@ export function slideView(kind, s, { t, tn, fee, num = (n) => String(n) }) {
     }
     case 'hero': {
       const sc = s.scorer, p = s.pots;
-      const pots = p ? t('Player of the season: {name}, {club} {season}, an average of {rating}.', { name: p.name, club: p.clubName, season: seasonText(p.year),
+      const pots = p ? t('Player of the season: {name}, {club} {season}, an average of {rating}.', { name: p.name, club: p.clubName, season: seasonName(p.year, p.one),
         rating: p.rating.toLocaleString(language() === 'en' ? 'en-GB' : language(), { minimumFractionDigits: 1, maximumFractionDigits: 2 }) }) : null;
       if (sc) return { back: 'purple', kicker: t('Your hero'), head: sc.name, headRaw: true, big: num(sc.goals),
-        sub: tn(sc.goals, { one: 'goal in one season. {club}, {season}.', other: 'goals in one season. {club}, {season}.' }, { club: sc.clubName, season: seasonText(sc.year) }),
+        sub: tn(sc.goals, { one: 'goal in one season. {club}, {season}.', other: 'goals in one season. {club}, {season}.' }, { club: sc.clubName, season: seasonName(sc.year, sc.one) }),
         line: pots && !(p.name === sc.name && p.year === sc.year) ? pots : null };
       return { back: 'purple', kicker: t('Your hero'), head: p.name, headRaw: true, line: pots };
     }
@@ -607,11 +615,10 @@ export function careersOf(career) {
     const seasons = career.seasons(m.id);
     if (!seasons.length) continue;
     const reviewed = seasons.map((s) => {
-      if (s.running) return { running: true, year: s.year, clubName: s.clubName };
-      try { return career.review(m.id, s.year); } catch { return { year: s.year, clubName: s.clubName, trophies: [] }; }
+      if (s.running) return { running: true, year: s.year, clubName: s.clubName, ...(s.was ? { was: s.was } : {}) };
+      try { return career.review(m.id, s.year, s.club, s.half, s.n ?? 1); } catch { return { ...Object.fromEntries(['year', 'clubName', 'second', 'n', 'spring', 'was'].filter((k) => s[k] !== undefined).map((k) => [k, s[k]])), trophies: [] }; }
     });
-    const first = seasons.at(-1);
-    out.push({ manager: m.name, first: `${first.year}/${first.clubName}`, seasons: reviewed });
+    out.push({ manager: m.name, ...identityOf(career, m.id, seasons), seasons: reviewed });
   }
   return out;
 }

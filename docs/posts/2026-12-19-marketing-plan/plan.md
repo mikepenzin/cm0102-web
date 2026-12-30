@@ -13,7 +13,7 @@ Today's gap: nothing on the channel shows online play, which is the biggest thin
 
 | # | Video | Shows, for whom, length | How |
 |---|---|---|---|
-| 1 | Online: host a game | Network Play, Start Network Game, the Online window's Host and join, Copy link and Share, keep the tab open. For a player who wants a game with mates. 1:30 | `make-videos.mjs online-host` |
+| 1 | Online: host a game | Network Play, Start Network Game, the Online window's Host a game, Copy link and Share, keep the tab open. For a player who wants a game with mates. 1:30 | `make-videos.mjs online-host` |
 | 2 | Online: join a friend's game | The invite link or code, Start the game, the game joins by itself. For the mate. Joining is free, no account. 1:00 | `online-join` |
 | 3 | Online: find a game in Open games | Open games, My games, Host again. For a player with no friends online. 1:00 | new film (a short script, no relay faking beyond the others) |
 | 4 | Online: a friend on the standard PC game | Friends on the PC game may join, with the address (no download) or CM01/02.app Link. For PC players. 1:30 | `online-pc-address` (rendered by make-videos.mjs online-pc-address, not kept in git), `online-pc` |
@@ -51,7 +51,7 @@ Title: `CM 01/02 online: host a network game in your browser, and invite friends
 ```
 Host a Championship Manager 01/02 network game in your browser, with no LAN, no VPN and no router settings.
 
-In this video: Network Play and Start Network Game, then the Online window, Host and join: your invite link and 8-letter code, Copy link and Share. Keep the tab open while your friends play.
+In this video: Network Play and Start Network Game, then the Online window, Host a game: your invite link and 8-letter code, Copy link and Share. Keep the tab open while your friends play.
 
 Friends join free, with no account. Hosting is part of Membership, and for Club Legends first until 28 December.
 
@@ -83,9 +83,9 @@ Tags: cm 01/02 join online game, championship manager 01/02 multiplayer, cm0102 
 Title: `CM 01/02 online: no friends? Find a game in Open games`
 
 ```
-Click Online, then Open games to see games other players have listed, and join one. My games keeps the games you hosted and joined, so you can host or join again with the same code.
+Click Online, then Open games to see games other players have listed, and join one. My games keeps the games you hosted and joined, so you can host or join again, mostly with the same code.
 
-When you host, your game is listed by default; untick it to keep it to friends. Open games and My games are Club Legends first until 30 December, then for everyone.
+When you host, your game is listed by default; untick it to keep it to friends. A career with other human managers is not listed unless you tick it. If your career was listed before and you now host it unlisted, it gets a new code: send your friends the new invite. Open games and My games are Club Legends first until 30 December, then for everyone.
 
 Play: https://cm0102.app
 
@@ -99,9 +99,18 @@ Tags: cm 01/02 open games, find a cm 01/02 game online, championship manager mul
 Title: `CM 01/02 online: friends on the standard PC game can join your browser game`
 
 ```
-Your friends do not need a browser. In Host and join, tick "Friends on the PC game may join". A friend on the standard PC game (3.9.68) joins by the address and the code you give, with no download, or with CM01/02.app Link.
+A friend on the standard PC game (CM 01/02 3.9.68) can join your browser game, with no extra download.
 
-Early access for Club Legends first until 31 December.
+You, the host: click Online, then Host a game, and tick "Friends on the PC game may join". Send your friend the invite link or the code.
+
+Your friend, on the PC where they play CM 01/02:
+1. Open the invite link in a browser (or type the code on cm0102.app: Online, Join a game).
+2. Click "Join from the PC game". The page shows an address.
+3. Within 10 minutes, start CM 01/02 in a window: Network Game, Join Network Game, type that address and click Join.
+
+Each click lets in one try, and only from that PC's internet connection: no VPN, phone or other network in between. Not connected? Click "Join from the PC game" again.
+
+Hosting is for members (Squad Player and higher). Joining is free, no account needed.
 
 Play: https://cm0102.app
 
@@ -178,7 +187,7 @@ Read on 19 December 2026.
 3. The editor video's description says "Editor, at the top of the page", and the film shows that button; it is Squad Hub now. This film is outdated on screen too, so it needs a new recording (video 8).
 4. Both videos' tags include "cm 01/02 2025 database"; the Library now goes to 2026 (October 2026 Data Update). 26 databases is still right.
 5. The GitHub fork's About link is `https://cm0102-web.fly.dev/`; the site is `https://cm0102.app`. The README's line "The current release is 0.8.0. It is the last planned feature release" is the original's text; the base of this fork is 0.8.1 (`docs/web-port/bosman-base.txt`). The owner decides whether either changes.
-6. The site's Help line says "Two short videos show how to play here and how to edit a saved game". It stays true until the third video is public, then it needs the plural words changed (a text for the page, ten languages: skill `web-languages`, so not mine to edit here).
+6. The site's Help line says "Two short videos show how to play here and how to edit a saved game". Changed on `claude/video-words` (23 December 2026) to "New here? Watch our video guides on YouTube.", which stays true with any number of videos.
 7. The site's page text has no stale old-domain or "no online play" claim. Its Christmas line ends 1 January.
 
 Not reachable: Reddit (the fetch tool refuses reddit.com), the champman0102 forum (not tried: the owner's account side), the channel's public page (returned only page chrome). So any link in the Reddit post of the original author, or on the forum, is not checked.
@@ -187,4 +196,3 @@ Not reachable: Reddit (the fetch tool refuses reddit.com), the champman0102 foru
 
 - The corrections in section 4.1 to 4.4 (public text of two public videos).
 - Which of videos 3, 5, 6 may be scripted and recorded (heavy).
-- Whether the PC-route films may go public before the route has been tried with a real 3.9.68 game.

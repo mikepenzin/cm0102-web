@@ -29,8 +29,10 @@
  * The bytes +0xff..+0x101 are not in the save (the extra save 0x580130..0x5806cc writes +0xf6 and others, not
  * these), so they are set again after a load (ctor epilogue 0x57d03b). */
 #include "win.h"
+#include "season.h"
 #include "season_intl.h"
 #include "season_nl.h"
+#include "season_wcq26.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +85,68 @@ static int format_of(uint32_t self)
     const SeasonIntlEdition *e = season_intl_edition("euro_champ", year);
     if (!e || e->teams != 24) return ORIGINAL;
     return year == 2016 ? NINE_GROUPS : year > 2016 ? TEN_GROUPS : ORIGINAL;
+}
+
+/* ---- Every European nation enters ----
+ *
+ * collect_entrants 0x57f600 runs once a campaign, on its draw day (0x57fe35), and the draw 0x57dab0 follows at once
+ * (0x57fe3c). It takes European nations in the order of the nation table until 51 less the hosts (0x57f76f, the test
+ * 0x57f837) and sorts only those by reputation (0x57f8fe). The 3.9.68 data holds 51 European nations, so none was
+ * lost there. The season databases hold up to 55: Serbia (the record Yugoslavia, row 209) stayed out of Euro 2012
+ * and 2016, Wales (207) of Euro 2016 and 2020, and Andorra, San Marino, Gibraltar and North Macedonia of the later
+ * ones. The World Cup qualifying had the same limit (season_wcq26.c, wide_pool).
+ * The groups lost nations too: the sizes of 0x57d9d0 hold 48 with one host (3 of six and 6 of five) and 49 with two,
+ * so the two weakest of the 50 of Euro 2004 had no group (the draw deals the pool by strength, 0x57e6f6).
+ * With changing rules on the pool is every European nation less the hosts, and the groups share it out: 5 or 6 each,
+ * as the real draws. The pool, its size and the grid are gone after the draw (0x57ff39..0x57ff71) and no save holds
+ * them, so a save from before the draw plays the new pool and a drawn campaign keeps its groups. */
+#define KEY_EURO 0x9cf7a4u              /* the European Championship (0x57f6a5) */
+#define F_POOL_SIZE 0xf2u
+#define F_HOSTS 0xf6u                   /* byte: the European hosts that the pool leaves out (0x57f6e4) */
+#define F_LAST_GROUP 0xffu
+#define GROUP_MOST 6                    /* the grid's row (0x57e795) */
+
+static uint32_t spread_self;            /* the campaign whose groups share out a pool of spread_n nations */
+static int spread_n;
+
+static int group_count(uint32_t self) { return (int8_t)rd8(g_mem, self + F_LAST_GROUP) + 2; }
+
+int season_intl_euroq_pool(uint32_t self)
+{
+    spread_self = 0;
+    if (!season_changing_rules() || format_of(self) < 0 || season_intl_old_shape(self)) return 0;
+    int hosts[6], n_hosts = season_intl_host_ids(rd32(g_mem, KEY_EURO), (int16_t)rd16(g_mem, self + 0x40u) + 2, hosts);
+    int groups = group_count(self);
+    if (groups < 1 || groups > 10 || n_hosts != (int8_t)rd8(g_mem, self + F_HOSTS)) {
+        if (logging())
+            fprintf(stderr, "recomp: season intl: euro qualifying %d: the original's pool stays (%d hosts, %d in "
+                            "the object)\n", (int16_t)rd16(g_mem, self + 0x40u) + 2, n_hosts,
+                    (int8_t)rd8(g_mem, self + F_HOSTS));
+        return 0;
+    }
+    int n = season_wcq26_euro_pool(self, hosts, n_hosts, GROUP_MOST * groups);
+    if (rt_unwinding || n < 5 * groups) return 0;
+    spread_self = self;
+    spread_n = n;
+    season_wcq26_log_pool(self, "euro qualifying");
+    return 1;
+}
+
+/* Test log (RECOMP_SEASON_INTL_LOG): the nations of each group, from the grid +0xf7 that the draw 0x57dab0 fills (six
+ * places a group, 0x57e795) and update_for_date frees after it (0x57ff39). */
+void season_intl_euroq_log_groups(uint32_t self)
+{
+    uint32_t grid = rt_readable(self) ? rd32(g_mem, self + 0xf7u) : 0;
+    if (!logging() || !rt_readable(grid) || format_of(self) < 0) return;
+    for (int g = 0; g < group_count(self); g++) {
+        fprintf(stderr, "recomp: season intl: euro qualifying %d group %c:", (int16_t)rd16(g_mem, self + 0x40u) + 2, 'A' + g);
+        int size = (int16_t)rt_euroq_group_size(self, (uint32_t)(g - 1), 5);
+        for (int k = 0; k < size && k < GROUP_MOST; k++) {
+            uint32_t team = rd32(g_mem, grid + 4u * (uint32_t)(GROUP_MOST * g + k)), nation = rt_readable(team) ? rd32(g_mem, team + 0x53u) : 0;
+            if (rt_readable(nation)) fprintf(stderr, "%s %s", k ? "," : "", win_str(nation + 4u));
+        }
+        fprintf(stderr, "\n");
+    }
 }
 
 /* set_up_rules 0x57e8f0 (after 0x57e963) and the ctor epilogue (0x57d03b, also after a load): the places and
@@ -155,12 +219,14 @@ uint32_t rt_euroq_no_ranking(uint32_t self)
  * copies "size" teams from the 6 places of its group at +0xf7 (0x57edbe..0x57eddb), so a size above the dealt
  * teams gives empty places and fixtures with no team (box "Database.cpp 13471" from 0x53b900). So with 24 teams
  * the sizes spread the pool count over the groups and sum to it: count / groups each, one more for the first
- * count % groups groups (50 in 9 groups: 5 of six, 4 of five; 50 in 10 groups: 10 of five). */
+ * count % groups groups (50 in 9 groups: 5 of six, 4 of five; 50 in 10 groups: 10 of five). A Euro of 16 teams does
+ * so too when season_intl_euroq_pool made its pool. */
 uint32_t rt_euroq_group_size(uint32_t self, uint32_t group, uint32_t original)
 {
     int f = format_of(self);
-    if (f != NINE_GROUPS && f != TEN_GROUPS) return original;
-    int n = (int)rd32(g_mem, self + 0xf2u), groups = (int8_t)rd8(g_mem, self + 0xffu) + 2;
+    int n = (int)rd32(g_mem, self + F_POOL_SIZE), groups = group_count(self);
+    int spread = f == ORIGINAL && spread_self && spread_self == self && spread_n == n;
+    if (f != NINE_GROUPS && f != TEN_GROUPS && !spread) return original;
     int index = (int8_t)group + 1;
     if (n <= 0 || groups <= 0 || index < 0 || index >= groups) return original;
     int size = n / groups + (index < n % groups);

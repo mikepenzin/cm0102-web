@@ -7,7 +7,7 @@
  * In the same loop about one player in a hundred gets an injury or illness (Injury::add_injury 0x62d250,
  * called at 0x62d0df). An illness can spread: Injury::add_illness_outbreak 0x62e820 (called at 0x62dbfd)
  * calls add_injury at 0x62eb6e for other players. A player of a later staff row then has a record that the
- * loop has not filled yet. Its memory is fresh, so every field is 0.
+ * loop has not filled yet. With the memory at 0 (below) every field is 0.
  *
  * add_injury reads the current injury at +0xe (0x62d3f1). The value 0 is not -1. For an illness type (0x4d,
  * 0x4e, 0x4f, 0x51, tests at 0x62d3fa..0x62d40c) it writes that injury to the history file with
@@ -20,8 +20,16 @@
  * The fix: while init_records runs, an add_injury call for a staff row after the row of the loop returns -1 at
  * once, as add_injury does at 0x62dc82. That player gets no injury, and the loop fills his record later as
  * before. So no injury of the injury list (this +4, written at 0x62d4bc) names a record that the loop then
- * clears. Only a season game has the fix: the base game keeps the code of the original. */
+ * clears. Only a season game has the fix: the base game keeps the code of the original.
+ *
+ * A second fault (F175): the loop never writes +0x13, the level of a recurring injury. About one player in fifty gets
+ * such an injury at +0x12 (0x62d094), and his level stays what the memory held: malloc 0x944e46 does not clear, and the
+ * block is often the freed older copy of the club records (realloc at 0x4527ea). So a new game had levels below 0 and
+ * above 100. daily_update adds the level, times two, to the chance in a hundred of the next injury (0x62b97c), and the
+ * match engine (0x6cff72), the board (0x696c46) and the clubs' lists (0x83d335) read it through 0x62ece0. While
+ * init_records runs, each new block is 0. The test switch RECOMP_ORIGINAL_FAULTS=keep:injury_levels leaves that out. */
 #include "win.h"
+#include "rt_host.h"
 #include "season_names.h"
 #include "tier_a.h"
 
@@ -43,7 +51,10 @@ RT_WRAP(0062cf70, injury_init_records)
     in_init = season_game_changes();
     loop_row = -1;
     depth = 0;
+    int levels = in_init && rt_injury_levels();
+    if (levels) rt_heap_new_blocks(0);
     o_0062cf70();
+    if (levels) rt_heap_new_blocks(-1);
     in_init = 0;
     depth = 0;
 }

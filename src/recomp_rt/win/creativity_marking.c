@@ -4,6 +4,9 @@
 #include "rules.h"
 #include "../rt.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
 /* MATCH_PLAYER::calc_match_attributes 0x6ec010 at 0x6eda39: 1 reads Creativity for a CA of 125 or more. */
 uint32_t rt_creativity_fix(void)
 {
@@ -14,6 +17,15 @@ uint32_t rt_creativity_fix(void)
  * truncated sum. Its reader 0x6f44a0 takes the byte as signed, so 127 is the most that it can hold. */
 uint32_t rt_marking_byte(uint32_t sum)
 {
-    if ((int32_t)sum > 127 && rule_on(RULE_CREATIVITY_MARKING)) return 127u;
+    static const int32_t limits[] = {127, 100, 75};     /* RULE_MARKING_LIMIT: off, 100, 75 (chosen at a new game) */
+    int limit = rule_value(RULE_MARKING_LIMIT);
+    static int logged;
+    if ((int32_t)sum > 75 && logged < 200 && getenv("RECOMP_PATCH_RULES_LOG")) {
+        int on = limit || rule_on(RULE_CREATIVITY_MARKING);
+        logged++;
+        fprintf(stderr, "recomp: patch rules: marking %d stored as %d\n", (int32_t)sum,
+                on && (int32_t)sum > limits[limit] ? limits[limit] : (int8_t)sum);
+    }
+    if ((int32_t)sum > limits[limit] && (limit || rule_on(RULE_CREATIVITY_MARKING))) return (uint32_t)limits[limit];
     return sum & 0xffu;
 }

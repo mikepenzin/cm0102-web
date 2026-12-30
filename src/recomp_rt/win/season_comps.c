@@ -5,6 +5,8 @@
 #include "inflation.h"
 #include "season.h"
 #include "season_change.h"
+#include "season_bra_states.h"
+#include "season_nl.h"
 #include "season_comps.h"
 #include "season_rules.h"
 #include "season_uefa.h"
@@ -182,12 +184,27 @@ static uint32_t loading_records[MAX_DEFS];   /* season_comps_record_of before th
 static int loading_known;                    /* loading_records is filled */
 static int objects_made;                     /* season_comps_before_comp_table has run for this game */
 
+/* Adding leagues to a career (docs/research/2026-12-23-add-leagues-stage2.md), only with RECOMP_ADD_LEAGUES=1, which no
+ * player's game sets: the league table entries of the nations that this load meets for the first time, that is with no
+ * saved file of any of their competitions. Their constructors have just made them as a new game's do, but the steps
+ * that a new game takes after the constructors are not a load's: the competitions of this module, and the second pass of the
+ * places (sizes_loaded in season_sizes.c). */
+static int added[ENTRY_COUNT], nadded;
+
+int season_comps_entry_added(int entry)
+{
+    for (int i = 0; i < nadded; i++)
+        if (added[i] == entry) return 1;
+    return 0;
+}
+
 static void reset(void)
 {
     memset(objects, 0, sizeof objects);
     memset(made_season, 0, sizeof made_season);
     loading_known = 0;
     objects_made = 0;
+    nadded = 0;
 }
 
 int season_comps_on(void)
@@ -549,6 +566,13 @@ uint32_t season_comps_make_late(const SeasonCompDef *d, int season)
     return 0;
 }
 
+int season_comps_not_held(uint32_t comp, int season)
+{
+    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)
+        if (comp && objects[i] == comp) return season_comps_def_held(def_at(i), season) == 0;
+    return 0;
+}
+
 int season_comps_made_in(uint32_t comp)
 {
     for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)
@@ -556,9 +580,12 @@ int season_comps_made_in(uint32_t comp)
     return 0;
 }
 
+static void comps_before(const SeasonChange *c) { season_bra_states_starts(c->comp, c->season); }
+
 /* A later name of the table (Q226, Q238). */
 static void comps_after(const SeasonChange *c)
 {
+    season_bra_states_starts(c->comp, 0);
     if (!season_comps_on()) return;
     for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
         const SeasonCompDef *d = def_at(i);
@@ -574,10 +601,9 @@ static void comps_after(const SeasonChange *c)
     }
 }
 
-const SeasonRuleKind season_kind_comps = {"comps", NULL, NULL, NULL, comps_entry, NULL, comps_after};
+const SeasonRuleKind season_kind_comps = {"comps", NULL, NULL, NULL, comps_entry, comps_before, comps_after};
 
 void season_bra_champ_reset(void);     /* 0.7.4 slice 21c */
-void season_bra_states_reset(void);    /* slice 20e: season_bra_states.h */
 void season_comps_reset(void) { reset(); season_bra_states_reset(); season_bra_champ_reset(); }
 
 /* ---- The load: build_comp_object_table 0x8386f0 ---- */
@@ -637,20 +663,64 @@ uint32_t season_comps_record_of(const SeasonCompDef *d)
  * whose object's file came out of the save is made again here, before the original fills [0xadadfc] from the
  * entry arrays. The constructor reads its state from that file. Inference: the temp files are in the user
  * folder, as the game's own *.tmp files of a run are. */
+static int adding(void)
+{
+    const char *v = getenv("RECOMP_ADD_LEAGUES");
+    return v && !strcmp(v, "1");
+}
+
+/* The game makes its competitions, from key_nation_create_all_comps 0x669180 to season_comps_before_comp_table. Its
+ * operator new 0x944cf1 does not clear a block, and the constructors leave fields unset that only the set-up of a season
+ * writes: HolCup's count of clubs +0xf2 (constructor 0x5f3450). A new game sets it before a save is made; a cup that was
+ * added to a career waits for the next season, and HolCup::save_extra_data 0x5f5070 writes what the memory held. The next
+ * load asked for a block of 4 GB (0x5f4f42). So a load that adds leagues clears every such block; all others are as before.
+ * RECOMP_TEST_COMP_BLOCKS=<byte> (a test switch) fills the blocks with that byte, so a field left unset shows. */
+void season_comps_making(int on)
+{
+    const char *test = getenv("RECOMP_TEST_COMP_BLOCKS");
+    rt_heap_new_blocks(!on ? -1 : adding() ? 0 : test ? atoi(test) & 0xff : -1);
+}
+
+int season_comps_first_made(uint32_t rec)
+{
+    return adding() && !objects_made && !season_change_is_creating() && !saved_in_user_folder(rec);
+}
+
+static void find_added(void)
+{
+    if (!adding()) return;
+    for (int e = 0; e < ENTRY_COUNT; e++) {
+        uint32_t at = ENTRIES + (uint32_t)e * ENTRY_SIZE, arr = rd32(g_mem, at + 0x10);
+        int32_t n = (int32_t)rd32(g_mem, at + 0xc), files = 0;
+        if (!rd32(g_mem, at) || !entry_in_game(e) || !arr || n <= 0) continue;
+        for (int32_t k = 0; k < n && k < 256; k++) {
+            uint32_t obj = rd32(g_mem, arr + 4u * (uint32_t)k);
+            files += obj && saved_in_user_folder(rd32(g_mem, obj + 4));
+        }
+        if (files) continue;
+        added[nadded++] = e;
+        fprintf(stderr, "recomp: add leagues: entry %d is new in this career, %d competitions\n", e, (int)n);
+    }
+}
+
 void season_comps_before_comp_table(void)
 {
     if (season_comps_on() && !season_change_is_creating()) {
         reset();
+        find_added();
         int year = (int16_t)rd16(g_mem, GAME_YEAR);
         for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
             const SeasonCompDef *d = def_at(i);
             if (!d || !entry_in_game(d->entry)) continue;
             uint32_t rec = season_comps_record(d->record);
             if (!rec) continue;
-            if (saved_in_user_folder(rec)) make(d, i, year, 1);
-            if (rt_unwinding) return;
+            if (saved_in_user_folder(rec) || (season_comps_entry_added(d->entry) && season_comps_def_held(d, year) == 1))
+                make(d, i, year, 1);
+            if (rt_unwinding) break;
         }
     }
+    season_comps_making(0);
+    if (rt_unwinding) return;
     objects_made = 1;
 }
 
@@ -907,5 +977,18 @@ static void hidden_once(void (*fn)(void))
 }
 
 RT_WRAP(00601a40, set_key_ids) { hidden_once(o_00601a40); }
-RT_WRAP(005339a0, database_load_language_names) { hidden_once(o_005339a0); }
+
+/* Config::apply_and_save calls it (0x5d85bd) after a load and at a choice of the player, and it writes names only when the
+ * language is another one (0x5339db). */
+RT_WRAP(005339a0, database_load_language_names)
+{
+    uint32_t was = rd32(g_mem, 0x9b5984u);
+    uint32_t nl = lng_depth ? 0 : season_nl_record();
+    if (!lng_depth) season_change_language_before();
+    hidden_once(o_005339a0);
+    if (lng_depth || rt_unwinding || rd32(g_mem, 0x9b5984u) == was) return;
+    if (nl) season_nl_history_record(nl);      /* its short name again, not "Asian Cup Quals" */
+    season_change_language_changed();
+}
+
 RT_WRAP(00544fc0, eng_lng_load_tables) { hidden_once(o_00544fc0); }

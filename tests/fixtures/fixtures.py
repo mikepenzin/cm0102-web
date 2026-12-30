@@ -3,6 +3,7 @@
 
 Usage:
     python3 tests/fixtures/fixtures.py make <cm0102_recomp> <game folder> [--dir <fixtures folder>] [--all]
+        [--set key=value]...
     python3 tests/fixtures/fixtures.py play <cm0102_recomp> <game folder> <save name> <steps file> <out folder>
         [--dir <fixtures folder>] [--mode classic|widescreen] [--set key=value]... [--days n]
 
@@ -17,12 +18,16 @@ With --all the new game loads every league (Select All on Select League(s), Engl
 Season) and is saved as allleagues.sav: Test Smoke, Arsenal, 14.7.01, with changing rules on (2001/02; the
 proofs of changing-rules faults load it, tests/seasons/save_parts_run.py). The load takes about six minutes.
 
+--set writes a line of settings.txt for the new game, for a start.sav with a rule option on (give it a folder of its own:
+--dir).
+
 Saves in the folder:
     start.sav     made by "make"
     allleagues.sav  made by "make --all" (tests/smoke/player_search_run.py --big)
     prematch.sav  Arsenal before the friendly at Basel on Friday 20.7.01, with a bid to answer. It was
-                  made by hand in a test session on 2026-10-15 (no script makes it yet). Put it in the
-                  folder by hand. The match check (tests/smoke/smoke_run.py --match) plays from it.
+                  made by hand in a test session on 2026-10-15 (no script makes it yet: the friendly was
+                  arranged by hand, so start.sav has none that day; its first match is on 24.7.01,
+                  tests/smoke/quick_result_option_run.py --match). Put it in the folder by hand. The match check (tests/smoke/smoke_run.py --match) plays from it.
 
 play: copies the save into a new empty user folder, writes settings.txt (the mode and each --set line),
 loads the save with wait steps and then runs the steps of the file. Each line of the file is a script
@@ -108,7 +113,7 @@ ALL_TEAM = [
 SEASONS = {"start.sav": (2001, 0), "allleagues.sav": (2001, 1)}
 
 
-def make(program, game, folder, all_leagues=False):
+def make(program, game, folder, all_leagues=False, options=()):
     os.makedirs(folder, exist_ok=True)
     steps = [s for s in smoke_run.STEPS if "dump" not in s]
     steps = steps[:steps.index("wait first-news") + 1] + ["600000 quit"]
@@ -126,7 +131,7 @@ def make(program, game, folder, all_leagues=False):
         # Each save's season is fixed, not the option's default (options.c: on): start.sav is the base game, as
         # the same-save runs' new game (smoke_run.py, where every run writes changing_rules = off); allleagues.sav
         # has changing rules on, for the proofs of changing-rules faults (tests/seasons/save_parts_run.py).
-        write_settings(user, "classic", [("changing_rules", "on" if all_leagues else "off")])
+        write_settings(user, "classic", [("changing_rules", "on" if all_leagues else "off")] + list(options))
         r, took = run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
                       {"RECOMP_SAVE_AFTER_DAYS": "0"}, 2400 if all_leagues else 900)
         save = os.path.join(user, smoke_run.SAVE_NAME)
@@ -212,7 +217,7 @@ def main(argv):
         if len(rest) != 2:
             print(__doc__)
             return 2
-        return make(os.path.abspath(rest[0]), os.path.abspath(rest[1]), opts["--dir"], all_leagues)
+        return make(os.path.abspath(rest[0]), os.path.abspath(rest[1]), opts["--dir"], all_leagues, sets)
     if len(rest) != 5:
         print(__doc__)
         return 2

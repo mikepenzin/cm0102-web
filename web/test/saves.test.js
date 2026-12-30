@@ -1,7 +1,8 @@
 // Tests of the Saved games logic (web/saves.js): which files are saves, the check of an upload, its name.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
+import { roomNote, autoNote, madeByAuto, newestAuto, ownerOfAuto, backupsOffOnce, backupsOn, checkSave, heldInCloud, copiesOf, errorDetail, ownerOfCopy, removeOrphanCopies, fileView, isWorkFile, listSaves, lowOnSpace, saveName, savesSignature, skipWorkFiles, spaceState, spaceText, zipParts } from '../saves.js';
+import { memFS } from './memfs.mjs';
 
 // A save container as tools/save/savfile.py reads it: version, count, the entries, then the parts.
 function save(parts = 1, extra = 16) {
@@ -123,6 +124,9 @@ test('space: what the saves take, the room left, and when it is low', () => {
   const GB = 2 ** 30, MB = 2 ** 20;
   assert.equal(spaceText({ usage: 3.3 * GB, quota: 15 * GB }, 2.76 * GB, 4), '4 saves, 2.8 GB · this browser allows about 11.7 GB more');
   assert.equal(spaceText(null, 46 * MB, 1), '1 save, 46 MB', 'a browser that does not tell');
+  const said = roomNote({ usage: 3.3 * GB, quota: 15 * GB });
+  assert.equal(said.line, 'the browser counts 3.3 GB used of the 15.0 GB it allows this site');
+  assert.deepEqual([roomNote({ usage: 3.4 * GB, quota: 15 * GB }, said.room), roomNote({ usage: 5 * GB, quota: 15 * GB }, said.room)?.room, roomNote(null)], [null, 10 * GB, null], 'for the log: again when it changed much');
   assert.equal(spaceText({ usage: 1 * GB, quota: 1.2 * GB }, 690 * MB, 1), '1 save, 690 MB · this browser allows about 205 MB more');
   assert.equal(lowOnSpace({ usage: 1 * GB, quota: 1.2 * GB }, 690 * MB), true, 'less than twice the largest save: the next save may not fit');
   assert.equal(lowOnSpace({ usage: 3.3 * GB, quota: 15 * GB }, 690 * MB), false);
@@ -254,98 +258,28 @@ test('QuotaExceededError is said in plain words, with the room when the browser 
   try {
     await noteRoom();
     assert.deepEqual(quotaText(e), { key: 'The browser has no room left for this site: {left} of the {quota} it gives the site. Free some space on the disk, or leave a private window.', vars: { left: '10 MB', quota: '100 MB' } });
+    // Chrome names 10 GB more than the site uses, however full the disk is: a player read "no room left: 10240 MB of the
+    // 10566 MB it gives the site" (two reports, 23 December 2026). A figure that the refusal contradicts is left out.
+    navigator.storage.estimate = async () => ({ usage: 326 * 2 ** 20, quota: 10566 * 2 ** 20 });
+    await noteRoom();
+    assert.deepEqual(quotaText(e), { key: 'The browser has no room left for this site. Free some space on the disk, or leave a private window.' });
   } finally { Object.defineProperty(globalThis, 'navigator', was ?? { configurable: true, value: undefined }); }
 });
 
-import { keepAsk } from '../saves.js';
-// The browser's promise to keep the storage (navigator.storage.persist). answer: what persist() gives, 'never' for a question
-// that nobody answers.
-function promise({ asks = false, had = false, answer = true, full = false } = {}) {
-  const w = { asked: 0, told: [], full, left: null };
-  w.ask = keepAsk({ asks, ms: 20, inFull: () => w.full, onLeave: (f) => { w.left = f; }, onAnswer: (kept) => w.told.push(kept), storage: {
-    persisted: async () => had,
-    persist: () => { w.asked++; return answer === 'never' ? new Promise(() => {}) : new Promise((r) => { w.answer = r; if (!asks) r(answer); }); },
-  } });
-  return w;
-}
-const NO = 'may be cleared when the disk is nearly full', later = () => new Promise((r) => { setTimeout(r, 5); });
-test('keepAsk: a browser that decides by itself is asked at the start, as before', async () => {
-  const yes = promise(), no = promise({ answer: false }), had = promise({ had: true });
-  assert.deepEqual([await yes.ask.start(), await no.ask.start(), await had.ask.start()], ['kept', NO, 'kept']);
-  no.ask.saved();
-  await later();
-  assert.deepEqual([yes.asked, no.asked, had.asked], [1, 1, 0]);
-});
-test('keepAsk: a browser that said no is asked again, silently: it can say yes later (a bookmark, an install, more use)', async () => {
-  let now = 1e9, yes = false, asked = 0;
-  const told = [], storage = { persisted: async () => false, persist: async () => { asked++; return yes; } };
-  const ask = keepAsk({ storage, ms: 20, now: () => now, onAnswer: (kept) => told.push(kept) });
-  assert.equal(await ask.again(), false);              // not before the start has its answer
-  assert.equal(asked, 0);
-  assert.equal(await ask.start(), NO);
-  ask.saved();                                         // a save soon after: not again
-  await later();
-  assert.equal(asked, 1);
-  now += 10 * 60000;
-  ask.saved(); ask.saved();                            // ten minutes on: once
-  await later();
-  assert.equal(asked, 2);
-  assert.deepEqual(told, []);                          // the same answer is no news
-  assert.equal(await ask.again(60000), false);         // back on the tab, within the minute
-  assert.equal(asked, 2);
-  yes = true;
-  assert.equal(await ask.again(), true);               // after an install
-  assert.deepEqual([asked, told], [3, ['kept']]);
-  now += 60 * 60000;
-  assert.equal(await ask.again(), true);
-  ask.saved();
-  await later();
-  assert.equal(asked, 3);                              // promised: never again
-});
-test('keepAsk: a browser that asks the player is not asked again by itself; one without persist, or that throws, does no harm', async () => {
-  const w = promise({ asks: true });
-  await w.ask.start();
-  assert.equal(await w.ask.again(), false);
-  assert.equal(w.asked, 0);
-  assert.equal(await keepAsk({ storage: undefined }).again(), false);
-  const bad = keepAsk({ ms: 20, storage: { persisted: async () => false, persist: async () => { throw new Error('x'); } } });
-  await bad.start();
-  assert.equal(await bad.again(), false);
-});
-test('keepAsk: the start does not wait for an answer that never comes', async () => {
-  assert.equal(await promise({ answer: 'never' }).ask.start(), 'unknown');
-  assert.equal(await keepAsk({ asks: true, ms: 20, storage: { persisted: () => new Promise(() => {}) } }).start(), 'unknown');
-  assert.equal(await keepAsk({ storage: undefined }).start(), 'unknown');
-  assert.equal(await keepAsk({ storage: { persisted: async () => { throw new Error('x'); } } }).start(), 'unknown');
-});
-test('keepAsk: a browser that asks the player does so at the first save, once a visit, and the answer is told', async () => {
-  const w = promise({ asks: true });
-  assert.equal(await w.ask.start(), NO);
-  assert.equal(w.asked, 0);
-  w.ask.saved(); w.ask.saved();
-  await later();
-  assert.equal(w.asked, 1);
-  assert.deepEqual(w.told, []);
-  w.answer(true);
-  await later();
-  assert.deepEqual(w.told, ['kept']);
-  w.ask.saved();
-  await later();
-  assert.equal(w.asked, 1);
-  const had = promise({ asks: true, had: true });
-  assert.equal(await had.ask.start(), 'kept');
-  had.ask.saved();
-  await later();
-  assert.equal(had.asked, 0);
-});
-test('keepAsk: in full screen the question waits until the player leaves it', async () => {
-  const w = promise({ asks: true, full: true });
-  await w.ask.start();
-  w.ask.saved(); w.ask.saved();
-  await later();
-  assert.equal(w.asked, 0);
-  w.full = false;
-  w.left();
-  await later();
-  assert.equal(w.asked, 1);
+test('a file of the game\'s Auto Save: the save it belongs to, and which of the two is the newer', () => {
+  assert.equal(ownerOfAuto('Leeds 2001 (auto).sav'), 'Leeds 2001.sav');
+  assert.equal(ownerOfAuto('Leeds 2001 (auto 2).sav'), 'Leeds 2001.sav');
+  // The engine's list (auto_save.c), also of a name with an accent (C448): by size, time and name.
+  const FS = memFS();
+  for (const [name, at] of [['Köln (auto).sav', 5000], ['Köln (auto 2).sav', 7500], ['Köln (auto 3).sav', 9000]]) { FS.writeFile(`/user/${name}`, new Uint8Array(4)); FS.utime(`/user/${name}`, at, at); }
+  FS.writeFile('/user/auto_saves.txt', '4 7 Köln (auto 2).sav\n4 5 Köln (auto).sav\n4 8 Köln (auto 3).sav\n');
+  assert.deepEqual(listSaves(FS).saves.map((f) => madeByAuto(FS, f)), listSaves(FS).saves.map((f) => f.name !== 'Köln (auto 3).sav'));
+  assert.equal(newestAuto(FS, 'Köln.sav'), 'Köln (auto 2).sav');
+  assert.equal(newestAuto(FS, 'Leeds.sav'), null);
+  for (const name of ['Leeds.sav', ' (auto).sav', 'Leeds (auto) 2.sav', 'Leeds (online).sav']) assert.equal(ownerOfAuto(name), null, name);
+  const at = (t) => ({ mtime: new Date(t) });
+  assert.match(autoNote(at(2000), at(1000)).key, /after your own save \{name\} \(\{when\}\): this one is the newer/);
+  assert.match(autoNote(at(1000), at(2000)).key, /before your own save \{name\} \(\{when\}\): that one is the newer/);
+  assert.equal(autoNote(at(1000), at(2000)).newer, undefined);
+  assert.equal(autoNote(at(1000), undefined).key, 'Made by the game\'s Auto Save.');
 });

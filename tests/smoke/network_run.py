@@ -66,6 +66,9 @@ of an earlier run whose host had the joiners' mode (--same-as <its --shots folde
 what a joiner sees. --online-off turns Online play off in every game of a LAN run, so no game talks to the lobby.
 tests/smoke/network_display_run.py runs the four combinations.
 
+--join-env NAME=VALUE (again for more) sets an environment variable in the joiners only, for example
+RECOMP_FIRST_DATABASE=maximum: a guest's own Database size must change nothing in the host's game (checks 2, 3 and 5).
+
 --game-name <word> names the host's game (default Bosman). --remote n (with --relay and --lobby-url) runs the host only and waits --remote-wait seconds (default 1800) at
 its Enter Name for n joiners on other computers, for example the GitHub machines of
 .github/workflows/online-join.yml (tests/smoke/relay_join_remote.py). The checks are 1, 4 (the host's side, n
@@ -273,6 +276,7 @@ def lan_address():
         s.close()
 
 
+JOIN_ENV = {}                                           # --join-env
 DISPLAYS = {"host": "classic", "join": "classic"}   # --display: the host's display and the joiners' (item 212)
 
 
@@ -338,6 +342,8 @@ def start(program, game, work, name, steps, shots, slow=1, env_extra=None, onlin
                RECOMP_USER_DIR=user, RECOMP_SCREEN_LOG="1",
                RECOMP_NET_LOG=os.path.join(shots, f"{name}-net.log"), RECOMP_SCRIPT="; ".join(steps))
     env.pop("RECOMP_LOBBY_URL", None)
+    if not (name == "host" or name.endswith("-host")):
+        env.update(JOIN_ENV)
     env.update(env_extra or {})
     err = open(os.path.join(shots, f"{name}-stderr.txt"), "w", errors="replace")
     return subprocess.Popen([program, "--game", game, *args], env=env, stdout=subprocess.DEVNULL, stderr=err), err
@@ -427,6 +433,8 @@ def main(argv):
             GAME_NAME = v
         elif k == "--display" and re.match(r"(classic|widescreen),(classic|widescreen)$", v):
             DISPLAYS["host"], DISPLAYS["join"] = v.split(",")
+        elif k == "--join-env" and "=" in v:
+            JOIN_ENV.update([v.split("=", 1)])
         elif k == "--same-as":
             same_as = os.path.abspath(v)
         else:

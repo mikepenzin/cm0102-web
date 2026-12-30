@@ -9,6 +9,9 @@
   "orientation": "landscape",
   "handle_links": "preferred",
   "launch_handler": { "client_mode": ["navigate-new"] },
+  "file_handlers": [
+    { "action": "/?open=saves", "accept": { "application/vnd.cm0102.save": [".sav"] }, "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }], "launch_type": "single-client" }
+  ],
   "background_color": "#0b0d10",
   "theme_color": "#0b0d10",
   "icons": [
@@ -16,5 +19,16 @@
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Continue the last save", "short_name": "Continue", "url": "/?open=continue", "icons": [{ "src": "/shortcut-continue.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Online", "url": "/?open=online", "icons": [{ "src": "/shortcut-online.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Saved games", "url": "/?open=saves", "icons": [{ "src": "/shortcut-saves.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "/shot-career-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "The Career diary" },
+    { "src": "/shot-saves-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Saved games" },
+    { "src": "/shot-career-narrow.png", "sizes": "824x1648", "type": "image/png", "form_factor": "narrow", "label": "The Career diary" },
+    { "src": "/shot-saves-narrow.png", "sizes": "824x1648", "type": "image/png", "form_factor": "narrow", "label": "Saved games" }
   ]
 }

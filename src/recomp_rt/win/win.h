@@ -69,9 +69,11 @@ int win_is_file_handle(uint32_t h);
 int win_close_file(uint32_t h);
 /* A save of the game (season.c): between the two calls, a write that would take a file past 4 GB makes the save
  * fail. win_save_end gives 0 for a good save, 1 when the save failed and the earlier save stays, 2 when the save
- * failed after the game deleted the earlier save of the name. */
+ * failed after the game deleted the earlier save of the name, 3 when a save with win_save_replaces had no room. */
 void win_save_begin(void);
 int win_save_end(void);
+void win_save_replaces(int on);     /* the next save's file replaces the old one in one step (files.c) */
+void win_save_no_room(const char *path);    /* such a save fails: this file, not whole, goes at its end */
 /* Memory files (season_records.c, 0.6.0 slice 15b): a read-only open of the host path gives these bytes in place
  * of the file on disk. The caller keeps the buffer until win_memory_files_clear. */
 void win_memory_file(const char *host_path, const uint8_t *data, size_t size);
@@ -83,6 +85,15 @@ int season_lng_fitted(void);
 /* 1 when nation row id has this name of the season code's tables: its name in memory, or in a game in another language
  * its English name (eng.lng of the game). forget: at each data load. */
 int season_lng_nation_is(int id, const char *name);
+/* The English name of nation row id, or its name in memory when that is English or no eng.lng fits the game. */
+const char *season_lng_nation_english(int id);
+/* The first nation row with one of the names ("Holland/Netherlands"), without case, that `live` takes, or -1. The English
+ * names go first: "Samoa" is American Samoa's name in a Danish game. */
+int season_lng_nation_find(const char *names, int (*live)(int id, const char *name));
+/* The English name of a club record, as season_lng_nation_english. */
+const char *season_lng_club_english(uint32_t club);
+/* The language of the names in memory: 0 for English, else its number of game.cfg +8. */
+int season_lng_language(void);
 void season_lng_forget(void);
 
 /* Memory that the runtime owns and never frees, zeroed (kernel32.c). */
@@ -167,6 +178,8 @@ int win_match_numbers_fix_on(void);
 /* original_faults.c, group stale_terms: 1 when TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 is called for
  * a person that is not in the offer at the index (the call is then left out). */
 int rt_stale_terms(uint32_t tm, uint32_t staff, uint32_t index);
+/* original_faults.c, group injury_levels: 1 unless RECOMP_ORIGINAL_FAULTS keeps it (injury_init.c). */
+int rt_injury_levels(void);
 uint32_t win_back_buffer(void);        /* flat address of the RGB565 back buffer, or 0 */
 void win_dump_screen(const char *path);
 extern uint32_t win_wndproc;
@@ -200,9 +213,19 @@ void squad_numbers_test_poll(void);            /* RECOMP_TEST_SQUAD_NUMBERS=scre
 void squad_numbers_test_turn(void);            /* RECOMP_TEST_SQUAD_NUMBERS, at each human turn (squad_numbers.c) */
 void nation_job_turn(void);                    /* RECOMP_TEST_NATION_JOB, at each human turn (nation_job.c, Q15) */
 void checks_turn(void);                        /* RECOMP_CHECKS, at each human turn (checks.c) */
+uint32_t testrun_save(const char *name);         /* the game saved under this name in its save folder (testrun.c) */
+void testrun_end(void);                        /* the end of a test run: exit code 0 */
+void leagues_run_select(void);                 /* leagues_run.c: the two runs of "add leagues to a career" */
+void leagues_run_created(void);
+void leagues_run_raised(void);
+void leagues_run_map(const char *save);         /* RECOMP_SAVE_MAP: starts the map of a save, NULL ends it */
+void leagues_run_opened(uint32_t handle, const char *name);
+void leagues_run_wrote(void);
 void holiday_next_turn(void);                  /* at each human turn, before the original */
 /* The Bosman Edition Options box (options_screen.c). */
 uint32_t options_screen_build_fn(void);        /* the build function of the box, for the wait state "options" */
+void options_screen_line(int x1, int y1, int x2, int y2, const char *s);   /* a line on the screen being built */
+void first_database_line(void);        /* first_database.c: what Maximum costs, in the box of a first start (browser) */
 int options_screen_open(int from);             /* pushes the box (from: 1 start screen, 2 game); 0 when it fails */
 int options_screen_open_rules(void);            /* the same from Setup Game, on the Rules tab */
 void options_screen_after_poll(uint32_t ret, uint32_t display, uint32_t widget);   /* after each input poll */
@@ -285,6 +308,8 @@ uint32_t waits_top_build(void);                /* the build function of the scre
 /* Play (play.c): the page's Play button of a save. */
 int win_play(const char *utf8_name);           /* load this save from the start screen; -1, or why not (PLAY_*) */
 int win_play_network(const char *career_utf8, const char *game_utf8);  /* Restore Network Game of the career (play.c) */
+void win_drop_keys(void);                      /* the keys that nothing has taken yet, before Play's own (user32.c) */
+int win_play_types(void);                      /* 1 while Play types its names (play.c) */
 void win_play_poll(void);                      /* at each input pump (user32.c) */
 int win_click(int x, int y);                   /* user32.c: a click of the left button there, as a key's click */
 int win_click_busy(void);                      /* user32.c: that click, or the player's left button, is down */

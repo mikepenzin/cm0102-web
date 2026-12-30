@@ -56,7 +56,7 @@ def steps(shot, match=False):
         "wait continue",
         "1500 press space",
         "wait screen:0x475520",                 # Squad Numbers: a player of the pick has none
-        "1000 click 605 135 | 946 206",  # Auto
+        "1000 click 592 155 | 946 206",  # Auto
         "1500 click 705 573 | 1126 762",  # Submit
         "wait screen:0x591b70",                 # the game's message on the numbers
         "1000 click 705 573",                   # Ok
@@ -90,19 +90,19 @@ MATCH_TO_END = [
 ]
 
 
-def run(program, game, mode, value, out, match=False, name=None):
+def run(program, game, mode, value, out, match=False, name=None, option="quick_result_button", script=None):
     with tempfile.TemporaryDirectory(prefix="cm0102-quick-result-") as work:
         user, home = os.path.join(work, "user"), os.path.join(work, "home")
         os.makedirs(user)
         os.makedirs(home)
         shutil.copyfile(os.path.join(fixtures.DEFAULT_DIR, "start.sav"), os.path.join(user, "start.sav"))
-        fixtures.write_settings(user, mode, [("quick_result_button", value)])
+        fixtures.write_settings(user, mode, [(option, value)])
         name = name or value
         shot = os.path.join(out, f"match-{name}.bmp")
         env = dict(os.environ, HOME=home, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", RECOMP_NO_BOX="1",
                    RECOMP_USER_DIR=user, RECOMP_FIXED_CLOCK="1", RECOMP_SCRIPT_SOFT_WAIT="1", RECOMP_SCREEN_LOG="1",
                    **({"RECOMP_SAVE_AFTER_DAYS": str(MATCH_DAYS)} if match else {}),
-                   RECOMP_SCRIPT="; ".join(smoke_run.scaled_steps(mode, out, steps(shot, match))))
+                   RECOMP_SCRIPT="; ".join(smoke_run.scaled_steps(mode, out, script or steps(shot, match))))
         r = subprocess.run([program, "--game", game, "-seed", "1"], env=env, capture_output=True, text=True,
                            errors="replace", timeout=1800)
         saved = os.path.join(user, smoke_run.SAVE_NAME)

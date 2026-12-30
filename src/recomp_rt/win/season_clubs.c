@@ -24,6 +24,7 @@
 #include "season_sizes.h"
 #include "season_divisions.h"
 #include "../host.h"
+#include "../rt_host.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,6 +55,7 @@
 #define KEY_LOWER 0x9cf764u         /* "A Lower Division" (0x60efd0 at 0x610141) */
 #define NATIONS 0xae23a8u           /* the nation table, 0x122 bytes a nation */
 #define DEN_NATION 0x9cf2c0u        /* index of Denmark (DenCup::collect_entrants 0x551240 at 0x5512ee) */
+#define POR_NATION 0x9cf434u        /* id of Portugal (PorCup::collect_entrants 0x7ce39c) */
 #define KEY_PREMIER 0x9cf6b8u       /* "A Premier Division" (0x60efd0 at 0x60fb7f) */
 
 typedef struct {
@@ -178,6 +180,7 @@ typedef struct {
     uint32_t at, nation, db_div, div;
     int id, national;
     int kept;                       /* 1 when a list keeps it in its division */
+    int renamed;                    /* 1 for a listed club found by its name of another season (by_other_season) */
 } Club;
 
 /* The clubs of the moves that run (items 121, 122: season_esp_barred reads the planned division of a club). */
@@ -398,6 +401,18 @@ static int data_class_count(const char *name, int n)
     return n;
 }
 
+/* 1 for a class that counts the clubs of the data and stops the new game when a place stays open, so that the place of
+ * a listed club that the data lacks must go to another club. A class of CLASS_SIZE does the same (move_clubs, whole).
+ * - IrePrm::create_table 0x63a740: 10 or 12 (see data_class_count);
+ * - BelThird 0x422970 makes the stage of group B from the clubs of [0x9cf5a8] and stops at bel_third..cpp 758 (push
+ *   0x2f6 at 0x422b0b) with fewer than its count, 16 (0x422add).
+ * The data of October 2026 started in 2016 left the first with 11, and in 2010 the second with 14. */
+static int class_needs_all(const char *name)
+{
+    return !strncmp(name, "Irish Premier Division", 52) || !strncmp(name, "Belgian Third Division A", 52) ||
+           !strncmp(name, "Belgian Third Division B", 52);
+}
+
 /* 1 for a letter or digit of Windows-1252 (a letter with an accent counts). */
 static int plain_letter(unsigned char ch)
 {
@@ -549,6 +564,35 @@ static int by_exception(const Club *club, int count, uint32_t nation, const char
     return -1;
 }
 
+/* The club that a row of season_club_names gives to a listed club that no other rule finds, or finds by a like name: the
+ * one club of the nation with one of the row's names that no list row of the season has (used), else -1. "Zenith St. Petersburg" of the 2004
+ * list is "Zenit St. Petersburg" in the data from September 2008. */
+static int by_other_season(const Club *club, int count, uint32_t nation, const ClubRow *row, const char *used)
+{
+    size_t word = strcspn(row->division, " ");
+    int hits = 0, hit = -1;
+    for (int x = 0; x < season_club_names_count; x++) {
+        const SeasonClubNames *s = &season_club_names[x];
+        if (strlen(s->word) != word || strncmp(s->word, row->division, word) || strcmp(s->real, row->real)) continue;
+        for (int i = 0; i < count; i++) {
+            if (club[i].national || club[i].nation != nation || used[i]) continue;
+            const char *have = season_english(club[i].at + CLUB_NAME);
+            size_t n = strnlen(have, 52);
+            for (const char *p = s->names;; p++) {
+                size_t m = strcspn(p, "\t");
+                if (n && n == m && !strncmp(p, have, n)) {
+                    hits++, hit = i;
+                    break;
+                }
+                p += m;
+                if (!*p) break;
+            }
+        }
+        break;
+    }
+    return hits == 1 ? hit : -1;
+}
+
 /* 1 when the two lists of words (space between) have a word in common. */
 static int share_word(const char *a, const char *b)
 {
@@ -645,6 +689,14 @@ static int fill_takes(const Club *c, const Division *div, int ncomps, uint32_t c
     if (season_bel_barred(c->at, d->at)) return 0;      /* open item 115: a Belgian U23 side below its first team */
     if (season_esp_barred(c->at, d->at, planned_division)) return 0;      /* items 121, 122: no B or C side in its club's division */
     if (season_tur_groups_tagged(c->at)) return 0;      /* Summer 2002: the first season places it in its group */
+    /* The last resort of a division with nothing below it in the data (move_clubs): a club of any division of the nation that
+     * has no list and no fixed count, whatever its rank. */
+    if (group == 8) {
+        if (c->div < comps || c->div >= comps + (uint32_t)ncomps * COMP_SIZE) return 0;
+        const Division *from = &div[(c->div - comps) / COMP_SIZE];
+        return !from->spare && !from->target && class_size(from->name, moves_season) < 0 &&
+               !season_clubs_reserve_name(season_english(c->at + CLUB_NAME));
+    }
     int t = c->db_div >= comps ? (int)((c->db_div - comps) / COMP_SIZE) : -1;
     int reserve_ok = !season_clubs_reserve_name(season_english(c->at + CLUB_NAME)) || d->missing_reserve;
     /* 0.7.2 slice 3 (D12): groups 2 and 3 take no reserve or B side either. Groups 5 and 6 are groups 2 and 3 with
@@ -771,6 +823,74 @@ static void closed_moves(Club *club, int count, const Division *div, int ncomps,
     }
 }
 
+/* The clubs that PorCup::collect_entrants 0x7ce220 finds after the moves, of its 164 (0x7ce234): the three groups of the
+ * Second Division B and the group of all ([0x9cf614], [0x9cf618], [0x9cf61c], [0x9cf7c0], 0x7ce2d6..0x7ce2f0), the Third
+ * Division [0x9cf620] and the Portuguese clubs of A Lower Division (0x7ce381..0x7ce3a4), each with no second team
+ * (0x540a50 at 0x7ce308 and 0x7ce3b6), and every club of the Second and Premier Leagues ([0x9cf610], [0x9cf60c]). With
+ * the sizes on the lower clubs have the places that the two leagues leave (rt_cup_room). */
+enum { POR_CUP_CLUBS = 164 };
+
+static uint32_t keyed_division(uint32_t key, uint32_t comps, int ncomps)
+{
+    int32_t k = (int32_t)rd32(g_mem, key);
+    return k >= 0 && k < ncomps ? comps + (uint32_t)k * COMP_SIZE : 0;
+}
+
+/* As the cup asks it: club_get_linked_b_team 0x540a50 (club, &first team, 1), a second team when it gives a club and
+ * the out value is 0 (0x7ce310..0x7ce31a). */
+static int por_cup_second_team(uint32_t club)
+{
+    static uint32_t out;
+    if (!out) out = win_static_alloc(4);
+    wr32(g_mem, out, 0);
+    uint32_t args[3] = {club, out, 1};
+    return rt_callback(0x540a50u, 3, args) && !rd32(g_mem, out);
+}
+
+/* The moves leave the clubs that a smaller league has no place for with no division, and the cup passes those over
+ * (0x7ce37d). In a season with 16 clubs in each league, on data that holds 18 and 18 and few clubs below, the cup was
+ * short and the new game stopped at por_cup..cpp 74 (box 0x7cdb19; the data of October 2021 started in 2010). So as
+ * many of the clubs that left a Portuguese division as the cup lacks go to the Third Division, the highest reputation
+ * first, as season_divisions_leaver_division sends them in the seasons of Liga 3. A cup with its 164 changes nothing. */
+static void por_cup_moves(Club *club, int count, uint32_t comps, int ncomps, uint32_t lower)
+{
+    static const uint32_t KEYS[] = {0x9cf614u, 0x9cf618u, 0x9cf61cu, 0x9cf7c0u, 0x9cf620u, 0x9cf610u, 0x9cf60cu};
+    enum { NKEYS = sizeof KEYS / sizeof KEYS[0], THIRD = 4, LEAGUES = 5 };
+    uint32_t div[NKEYS];
+    for (int k = 0; k < NKEYS; k++) div[k] = keyed_division(KEYS[k], comps, ncomps);
+    int32_t nation = (int32_t)rd32(g_mem, POR_NATION);
+    if (!season_sizes_on() || !div[THIRD]) return;
+    int have = 0;
+    for (int i = 0; i < count && have < POR_CUP_CLUBS; i++) {
+        const Club *c = &club[i];
+        if (!c->div || !c->nation) continue;
+        int k = 0;
+        while (k < NKEYS && c->div != div[k]) k++;
+        if (k == NKEYS && (c->div != lower || (int32_t)rd32(g_mem, c->nation) != nation)) continue;
+        if ((k < LEAGUES || k == NKEYS) && por_cup_second_team(c->at)) continue;
+        have++;
+    }
+    int sent = 0;
+    while (have + sent < POR_CUP_CLUBS) {
+        int best = -1, best_rep = 0;
+        for (int i = 0; i < count; i++) {
+            const Club *c = &club[i];
+            if (c->div || !c->db_div || c->national || !c->nation || (int32_t)rd32(g_mem, c->nation) != nation) continue;
+            int k = 0;
+            while (k < NKEYS && c->db_div != div[k]) k++;
+            int rep = (int16_t)rd16(g_mem, c->at + CLUB_REPUTATION);
+            if (k == NKEYS || (best >= 0 && rep <= best_rep) || por_cup_second_team(c->at)) continue;
+            best = i, best_rep = rep;
+        }
+        if (best < 0) break;
+        club[best].div = div[THIRD];
+        sent++;
+    }
+    if (have && have < POR_CUP_CLUBS)
+        fprintf(stderr, "recomp: club moves: the Portuguese Cup has %d of its %d clubs, %d that left a division go to the "
+                        "Third Division\n", have, POR_CUP_CLUBS, sent);
+}
+
 static void move_clubs(int season)
 {
     int first = -1, last = -1;
@@ -861,6 +981,14 @@ static void move_clubs(int season)
 
     /* The lists: find each club and mark the target divisions. by_list holds the club index or -1. */
     int unknown_division = 0, unmatched = 0, by_plain = 0;
+    char *named = calloc((size_t)count, 1);             /* the clubs that a row of the season names as the data does */
+    for (int r = first; named && r <= last; r++) {
+        if (rows[r].season != season_clubs_list_season(rows[r].division, season)) continue;
+        int t = find_division(div, ncomps, rows[r].division);
+        for (int i = 0; i < count && t >= 0; i++)
+            if (!club[i].national && club[i].nation == div[t].nation && same_name(club[i].at + CLUB_NAME, rows[r].club))
+                named[i] = 1;
+    }
     for (int r = first; r <= last; r++) {
         by_list[r - first] = -1;
         to_div[r - first] = -1;
@@ -887,6 +1015,7 @@ static void move_clubs(int season)
         for (int i = 0; i < count && k < 0; i++)
             if (!club[i].national && club[i].nation == div[t].nation && same_name(club[i].at + CLUB_NAME, rows[r].club))
                 k = i;
+        int exact = k >= 0;                 /* 0: the rules by like names come now, by_exception to the initials */
         if (k < 0) {
             /* 0.7.4 slice j1: an exception row with a short name, before the plain form: "Santa Cruz Futebol Clube" of the
              * 2018 list is "Santa Cruz Futebol Clube (PE)", and the plain form finds "Futebol Clube Santa Cruz" (RS). */
@@ -957,6 +1086,20 @@ static void move_clubs(int season)
                                  club[k].id);
             }
         }
+        /* C440: a like name can be another club's, when the club itself is there under a name of season_club_names:
+         * "Feyenoord" of the 2006 list is "Feyenoord Rotterdam", and the plain form finds "SC Feyenoord" in the data of
+         * 2019 to 2022. The table's club counts, when no row of the season has its name. */
+        if (!exact && k >= 0 && named) {
+            int own = by_other_season(club, count, div[t].nation, &rows[r], named);
+            if (own >= 0 && own != k) {
+                if (log) fprintf(stderr, "recomp: club moves: not the like name: %d/%02d\t%s\t%s\t%s (%d), not %s (%d)\n",
+                                 season, (season + 1) % 100, rows[r].division, rows[r].real,
+                                 season_english(club[own].at + CLUB_NAME), club[own].id, season_english(club[k].at + CLUB_NAME),
+                                 club[k].id);
+                k = own;
+                club[k].renamed = 1;
+            }
+        }
         if (k < 0) {
             /* Open item 123b: the exception rows (NAME_EXCEPTIONS), when one club of the nation has the other name. */
             k = by_exception(club, count, div[t].nation, rows[r].club, 0);
@@ -982,7 +1125,25 @@ static void move_clubs(int season)
                         same_name(club[i].at + CLUB_NAME, rows[j].club))
                         k = i, by_plain++;
             }
-        if (k < 0) {
+        if (k >= 0) div[t].found++, by_list[r - first] = k;
+    }
+    /* A listed club that no rule above finds, by its names in the lists of the other seasons and in the reviewed name
+     * tables (season_club_names), when no row of the season has the club. */
+    char *placed = calloc((size_t)count, 1);
+    for (int r = first; placed && r <= last; r++)
+        if (by_list[r - first] >= 0) placed[by_list[r - first]] = 1;
+    for (int r = first; r <= last; r++) {
+        int t = to_div[r - first], k = by_list[r - first];
+        if (t < 0 || k >= 0) continue;
+        if (placed) k = by_other_season(club, count, div[t].nation, &rows[r], placed);
+        if (k >= 0) {
+            placed[k] = 1;
+            club[k].renamed = 1;
+            by_plain++;
+            if (log) fprintf(stderr, "recomp: club moves: by another season: %d/%02d\t%s\t%s\t%s (%d)\n", season,
+                             (season + 1) % 100, rows[r].division, rows[r].real, season_english(club[k].at + CLUB_NAME),
+                             club[k].id);
+        } else {
             unmatched++;
             div[t].missing++;
             if (season_clubs_reserve_name(rows[r].real) || season_clubs_reserve_name(rows[r].club))
@@ -1003,13 +1164,17 @@ static void move_clubs(int season)
         div[t].found++;
         by_list[r - first] = k;
     }
+    free(placed);
+    free(named);
     /* Keep: in each target, the listed clubs that the database has there first, then the others, up to the
-     * count of the division. A club in two lists keeps the first. */
-    for (int pass = 0; pass < 2; pass++)
+     * count of the division. A club in two lists keeps the first. The clubs of by_other_season come last, in
+     * the same order: with more listed clubs than places they put out no club that the list finds by its own name, and
+     * none that the database has there (C442). */
+    for (int pass = 0; pass < 4; pass++)
         for (int r = first; r <= last; r++) {
             int k = by_list[r - first], t = to_div[r - first];
             if (k < 0 || t < 0 || club[k].kept) continue;
-            if ((pass == 0) != (club[k].db_div == div[t].at)) continue;
+            if (pass != 2 * club[k].renamed + (club[k].db_div != div[t].at)) continue;
             if (div[t].kept >= div[t].want) continue;
             club[k].kept = 1;
             club[k].div = div[t].at;
@@ -1176,7 +1341,7 @@ static void move_clubs(int season)
             /* Open item 105: a class of CLASS_SIZE needs every place (BelSecond's period stages expect 10, 12 and
              * 12 matches a club, BelSecond::create_period_stage 0x4204d0 at 0x4205b4..0x4205cb). A new division of
              * slice 20 keeps its own fill (season_divisions.c). */
-            if (kind == 1 && whole) {
+            if (kind == 1 && (whole || class_needs_all(d->name))) {
                 places[1] += places[0];
                 places[0] = 0;
             }
@@ -1205,6 +1370,17 @@ static void move_clubs(int season)
                 }
             }
         }
+        /* The data of September 2022 ranks the Russian Premier and First Division below the six zones of the Second Division,
+         * so groups 3 and 7 found no club: a 2008/09 start left the Premier Division with 14, and RusCup::select_entrants
+         * 0x7e99a0 wants 48 clubs of both and stopped the new game at rus_cup..cpp 78 (0x7e93cf). */
+        for (int pick; whole && d->below < 0 && now < d->want &&
+                       (pick = best_fill(club, count, div, ncomps, comps, d, 8, spare1, spare2, cup_pool_nation)) >= 0;
+             now++) {
+            fprintf(stderr, "recomp: club moves: %s takes %.50s of a division with no list\n", d->name,
+                    season_english(club[pick].at + CLUB_NAME));
+            club[pick].div = d->at;
+            d->filled_lower++;
+        }
         d->open = d->want - now;
         if (now < d->want) {
             short_after++;
@@ -1230,6 +1406,7 @@ static void move_clubs(int season)
         fprintf(stderr, "recomp: club moves: %d clubs that leave a group division of a new form go to its lower division\n",
                 to_lower);
     closed_moves(club, count, div, ncomps, season, spare1, spare2);
+    por_cup_moves(club, count, comps, ncomps, spare1);
     /* Write the moves. */
     int moved = 0;
     for (int i = 0; i < count; i++) {

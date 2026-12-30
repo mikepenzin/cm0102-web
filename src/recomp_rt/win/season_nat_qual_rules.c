@@ -461,3 +461,25 @@ int season_gold_pots(int n, int g, ChainRandom rnd, void *ctx, int *at)
     }
     return 1;
 }
+
+/* The days from the last leg of a Gold Cup qualifying to the draw: 10 April 2025 after ties of 21 and 25 March
+ * (en.wikipedia.org, "2025 CONCACAF Gold Cup"). A leg that meets the finals of the Nations League has room there. */
+#define DRAW_ROOM 16
+
+long season_nat_qual_draw_from(const SeasonChain *c, int start)
+{
+    const ChainStep *s = &c->step[c->phases - 1][0];
+    return season_chain_abs(&s->day[s->days - 1], start) + (s->kind == 'K' && !s->neutral ? DRAW_ROOM : 1);
+}
+
+long season_nat_qual_bound(const SeasonChain *c, int start, int code, long draw, int *neutral)
+{
+    int ph = code ? code / 10 - 1 : c->phases - 1;          /* the codes of round_code (season_club_chain_game.c) */
+    *neutral = 0;
+    if (ph < 0 || ph >= c->phases) return 0;
+    const ChainStep *s = &c->step[ph][0];
+    if ((s->kind == 'G') != !code || (!code && !s->neutral)) return 0;
+    *neutral = s->neutral;
+    if (ph + 1 < c->phases) return season_chain_abs(&c->step[ph + 1][0].day[0], start);
+    return draw;
+}

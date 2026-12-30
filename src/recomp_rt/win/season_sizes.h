@@ -176,6 +176,7 @@ int season_sizes_lower_shown(uint32_t obj, const char *file);
 void season_sizes_schedule(uint32_t obj, int stage, uint32_t count_at);
 /* 1 while the game asks for the dates only (Comp::build_match_date_list 0x48d500): the schedule changes nothing then. */
 void season_sizes_listing(int on);
+int season_sizes_asked(void);           /* 1 while it is on */
 
 /* 1 when the date template of a grown league object this edition is the engine's (a season game with the sizes on,
  * and the template had room for the count): its +0x3c then holds the meetings of the row (slice 13: IreFirst). */
@@ -233,6 +234,10 @@ void season_sizes_game_free(uint32_t p);
 void season_sizes_step_note(uint32_t upper, uint32_t lower);
 /* Item 286: the size step of this season change takes this club into no division: it has just gone down. */
 void season_sizes_step_bar(uint32_t club);
+
+/* The clubs with no division, or in a spare division, that the size step could take into the division of record rec
+ * (its nation, no reserve side): at most max go to out, and the count of all of them is returned. */
+int season_sizes_free_clubs(uint32_t rec, uint32_t *out, int max);
 
 /* The name of a period stage id that the original does not know (gap 33, season_sizes_periods.c), or NULL. */
 const char *season_sizes_period_name(int id, int abbreviated);

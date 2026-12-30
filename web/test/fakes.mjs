@@ -1,5 +1,6 @@
 // Stand-ins for the services of the cloud saves, for the tests: an S3 store that checks every signature (as Tigris
 // does), and Google's sign-in (its authorization endpoint answers at once, as if the person had picked an account).
+import { createEarly } from '../early.mjs';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { signV4, signatureV4 } from '../s3.mjs';
@@ -14,9 +15,11 @@ function body(req) {
 
 // An S3 store, path style (http://127.0.0.1:<port>/<bucket>/<key>). objects: key -> { body, etag, type, meta, modified }.
 // deleteIfMatch: false makes a DELETE ignore If-Match (a store that does not honour it); the default honours it as S3 does.
-export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true } = {}) {
+export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', secretAccessKey = 'tsec_test', region = 'auto', pageSize = 1000, deleteIfMatch = true, refusesOver = null } = {}) {
+  // refusesOver: 'moved' or 'copied': an If-Match on a file that came to its key so is refused, whatever ETag it names (cloudpin.test.js).
+  // stale: key -> an object as it was: what HEAD, GET and the list say of that key, whatever is there. Conditions, moves and copies go by what is there.
   let deleteConflicts = 0;           // the next n DELETEs with If-Match answer 409 ConditionalRequestConflict (review C56)
-  const objects = new Map(), requests = [];
+  const objects = new Map(), requests = [], stale = new Map();
   // failPuts: the next n PUTs (of keys that match failMatch) answer 500 InternalError, as a store that has a bad moment.
   // noCors: the store takes no CORS rules (as one that does not have them), so a page cannot reach it directly.
   // corsGone: the rules it took no longer let any page in (as a bucket whose rules someone changed).
@@ -24,8 +27,17 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // that signs content-type).
   // corsHost: the rules let pages in only at this host (as Tigris may at one of its addresses and not the other).
   // failGets: the next n GETs of keys that match failGetMatch answer 500 InternalError.
-  const faults = { failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
+  // rename: 'yes' is Tigris's RenameObject (PUT ?renameObject, x-amz-rename-source: the key, URL-encoded, no bucket), one step,
+  // with If-None-Match: * on the new key; 'no': a store without it (400); 'blind': one that does not look at the condition.
+  // loseAnswers: the next n PUTs of keys that match loseMatch are done, and answered 500 (the store's answer lost on its way).
+  // An object with real (an ETag, set by a test on the object itself): the store's conditions hold against that one, while HEAD, GET and the list
+  // say etag (a store that contradicts itself: cloudpin.test.js). A move takes it along, a copy or a write does not. With pin only a GET's condition does.
+  // behind (a pattern of keys): conditions on such a key hold against what was there before the last move from it, for good (review C607).
+  // location: what GET ?location says (Tigris: 'global' for the usual kind of bucket).
+  const views = new Map();                    // faults.behind: key -> the ETag its conditions still see
+  const faults = { behind: null, loseAnswers: 0, loseMatch: /./, location: 'global', rename: 'yes', failPuts: 0, failMatch: /./, failGets: 0, failGetMatch: /./, noCors: false, corsGone: false, rejectLinks: false, corsHost: null, failDeletes: 0, failDeleteMatch: /./ };
   let cors = null;                            // the bucket's CORS rules: { origins }
+  const copies = [];                          // each copy made: { key, over, body: the ETag and bytes of what it went over, or null }
   const server = http.createServer(async (req, res) => {
     const data = await body(req);
     const url = new URL(req.url, 'http://x');
@@ -76,6 +88,11 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       if (faults.noCors) return error(501, 'NotImplemented');
       return cors ? reply(200, cors.xml) : error(404, 'NoSuchCORSConfiguration');
     }
+    if ('location' in query && req.method === 'GET') return reply(200, `<?xml version="1.0"?><LocationConstraint>${faults.location}</LocationConstraint>`);
+    if (req.method === 'PUT' && faults.loseAnswers > 0 && faults.loseMatch.test(decodeURIComponent(url.pathname))) {
+      faults.loseAnswers--;
+      return objectRequest(url, query, data, req, res, () => error(500, 'InternalError'), error, corsHeaders);
+    }
     return objectRequest(url, query, data, req, res, reply, error, corsHeaders);
   });
   function objectRequest(url, query, data, req, res, reply, error, corsHeaders) {
@@ -87,23 +104,38 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
       const start = query['continuation-token'] ? Number(Buffer.from(query['continuation-token'], 'base64').toString()) : 0;
       const page = keys.slice(start, start + pageSize), more = start + pageSize < keys.length;
       return reply(200, `<?xml version="1.0"?><ListBucketResult><IsTruncated>${more}</IsTruncated>${page.map((k) => {
-        const o = objects.get(k);
+        const o = stale.get(k) ?? objects.get(k);
         return `<Contents><Key>${xmlEsc(k)}</Key><LastModified>${o.modified}</LastModified><ETag>${xmlEsc(o.etag)}</ETag><Size>${o.body.length}</Size></Contents>`;
       }).join('')}${more ? `<NextContinuationToken>${Buffer.from(String(start + pageSize)).toString('base64')}</NextContinuationToken>` : ''}</ListBucketResult>`);
     }
-    const o = objects.get(key);
+    const o = objects.get(key), real = refusesOver && o?.came === refusesOver ? 'refused' : views.get(key) ?? o?.real ?? o?.etag;
     if (req.method === 'PUT' && faults.failPuts > 0 && faults.failMatch.test(key)) { faults.failPuts--; return error(500, 'InternalError'); }
     if (req.method === 'GET' && faults.failGets > 0 && faults.failGetMatch.test(key)) { faults.failGets--; return error(500, 'InternalError'); }
+    if (req.method === 'PUT' && 'renameObject' in query) {
+      if (faults.rename === 'no') return error(400, 'InvalidRequest');
+      const from = decodeURIComponent(req.headers['x-amz-rename-source'] ?? ''), src = objects.get(from);
+      if (!src) return error(404, 'NoSuchKey');
+      if (req.headers['if-none-match'] === '*' && real && faults.rename !== 'blind') return error(412, 'PreconditionFailed');
+      if (req.headers['if-match'] && faults.rename !== 'blind') {
+        if (!o) return error(404, 'NoSuchKey');
+        if (req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
+      }
+      objects.set(key, { ...src, came: 'moved' });
+      objects.delete(from);
+      if (faults.behind?.test(from)) views.set(from, src.real ?? src.etag);
+      return reply(200);
+    }
     if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {
       const src = objects.get(decodeURIComponent(req.headers['x-amz-copy-source'].split('/').slice(2).join('/')));
       if (!src) return error(404, 'NoSuchKey');
       const replace = req.headers['x-amz-metadata-directive'] === 'REPLACE';
-      objects.set(key, { ...src, modified: new Date().toISOString(),
+      copies.push({ key, over: o?.etag ?? null, body: o?.body ?? null });
+      objects.set(key, { ...src, came: 'copied', real: undefined, pin: undefined, modified: new Date().toISOString(),
         ...(replace ? { type: req.headers['content-type'], meta: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-'))) } : {}) });
       return reply(200, `<?xml version="1.0"?><CopyObjectResult><ETag>${xmlEsc(src.etag)}</ETag></CopyObjectResult>`);
     }
-    if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && o) return error(412, 'PreconditionFailed');
-    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-none-match'] === '*' && real) return error(412, 'PreconditionFailed');
+    if (req.method === 'PUT' && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));
       const etag = `"${createHash('md5').update(data).digest('hex')}"`;
@@ -113,18 +145,29 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     if (req.method === 'DELETE') {
       if (faults.failDeletes > 0 && faults.failDeleteMatch.test(key)) { faults.failDeletes--; return error(500, 'InternalError'); }
       if (req.headers['if-match'] && deleteConflicts > 0) { deleteConflicts--; return error(409, 'ConditionalRequestConflict'); }
-      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== o?.etag) return error(412, 'PreconditionFailed');
+      if (deleteIfMatch && req.headers['if-match'] && req.headers['if-match'] !== real) return error(412, 'PreconditionFailed');
       objects.delete(key);
       return reply(204);
     }
-    if (!o) return error(404, 'NoSuchKey');
-    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== o.etag) return error(412, 'PreconditionFailed');
+    if ((stale.get(key) ?? o) === undefined) return error(404, 'NoSuchKey');
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers['if-match'] && req.headers['if-match'] !== (o?.pin ?? real)) return error(412, 'PreconditionFailed');
+    return said(stale.get(key) ?? o, req, res, corsHeaders, error);
+  }
+  function said(o, req, res, corsHeaders, error) {
+    const range = req.method === 'GET' && /^bytes=0-(\d+)$/.exec(req.headers.range ?? '');
+    if (range) {
+      if (!o.body.length) return error(416, 'InvalidRange');
+      const part = o.body.subarray(0, Number(range[1]) + 1);
+      res.writeHead(206, { 'Content-Length': part.length, 'Content-Range': `bytes 0-${part.length - 1}/${o.body.length}`, ETag: o.etag });
+      res.end(part);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': o.type ?? 'application/octet-stream', 'Content-Length': o.body.length, ETag: o.etag, ...o.meta, ...corsHeaders });
     res.end(req.method === 'HEAD' ? undefined : o.body);
   }
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const endpoint = `http://127.0.0.1:${server.address().port}`;
-  return { server, objects, requests, endpoint, bucket, faults, close: () => server.close(),
+  return { server, objects, stale, requests, copies, endpoint, bucket, faults, close: () => server.close(),
     conflictDeletes: (n = 1) => { deleteConflicts = n; },
     env: { AWS_ENDPOINT_URL_S3: endpoint, AWS_ACCESS_KEY_ID: accessKeyId, AWS_SECRET_ACCESS_KEY: secretAccessKey, AWS_REGION: region,
       BUCKET_NAME: bucket, CM_S3_PATH_STYLE: '1' } };
@@ -177,6 +220,15 @@ export async function fakeGoogle({ clientId = 'test-client.apps.googleuserconten
   fake.clientId = clientId;
   fake.clientSecret = clientSecret;
   return fake;
+}
+
+// Early access (early.mjs) with these days for everyone, each feature released to Club Legends long ago; daysOf() is read at
+// every question, so a test moves a day by itself.
+export function fakeEarly(daysOf, { now = () => Date.now() } = {}) {
+  const file = { 'early/features.json': daysOf, 'early/release.json': () => ({ features: Object.fromEntries(Object.entries(daysOf()).map(([k, day]) => [k, { legends: '2020-01-01', everyone: day ?? null }])) }) };
+  const s3 = { getWithEtag: async (key) => ({ body: Buffer.from(JSON.stringify(file[key]())), etag: 'e' }) };
+  const of = () => createEarly({ s3, features: Object.keys(daysOf()).map((key) => ({ key, name: key })), before: [], now });
+  return { get features() { return of().features; }, dates: () => of().dates(), early: () => of().early(), hidden: () => of().hidden(), allows: (...a) => of().allows(...a), page: (o) => of().page(o) };
 }
 
 // The bytes of a small saved game as saves.js checks it: the container header, one part, and some data.
@@ -262,7 +314,7 @@ function prefsDat(n) {
 export async function fakeSaveGame(players = [
   { first: 'Alessandro', second: 'Del Piero', ca: 181, pa: 190, gk: 1, born: [1974, 11, 9], club: 0, fill: 15 },
   { first: 'Gianluigi', second: 'Buffon', ca: 187, pa: 194, gk: 20, born: [1978, 1, 28], club: 0, fill: 12 },
-], { managers = null, requests = [], finance = null, contracts = false, prefs = false, extra = [] } = {}) {
+], { managers = null, requests = [], finance = null, contracts = false, prefs = false, extra = [], replace = {} } = {}) {
   const { encodeRuns, writeDate } = await import('../savedit.js');
   const names = (list) => { const b = Buffer.alloc(list.length * 60); list.forEach((n, i) => { b.write(n, i * 60, 'latin1'); b.writeInt32LE(i, i * 60 + 0x33); b.writeInt32LE(-1, i * 60 + 0x37); b[i * 60 + 0x3b] = 1; }); return b; };
   const first = ['', ...players.map((p) => p.first), 'Marcello'], second = ['', ...players.map((p) => p.second), 'Lippi'];
@@ -275,7 +327,8 @@ export async function fakeSaveGame(players = [
     // In a save +0x18 is the age on the game's date (a game of 14 July 2001 here), not the year of birth.
     staff.writeUInt16LE(2001 - p.born[0] - (p.born[1] > 7 || (p.born[1] === 7 && p.born[2] > 14) ? 1 : 0), o + 0x18);
     staff.writeInt32LE(p.nation ?? 0, o + 0x1a); staff.writeInt32LE(p.club, o + 0x39); staff[o + 0x3d] = 11;
-    staff[o + 0x58] = 16; staff[o + 0x5f] = 2; staff.writeInt32LE(i, o + 0x61); staff.writeInt32LE(-1, o + 0x65); staff.writeInt32LE(-1, o + 0x69);
+    staff[o + 0x58] = 16; staff[o + 0x5f] = 2; staff.writeInt32LE(p.record ?? i, o + 0x61); staff.writeInt32LE(-1, o + 0x65);   // record: another's player record
+    staff.writeInt32LE(-1, o + 0x69);
     const q = i * 70;
     player.writeInt32LE(i, q); player.writeInt16LE(p.ca, q + 5); player.writeInt16LE(p.pa, q + 7);
     for (let k = 0; k < 12; k++) player[q + 0x0f + k] = 1;
@@ -371,7 +424,7 @@ export async function fakeSaveGame(players = [
   const comps = Buffer.alloc(2 * 107); comps.writeInt32LE(0, 0); comps.write('Italian Serie A', 4, 'latin1'); comps.writeInt32LE(1, 107); comps.write('Italian Serie B', 111, 'latin1');
   const tables = [['first_names.dat', 13, names(first)], ['second_names.dat', 14, names(second)], ['common_names.dat', 15, names(common)],
     ['club.dat', 0, club], ['nat_club.dat', 1, natClub], ['nation.dat', 4, nation], ['staff.dat', 6, staff], ['player.dat', 10, player],
-    ['club_comp.dat', 12, comps]];
+    ['club_comp.dat', 12, comps]].map(([n, id, b]) => [n, id, replace[n] ?? b]);   // replace: { table file: its rows } (career-fake.mjs builtSave)
   const sizes = { 13: 60, 14: 60, 15: 60, 0: 581, 1: 581, 4: 290, 6: 110, 10: 70, 12: 107 };
   const index = Buffer.alloc(8 + 22 * 0x43 + 0x1cc, 0xcc);           // the save writes stack bytes after the entries
   index.writeInt32LE(127, 0); index.writeInt32LE(16, 4);
@@ -399,7 +452,7 @@ export async function fakeSaveGame(players = [
   }
   const replaced = new Set(extra.map(([name]) => name));   // an extra member takes the place of one of the same name
   const members = [['continent.dat', Buffer.from('stays as it is, byte for byte')], ...tables.map((t) => [t[0], t[2]]).filter(([n]) => !replaced.has(n)),
-    ['index.dat', index], ['general.dat', general], ...(scoutManager ? [['scout_manager.dat', scoutManager], ['nonplayer.dat', nonPlayer]] : []),
+    ['index.dat', index], ['general.dat', replace['general.dat'] ?? general], ...(scoutManager ? [['scout_manager.dat', scoutManager], ['nonplayer.dat', nonPlayer]] : []),
     ...(contracts ? [['contract.dat', contractDat(players.length, writeDate)], ['injury.dat', injury]] : []),
     ...(prefs ? [['preferences.dat', prefsDat(players.length)]] : []),
     ...(finance ? [['finance.dat', financeDat(finance)], ['stadium.dat', stadiumDat()], ['city.dat', cityDat()], ['colour.dat', colourDat()]] : []),
@@ -415,6 +468,16 @@ export async function fakeSaveGame(players = [
     at += raw.length;
   });
   return new Uint8Array(Buffer.concat([header, ...body]));
+}
+
+// The save with its player of that row a player/manager too: a member of staff with a player's fields, a contract and preferences.
+export async function withPlayerManager(bytes, row, record = 0) {
+  const { SaveGame } = await import('../savedit.js');
+  const g = new SaveGame(bytes), o = row * 110;
+  g.staff.b[o + 0x3d] = 12;
+  g.staff.dv.setInt32(o + 0x69, record, true);
+  g.file.changed(g.staff.name);
+  return g.toBytes();
 }
 
 // A small data set in the format of the game's own data (dataset.js has the facts): the 20 files, index.dat with 22

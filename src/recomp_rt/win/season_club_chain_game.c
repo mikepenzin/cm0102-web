@@ -15,6 +15,7 @@
 #include "season_comps.h"
 #include "season_rules.h"
 #include "season_con_champ.h"
+#include "season_match_dates.h"
 #include "season_cups.h"
 #include "season_nat_qual.h"
 #include "season_ofc_champ.h"
@@ -506,6 +507,16 @@ static int rank(uint32_t club);
  * the ties with a hole come last (put_byes_last). */
 static int fixed_pairs(char rule) { return rule == 'b' || rule == 'B' || rule == 'h' || rule == 'c'; }
 
+/* 1 when a step is drawn and one of its ties has the club. */
+static int plays_step(uint32_t cup, const ChainStep *s, uint32_t club)
+{
+    uint32_t stage = s->stage <= (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW) ? stage_at(cup, s->stage) : 0;
+    uint32_t list = readable(stage) ? rd32(g_mem, stage + CUP_TEAM_LIST) : 0;
+    for (int i = 0; readable(list) && i < (int16_t)rd16(g_mem, stage + CUP_TEAMS); i++)
+        if (rd32(g_mem, list + 6u * (uint32_t)i) == club) return 1;
+    return 0;
+}
+
 /* The winner (won 1) or the loser of tie t of a knockout step, with its ties with a hole. 0 when there is none. */
 static int step_club(uint32_t cup, const SeasonChain *c, int ph, int k, int t, int won, uint32_t *out)
 {
@@ -538,8 +549,14 @@ static int step_club(uint32_t cup, const SeasonChain *c, int ph, int k, int t, i
                 e[j] = e[j - 1], e[j - 1] = x;
             }
         uint32_t seed = t < n ? e[t].club : 0;
-        for (int j = 0; seed && j < 2 * held && readable(list); j++)
-            if (rd32(g_mem, list + 6u * (uint32_t)j) == seed) return tie_club(stage, j / 2, won, out);
+        for (int j = 0; seed && j < 2 * held && readable(list); j++) {
+            if (rd32(g_mem, list + 6u * (uint32_t)j) != seed) continue;
+            /* C557: a round that an older program drew with 12 or 13 clubs has fewer ties than places. The other side is then a
+             * better seed, whose tie is counted already. */
+            for (int i = 0; i < t; i++)
+                if (rd32(g_mem, list + 6u * (uint32_t)(j ^ 1)) == e[i].club) return 0;
+            return tie_club(stage, j / 2, won, out);
+        }
         *out = won ? seed : 0;
         return *out != 0;
     }
@@ -642,6 +659,10 @@ static int collect(uint32_t cup, const SeasonChain *c, int ph, int k, Entrant *e
                         uint32_t club = 0;
                         const ChainStep *b = &c->step[x->phase][q];
                         if (step_club(cup, c, x->phase, q, t, x->kind == 'w', &club)) {
+                            if (x->kind == 'w' && season_nat_qual_has_place(cup, club) && !plays_step(cup, s, club)) {
+                                n = add_hole(e, n);         /* C557: it is in the finals already, its opponent is through */
+                                continue;
+                            }
                             if (in_zone(s, club, y)) n = add(e, n, club, -1);
                         } else if ((x->kind == 'w' || s->rule == 'F') && (!afc_holes(c) || (s->zone != 'W' && s->zone != 'E') || b->zone == s->zone)) {
                             n = add_hole(e, n);
@@ -700,6 +721,8 @@ static int collect(uint32_t cup, const SeasonChain *c, int ph, int k, Entrant *e
         }
         return n;
     }
+    if (season_nat_qual_is(cup) && (s->rule == 'Y' || s->rule == 'Z'))      /* C557: the best seeds meet the empty places */
+        while (n < want) n = add_hole(e, n);
     /* A place that no source fills (a nation or a competition with too few clubs in the database, L5). */
     for (int z = 0; z < 2 && !rt_unwinding; z++) {
         char zone = s->zone ? (z ? 'E' : 'W') : 0;
@@ -1253,13 +1276,9 @@ static int draw_league(uint32_t cup, const ChainStep *s, Entrant *e, int n)
     return 1;
 }
 
-void season_chain_advance(uint32_t cup, const SeasonChain *c)
+/* The day from which phase ph is drawn: some days before its first match day. */
+static long draw_day(uint32_t cup, const SeasonChain *c, int ph)
 {
-    int32_t now = (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW);
-    int ph = -1;
-    for (int p = 0; p < c->phases; p++)
-        if (c->step[p][0].stage == now + 1) ph = p;
-    if (ph < 0) return;                                             /* every phase is drawn */
     long first = 0;
     for (int k = 0; k < c->steps[ph]; k++) {
         const ChainStep *s = &c->step[ph][k];
@@ -1267,7 +1286,26 @@ void season_chain_advance(uint32_t cup, const SeasonChain *c)
         if (s->days_e && season_chain_abs(&s->day_e[0], object_year(cup)) < d) d = season_chain_abs(&s->day_e[0], object_year(cup));
         if (!first || d < first) first = d;
     }
-    if (season_chain_today() < first - season_nat_qual_draw_before(cup, ph ? 6 : 10)) return;       /* before the draw */
+    return first - season_nat_qual_draw_before(cup, ph ? 6 : 10);
+}
+
+long season_chain_draw_day(uint32_t cup, int stage)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    for (int ph = 0; c && ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++)
+            if (stage >= c->step[ph][k].stage && stage < c->step[ph][k].stage + c->step[ph][k].stages) return draw_day(cup, c, ph);
+    return 0;
+}
+
+void season_chain_advance(uint32_t cup, const SeasonChain *c)
+{
+    int32_t now = (int32_t)rd32(g_mem, cup + CUP_STAGE_NOW);
+    int ph = -1;
+    for (int p = 0; p < c->phases; p++)
+        if (c->step[p][0].stage == now + 1) ph = p;
+    if (ph < 0) return;                                             /* every phase is drawn */
+    if (season_chain_today() < draw_day(cup, c, ph)) return;        /* before the draw */
     Cpu saved = cpu;
     for (int k = 0; k < c->steps[ph] && !rt_unwinding; k++) {
         const ChainStep *s = &c->step[ph][k];
@@ -1345,4 +1383,44 @@ RT_WRAP(00442e80, chain_record_comp_season)
                     season_english(rd32(g_mem, comp + 4u) + 4u), object_year(comp), n);
     }
     o_00442e80();
+}
+
+/* ---- The match days (season_match_dates.h) ---- */
+
+#define NAME_EAST 0x480                 /* the stage names of AsianClubChamp::create_schedule (0x40b17e, 0x40b2f3) */
+#define NAME_WEST 0x481
+
+static int zone_name(const ChainStep *s, char zone)
+{
+    return s->kind != 'K' ? SEASON_DATES_GROUPS : zone == 'W' ? NAME_WEST : zone == 'E' ? NAME_EAST : 0;
+}
+
+int season_chain_stage_name(uint32_t cup, int stage)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    for (int ph = 0; c && ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++) {
+            const ChainStep *s = &c->step[ph][k];
+            if (stage >= s->stage && stage < s->stage + s->stages && s->kind == 'K') return zone_name(s, s->zone);
+        }
+    return 0;
+}
+
+/* The days of the steps that are not drawn yet. */
+int season_chain_dates(uint32_t cup, int now, SeasonDates *d)
+{
+    const SeasonChain *c = season_chain_playing(cup, season_change_file(cup));
+    if (!c) return 0;
+    for (int ph = 0; ph < c->phases; ph++)
+        for (int k = 0; k < c->steps[ph]; k++) {
+            const ChainStep *s = &c->step[ph][k];
+            if (s->stage <= now) continue;
+            for (int east = s->zone == 'E' && s->days_e; east <= (s->zone != 'W' && s->days_e > 0); east++)
+                for (int i = 0, n = east ? s->days_e : s->days; i < n; i++) {
+                    GameDay g = game_day(season_chain_abs(east ? &s->day_e[i] : &s->day[i], object_year(cup)), object_year(cup));
+                    int code = s->kind != 'K' ? 0 : round_code(cup, c, ph, s) + (n == 2 ? 3 + i : 0);
+                    season_dates_add(d, s->stage, s->kind == 'K' ? 0 : i, object_year(cup) + g.year, g.month, g.day, zone_name(s, s->zone), code);
+                }
+        }
+    return 1;
 }

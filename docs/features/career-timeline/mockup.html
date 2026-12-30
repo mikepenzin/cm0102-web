@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- The mockup of the career's timeline: an invented career of eight seasons and two clubs, drawn with the page's own modules and the
+     screen's own styles (web/app/src/timeline/timeline.scss). Serve the repository's web/ folder as the site and open this file from it:
+     node docs/features/career-timeline/shoot.mjs does that and takes the pictures beside it. Not a page of the site. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Career timeline, a mockup</title>
+<style>
+  :root { --bg: #0b0d10; --panel: #151a20; --raised: #1d242c; --text: #e8ebef; --muted: #97a2af; --line: #29313b; --accent: #35b673; --accent-ink: #06140c; --warn: #e3b341; --line-hi: #3a4552; --r: 8px; color-scheme: dark; }
+  * { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  .window { max-width: 760px; margin: 24px auto; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 14px; }
+  .window > header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); } h2 { margin: 0; font-size: 17px; }
+  .in { padding: 12px 20px 22px; } .small { font-size: 13px; color: var(--muted); margin: 0; }
+  button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); height: 32px; padding: 0 12px; } button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+  @media (max-width: 560px) { .window { margin: 0; border: 0; border-radius: 0; } .in, .window > header { padding-inline: 14px; } button { height: 38px; } }
+</style>
+<div class="window"><header><h2>Season review</h2><button>Close</button></header><div class="in"><p class="small">Norbridge 2010.sav</p><div id="at"></div></div></div>
+<script type="module">
+  import { storyOf, eventText, placeText, chapterYears, gapText, totalsOf, titlesText, cupsText, seasonsText, yearsText } from '/story.js';
+  import { EIGHT } from '/test/story-fake.mjs';
+  import * as art from '/trophyart.js';
+  import { makeFile } from '/storyfile.js';
+  const css = (await (await fetch('/app/src/timeline/timeline.scss')).text()).replace(':host', '#at'), story = storyOf('Tom Hartley', EIGHT, art), all = totalsOf(story, art);
+  document.head.append(Object.assign(document.createElement('style'), { textContent: `@layer t { ${css} }`.replace('@layer t { ', '').replace(/ }$/, '') }));
+  const img = (x) => `<img src="${art.urlOf(art.trophyOf(x, x.league))}" alt="">`;
+  const stop = (s) => (s.gap ? `<li class="stop gap"><p>${gapText(s)}</p></li>` : `<li class="stop ${s.look}"><span class="year">${s.called}</span>
+    <span class="mark">${s.won.length ? img(s.won[0]) : s.pos}</span>
+    <div class="body">${s.look === 'gold' ? `<p class="place">Champions</p><p class="league">${s.comp.name}</p>` : `<p class="place">${placeText(s)}</p>`}
+      ${s.won.some((x) => !x.league) ? `<p class="cups">${s.won.filter((x) => !x.league).map((x) => `<button>${img(x)}</button>`).join('')}</p>` : ''}
+      <ul class="events">${s.events.map((e) => `<li class="${['scorer', 'player', 'bought'].includes(e.kind) ? 'more' : ''}">${eventText(e)}</li>`).join('')}</ul></div>
+    <button class="review">Review</button></li>`);
+  document.getElementById('at').innerHTML = `<div class="sum"><p>Tom Hartley <span>· ${yearsText(story)} · ${seasonsText(all.seasons)}</span> <b>${titlesText(all.titles)} · ${cupsText(all.cups)}</b></p><button aria-expanded="true">Share the story</button></div>
+    <div class="share"><div><span>PDF</span><span class="acts"><button class="primary">Save as PDF</button><button>Share PDF</button></span></div><div><span>Picture</span><span class="acts"><button>Save as picture</button><button>Share picture</button></span></div><p class="small">Made on this device: nothing is sent to our server. Your notes are never in it.</p></div>
+    ${[...story.chapters].reverse().map((c) => `<section class="club"><header><h3>${c.club.name}</h3><span>${chapterYears(c)}</span></header><ol>${[...c.stops].reverse().map(stop).join('')}</ol></section>`).join('')}`;
+  window.make = async (kind) => { const f = await makeFile(kind, story, { art }); const b = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return { name: f.name, data: btoa(s) }; };
+</script></html>

@@ -38,7 +38,8 @@
   games, your data sets and the game's settings, and a few choices of the page (for example your answer about the
   statistics). They are needed for the game to work, stay on your device and are not sent anywhere; with Cloud Saves,
   your saves, data sets and tactics also go to your account (below). Without an account the site sets no cookies. Only if you
-  allow the statistics does the page also keep a random id of your browser for them (next section).</p>
+  allow the statistics does the page also keep a random id of your browser for them (next section).
+  The test version of the site keeps its own data in your browser, apart from the main site's.</p>
 
   <h2>Usage statistics (you choose)</h2>
   <p>The page asks you once whether it may send them, with Allow and No thanks. Until you allow them it sends nothing
@@ -47,7 +48,12 @@
   you use it) and how many saved games, older copies and data sets your browser keeps, with their total size. With it
   go a random id that your browser made for this site (not your name or email), the browser's name and system, for
   example "Chrome 142 · Mac", and the browser's language, for example "de-DE" (to learn which languages the page
-  should speak). Also with them, to learn which parts of the site players use and where they come from: how many
+  should speak). When you come back, the page also tells the server, once and with no id, how your last visit ended (you closed it, it
+  was closed in the background, or it stopped while on the screen), whether the game ran as a tab or as the installed
+  app, of the saved game in play its size, its number of leagues, its season and its data set, and how much memory the
+  game took in the tab. Until then your browser keeps this, and from which data set each of your saved games was made.
+  The server only counts it for the day, with your browser's system.
+  Also with them, to learn which parts of the site players use and where they come from: how many
   times you opened each window or button of the page (for example Online, Saved games or Settings), whether a game was
   in play, and, on your first visit, the website you came from as its name only (for example "reddit.com", never the
   page or its address, and never an IP address or the name of a home or office network) and the campaign name of the link (its utm_source), if it had one. From these the server keeps,
@@ -56,8 +62,8 @@
   visit, a game started or loaded, a saved game, signed in, a member), which days you came back in the four weeks after
   your first visit, and the last day you opened each window; and for each day, how many times each window was opened,
   with no id. Nothing you type is sent for them. If you are signed in, the statistics count for your account, and the random id of the
-  browser (when you allowed them in it) is linked to it. If the game stops on an error, its message and the last lines of the game's log go to the
-  server too. If you are signed in, that error report is linked to your account and names the saved game you were
+  browser (when you allowed them in it) is linked to it. If the game stops on an error, its message, the last lines of the game's log and the version of
+  the site's page you had open go to the server too. If you are signed in, that error report is linked to your account and names the saved game you were
   playing (its file name). To find the cause of the error, the developer may open that saved game from your cloud saves
   (or, if there is none, the one you saved last before the error). It is used only for that, and the developer's
   copy is deleted afterwards. Without an account, no saved game and no name of one is sent. No IP address is kept.</p>
@@ -75,8 +81,18 @@
 
   <p>Crash reports of the browser, whatever your answer: when a tab of the game crashes, Chrome (and browsers built on
   it) may send this site a short crash report by itself. We keep only the kind of crash (for example out of memory), the
-  page, the browser's name and version and the system, for example "Chrome 142 · Android", the time, and whether the tab
-  was on screen. No name, account or IP address is kept with it, and it is deleted after 90 days.</p>
+  page, the browser's name and version and the system, for example "Chrome 142 · Android", the time, whether the tab
+  was on screen, and what the game's page was doing at that moment (for example starting, or opening a saved game, and
+  whether it had just been loaded again). No name, account or IP address is kept with it, and it is deleted after 90 days.</p>
+
+  <h2>Polls (only if you answer)</h2>
+  <p>Sometimes the page asks players a few questions about what they would like next. When you press Send, your answers
+  go to our server, which only adds them up: how many players gave each answer, in all and by the page's language, by
+  membership level (or signed out) and by computer or phone, how many gave the same two answers together, and how many
+  answered on each day. No name, account, email, IP address or random id is kept with them. The counts do not say who
+  answered, so an answer cannot be changed or deleted later. Against floods, the server counts how many answers come from
+  one IP address by a scrambled form of it, in its memory only, for at most an hour. Your browser keeps a note that a poll
+  was shown, closed or answered, so that the page does not ask again.</p>
 
   <h2>Moving your saves to cm0102.app</h2>
   <p>When you press Move my saves at the old address, your saved games, data sets, tactics and the page's choices go
@@ -98,16 +114,22 @@
   sign in for the first time; a thank-you when your Membership starts on Buy Me a Coffee (to the email you joined
   with); when your Membership ends, the day your cloud saves go; and, if you joined the monthly draw, its emails. A
   reply reaches us. Nothing is sent for advertising unless you asked for news.</p>
+  <p>When you send a report from your account, or the game sends one after an error, the developer may send the answer to your
+  email too. That email repeats what you wrote in the report, or the error's message. Each of these emails has a link that
+  stops them; we then keep a note of that with your account's id, until you start them again or delete the account.</p>
 
   <h2>Send to the developer (only when you press it)</h2>
   <p>After an error, and in Help, Send to the developer sends a report that you start yourself: the engine log of this
   visit (what the game wrote while it ran), the error's message, what you write in the box, the size of the page and the
-  device's memory as the browser tells them, your browser's name and system, and the engine's version. If you choose a
-  saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. (An
+  device's memory as the browser tells them, your browser's name and system, and the versions of the engine
+  and of the site's page. If you choose a saved game in the dialog, that file goes too: it holds the game world and your manager's name as you typed it. (An
   error report that the page sends by itself, with the statistics, is different: when you are signed in, it can lead the
-  developer to open your cloud save, as Usage statistics above says.) With
+  developer to open your cloud save, as Usage statistics above says.)
+  A report also says whether it came from the test version of the site. With
   the statistics allowed, the browser's random id goes with the report, and when you are signed in, your account. No IP
-  address is kept. We use reports only to find and fix errors; they are not sold or given to anyone, and the report and
+  address is kept. One person can send 20 reports a day: when a report comes with neither the random id nor an account,
+  the server counts it by a scrambled form of the IP address, in its memory only, until the day ends. What you wrote in
+  a report that was not sent stays in your browser for up to a month, so that you can send it later. We use reports only to find and fix errors; they are not sold or given to anyone, and the report and
   its saved game are deleted after 90 days. When a report comes, the developer gets a short notice through a messaging
   service: the error's message, your browser's name and system, the game's engine version, whether you wrote a note,
   and the name and size of the saved game you sent. What you wrote, the log and the saved game itself stay on this site.</p>
@@ -121,13 +143,14 @@
   </table>
   <p>The site asks Google for nothing else: not your contacts, your files or your mail. It keeps your account id, email
   address, name, the date you first and last signed in, your plan, and the game's options you choose in Settings (such
-  as Attributes above 20), so the game starts with them on each of your devices.</p>
+  as Attributes above 20), so the game starts with them on each of your devices. If we made you a tester
+  of the site, your account also keeps that and since when, until you delete the account.</p>
 
   <h2>Shared seasons</h2>
-  <p>When you press Share on a picture of a season (Season review) while signed in, the picture and its text go to the
+  <p>When you press Share on a picture of a season (Season review) or a career while signed in, the picture and its text go to the
   site's storage (Tigris, below) with your account, and the site makes a link to them. Anyone with the link can see
   the picture and the text, which name your manager, your club and your players. We keep your last 100 shared
-  pictures; they are deleted when you delete your account.</p>
+  seasons; they are deleted when you delete your account.</p>
 
   <h2>Your year card</h2>
   <p>When you open "Your 2026 in CM", your browser reads your saved games and draws the card. To make the share links,
@@ -140,6 +163,23 @@
   Cloud Saves, with them in your account, where it is deleted with them. Clearing this browser's data for the site
   starts the list again from that day.</p>
 
+  <h2>Your careers</h2>
+  <p>The Careers page in Saved games keeps a diary of the careers in your saved games: the manager's name, clubs,
+  seasons, results, trophies and players, and the notes you write. If other people play in the same saved game, their
+  careers are kept too, with the names they typed.</p>
+  <p>The diary is kept in your browser. It stays there when you sign out, also on a shared computer. Clearing the site's
+  data in the browser removes it, and the saved games in that browser too. If you have Cloud Saves, a copy is kept in
+  your account, in the same storage as your cloud saves, so your devices show the same diary.
+  The copy in your account starts only once we switch it on; until then the diary stays only in your browser. The diary is not public.
+  When you press Share, the picture and its text get a link, as with shared seasons. We keep your last 100 shared
+  careers; they are deleted when you delete your account. Your notes are never in a picture or its text. A note you
+  have not saved yet is kept only in this browser.</p>
+  <p>When you remove a career, its names, seasons and notes are deleted from this browser and from your account, and from
+  your other devices when they next connect. We keep only a code for the career and its seasons, without names, so
+  that it doesn't come back by itself. Links you shared stay.</p>
+  <p>When Cloud Saves end, the copy in your account is deleted with your cloud saves, after the same two weeks, and may
+  stay in our backups for up to 30 days. The diary in your browser stays.</p>
+
   <h2>Cloud saves</h2>
   <p>If your account has cloud saves, each saved game you make goes to the site's storage, with its file name, its size
   and the time it was saved; so do the data sets (your own copies of the game's database) that you make or upload, and
@@ -148,8 +188,9 @@
   store of Fly.io, where this site runs. A Club Legend's own background pictures go there too (Settings, Backgrounds), each as a JPEG, and are deleted with the cloud saves. Nothing else of the game goes there. Your browser sends and gets these files from Tigris itself, with a link that this site makes for each
   file and that works for 15 minutes, so Tigris sees your browser's IP address as any web server does.</p>
   <p>From 29 December 2026, when Cloud Saves end on your account (Membership ends, or Cloud Saves given to it end), your
-  cloud saves, data sets and tactics in the store are kept for two weeks, then deleted; we email you the day first
-  (<a href="/terms">terms</a>). Deleted cloud saves may stay in our backups for up to 30 days, then are removed.</p>
+  cloud saves, data sets, tactics and career diary in the store are kept for two weeks, then deleted; we email you the day first
+  (<a href="/terms">terms</a>). Deleted cloud saves, and versions of a save that a later one
+  from another of your devices replaced, may stay in our backups for up to 30 days, then are removed.</p>
 
   <h2>Payments</h2>
   <p>You become a member on Buy Me a Coffee. You give your card or other payment details to Buy Me a
@@ -166,8 +207,9 @@
   its privacy policy covers it.</p>
 
   <h2>Deleting your data</h2>
-  <p>Account, then <b>Delete account</b>, removes your account, all of your cloud saves and your account's usage statistics from the storage at once. The
-  saves in your browser stay until you clear the site's data in the browser. Signing out removes the cookie from the
+  <p>Account, then <b>Delete account</b>, removes your account, all of your cloud saves, your career diary in the account and your account's usage statistics from the storage at once. The
+  saves in your browser stay until you clear the site's data in the browser. The career diary is removed from the browser
+  you delete the account in. In other browsers it stays until you clear the site's data there. Signing out removes the cookie from the
   browser. A membership that renews must be canceled on Buy Me a Coffee before you can delete the account. A canceled
   membership that is still paid until the end of its period stays with your email, so it comes back if you sign in again,
   and is deleted when that period ends. A membership that is over is deleted with the account. Buy Me a Coffee keeps the records of your payments as the law asks of it.</p>

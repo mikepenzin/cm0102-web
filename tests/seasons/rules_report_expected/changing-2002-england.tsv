@@ -48,7 +48,6 @@
 2004	clubs	wc_europe_league (FIFA World Cup qualification (UEFA)), row int-world-39: game 5, table 51 (51 entrants)
 2004	name	african_nations (African Cup of Nations), row int-continental-40: game 'African Cup of Nations', table 'Africa Cup of Nations'
 2004	name	new_concacaf_gold_cup (2003 CONCACAF Gold Cup), row int-continental-38: game '2003 CONCACAF Gold Cup', table 'CONCACAF Gold Cup'
-2004	name	oceania_nations (OFC Nations Cup), row int-continental-43: game 'OFC Nations Cup', table '2004 OFC Nations Cup final'
 2004	no_row	friendly (Friendly): no table row
 2004	no_row	record_utils ('B' International): no table row
 2004	no_row	record_utils (Reserve): no table row

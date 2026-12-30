@@ -25,7 +25,7 @@ const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, ma
   stats: createStats({ log: () => {} }), statsMode: 'optout' });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
-const me = { auth: true, user: { email: 'member@example.com', cloud: false, level: 'member' }, early: { legend: false, features: {} },
+const me = { auth: true, user: { email: 'member@example.com', cloud: false, level: 'member' }, early: { hidden: [], legend: false, features: {} },
   offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 // The runtime's test script (user32.c), widescreen: the intro, the settings screen of a first start, Load Game, the
 // first save, Ok, then the game waits on its news.

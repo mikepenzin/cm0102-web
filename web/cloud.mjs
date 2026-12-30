@@ -16,24 +16,30 @@
 //                                        the Buy Me a Coffee membership of an email, written by its webhook
 //   links/<google id>.json               { sub, member, by, at }: a membership (member: the hash of its members/ key) an
 //                                        admin linked to this account (linkMember): another email at Buy Me a Coffee
+//   roles/<google id>.json               { sub, rights: [{ right, since, by }] }: what an admin lets this account do beside its
+//                                        level (setTester). One right so far, 'tester'; none left: an empty list
 //   saves/<google id>/<name, base64url>.gz the save, gzip-compressed by the page; metadata raw-size, saved (ms) and
 //   sha256 (the fingerprint of the save's bytes, worked out by the page; none on saves sent before December 2026)
 import { createHash, randomBytes } from 'node:crypto';
-import { cleanOptions } from './gameoptions.js';
+import { cleanOptions, storedOptions } from './gameoptions.js';
 import { createReadStream } from 'node:fs';
 import { createGunzip } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
 import { spool, unspool } from './spool.mjs';
 import { GOOGLE, SignInError, googleFinish, googleStart, readCookies, sealer, setCookie } from './auth.mjs';
 import { applyMembership, checkCoffeeSignature, memberKey, normalEmail, settleMembers } from './billing.mjs';
 import { S3Error, s3FromEnv } from './s3.mjs';
 import { movePhase } from './move.js';
 import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
-import { SAVE_HEADER, checkSave } from './saves.js';
+import { SAVE_HEADER, checkSave, otherDeviceName } from './saves.js';
 import { DATA_SET_FILES } from './dataset.js';
 import { zipEntries } from './zip.js';
 import { isNewer } from './preview.mjs';
+import { shortTag } from './direct.js';
 import { MAX_TACTIC, pruneRemoved, validTactic } from './tacticsync.js';
 import { cleanLedger, MAX_BYTES as MAX_LEDGER } from './yearledger.js';
+import { careersCount, careersExport, careersPrefix } from './careerfiles.mjs';
+import { createCareers } from './careers.mjs';
 import { inWindow, pretendDay, pretendTime } from './christmas.js';
 import { deleteAfterOf, holds as holdsChristmas, lastDay, recordKey as christmasKey } from './christmas.mjs';
 
@@ -142,6 +148,9 @@ ${ok ? 'setTimeout(() => window.close(), 300);' : ''}</script>`;
 
 // coffee: { secret, url, levels } to sell Cloud Saves as a Buy Me a Coffee membership, or null: the webhook's signing
 // secret, the membership page, and the names or ids of the levels that give Cloud Saves (none named: every level).
+// levels: the same names, by which the memberships in the store are read. A server without the webhook's secret or the
+// page (the preview, on the main site's store) reads them too: a paying member has their level there. Selling, the
+// webhook and the sweep of ended memberships need coffee. null: no memberships are read.
 // price: how the page names the price ("$5 a month").
 // The release of the engine a page loaded, which it names on each sync call (x-cm-game, account.js): a page of another
 // release than this server's (a tab left open across a promote of the preview, web/deploy/README.md "Preview") gets
@@ -154,10 +163,12 @@ const tabGameOf = (req) => {
 };
 
 export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicUrl = null, cloudFor = 'listed', cloudUsers = [],
-  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, price = '$5 a month', log = (t) => console.log(t),
+  upgradeUrl = null, maxSaves = 30, maxSets = 5, maxPacked = MAX_GZ, maxRaw = MAX_RAW, google = GOOGLE, coffee = null, levels = coffee?.levels ?? null, price = '$5 a month', log = (t) => console.log(t),
   onAccountDeleted = () => {}, onMemberStarts = () => {}, onAccountCreated = () => {}, beforeAccountCreated = async () => {}, uploadBudget = 160 << 20, isAdmin = () => false, early = null, direct: directWanted = true, origins = ['*'],
   storeTtl = 10 * 60e3, linkStores = [], recheck = [60e3, 5 * 60e3, 30 * 60e3], game = null, preview = null, move = null, clock = () => Date.now(),
-  christmas = null, pretendOn = false, christmasLive = true }) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false, settleMs = 2000 }) {
+  // settleMs: how long an upload waits before it asks again a store that refuses the version it names itself (writeSave).
+  // diarySync: whether the Career diary's careers are kept in the account (careers.mjs); off: its page keeps them itself.
   // christmas: the Christmas week's window (christmas.js CHRISTMAS.level), every signed-in account a Club Legend in it;
   // null: none (the tests' default). pretendOn: an admin's "Pretend the date is …" (Help, the preview only: server.mjs).
   // game: the release of this site's engine (preview.mjs gameIn), kept with each save (metadata game); a save of a newer
@@ -385,16 +396,33 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return g;
   }
 
+  // The rights an admin gave an account (web/README.md, "Testers"): roles/<google id>.json, no email in it. Kept a minute, like a
+  // grant. Not read: it throws, so nobody has a right from it, and planOf says readFailed (nothing is deleted on such an answer).
+  const TESTER = 'tester', roles = new Map();
+  const roleKey = (sub) => `roles/${sub}.json`;
+  const rightsOf = (r) => (Array.isArray(r?.rights) ? r.rights : []);
+  const testerIn = (r) => rightsOf(r).find((x) => x?.right === TESTER) ?? null;
+  async function role(sub, fresh = false) {
+    const c = roles.get(sub);
+    if (!fresh && c && Date.now() - c.at < 60000) return c.role;
+    const buf = await s3.getBuffer(roleKey(sub));
+    const r = buf ? JSON.parse(buf.toString()) : null;
+    roles.set(sub, { role: r, at: Date.now() });
+    return r;
+  }
+  // Whether the account sees what is not released yet, for the routes that ask early.allows. Not an admin's right to anything.
+  const isTester = (user) => role(user.sub).then((r) => Boolean(testerIn(r)), () => false);
+
   // The Buy Me a Coffee membership of an email (members/..., billing.mjs), kept in memory for a minute like the record,
   // by its key in the store (a link, below, names a membership by that key only).
   const members = new Map();
   async function member(email, fresh = false) {
     const e = normalEmail(email);
-    if (!coffee || !e) return null;
+    if (!levels || !e) return null;
     return memberAt(memberKey(e), fresh);
   }
   async function memberAt(key, fresh = false) {
-    if (!coffee) return null;
+    if (!levels) return null;
     const c = members.get(key);
     if (!fresh && c && Date.now() - c.at < 60000) return settled(c.member);
     const buf = await s3.getBuffer(key);
@@ -427,10 +455,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // admin page's statistics some seven reads an account, each minute: 14,000 requests and 55 s for 2,000 accounts,
   // docs/research/admin-memory.md.) Calls at the same moment share one pass. { at: when the list was asked, records:
   // Map key -> the record (not to be changed: the next call gives the same object), failed: the keys not read }.
+  // fresh: never the answer of a pass already on its way, whose list may be older than this call (an approval of the
+  // Admin MCP checks the state again once it holds it: another machine may have changed it since that list).
   const snaps = new Map();                 // prefix -> { byKey: Map key -> { etag, value }, running }
-  function snapshot(prefix) {
+  function snapshot(prefix, fresh = false) {
     const snap = snaps.get(prefix) ?? { byKey: new Map(), running: null };
     snaps.set(prefix, snap);
+    if (fresh && snap.running) return snap.running.catch(() => {}).then(() => snapshot(prefix));   // the one after it
     snap.running ??= (async () => {
       const at = Date.now();
       const listed = (await s3.list(prefix)).filter((o) => o.key.endsWith('.json'));
@@ -450,14 +481,14 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     })().finally(() => { snap.running = null; });
     return snap.running;
   }
-  async function allLinks() {
-    const { records } = await snapshot('links/');
+  async function allLinks(fresh = false) {
+    const { records } = await snapshot('links/', fresh);
     return [...records.values()].filter((l) => l && l.sub && /^[0-9a-f]{64}$/.test(l.member ?? ''));
   }
   // A Buy Me a Coffee membership: whether it runs now, its site level (levels.mjs, CM_LEVELS), and whether it gives
   // Membership (Squad Player and up).
   const running = (m) => Boolean(m?.on && (!m.until || Date.parse(m.until) > Date.now()));
-  const memberLevel = (m) => (coffee ? paidLevel(m, coffee.levels) : { level: 'supporter', known: false });
+  const memberLevel = (m) => (levels ? paidLevel(m, levels) : { level: 'supporter', known: false });
   const levelGives = (m) => atLeast(memberLevel(m).level, 'squad');
   const memberOn = (m) => running(m) && levelGives(m);
   // A record of an email's memberships as it stands now: the best running one at the top (billing.mjs, review C120).
@@ -467,9 +498,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // An account's level (levels.mjs): the highest of what it pays (a Buy Me a Coffee
   // membership: its level), what an admin gave (grants/), the server's lists (CM_CLOUD_FOR, CM_CLOUD_USERS, a plan set
-  // by hand in the record: squad) and being an admin (legend). { level, cloud, from, paid, gift, record, grant,
-  // member }: from is 'membership' while a paid level gives Membership, else 'given' while the level
-  // does, else null. fresh: read the store, not the minute's copy.
+  // by hand in the record: squad), being an admin (legend) and being a tester (legend). { level, cloud, from, paid, gift,
+  // record, grant, member, tester }: from is 'membership' while a paid level gives Membership, else 'tester' for a tester, else
+  // 'given' while the level does, else null. ownLevel, cloudOwn: without a prize, Christmas and the tester's role.
+  // fresh: read the store, not the minute's copy.
   // A prize of the monthly draw (draw.mjs): prizes/<id>.json, Club Legend from..until. Kept a minute, like a grant.
   const prizes = new Map();
   async function prize(sub, fresh = false) {
@@ -485,17 +517,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   const prizeNow = (p) => (p && Date.parse(p.from) <= Date.now() && Date.now() < Date.parse(p.until) ? p : null);
   // What planOf reads, each from the store or the minute's memory. plansOf (the admin page) gives its own, from the
   // store's lists, so the admin's answer never goes through, or into, the memory that sign-in and the gates read.
-  const READS = { account, grant, memberLink, memberAt, prize };
+  const READS = { account, grant, role, memberLink, memberAt, prize };
 
   // at: the time the Christmas week is judged at (an admin's pretend day); asPlayer: the account as a player without a
   // level of its own (the pretend: what a player sees that day). Neither changes a gate of the server: /api/me only.
   async function planOf(user, fresh = false, { at = clock(), asPlayer = false, reads = READS } = {}) {
-    let a = null, g = null, m = null, won = null, readFailed = false;   // readFailed: a part not read, the level may be low
+    let a = null, g = null, m = null, won = null, tester = null, readFailed = false;   // readFailed: a part not read, the level may be low
     try { a = await reads.account(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: account ${user.sub} not read: ${err.message}`); }
     const email = String(user.email ?? '').trim().toLowerCase();
     const subOn = a?.plan === 'cloud' && (!a.planUntil || Date.parse(a.planUntil) > Date.now());
     let paid = null;
-    try { m = coffee && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
+    try { m = levels && email ? await reads.memberAt(memberKey(email), fresh) : null; } catch (err) { readFailed = true; log(`cloud: membership of ${user.sub} not read: ${err.message}`); }
     if (running(m)) {
       const pl = memberLevel(m);
       if (!paid || rank(pl.level) > rank(paid.level)) paid = { level: pl.level, known: pl.known, from: 'membership', until: m.until, cancelAt: m.cancelAt };
@@ -504,7 +536,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let lm = null;
     try {
       const l = await reads.memberLink(user.sub, fresh);
-      lm = l && coffee ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
+      lm = l && levels ? await reads.memberAt(memberKeyOf(l.member), fresh) : null;
     } catch (err) { readFailed = true; log(`cloud: linked membership of ${user.sub} not read: ${err.message}`); }
     if (running(lm)) {
       const pl = memberLevel(lm);
@@ -512,6 +544,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     try { g = await reads.grant(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: grant ${user.sub} not read: ${err.message}`); }
     try { won = await reads.prize(user.sub, fresh); } catch (err) { readFailed = true; log(`cloud: prize ${user.sub} not read: ${err.message}`); }
+    if (!asPlayer) try { tester = testerIn(await reads.role(user.sub, fresh)); } catch (err) { readFailed = true; log(`cloud: role of ${user.sub} not read: ${err.message}`); }
     const kept = g ?? a?.given ?? null;                               // an admin's gift (a.given: the first version's)
     const gift = kept ? { level: kept.level === 'legend' ? 'legend' : 'squad', by: kept.by ?? null, at: kept.at ?? null } : null;
     const listed = cloudFor === 'everyone' || users.has(email) || subOn ? 'squad' : 'free';
@@ -522,18 +555,19 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // A player who pays for Membership (Squad Player or Club Legend by payment, not by Christmas): the page leaves the
     // Christmas gift's words about free Cloud Saves out for them.
     const paying = Boolean(paid && atLeast(paid.level, 'squad'));
-    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize
+    const own = asPlayer ? paid?.level ?? 'free' : [paid?.level ?? 'free', gift?.level ?? 'free', listed, admin].reduce(higher, 'free');   // apart from a prize and the tester's role
     // Christmas (christmas.js): every signed-in account a Club Legend in the week; a higher level stays, none goes down.
     const xmas = Boolean(christmas) && (christmasLive || asPlayer) && inWindow(christmas, at);   // christmasLive false: the pretend only
-    const level = [own, won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
+    const level = [own, tester ? 'legend' : 'free', won ? 'legend' : 'free', xmas ? 'legend' : 'free'].reduce(higher, 'free');
     const cloud = atLeast(level, 'squad');
     const from = !cloud ? null : paid && atLeast(paid.level, 'squad') ? paid.from
+      : tester ? 'tester'
       : won && !(gift && rank(gift.level) >= rank('legend')) && rank(listed) < rank('legend') && admin !== 'legend' ? 'prize'
       : xmas && !won && !atLeast(own, 'squad') ? 'christmas' : 'given';
     // The account dialog names it while Christmas raises the level: { until }.
-    const xmasGift = xmas && !won && rank(own) < rank('legend') ? { until: christmas.until } : null;
+    const xmasGift = xmas && !won && !tester && rank(own) < rank('legend') ? { until: christmas.until } : null;
     return { level, cloud, cloudOwn: atLeast(own, 'squad'), ownLevel: own, readFailed, from, paid, gift, record: a, grant: kept, member: m, linked: lm, prize: won,
-      christmas: xmasGift, paying };
+      christmas: xmasGift, paying, tester };
   }
 
   // The admin page (server.mjs): an account's level, read fresh, and the level an admin gives or takes back.
@@ -544,20 +578,22 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     return { level: p.level, cloud: p.cloud, from: p.from, given: Boolean(p.gift), givenLevel: p.gift?.level ?? null, givenAt: p.gift?.at ?? null,
       until: p.paid?.until ?? null, cancelAt: p.paid?.cancelAt ?? null, paidLevel: p.paid?.level ?? null, paidFrom: p.paid?.from ?? null,
       known: p.paid?.known ?? true, bmcLevel: p.member?.level ?? null, admin: Boolean(isAdmin(String(a.email ?? '').toLowerCase())),
-      prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed };
+      prizeUntil: p.prize?.until ?? null, christmasUntil: p.christmas?.until ?? null, cloudOwn: p.cloudOwn, ownLevel: p.ownLevel, readFailed: p.readFailed,
+      tester: p.tester ? { since: p.tester.since ?? null } : null };
   }
   // The admin page's People: the level of each of these accounts, Map google id -> what planOfSub gives. The records
   // come from the lists above (snapshot) and are handed to planOf as its reads, so the levels are worked out by planOf
   // itself with no read of the store for an account, and nothing of the list goes into the minute's memory that
   // sign-in and the players' gates read (review C111: a list asked before an account was deleted put the account
   // back there for a minute). A record the list could not read is read from the store, as before the lists.
-  async function plansOf(subs) {
-    const [acc, gr, li, pr, me] = await Promise.all([snapshot('accounts/'), snapshot('grants/'), snapshot('links/'), snapshot('prizes/'),
-      coffee ? snapshot('members/') : null]);
+  async function plansOf(subs, { fresh = false } = {}) {
+    const [acc, gr, li, pr, ro, me] = await Promise.all([snapshot('accounts/', fresh), snapshot('grants/', fresh), snapshot('links/', fresh), snapshot('prizes/', fresh), snapshot('roles/', fresh),
+      levels ? snapshot('members/', fresh) : null]);
     const from = (snap, key, read) => (snap && !snap.failed.has(key) ? snap.records.get(key) ?? null : read());
     const reads = {
       account: (sub) => from(acc, accountKey(sub), () => account(sub, true)),
       grant: (sub) => from(gr, grantKey(sub), () => grant(sub, true)),
+      role: (sub) => from(ro, roleKey(sub), () => role(sub, true)),
       memberLink: (sub) => from(li, linkKey(sub), () => memberLink(sub, true)),
       memberAt: async (key) => settled(await from(me, key, () => memberAt(key, true))),
       prize: async (sub) => (pr.failed.has(`prizes/${sub}.json`) ? prize(sub, true) : prizeNow(pr.records.get(`prizes/${sub}.json`) ?? null)),
@@ -588,6 +624,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     log(`cloud: account ${sub}: ${level ? `${level} given` : 'the gift taken back'} by an admin`);
     return planOfSub(sub);
   }
+  // The admin page: makes the account a tester, or takes that back (on false). Written only over the version that was read, so of two
+  // changes at the same moment neither is lost. Another right in the record stays. null: no such account. Taken back, the account is at its
+  // own level at the next look; cloudend.mjs then has its cloud saves, as after a membership.
+  async function setTester(sub, on, by) {
+    if (!await account(sub, true)) return null;
+    for (let i = 0; ; i++) {
+      const got = await s3.getWithEtag(roleKey(sub)), had = got ? JSON.parse(got.body.toString()) : null;
+      if (Boolean(testerIn(had)) === on) break;                       // as it is: a second press keeps the day it began
+      const rest = rightsOf(had).filter((x) => x?.right !== TESTER);
+      const next = { ...had, sub, rights: on ? [...rest, { right: TESTER, since: new Date().toISOString(), by }] : rest };
+      if (await s3.put(roleKey(sub), Buffer.from(JSON.stringify(next)), { type: 'application/json', ...(got ? { ifMatch: got.etag } : { ifAbsent: true }) })) {
+        log(`cloud: account ${sub}: ${on ? 'a tester' : 'no tester any more'}, by an admin`);
+        break;
+      }
+      if (i >= 4) throw Object.assign(new Error('the store is busy: try again'), { status: 503 });
+    }
+    // Deleted meanwhile (deleteAccount): the role goes too, so an account made anew does not have it.
+    if (!await account(sub, true)) { await s3.delete(roleKey(sub)); roles.delete(sub); return null; }
+    return planOfSub(sub);
+  }
   // The admin page: links the membership members/<hash>.json to account sub, or (hash null) takes the link away.
   // { status, error } when it cannot: no such account or membership (404), linked to another account (409, the admin
   // unlinks it there first), else the account's plan (planOfSub).
@@ -602,7 +658,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const m = await memberAt(memberKeyOf(hash), true);
     if (!m?.email) return { status: 404, error: 'no such membership' };
-    const other = (await allLinks()).find((l) => l.member === hash && l.sub !== sub);
+    const other = (await allLinks(true)).find((l) => l.member === hash && l.sub !== sub);
     if (other) return { status: 409, error: `this membership is linked to g:${other.sub}: unlink it there first` };
     // The account of the membership's own email has it already (planOf): a link elsewhere would give two accounts the
     // level (review C71).
@@ -714,17 +770,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // What the page showed an account once (whatsnew.js): the last release whose What's new it saw (news, a release id of
   // news.js) and whether it saw the first-visit tour, so a new device does not show them again. Only forward: an older
   // release id does not replace a newer one, and the tour stays seen.
-  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/;
-  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true });
+  // everyone, legends: the moment of the newest feature it was told of among those open to every player, and among those released to Club
+  // Legends (early.mjs since; the moment a feature opened, not of a visit). In shownFeatures, beside shown: a build of before writes
+  // shown anew, and what it does not know in there would be gone.
+  const RELEASE_ID = /^\d{4}-\d{2}-\d{2}[a-z]?$/, MOMENT = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$/;
+  const momentIn = (x) => (typeof x === 'string' && MOMENT.test(x) ? x : null);
+  const shownOf = (record) => ({ news: RELEASE_ID.test(record?.shown?.news ?? '') ? record.shown.news : null, tour: record?.shown?.tour === true,
+    everyone: momentIn(record?.shownFeatures?.everyone), legends: momentIn(record?.shownFeatures?.legends) });
   async function setShown(req, res, user) {
     const body = await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
-    const news = body?.news, tour = body?.tour;
-    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined)) {
+    const news = body?.news, tour = body?.tour, moments = ['everyone', 'legends'].filter((k) => body?.[k] !== undefined);
+    // A moment to come is refused: as it only goes forward, what opens until then would never be told.
+    if (moments.some((k) => !momentIn(body[k]) || !(Date.parse(body[k]) <= clock()))) { send(res, 400, { error: 'everyone, legends: a day YYYY-MM-DD or a moment that has passed' }); return; }
+    if ((news !== undefined && !RELEASE_ID.test(String(news))) || (tour !== undefined && tour !== true) || (news === undefined && tour === undefined && !moments.length)) {
       send(res, 400, { error: 'news: a release id YYYY-MM-DD, and/or tour: true' }); return;
     }
     const record = await changeRecord(user.sub, (had) => {
       const was = shownOf(had);
-      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true } };
+      const later = (k) => (moments.includes(k) && (!was[k] || body[k] > was[k]) ? body[k] : was[k]);
+      return { ...had, shown: { news: news && (!was.news || news > was.news) ? news : was.news, tour: was.tour || tour === true },
+        ...(moments.length ? { shownFeatures: { everyone: later('everyone'), legends: later('legends') } } : {}) };
     });
     if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
     send(res, 200, { shown: shownOf(record) });
@@ -754,24 +819,21 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // The game's options the player chose (gameoptions.js), kept in the account record so every device of the account
   // starts the game with them. The page sends only what changed ({ changes }), merged into what the record has; only the
-  // kept options with the engine's words, the rest dropped. An older page's whole set ({ options }) merges the same way.
-  // What the record already has stays, also an option that this server does not know: the preview shares the accounts and keeps
-  // newer ones, and a write here dropped them. (In main it is in gameoptions.js; here only the server changes.)
-  const storedOptions = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {})
-    .filter(([k, v]) => /^[a-z0-9_]{1,40}$/.test(k) && typeof v === 'string' && /^[a-z0-9_.]{1,20}$/.test(v)).slice(0, 200));
+  // kept options with the engine's words, the rest dropped; what the record already has stays, known here or not
+  // (storedOptions). fill: what a browser had from before, only where the record has nothing. An older page's whole set ({ options }) merges as changes.
   async function setOptions(req, res, user) {
     const body = await readBody(req, 8192).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
     const changes = body?.changes ?? body?.options;
     if (!changes || typeof changes !== 'object' || Array.isArray(changes)) { send(res, 400, { error: 'changes: { name: value }' }); return; }
-    const add = cleanOptions(changes);
-    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...storedOptions(had.options), ...add } }));
+    const add = cleanOptions(changes), fill = cleanOptions(body.fill);
+    const record = await changeRecord(user.sub, (had) => ({ ...had, options: { ...fill, ...storedOptions(had.options), ...add } }));
     if (!record) { send(res, 404, { error: 'no account record: sign in again' }); return; }
-    log(`cloud: account ${user.sub}: game options ${Object.entries(add).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    log(`cloud: account ${user.sub}: game options ${Object.entries({ ...fill, ...add }).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     send(res, 200, { options: cleanOptions(record.options) });
   }
 
   // The files an account without Cloud Saves still has in the cloud, for Account (download them before they go): the
-  // number of its saves, tactics and data sets, and the day they go (cloudend.mjs's record once told, or a prize's two
+  // number of its saves, tactics, data sets and careers of the diary (only when it has any), and the day they go (cloudend.mjs's record once told, or a prize's two
   // weeks), or null when there are none.
   const keptCache = new Map();
   async function tacticsCount(sub) {
@@ -783,8 +845,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (c && Date.now() - c.at < 60000) return c.kept;
     const count = (await s3.list(`saves/${sub}/`)).filter((o) => o.key.endsWith('.gz')).length;
     const sets = (await s3.list(`sets/${sub}/`)).filter((o) => o.key.endsWith('.zip')).length, tactics = await tacticsCount(sub);
+    const careers = await careersCount(s3, sub).catch(() => 0), any = count || sets || tactics || careers;
     let until = null, xmasEnd = false;
-    if (count || sets || tactics) {
+    if (any) {
       const read = async (k) => { const b = await s3.getBuffer(k).catch(() => null); return b ? JSON.parse(b.toString()) : null; };
       const rec = await read(`cloudend/${sub}.json`), prize = await read(`prizes/${sub}.json`);
       until = (rec?.told && !rec.deleted ? rec.deleteAfter : null) ?? (prize?.reminded && prize.deleteAfter && !prize.deleted ? prize.deleteAfter : null);
@@ -792,7 +855,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const xmas = await read(christmasKey(sub));
       if (holdsChristmas(xmas)) { xmasEnd = true; until ??= xmas.reminded && xmas.deleteAfter ? lastDay(xmas.deleteAfter) : null; }
     }
-    const kept = count || sets || tactics ? { count, tactics, sets, until, ...(xmasEnd ? { christmas: true } : {}) } : null;
+    const kept = any ? { count, tactics, sets, ...(careers ? { careers } : {}), until, ...(xmasEnd ? { christmas: true } : {}) } : null;
     keptCache.set(sub, { kept, at: Date.now() });
     return kept;
   }
@@ -817,10 +880,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { pretend: day });
   }
 
-  // What is in early access now (early.mjs), and whether this account has it: a Club Legend.
-  // features: still early (a Club Legend's); opened: open to everyone in the last days (What's new, whatsnew.js).
-  const earlyFor = async (level) => ({ legend: level === 'legend', features: await early?.early().catch(() => ({})) ?? {},
-    opened: await early?.opened?.().catch(() => ({})) ?? {} });
+  // What this player has of the features (early.mjs page): early ones, those opened of late, those not released.
+  // at: the features as of an admin's pretend day.
+  const earlyFor = async (level, admin = false, tester = false, at = null) => await early?.page({ level, admin, tester, at }) ?? { legend: level === 'legend', features: {}, opened: {}, hidden: [] };
   async function me(req, res) {
     const user = await liveSession(req);
     if (!user && sessionOf(req)) setCookie(res, SESSION, null, { secure: secure(req) });   // its account is gone
@@ -830,20 +892,24 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       return;
     }
     // An admin's pretend day (Help, the preview only): the page as a player without a level sees it that day.
-    const pretend = pretendOn && isAdmin(String(user.email ?? '').toLowerCase()) ? pretendDay(readCookies(req)[PRETEND]) : null;
+    const admin = Boolean(isAdmin(String(user.email ?? '').toLowerCase()));
+    const pretend = pretendOn && admin ? pretendDay(readCookies(req)[PRETEND]) : null;
     const p = await planOf(user, true, pretend ? { at: pretendTime(pretend), asPlayer: true } : {});   // fresh: a gift or a payment shows at the page's next load
     setCookie(res, SESSION, seal.seal('s', user, SESSION_DAYS * 86400), { maxAge: SESSION_DAYS * 86400, secure: secure(req) });
     // A preview of the next release runs (preview.mjs): the page offers it to a Club Legend, and shows everyone else
     // that Club Legends have it.
     const runs = await preview?.current().catch(() => null) ?? null;
-    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}), user: {
+    send(res, 200, { auth: true, offer: offer(), maxSaves, early: await earlyFor(p.level, !pretend && admin, Boolean(p.tester), pretend ? pretendTime(pretend) : null), ...(runs ? { preview: runs } : {}), ...(pretend ? { pretend } : {}),
+      ...(pretendOn && admin ? { pretendDays: await early?.days() ?? [] } : {}), user: {
       id: accountId(user.sub),                                  // the page keeps an account's own records under it (yearbook.js)
+      since: p.record?.created ?? null,                         // when it was made: one made anew is another account (diarybook.js)
       email: user.email, name: user.name, picture: user.picture, level: p.level, cloud: p.cloud, cloudFrom: p.from,
       until: p.from === 'membership' ? p.paid.until : null,
       cancelAt: p.from === 'membership' ? p.paid.cancelAt ?? null : null,
       // A membership of a level that gives no Cloud Saves, or one that ended: the page says which.
       member: p.member ? { level: p.member.level, on: memberOn(p.member), until: p.member.until, siteLevel: memberLevel(p.member).level } : null,
-      admin: Boolean(isAdmin(String(user.email ?? '').toLowerCase())),   // the page shows the Admin panel button
+      admin,                                        // the page shows the Admin panel button
+      tester: Boolean(p.tester),                    // the account dialog says so; nothing of an admin's
       stats: statsValue(p.record),
       options: cleanOptions(p.record?.options),     // the game's options the player chose (gameoptions.js)
       shown: shownOf(p.record),                     // the What's new and the tour this account saw (whatsnew.js)
@@ -915,8 +981,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
 
   // Every account record in the store, for the admin page: People lists each account, whether or not it sends
   // statistics (an account that said No to them shows what its record holds). [{ sub, email, name, created, seen }].
-  async function allAccounts() {
-    const list = [...(await snapshot('accounts/')).records.values()];
+  async function allAccounts({ fresh = false } = {}) {
+    const list = [...(await snapshot('accounts/', fresh)).records.values()];
     return list.filter((r) => r && r.sub).map((r) => ({ sub: r.sub, email: r.email ?? '', name: r.name ?? '', created: r.created ?? null, seen: r.seen ?? null }));
   }
 
@@ -1008,16 +1074,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
 
   // The admin page (server.mjs): every membership the server was told of, newest first, and the last notification.
-  async function memberships() {
-    if (!coffee) return { on: false, levels: null, members: [], last: null };
+  async function memberships({ fresh = false } = {}) {
+    const none = { on: false, webhook: false, levels: null, members: [], last: null };
+    if (!levels) return none;
     // The four reads at once. Which account has each: the one an admin linked it to, and the one whose Google email
     // is the membership's.
-    const [all, last, links, accountList] = await Promise.all([snapshot('members/'),
-      s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks().catch(() => []), allAccounts().catch(() => [])]);
+    const [all, last, links, accountList] = await Promise.all([snapshot('members/', fresh),
+      s3.getBuffer(LAST_COFFEE).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null), allLinks(fresh).catch(() => []), allAccounts({ fresh }).catch(() => [])]);
     const list = [...all.records.values()].map((m) => (m?.email ? settled(m) : null));
+    if (!coffee && !all.records.size && !all.failed.size) return none;             // somebody's own copy that sells none
     const linkedTo = new Map(links.map((l) => [l.member, `g:${l.sub}`]));
     const byEmail = new Map(accountList.map((a) => [normalEmail(a.email), `g:${a.sub}`]));
-    return { on: true, levels: coffee.levels, last,
+    return { on: true, webhook: Boolean(coffee), levels, last,
       members: list.filter(Boolean).map((m) => ({ email: m.email, key: hashOf(memberKey(m.email)), linkedTo: linkedTo.get(hashOf(memberKey(m.email))) ?? null,
         account: byEmail.get(normalEmail(m.email)) ?? null, level: m.level, siteLevel: memberLevel(m).level, known: memberLevel(m).known,
         status: m.status, cloud: memberOn(m), levelGives: levelGives(m),
@@ -1071,19 +1139,27 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // tab closes while a save is only in that browser leaves one (?unsent, a keepalive request: no save bytes): the save's
   // name, the time of its version, and the device ({ device: its id, deviceName }). The account's other devices see them
   // in the list. A note goes once the cloud has that version or a newer one (an upload clears it, and the list drops one
-  // the cloud has caught up with), and NOTE_DAYS after it was left.
-  const NOTE_DAYS = 14;
+  // the cloud has caught up with), and NOTE_DAYS after it was left. The player's X hides one (?unsent=hide), and a device that
+  // deletes a save takes its own away (?unsent=gone). A hidden one stays as { name, device, saved, at, hidden } for HIDDEN_DAYS,
+  // so that the same version, left again when that device's page starts, stays hidden; a newer one is told again. It has no
+  // deviceName: a server from before this lists it, and the page passes over a note without one. POST for all three: such a
+  // server answers 400, where a DELETE would have deleted the save.
+  const NOTE_DAYS = 14, HIDDEN_DAYS = 90;
   // At most this many notes per account (a few devices for each save it may keep; code review C19): a note past it is
   // refused (507), one already there may be left again, and a list reads no more than this many.
   const maxNotes = maxSaves * 4;
+  const deviceOf = (body) => (typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null);
+  const savedOf = (body) => (Number.isFinite(Number(body?.saved)) && Number(body.saved) > 0 ? Math.floor(Number(body.saved)) : null);
+  const noteBody = (req) => readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+  const storedNote = async (key) => { try { return JSON.parse((await s3.getBuffer(key)).toString()); } catch (err) { if (err instanceof S3Error) throw err; return null; } };
+  const putNote = (key, note) => s3.put(key, Buffer.from(JSON.stringify({ ...note, at: Date.now() })), { type: 'application/json' });
   const noteOf = (body) => {
-    const device = typeof body?.device === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.device) ? body.device : null;
+    const device = deviceOf(body), saved = savedOf(body);
     const deviceName = typeof body?.deviceName === 'string' ? body.deviceName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '';
-    const saved = Number(body?.saved);
-    return device && deviceName && Number.isFinite(saved) && saved > 0 ? { device, deviceName, saved: Math.floor(saved) } : null;
+    return device && deviceName && saved ? { device, deviceName, saved } : null;
   };
   async function writeNote(req, res, user, name) {
-    const note = noteOf(await readBody(req, 1024).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null));
+    const note = noteOf(await noteBody(req));
     if (!note) { send(res, 400, { error: 'a note names its device ({ device, deviceName }) and the time of the save (saved)' }); return; }
     const h = await s3.head(saveKey(user.sub, name));
     if (!(Number(h?.metadata.saved) >= note.saved)) {
@@ -1092,8 +1168,23 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
         send(res, 507, { error: `an account keeps ${maxNotes} notes of saves not in the cloud at most` });
         return;
       }
-      await s3.put(key, Buffer.from(JSON.stringify({ name, ...note, at: Date.now() })), { type: 'application/json' });
+      await inTurn(key, async () => {
+        const was = await storedNote(key);
+        await putNote(key, was?.hidden && note.saved <= was.saved ? { name, device: note.device, saved: was.saved, hidden: true } : { name, ...note });
+      });
     }
+    send(res, 204);
+  }
+  // how: 'hide' (saved: the version that the player saw; a newer note left since stays) or 'gone'. The save itself is not touched.
+  async function endNote(req, res, user, name, how) {
+    const body = await noteBody(req), device = deviceOf(body), saved = savedOf(body);
+    if (!device || (how === 'hide' && !saved)) { send(res, 400, { error: 'name the device of the note, and to hide it the time of the save (saved)' }); return; }
+    const key = noteKey(user.sub, name, device);
+    await inTurn(key, async () => {
+      if (how === 'gone') { await s3.delete(key); return; }
+      const was = await storedNote(key);
+      if (was && was.saved <= saved) await putNote(key, { name, device, saved: was.saved, hidden: true });
+    });
     send(res, 204);
   }
   async function notesOf(sub, prefix = `unsent/${sub}/`) {
@@ -1102,13 +1193,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }));
     return notes.filter(Boolean);
   }
-  // The account's notes for the list: one of NOTE_DAYS ago, or of a version the cloud has (saves: the list), is deleted.
+  // The account's notes for the list: one of NOTE_DAYS ago (hidden: HIDDEN_DAYS), or of a version the cloud has (saves: the list), is deleted.
   async function listNotes(user, saves) {
     const saved = new Map(saves.map((s) => [s.name, s.saved ?? 0]));
     const out = [];
     for (const n of await notesOf(user.sub)) {
-      if (!(n.at > Date.now() - NOTE_DAYS * 86400e3) || saved.get(n.name) >= n.saved) await s3.delete(n.key).catch(() => {});
-      else out.push({ name: n.name, device: n.device, deviceName: n.deviceName, saved: n.saved, at: n.at });
+      if (!(n.at > Date.now() - (n.hidden ? HIDDEN_DAYS : NOTE_DAYS) * 86400e3) || saved.get(n.name) >= n.saved) await s3.delete(n.key).catch(() => {});
+      else if (!n.hidden) out.push({ name: n.name, device: n.device, deviceName: n.deviceName, saved: n.saved, at: n.at });
     }
     return out;
   }
@@ -1148,7 +1239,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   let spooled = 0;
   // The writes of one file (a save, a data set), one after the other: the check that the cloud still has the version the
   // page knew and the write over it are two requests to the store, and another device's write between them would be lost
-  // unseen (docs/investigations/cloud-save-race.md). In this process only: a second machine has turns of its own.
+  // unseen (docs/investigations/cloud-save-race.md). In this process only: a second machine has turns of its own, and
+  // between two the store's condition on the write holds (writeSave).
   // Nothing in a turn may wait for the page: its request is read whole before (a phone that lost its connection halfway
   // would hold every later upload of the file, review C419).
   const turns = new Map();                   // key -> the last write's end
@@ -1161,11 +1253,228 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
   // An upload put in its place (copy: s3.copy's promise), and what the page is told of it: the version written here, never
   // one that another machine wrote since. The store's own word on the file is taken when it is the one sent.
+  const isSent = (now, sent) => Boolean(now) && now.size === sent.size && ['raw-size', 'saved', 'sha256'].every((k) => String(now.metadata[k] ?? '') === String(sent.metadata[k] ?? ''));
   async function placed(copy, sent, key) {
-    const etag = await copy, now = await s3.head(key);
-    const same = now && now.size === sent.size && ['raw-size', 'saved', 'sha256'].every((k) => now.metadata[k] === sent.metadata[k]);
+    const etag = await copy, now = await s3.head(key).catch(() => null);        // it is in its place: a look that fails is no failed upload
+    const same = isSent(now, sent);
     return { etag: same || !etag ? now?.etag ?? null : etag, size: sent.size };
   }
+  // A save or a data set (sent: its size and metadata) to its place, only over the version that was looked at in this turn (current: its
+  // head, or null: only where there is none), by the store's own condition: another server has turns of its own. write(cond)
+  // resolves to the new ETag, or to null when the store refused. A try whose answer was lost may be what the next one is
+  // refused for: then the file there is the one sent. { etag, size }, or null: another version is there.
+  // aside (a save, for which versions are kept): what to do when the store refuses the version that it names itself, below. Without it: null.
+  async function writeSave(key, sent, current, write, aside = null) {
+    const tryIt = async (cond) => {
+      const etag = await write(cond);
+      if (etag) return { etag, size: sent.size };
+      const now = await s3.head(key);
+      return isSent(now, sent) ? { etag: now.etag, size: sent.size } : { now };
+    };
+    const cond = current ? { ifMatch: current.etag } : { ifAbsent: true }, still = (r) => !r.etag && current && r.now?.etag === current.etag;
+    let r = await tryIt(cond);
+    if (aside && still(r)) {
+      log(`cloud: account ${key.split('/')[1]}: the store refuses the version it names (${shortTag(current.etag)}): asked once more`);
+      await new Promise((ok) => setTimeout(ok, settleMs));       // one region of the store may be behind another for a moment
+      r = await tryIt(cond);
+      if (still(r)) return aside(tryIt, sent);
+    }
+    return r.etag ? r : null;
+  }
+  // The store names a version (HEAD) and refuses that very version in a condition: a player's save stayed out of the cloud at every start (27 December
+  // 2026). Which of the two is right is not known, so nothing is written over: what is there, whatever it is, is moved into the account's
+  // replaced versions in one step of the store (kept 30 days, as writeOver's), and the save goes to the free place. put(cond): that write; with cond.last it
+  // asks no condition, and goes only when last() says so.
+  // When that fails too and the version of before is in its place, the upload is refused (null): the page waits 10 minutes with it (account.js).
+  // Resolves as writeSave, with doubted (the page then looks at the times too: account.js, doubt), and with aside ({ at, saved }) when the version moved is not the one the page knew: the page tells the player.
+  // What is moved may be a save that another server put there since the look, or that a HEAD which is behind does not tell of. When that one is the later by its own
+  // time, it goes back to its place and the upload is refused: the later one wins, as everywhere (planSync), and the save here goes in once it is the later.
+  const setAside = (sub, name, current, over, mine = null) => async (put, sent) => {
+    if (!await renameHonours()) return null;
+    const alone = await alonePass(sub, name);
+    if (!alone) return null;
+    try { return await wayAside(sub, name, current, over, mine, put, sent); } finally { await alone(); }
+  };
+  // One server at a time on this way for a save: its last write asks no condition, and two of them could go over each other's. No condition can be trusted here, so each
+  // puts a mark of its own first and then looks for others: of two, one at least sees the other's, and who sees one lets the upload wait (refused). A mark older than
+  // ASIDE_MS is of a server that stopped. Resolves to what takes the mark away, or to null. incoming/: swept after a day, and gone with the account.
+  const ASIDE_MS = 5 * 60000;
+  async function alonePass(sub, name) {
+    const prefix = `incoming/${sub}/aside.${b64u(name)}.`, mark = `${prefix}${Date.now()}-${randomBytes(6).toString('hex')}`, away = () => s3.delete(mark).catch(() => {});
+    try {
+      await s3.put(mark, Buffer.from('1'), { type: 'text/plain' });
+      if (!(await s3.list(prefix)).some((o) => o.key !== mark && Date.parse(o.modified) > Date.now() - ASIDE_MS)) return away;
+      log(`cloud: account ${sub}: the store refuses the version it names, and another server is at the same save: the upload waits`);
+    } catch (err) { log(`cloud: account ${sub}: the store refuses the version it names, and no mark was set (${err.message}): the upload waits`); }
+    await away();
+    return null;
+  }
+  async function wayAside(sub, name, current, over, mine, put, sent) {
+    const key = saveKey(sub, name), stamp = Date.now(), keptAt = (n) => `backup/${sub}/${bkStamp(stamp + n)}/replaced/${key}`, to = keptAt(0), at = to.split('/')[2];
+    log(`cloud: account ${sub}: the store refuses the version it names (${shortTag(current.etag)}): it is moved to the replaced versions, and the save goes to the free place`);
+    const isCurrent = (v) => v.etag === current.etag && v.size === current.size && String(v.metadata.sha256 ?? '') === String(current.metadata.sha256 ?? '');
+    // A time that has not come yet is of a clock that is wrong: it would keep the saves here out until then (review C626).
+    const isLater = (v) => Boolean(v) && !isCurrent(v) && Number(v.metadata.saved) > Number(sent.metadata.saved) && Number(v.metadata.saved) < Date.now() + 5 * 60000 && !(shaOf(mine) && shaOf(v.metadata.sha256) === shaOf(mine));
+    const goesBack = async (from, v) => {
+      await putBack(from, key, [current.etag, v.etag], keptAt(2));
+      log(`cloud: account ${sub}: the version moved aside is later than the upload, and not the one that was looked at (${shortTag(v.etag)}): it is back in its place, and the upload is refused`);
+      return null;
+    };
+    let failed = null, was = null, back = to, r;                // back: what goes to its place again when it all fails
+    try { await s3.rename(key, to); } catch (err) { failed = err; }
+    try {
+      was = await s3.head(to);                                   // null: nothing was there, or the store failed before the move
+      if (failed && (!was || await s3.head(key))) throw failed;   // still in its place: what is at to is a kept copy of the same moment
+      if (isLater(was)) return await goesBack(to, was);
+      r = await put({ ifAbsent: true });
+      if (!r.etag && (!r.now || r.now.etag === current.etag)) {
+        // The free place is refused as well: the conditions are answered from a view that is behind (review C607), and HEAD may be too: it names what was moved away (C625). The store's own move, which asks nothing of
+        // this name, says whether anything is there: what is, is kept too. Then the write goes without a condition, as one copy on the store right after that look (last): only a save that lands
+        // between those two requests is gone over unseen.
+        const next = keptAt(1);
+        let later = null;
+        r = await put({ last: async () => {
+          const again = await s3.rename(key, next), v = again === 'moved' ? await s3.head(next) : null;
+          log(`cloud: account ${sub}: the store refuses the free place too (${again === 'moved' ? 'another version was there: kept as well' : 'nothing is there'})${isLater(v) ? '' : ': the save is written without a condition'}`);
+          if (again === 'moved') back = next;
+          if (isLater(v)) later = v;
+          return !later;
+        } });
+        if (later) return await goesBack(next, later);
+      }
+    } catch (err) {
+      await putBack(back, key, [current.etag, was?.etag], keptAt(2)).catch((e) => log(`cloud: account ${sub}: a version moved aside is not back in its place (${e.message}): it stays kept`));
+      if ((await s3.head(key).catch(() => null))?.etag !== current.etag) throw err;
+      log(`cloud: account ${sub}: that failed (${err.message}): the version of before is in its place, and the upload is refused`);
+      return null;
+    }
+    if (!r.etag) { log(`cloud: account ${sub}: another device's save took the free place: it stays, and the one before it is kept`); return null; }
+    // The version this page went on from is gone over, as ever, once its bytes say that it is that one, for the store's word is what is in doubt (review C608):
+    // the one HEAD names, or the one this device sent last (mine: its fingerprint), of which a store that is behind tells nothing.
+    const same = Boolean(was) && isCurrent(was);
+    const known = over ? [] : [same ? shaOf(current.metadata.sha256) : null, shaOf(mine)].filter(Boolean), its = was && known.length ? await unpackedSha(to).catch(() => null) : null;
+    const own = Boolean(its) && known.includes(its);
+    if (own) await s3.delete(to).catch(() => {});
+    else if (was && !over) await trimReplaced(sub, name).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
+    const told = was && !own && (over || !same || Boolean(its));   // the same, and not to be proven (no fingerprint, a look that failed): kept, and nobody is told of another device
+    return { ...r, doubted: true, ...(told ? { aside: { at, saved: Number(was.metadata.saved) || null } } : {}) };
+  }
+  // A version moved aside (at from) back to its place while that is empty. The move asks the condition that may be what fails, a copy does not. moved: the ETags that a HEAD
+  // which is behind may still tell of. So before the copy the store's own move says whether another save has taken the place: then that one goes there again (from stays kept).
+  async function putBack(from, key, moved, aside) {
+    if (await s3.rename(from, key).catch(() => null) === 'moved') return;
+    const now = await s3.head(key);
+    if ((now && !moved.includes(now.etag)) || !await s3.head(from)) return;
+    const there = await s3.rename(key, aside).catch(() => null);
+    if (!there && now) return;                                  // no answer, and HEAD names a file: nothing is written over it
+    const it = there === 'moved' ? aside : from;
+    if (await s3.copy(it, key)) await s3.delete(it).catch(() => {});       // in its place: no second one with each try (a refused save comes again every 10 minutes)
+  }
+  // The SHA-256 of a save of the store as it is unpacked (null: there is none), read as it comes.
+  async function unpackedSha(key) {
+    const r = await s3.get(key), hash = createHash('sha256');
+    if (!r) return null;
+    await pipeline(r, createGunzip(), hash);
+    return hash.digest('hex');
+  }
+  // An upload of the page (incoming/…) to its place, for writeSave: moved by the store in one step, or copied where the
+  // store does not move on a condition.
+  async function placeUpload(upload, key, h, current, aside) {
+    if (!await renameHonours()) return placed(s3.copy(upload, key), h, key);
+    return writeSave(key, h, current, async (cond) => {
+      if (cond.last) return await cond.last() ? s3.copy(upload, key) : null;       // setAside: a move always asks a condition
+      try {
+        const r = await s3.rename(upload, key, cond);
+        if (r === 'gone') {                                       // no refused version: the store finds one of the two not at all
+          const there = await s3.head(upload).catch(() => null);
+          if (there || !isSent(await s3.head(key).catch(() => null), h))
+            log(`cloud: account ${key.split('/')[1]}: a move was answered 404: ${there ? 'the upload is there, so the store does not find the version it goes over' : 'the upload is not there'}`);
+        }
+        return r === 'moved' ? h.etag : null;
+      } catch (err) {
+        if (isSent(await s3.head(key).catch(() => null), h) && !(await s3.head(upload))) return h.etag;
+        throw err;
+      }
+    }, aside);
+  }
+  // A save that goes over one that another device changed (the later one wins, account.js planSync; the page says so: over).
+  // The version it goes over is copied first, on the store, into the account's backup (30 days, below), as
+  // backup/<id>/<now>/replaced/saves/<id>/…; a copy that fails stops the write, and the page keeps both as "… (other
+  // device)". Of one save the newest REPLACED_OF_SAVE are kept, of an account the newest REPLACED_OF_ACCOUNT: a player
+  // who goes back and forth between two open games makes one at each change of device.
+  const REPLACED_OF_SAVE = 3, REPLACED_OF_ACCOUNT = 10;
+  const isReplaced = (key) => key.split('/')[3] === 'replaced';
+  const replacedOf = async (sub) => (await s3.list(`backup/${sub}/`)).filter((o) => isReplaced(o.key)).sort((x, y) => (x.key < y.key ? 1 : -1));   // the newest first
+  async function keepReplaced(sub, name) {
+    const from = saveKey(sub, name), to = `backup/${sub}/${bkStamp(Date.now())}/replaced/${from}`;
+    try {
+      const saved = Number((await s3.head(from))?.metadata.saved) || null;
+      return { key: to, etag: await s3.copy(from, to), at: to.split('/')[2], saved };
+    } catch (err) { log(`cloud: account ${sub}: a replaced save was not kept, so not written over: ${err.message}`); return null; }
+  }
+  // limits: false: only the second copies of one version go (writeOver, a write of which nobody knows the end).
+  async function trimReplaced(sub, name, { limits = true } = {}) {
+    const all = await replacedOf(sub), mine = all.filter((o) => o.key.endsWith(`/${saveKey(sub, name)}`));
+    const twice = mine.filter((o, i) => o.etag && mine.findIndex((x) => x.etag === o.etag) < i);
+    const old = limits ? mine.filter((o) => !twice.includes(o)).slice(REPLACED_OF_SAVE) : [];
+    const left = all.filter((o) => !twice.includes(o) && !old.includes(o));
+    for (const o of [...twice, ...old, ...(limits ? left.slice(REPLACED_OF_ACCOUNT) : [])]) await s3.delete(o.key);
+  }
+  // write(kept) with the version of before kept (over: { at, saved }, for the page's menu), else write(null). write answers
+  // the page and resolves to true once the new version is in its place, to anything else when it refused. Then, and when it
+  // throws, the copy goes only when it is certain that the version of before is still there: the store answers, and its
+  // head shows it. An answer that was lost says nothing, also when the head shows the old one (review C423): the copy stays.
+  // One too many costs nothing: it goes after 30 days, or with the next write. notKept(): the answer when the copy failed.
+  async function writeOver(sub, name, over, write, notKept) {
+    if (!over) { await write(null); return; }
+    const copy = await keepReplaced(sub, name);
+    if (!copy) { await notKept(); return; }
+    const trim = (how) => trimReplaced(sub, name, how).catch((err) => log(`cloud: account ${sub}: older replaced saves not removed: ${err.message}`));
+    const letGo = async (err = null) => {
+      const now = copy.etag && (!err || err.status >= 400) ? await s3.head(saveKey(sub, name)).catch(() => null) : null;
+      if (now?.etag === copy.etag) { await s3.delete(copy.key).catch(() => {}); return; }
+      log(`cloud: account ${sub}: a save over another device's did not ${err ? `end well (${err.message})` : 'go in, and the cloud\'s is another by now'}: the other device's stays kept`);
+      await trim({ limits: false });
+    };
+    let done = false;
+    try { done = await write({ at: copy.at, saved: copy.saved }) === true; } catch (err) { await letGo(err); throw err; }
+    if (!done) { await letGo(); return; }
+    log(`cloud: account ${sub}: a save went over another device's, which is kept 30 days`);
+    await trim();
+  }
+  // A 409 leaves its reason in the log, with no name of a save: before the upload was sent, or at its end; base: the version it was made on; now: the cloud's.
+  const refusedLine = (sub, when, base, now) => log(`cloud: account ${sub}: an upload refused ${when}: made on the version ${shortTag(base === 'none' ? null : base)}, the cloud has ${shortTag(now?.etag)}`);
+  // The answer to an upload whose save is another one in the cloud by now (409). replaced: the version that the page knew
+  // (base, the ETag it had) was gone over and is kept: when the cloud's is the very upload that the page sends again (its
+  // answer was lost), the page tells of it (account.js send, review C424).
+  async function changedAnswer(sub, name, current, base) {
+    const kept = (await replacedOf(sub).catch(() => [])).find((o) => o.etag === base && o.key.endsWith(`/${saveKey(sub, name)}`));
+    return { error: 'changed', cloud: cloudOf(current), ...(kept ? { replaced: await stampOfKept(kept.key).catch(() => ({ at: kept.key.split('/')[2], saved: null })) } : {}) };
+  }
+  const stampOfKept = async (key) => ({ at: key.split('/')[2], saved: Number((await s3.head(key))?.metadata.saved) || null });
+  // The replaced versions of an account for its page (Saved games, a save's ⋯ menu): [{ name, at, saved }], the newest first.
+  async function listReplaced(sub) {
+    return Promise.all((await replacedOf(sub)).map(async ({ key }) => ({ name: nameOf(key), ...await stampOfKept(key) })));
+  }
+  // POST /api/saves/<name>?forget=1 { at: [stamps] }: those replaced versions of the save go, nothing else (account.js forgetReplaced).
+  async function playerForgets(req, res, user, name) {
+    const body = await readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    const stamps = Array.isArray(body?.at) ? body.at : [];
+    for (const o of await replacedOf(user.sub)) if (o.key.endsWith(`/${saveKey(user.sub, name)}`) && stamps.includes(o.key.split('/')[2])) await s3.delete(o.key);
+    send(res, 204);
+  }
+  // POST /api/saves/<name>?back=<at> { taken }: the player's own way back.
+  async function playerBringsBack(req, res, user, name, at) {
+    const body = await readBody(req, 64 << 10).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null);
+    const taken = (Array.isArray(body?.taken) ? body.taken : []).filter((n) => typeof n === 'string').slice(0, 200);
+    const r = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(at)
+      ? await putBeside(user.sub, `backup/${user.sub}/${at}/replaced/${saveKey(user.sub, name)}`, { taken, max: maxSaves }) : { gone: true };
+    if (r.name) log(`cloud: account ${user.sub}: a replaced save brought back by the player`);
+    if (r.busy) { send(res, 503, { error: 'other uploads took each name meanwhile: it stays kept, try again' }); return; }
+    send(res, r.gone ? 404 : r.full ? 507 : 200, r.gone ? { error: 'not kept any more' } : r.full ? { error: `the cloud holds ${r.full} saves at most: remove one first`, max: r.full } : r);
+  }
+  const cloudOf = (h) => h && { etag: h.etag, rawSize: Number(h.metadata['raw-size']) || null, saved: Number(h.metadata.saved) || null, sha: shaOf(h.metadata.sha256) };
+  const refuseChanged = async (res, key) => send(res, 409, { error: 'changed', cloud: cloudOf(await s3.head(key)) });
   async function putSave(req, res, user, name) {
     const length = Number(req.headers['content-length']);
     if (length > maxPacked) { req.resume(); send(res, 413, { error: tooPacked }); return; }
@@ -1180,11 +1489,12 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     let file = null;
     try {
       file = await spool(req, maxPacked);
-      await inTurn(saveKey(user.sub, name), () => storeSave(req, res, user, name, file));
+      const key = saveKey(user.sub, name), over = req.headers['x-over'] === '1' && (req.headers['x-base-etag'] ?? 'none') !== 'none';
+      await inTurn(key, () => writeOver(user.sub, name, over, (kept) => storeSave(req, res, user, name, file, kept), () => refuseChanged(res, key)));
     } finally { spooled -= n; unspool(file); }
   }
 
-  async function storeSave(req, res, user, name, file) {
+  async function storeSave(req, res, user, name, file, kept) {
     const { why, total } = await inspectSave(file.path, maxRaw);
     if (why) { send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
     const key = saveKey(user.sub, name);
@@ -1192,8 +1502,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (await newerOf(current)) { refuseNewer(res, current); return; }
     const base = req.headers['x-base-etag'];
     if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
-      send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
-        saved: Number(current.metadata.saved) || null, sha: shaOf(current.metadata.sha256) } });
+      refusedLine(user.sub, 'at its end', base, current);
+      send(res, 409, await changedAnswer(user.sub, name, current, base));
       return;
     }
     if (!current && (await s3.list(`saves/${user.sub}/`)).length >= maxSaves) {
@@ -1203,19 +1513,35 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
     const sha = shaOf(req.headers['x-save-sha256']);
-    const etag = await s3.putFile(key, file, { type: 'application/gzip', metadata: { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) } });
+    const metadata = { 'raw-size': total, saved, ...(sha ? { sha256: sha } : {}), ...stampOf(req) };
+    const now = await writeSave(key, { size: file.size, metadata }, current, async (cond) => {
+      if (!cond.last) return s3.putFile(key, file, { type: 'application/gzip', metadata, ...cond });
+      const upload = incomingKey(user.sub, 'gz');                // setAside's last write: the bytes go to the store first, so that one copy there is all that comes after the look
+      try { await s3.putFile(upload, file, { type: 'application/gzip', metadata }); return await cond.last() ? await s3.copy(upload, key) : null; } finally { await s3.delete(upload).catch(() => {}); }
+    }, setAside(user.sub, name, current, Boolean(kept), req.headers['x-mine-sha256']));
+    if (!now) { const other = await s3.head(key); refusedLine(user.sub, 'at its end', current?.etag, other); send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) }); return; }
     await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
     await unmarkDeleted(user.sub, name);
-    send(res, 200, { name, etag, size: file.size, rawSize: total, saved, sha });
+    send(res, 200, { name, etag: now.etag, size: file.size, rawSize: total, saved, sha, ...(now.doubted ? { doubted: true } : {}), ...(now.aside ?? kept ? { replaced: now.aside ?? kept } : {}) });
+    return true;
   }
 
+  // Not direct (or not yet: the check of the store after a start takes a moment). The page then sends the file through this server. But not at the
+  // last step, after a restart while the file was on its way: a 200 there was read as "in the cloud", with the file still in incoming/ (27 December
+  // 2026). It waits for the check, and then says 503: the page tries again from its first step.
+  async function notDirect(res, how) {
+    if (how === 'done') await directReady;
+    if (direct) return false;
+    send(res, how === 'done' ? 503 : 200, { direct: false });
+    return true;
+  }
   // The body of a direct step, read before the step (inTurn).
   const directBody = (req, method) => (method === 'POST' ? readBody(req, 4096).then((b) => JSON.parse(b.toString() || '{}')).catch(() => null) : null);
   // The direct steps of a save (direct above). ?direct=put (POST { size, rawSize, saved, base }): the checks of an
   // upload before it goes, and a link to send it with. ?direct=done (POST { key, base }): the upload is checked and takes
   // its place. ?direct=get (GET): a link to get it with. With direct off each answers { direct: false }.
   async function directSave(req, res, user, name, how, method, body) {
-    if (!direct) { send(res, 200, { direct: false }); return; }
+    if (!direct && await notDirect(res, how)) return;
     const key = saveKey(user.sub, name);
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
@@ -1226,12 +1552,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       return;
     }
     if (method !== 'POST' || !body) { send(res, 400, { error: 'POST a JSON body' }); return; }
+    let current = null;                                          // the version that conflict looked at
     const conflict = async (base) => {
-      const current = await s3.head(key);
+      current = await s3.head(key);
       if (await newerOf(current)) { refuseNewer(res, current); return true; }
       if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) {
-        send(res, 409, { error: 'changed', cloud: current && { etag: current.etag, rawSize: Number(current.metadata['raw-size']) || null,
-          saved: Number(current.metadata.saved) || null, sha: shaOf(current.metadata.sha256) } });
+        refusedLine(user.sub, how === 'put' ? 'before it was sent' : 'at its end', base, current);
+        send(res, 409, await changedAnswer(user.sub, name, current, base));
         return true;
       }
       if (!current && (await s3.list(`saves/${user.sub}/`)).length >= maxSaves) {
@@ -1264,12 +1591,23 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const why = h.size > maxPacked ? `it is larger than ${mbOf(maxPacked)} MB, compressed` : head === null ? 'the upload is not gzip data'
         : checkSave(new Uint8Array(head.buffer, head.byteOffset, head.length), total);
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
-      if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
-      const now = await placed(s3.copy(upload, key), h, key);
-      await s3.delete(upload);
-      await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
-      await unmarkDeleted(user.sub, name);
-      send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256) });
+      const over = body.over === true && typeof body.base === 'string' && body.base !== 'none';
+      await writeOver(user.sub, name, over, async (kept) => {
+        if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return false; }
+        const now = await placeUpload(upload, key, h, current, setAside(user.sub, name, current, Boolean(kept), body.mine));
+        if (!now) {
+          await s3.delete(upload).catch(() => {});
+          const other = await s3.head(key);
+          refusedLine(user.sub, 'at its end', current?.etag, other);
+          send(res, 409, { ...await changedAnswer(user.sub, name, other, current?.etag), ...(current && other?.etag === current.etag ? { refused: true } : {}) });
+          return false;
+        }
+        await s3.delete(upload).catch(() => {});                   // left behind, it goes after a day (sweepIncoming)
+        await clearNotes(user.sub, name, saved).catch((err) => log(`cloud: the notes of ${name} not cleared: ${err.message}`));
+        await unmarkDeleted(user.sub, name);
+        send(res, 200, { name, etag: now.etag, size: now.size, rawSize: total, saved, sha: shaOf(h.metadata.sha256), ...(now.doubted ? { doubted: true } : {}), ...(now.aside ?? kept ? { replaced: now.aside ?? kept } : {}) });
+        return true;
+      }, async () => { await s3.delete(upload); await refuseChanged(res, key); });
       return;
     }
     send(res, 400, { error: 'direct=put, done or get' });
@@ -1294,7 +1632,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // The direct steps of a data set, as directSave: put ({ size, saved, base }), done ({ key, base }: the zip is read
   // here for its check, at most MAX_SET_ZIP) and get.
   async function directSet(req, res, user, name, key, how, method, body) {
-    if (!direct) { send(res, 200, { direct: false }); return; }
+    if (!direct && await notDirect(res, how)) return;
     if (how === 'get' && method === 'GET') {
       const h = await s3.head(key);
       if (!h) { send(res, 404, { error: `${name} is not in the cloud` }); return; }
@@ -1304,18 +1642,18 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     if (method !== 'POST' || !body) { send(res, 400, { error: 'POST a JSON body' }); return; }
     const conflict = async (base) => {
       const current = await s3.head(key);
-      if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return true; }
+      if (base !== undefined && (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return { no: true }; }
       if (!current && (await s3.list(`sets/${user.sub}/`)).length >= maxSets) {
         send(res, 507, { error: `the cloud holds ${maxSets} data sets at most: remove one first` });
-        return true;
+        return { no: true };
       }
-      return false;
+      return { no: false, current };
     };
     if (how === 'put') {
       const size = Math.floor(Number(body.size));
       const saved = Number.isFinite(Number(body.saved)) && Number(body.saved) > 0 ? Math.floor(Number(body.saved)) : Date.now();
       if (!(size > 0) || size > MAX_SET_ZIP) { send(res, 413, { error: `a data set may be ${MAX_SET_ZIP >> 20} MB at most, zipped` }); return; }
-      if (await conflict(body.base ?? undefined)) return;
+      if ((await conflict(body.base ?? undefined)).no) return;
       const upload = incomingKey(user.sub, 'zip');
       const link = links.presign('PUT', upload, { headers: { 'content-type': 'application/zip', 'content-length': size, 'x-amz-meta-saved': saved } });
       const { 'content-length': _, ...headers } = link.headers;
@@ -1328,12 +1666,16 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       const h = await s3.head(upload);
       if (!h) { send(res, 404, { error: 'the upload did not reach the cloud' }); return; }
       const saved = Number(h.metadata.saved) || Date.now();
-      const { why, rawSize } = h.size > MAX_SET_ZIP ? { why: `it is larger than ${MAX_SET_ZIP >> 20} MB, zipped` } : inspectSetZip(await s3.getBuffer(upload));
+      const bytes = h.size > MAX_SET_ZIP ? null : await s3.getBuffer(upload);
+      const { why, rawSize } = bytes ? inspectSetZip(bytes) : { why: `it is larger than ${MAX_SET_ZIP >> 20} MB, zipped` };
       if (why) { await s3.delete(upload); send(res, 422, { error: `${name} was not stored: ${why}` }); return; }
-      if (await conflict(body.base ?? undefined)) { await s3.delete(upload); return; }
-      const metadata = { 'raw-size': String(rawSize), saved: String(saved) };
-      const now = await placed(s3.copy(upload, key, { type: 'application/zip', metadata }), { size: h.size, metadata }, key);
+      const { no, current } = await conflict(body.base ?? undefined);
+      if (no) { await s3.delete(upload); return; }
+      const metadata = { 'raw-size': String(rawSize), saved: String(saved), sha256: sha256Of(bytes) };
+      // The bytes are here for the check: written, not copied, for the store takes a condition on a write (writeSave).
+      const now = await writeSave(key, { size: bytes.length, metadata }, current, (cond) => s3.put(key, bytes, { type: 'application/zip', metadata, ...cond }));
       await s3.delete(upload);
+      if (!now) { send(res, 409, { error: 'changed' }); return; }
       send(res, 200, { name, etag: now.etag, size: now.size, rawSize, saved });
       return;
     }
@@ -1354,7 +1696,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     r.pipe(res);
   }
 
-  // The data sets of an account: zips of the 20 database files (datasets.js), metadata raw-size and saved.
+  // The data sets of an account: zips of the 20 database files (datasets.js), metadata raw-size, saved and, since December
+  // 2026, sha256: of the zip, worked out here on both ways in, for two sets may have one size and time (isSent).
+  const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
   async function dataSets(req, res, user, path, method, url) {
     if (path === '/api/datasets') {
       if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
@@ -1401,8 +1745,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     }
     const savedAt = Number(req.headers['x-save-time']);
     const saved = Number.isFinite(savedAt) && savedAt > 0 ? Math.floor(savedAt) : Date.now();
-    const etag = await s3.put(key, body, { type: 'application/zip', metadata: { 'raw-size': rawSize, saved } });
-    send(res, 200, { name, etag, size: body.length, rawSize, saved });
+    const metadata = { 'raw-size': rawSize, saved, sha256: sha256Of(body) };
+    const now = await writeSave(key, { size: body.length, metadata }, current, (cond) => s3.put(key, body, { type: 'application/zip', metadata, ...cond }));
+    if (!now) { send(res, 409, { error: 'changed' }); return; }
+    send(res, 200, { name, etag: now.etag, size: body.length, rawSize, saved });
   }
 
   // The tactics of an account (tacticsync.js): one record, tactics/<sub>.json, { tactics: [{ name, data (base64),
@@ -1448,7 +1794,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       .map(([n, at]) => [n, Math.floor(Number(at))])));
     const current = await s3.head(key), base = req.headers['x-base-etag'];
     if (base === undefined || (base === 'none' ? current !== null : current?.etag !== base)) { send(res, 409, { error: 'changed' }); return; }
-    const etag = await s3.put(key, Buffer.from(JSON.stringify({ tactics: clean, removed: gone })), { type: 'application/json' });
+    const etag = await s3.put(key, Buffer.from(JSON.stringify({ tactics: clean, removed: gone })), { type: 'application/json', ...(current ? { ifMatch: current.etag } : { ifAbsent: true }) });
+    if (!etag) { send(res, 409, { error: 'changed' }); return; }     // written by another machine since the look: the page merges
     send(res, 200, { etag });
   }
 
@@ -1485,29 +1832,35 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     send(res, 200, { etag });
   }
 
-  // An account's files in the cloud: its saves (and their notes), data sets, tactics, background pictures (backgrounds.mjs) and unfinished
+  // An account's files in the cloud: its saves (and their notes), data sets, careers (careerfiles.mjs), tactics, background pictures (backgrounds.mjs) and unfinished
   // uploads (the account stays). The draw calls it two weeks after a prize that brought them (draw.mjs).
   // A 30-day backup of every deletion of an account's cloud files (the owner, 13 December 2026): the files are copied on the
   // store (the bytes do not come here) to backup/<id>/<deleted at>/<their own keys>, then deleted. Nothing of the page, the sync
   // or the account's API lists backup/. purgeBackups (hourly, server.mjs) removes a backup 30 days after it was made; an admin
   // lists and restores them (backupsOf, restoreBackup; the admin page). The account's own deletion (backup: false) is immediate.
   const BACKUP_DAYS = 30;
+  // Where they are: every object under these, and the records of one object each. A new kind of file goes here first.
+  const filePrefixes = (sub) => [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`, careersPrefix(sub)];
+  const fileRecords = (sub) => [tacticsKey(sub), ledgerKey(sub)];
   const bkStamp = (t) => new Date(t).toISOString().replace(/[:.]/g, '-');
   const bkTime = (stamp) => Date.parse(stamp.replace(/^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, '$1:$2:$3.$4Z'));
   async function dropCloudFiles(sub, { backup = true } = {}) {
     if (backup) {
       const keep = [];
-      for (const p of [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`]) for (const o of await s3.list(p)) keep.push(o.key);
-      for (const k of [tacticsKey(sub), ledgerKey(sub)]) if (await s3.head(k).catch(() => null)) keep.push(k);
+      for (const p of filePrefixes(sub)) for (const o of await s3.list(p)) keep.push(o.key);
+      for (const k of fileRecords(sub)) if (await s3.head(k).catch(() => null)) keep.push(k);
       const stamp = bkStamp(Date.now());
-      for (const k of keep) await s3.copy(k, `backup/${sub}/${stamp}/${k}`);     // all copied before any is deleted
-      for (const k of keep) await s3.delete(k);
+      const copied = new Map();
+      for (const k of keep) copied.set(k, await s3.copy(k, `backup/${sub}/${stamp}/${k}`));     // all copied before any is deleted
+      // In the file's turn: a version that came after its copy is copied as well before it goes (review C426).
+      for (const k of keep) await inTurn(k, async () => {
+        const now = await s3.head(k);
+        if (now && now.etag !== copied.get(k)) await s3.copy(k, `backup/${sub}/${stamp}/${k}`);
+        await s3.delete(k);
+      });
     } else {
-      for (const o of await s3.list(`saves/${sub}/`)) await s3.delete(o.key);
-      for (const o of await s3.list(`sets/${sub}/`)) await s3.delete(o.key);
-      for (const o of await s3.list(`backgrounds/users/${sub}/`)) await s3.delete(o.key);
-      await s3.delete(tacticsKey(sub));
-      await s3.delete(ledgerKey(sub));
+      for (const p of filePrefixes(sub)) for (const o of await s3.list(p)) await s3.delete(o.key);
+      for (const k of fileRecords(sub)) await s3.delete(k);
     }
     for (const o of await s3.list(`incoming/${sub}/`)) await s3.delete(o.key);      // temporary uploads: no backup
     for (const o of await s3.list(`unsent/${sub}/`)) await s3.delete(o.key);
@@ -1518,18 +1871,120 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   async function eraseBackups(sub) {
     for (const o of await s3.list(`backup/${sub}/`)) await s3.delete(o.key);
   }
-  // The backups of an account, newest first: [{ at, files, bytes }] (at: the stamp of the move).
+  // The diary's careers once more, after the account's record is gone (a step of its deletion, server.mjs; review C237): one
+  // written while the account was being deleted would stay under an account that no sweep looks at.
+  async function eraseCareers(sub) {
+    for (const o of await s3.list(careersPrefix(sub))) await s3.delete(o.key);
+  }
+  // The backups of an account, newest first: [{ at, files, bytes }] (at: the stamp of the move); replaced: the names of the
+  // saves in it that a later one went over (keepReplaced), not deleted ones.
+  const nameOf = (key) => Buffer.from(key.split('/').pop().replace(/\.gz$/, ''), 'base64url').toString();
   async function backupsOf(sub) {
     const by = new Map();
     for (const o of await s3.list(`backup/${sub}/`)) {
       const stamp = o.key.slice(`backup/${sub}/`.length).split('/')[0];
       const e = by.get(stamp) ?? { at: stamp, files: 0, bytes: 0 };
       e.files++; e.bytes += o.size;
+      if (isReplaced(o.key)) (e.replaced ??= []).push(nameOf(o.key));
       by.set(stamp, e);
     }
     return [...by.values()].sort((x, y) => (x.at < y.at ? 1 : -1));
   }
+  // Whether the store moves an object on a condition (s3.rename): only to a key that nothing has, and only over the version
+  // named. Asked once on scratch keys: each refusal must leave both objects as they were, and each move that is allowed must
+  // go through. A yes is kept for the server's life, a no is asked again after an hour.
+  const ASK_AGAIN_MS = 3600e3;
+  let renames = null, moves = null;                          // moves: its answers in words, for an admin (storeMoves)
+  function renameHonours() {
+    renames ??= (async () => {
+      const from = `meta/probe-rename-${randomBytes(6).toString('hex')}`, to = `${from}-to`;
+      let ok = false;
+      try {
+        const where = await s3.location().catch(() => 'not said');
+        const put = (key, text) => s3.put(key, Buffer.from(text), { type: 'text/plain' });
+        const is = async (key, etag) => ((await s3.head(key))?.etag ?? null) === etag;
+        const a = await put(from, '1'), b = await put(to, '2');
+        const refused = async (cond) => await s3.rename(from, to, cond) === 'taken' && await is(from, a) && await is(to, b);
+        ok = await refused() && await refused({ ifMatch: a }) && await s3.rename(from, to, { ifMatch: b }) === 'moved' && await is(to, a) && await is(from, null)
+          && await s3.rename(to, from) === 'moved' && await is(from, a) && await is(to, null);
+        moves = `sent ${ok ? 'yes' : 'NO'}`;
+        // A version that came to its place by a move (as each large save does) or by a copy (as those of the site before 2027) has to be known by its ETag too.
+        const said = [];
+        for (const [came, bring] of ok ? [['moved', async () => { await put(from, '3'); await s3.rename(from, to); }], ['copied', async () => { await put(from, '4'); await s3.copy(from, to); }]] : []) {
+          await bring();
+          const there = (await s3.head(to))?.etag, c = await put(from, '5');
+          const did = there ? await s3.rename(from, to, { ifMatch: there }) : 'not there', now = did === 'moved' && await is(to, c);
+          said.push(`over a file that was ${came} there: ${now ? 'yes' : `NO (${did}, ${shortTag(there)})`}`);
+          moves += `, ${came} ${now ? 'yes' : 'NO'}`;
+          if (!now) ok = false;
+        }
+        if (said.length) log(`cloud: the store moves a file over the version named: over a file that was sent there: yes; ${said.join('; ')}`);
+        log(`cloud: the store ${ok ? 'moves a file only to a free name, or over the version named: no save goes over one that was not looked at, on any number of servers in one region'
+          : 'does not move files on a condition: a save is copied to its place, in the turn of its name'} (the bucket's location: ${where})`);
+      } catch (err) {
+        moves = 'not checked, the store failed';
+        log(`cloud: the store's rename not checked (${err.message}): a save is copied to its place, in the turn of its name`);
+      } finally { for (const k of [from, to]) await s3.delete(k).catch(() => {}); }
+      return ok;
+    })();
+    const asked = renames;
+    asked.then((yes) => { if (!yes) setTimeout(() => { if (renames === asked) renames = null; }, ASK_AGAIN_MS).unref?.(); });
+    return asked;
+  }
+  // An object of the backup to a key of the account that nothing has: 'moved', 'taken' (then it stays in the backup), or
+  // 'gone' (it is not in the backup any more). Call it in the turn of to: an upload on this server waits. Another server has
+  // turns of its own: there the store's own rename refuses a key that was taken since the look. On a store without it the
+  // object is copied, and an upload through another server between the look and the copy (two requests that follow each
+  // other) would be written over; the backup's own goes only once the file there is the copy.
+  async function moveFree(from, to) {
+    if (await s3.head(to)) return 'taken';
+    const byRename = await renameHonours();                 // before the last look: nothing but the write comes after it
+    const mine = await s3.head(from);
+    if (!mine) return 'gone';
+    if (await s3.head(to)) return 'taken';
+    if (byRename) {
+      let r = null, failed = null;
+      try { r = await s3.rename(from, to); } catch (err) { failed = err; }
+      // The answer of a try was lost and the next one found it done.
+      if (r !== 'moved' && (await s3.head(to))?.etag === mine.etag && !(await s3.head(from))) return 'moved';
+      if (failed) throw failed;
+      return r;
+    }
+    const etag = await s3.copy(from, to);
+    if ((await s3.head(to))?.etag !== etag) return 'taken';                     // another server wrote it since
+    await s3.delete(from);
+    return 'moved';
+  }
+  // A replaced version (its key in the backup) back into the account's saves beside the one that went over it, as "<name>
+  // (other device).sav", a name free in the cloud and among taken (those of the browser that asks). { name }, { gone } when it is there no more, { full }
+  // with max saves there, or { busy } when each name was taken meanwhile: it stays kept then. One at a time for an account, so
+  // a second one finds it gone. Two turns, always in this order: the account's backup, then the save's name; what runs in a
+  // save's turn never waits for the backup's.
+  const BESIDE_TRIES = 5;
+  const putBeside = (sub, key, { taken = [], max = Infinity } = {}) => inTurn(`backup/${sub}/`, async () => {
+    if (!(await s3.head(key))) return { gone: true };
+    const inCloud = async () => (await s3.list(`saves/${sub}/`)).map((o) => nameOf(o.key).toLowerCase());
+    const used = new Set([...taken.map((n) => n.toLowerCase()), ...await inCloud()]);
+    for (let i = 0; i < BESIDE_TRIES; i++) {
+      const name = otherDeviceName(nameOf(key), used);
+      const r = await inTurn(saveKey(sub, name), async () => {
+        const now = await inCloud();                              // an upload that was in this turn before is there now
+        for (const n of now) used.add(n);
+        if (now.length >= max) return 'full';
+        if (now.includes(name.toLowerCase())) return 'taken';
+        const moved = await moveFree(key, saveKey(sub, name));
+        if (moved === 'moved') await unmarkDeleted(sub, name);
+        return moved;
+      });
+      if (r === 'moved') return { name };
+      if (r === 'gone') return { gone: true };
+      if (r === 'full') return { full: max };
+      used.add(name.toLowerCase());
+    }
+    return { busy: true };
+  });
   // Back to the account, each under its own key; one that exists again is not overwritten. The files restored leave the backup.
+  // A replaced save comes back beside the one that went over it, as "<name> (other device).sav" (names: those given).
   async function restoreBackup(sub, at) {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(String(at ?? ''))) throw Object.assign(new Error('no such backup'), { status: 404 });
     // An account that is gone (Delete Account erased it): nothing is written back for it (review C123).
@@ -1537,25 +1992,24 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     const prefix = `backup/${sub}/${at}/`, objs = await s3.list(prefix);
     if (!objs.length) throw Object.assign(new Error('no such backup'), { status: 404 });
     let restored = 0, skipped = 0;
+    const names = [];
     // Only the backup's own kinds of this account, all checked before anything is copied.
-    const keys = objs.map((o) => o.key.slice(prefix.length));
+    const keys = objs.map((o) => o.key.slice(prefix.length).replace(/^replaced\/(?=saves\/)/, ''));
     for (const key of keys) {
-      const allowed = [tacticsKey(sub), ledgerKey(sub)].includes(key)
-        || [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`].some(prefix => key.startsWith(prefix));
+      const allowed = fileRecords(sub).includes(key) || filePrefixes(sub).some((p) => key.startsWith(p));
       if (!allowed || key.split('/').some(part => part === '..' || part === '.')) throw new Error('unexpected backup target');
     }
     for (const [i, o] of objs.entries()) {
-      const key = keys[i];
-      // A store-side copy (no bytes through this server: a save may be 400 MB), with its type and metadata. A file that
-      // exists again stays. A file written between this check and the copy would be overwritten: the store's copy has
-      // no tested condition (review C220), the window accepted since 6345e88b.
-      if (await s3.head(key).catch(() => null)) { skipped++; continue; }
-      await s3.copy(o.key, key);
-      await s3.delete(o.key);
-      restored++;
+      if (isReplaced(o.key)) {
+        const { name } = await putBeside(sub, o.key);
+        if (name) { names.push(name); restored++; } else skipped++;
+        continue;
+      }
+      // On the store (no bytes through this server: a save may be 400 MB), with its type and metadata. One that exists again stays.
+      if (await inTurn(keys[i], () => moveFree(o.key, keys[i])) === 'moved') restored++; else skipped++;
     }
     log(`cloud: account ${sub}: ${restored} files restored from the backup of ${at}${skipped ? ` (${skipped} left: they exist again)` : ''}`);
-    return { restored, skipped };
+    return { restored, skipped, ...(names.length ? { names } : {}) };
   }
   // Each hour: a backup 30 days old goes, and every backup of an account that is gone (a deletion made before Delete Account
   // erased them, review C123). The log has the account and a count, no names.
@@ -1661,15 +2115,26 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     await eraseBackups(user.sub);                             // and the backups of earlier deletions (a prize end, cloudend)
     await eraseDeleted(user.sub);                             // and the markers of saves removed on purpose
     await s3.delete(grantKey(user.sub));
+    await s3.delete(roleKey(user.sub));
+    roles.delete(user.sub);
     await s3.delete(linkKey(user.sub));
     memberLinks.delete(user.sub);
     await s3.delete(accountKey(user.sub));
     accounts.delete(user.sub);
+    // The role once more: one given while this ran, when setTester still found the account (review C389). The account is gone already, so a
+    // failure here stops nothing of what follows.
+    await s3.delete(roleKey(user.sub)).catch((err) => log(`cloud: account ${user.sub}: its role not looked at again (${err.message})`));
+    roles.delete(user.sub);
     setCookie(res, SESSION, null, { secure: secure(req) });
     log(`cloud: account ${user.sub} deleted`);
     try { await onAccountDeleted(user.sub); } catch (err) { log(`cloud: after the deletion of ${user.sub}: ${err.message}`); }
     send(res, 204);
   }
+
+  // The Career diary's careers in the account (careers.mjs).
+  const sinceOf = async (sub) => (await account(sub, true))?.created ?? null;
+  const careers = createCareers({ s3, on: diarySync, idOf: accountId, sinceOf, hasAccount: async (sub) => Boolean(await account(sub, true)),
+    levelOf: async (user) => (await planOf(user)).level, isAdmin: (user) => isAdmin(String(user.email ?? '').toLowerCase()), isTester, early, now: clock, log });
 
   async function handle(req, res, url) {
     const path = url.pathname, method = req.method;
@@ -1721,6 +2186,17 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
       return yearLedger(req, res, user, method);
     }
+    // The careers of the diary: all in one file for the player (careerfiles.mjs), also without Cloud Saves; else the diary's own calls.
+    if (path === '/api/careers' && exportOnly) {
+      if (!user) { send(res, 401, { error: 'not signed in' }); return; }
+      send(res, 200, await careersExport(s3, user.sub));
+      return;
+    }
+    if (path === '/api/careers' || path.startsWith('/api/careers/')) {
+      if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
+      if (!(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
+      return careers.handle(req, res, url, user);
+    }
     if (path === '/api/datasets' || path.startsWith('/api/datasets/')) {
       if (!user) { req.resume(); send(res, 401, { error: 'not signed in' }); return; }
       if (!exportOnly && !(await hasCloud(user))) { req.resume(); send(res, 403, { error: 'cloud saves are not on this account\'s plan' }); return; }
@@ -1744,13 +2220,19 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       if (path === '/api/saves') {
         if (method !== 'GET') { send(res, 405, { error: 'GET only' }); return; }
         const saves = await listSaves(user);
-        send(res, 200, { saves, unsent: await listNotes(user, saves), deleted: await listDeleted(user.sub), maxSaves, maxPacked, maxRaw, store: await theStore() });
+        send(res, 200, { saves, unsent: await listNotes(user, saves), deleted: await listDeleted(user.sub),
+          replaced: await listReplaced(user.sub).catch((err) => { log(`cloud: the replaced saves not listed: ${err.message}`); return []; }), maxSaves, maxPacked, maxRaw, store: await theStore() });
         return;
       }
       let name;
       try { name = decodeURIComponent(path.slice('/api/saves/'.length)); } catch { name = null; }
       if (!validSaveName(name)) { req.resume(); send(res, 400, { error: 'not a save name' }); return; }
-      if (url.searchParams.has('unsent') && method === 'POST') return writeNote(req, res, user, name);
+      if (url.searchParams.has('back') && method === 'POST') return playerBringsBack(req, res, user, name, url.searchParams.get('back'));
+      if (url.searchParams.has('forget') && method === 'POST') return playerForgets(req, res, user, name);
+      if (url.searchParams.has('unsent') && method === 'POST') {
+        const how = url.searchParams.get('unsent');
+        return ['hide', 'gone'].includes(how) ? endNote(req, res, user, name, how) : writeNote(req, res, user, name);
+      }
       if (url.searchParams.has('direct')) {
         const how = url.searchParams.get('direct'), body = await directBody(req, method), step = () => directSave(req, res, user, name, how, method, body);
         return how === 'done' ? inTurn(saveKey(user.sub, name), step) : step();
@@ -1760,7 +2242,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       // ?deleted=1: Saved games' Delete (the save goes everywhere), not "Remove from the cloud" (it stays in that browser):
       // only then a marker (review C142).
       if (method === 'DELETE') {
-        await s3.delete(saveKey(user.sub, name));
+        const key = saveKey(user.sub, name);
+        await inTurn(key, async () => {
+          await s3.delete(key);
+          // Delete takes its replaced versions with it, at once; Remove from the cloud leaves them their 30 days, to be
+          // brought back (the orchestrator, 23 December 2026, review C427).
+          if (url.searchParams.get('deleted') === '1') for (const o of await replacedOf(user.sub).catch(() => [])) if (o.key.endsWith(`/${key}`)) await s3.delete(o.key).catch(() => {});
+        });
         if (url.searchParams.get('deleted') === '1') await markDeleted(user.sub, name);
         send(res, 204);
         return;
@@ -1785,6 +2273,9 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     // (null: the configured one).
     isDirect: () => direct,
     linkName: () => linkName,
+    // Whether the store moves a file over the version named, of one that was sent, moved or copied to its place (renameHonours), or null before it was asked.
+    storeMoves: () => moves,
+    tryMoves: renameHonours,                       // at the server's start (server.mjs); else the first upload over a version asks
     // A link of the store at that address (a sent report's save, stats.mjs).
     presign: (method, key, opts) => links.presign(method, key, opts),
     reportSave,
@@ -1792,11 +2283,13 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     planOfSub,
     plansOf,
     give,
+    setTester,
+    isTester,
     linkMember,
     accounts: allAccounts,
     sweepMembers,                                  // review C52 (tests)
     deleteHonoursIfMatch,                          // tests
-    dropCloudFiles, backupsOf, restoreBackup, purgeBackups, eraseBackups, eraseDeleted,
+    dropCloudFiles, backupsOf, restoreBackup, purgeBackups, eraseBackups, eraseDeleted, eraseCareers,
     statsOf,
     memberships,
     async handle(req, res, url) {
@@ -1840,7 +2333,7 @@ export function corsOrigins(env = process.env) {
 // The cloud of the environment, or null and the settings that are missing.
 // isAdmin(email): whether the account may open the admin page (server.mjs: CM_ADMIN_EMAILS).
 export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early = null, game = null, preview = null, move = null,
-  christmas = null, pretendOn = false, christmasLive = true } = {}) {
+  christmas = null, pretendOn = false, christmasLive = true, diarySync = false } = {}) {
   const missing = [];
   for (const k of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'CM_SESSION_SECRET', 'AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID',
     'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME']) if (!env[k]) missing.push(k);
@@ -1852,7 +2345,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,
     maxPacked: (Number(env.CM_CLOUD_MAX_PACKED_MB) || MAX_GZ >> 20) << 20, maxRaw: (Number(env.CM_CLOUD_MAX_RAW_MB) || MAX_RAW >> 20) << 20,
-    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
+    price: env.CM_PRICE || '$5 a month', coffee: coffeeFromEnv(env), levels: levelsFromEnv(env), onAccountDeleted, onMemberStarts, onAccountCreated, beforeAccountCreated, isAdmin, early,
     uploadBudget: (Number(env.CM_UPLOAD_BUDGET_MB) || 160) << 20,
     // Direct to the store (createCloud, "direct"): off with CM_DIRECT=off; on without setting the rules with CM_DIRECT=on
     // (they were set in the store's console). The bucket's CORS rules let in the site's own addresses: CM_PUBLIC_URL
@@ -1860,12 +2353,12 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
     direct: env.CM_DIRECT === 'off' ? false : env.CM_DIRECT === 'on' ? 'given' : true,
     origins: corsOrigins(env),
     linkStores: linkStoresOf(env),
-    game, preview, move, christmas, pretendOn, christmasLive,
+    game, preview, move, christmas, pretendOn, christmasLive, diarySync,
   });
   return { cloud, missing };
 }
 
-// Buy Me a Coffee's settings, or null (no membership on sale): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
+// Buy Me a Coffee's settings, or null (no membership on sale; those in the store are read all the same, createCloud's levels): BMC_WEBHOOK_SECRET, the webhook's signing secret, and
 // the membership page, BMC_MEMBERSHIP_URL or else CM_COFFEE_URL's /membership. CM_LEVELS (comma separated): the
 // level names or ids, lowest to highest, that are Supporter, Squad Player and Club Legend (levels.mjs); the older
 // BMC_CLOUD_LEVELS alone still works.

@@ -63,6 +63,10 @@ int season_names_rename_object(uint32_t obj, int season, char *old, size_t room)
  * (at most max). */
 int season_comp_objects(uint32_t *out, int max);
 
+/* 1 when the competition object was there when the names of a new game or a load were given: the original makes some later
+ * (the CFA of France, with its class of the first division), and they keep the names of the data. */
+int season_names_in_table(uint32_t obj);
+
 /* The path of a file of the season data: next to RECOMP_RULES_TABLE in test runs, else Seasons/<name> of the
  * game folder. */
 void season_data_path(const char *game_dir, const char *name, char *out, size_t size);

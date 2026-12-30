@@ -31,9 +31,8 @@ emulated phones so far, not real ones, so please tell us how it goes. 🙏
 **🖥 Friends on the standard PC game** (CM01/02.app Link, Windows)
 Friends who play the standard CM 01/02 (3.9.68, no Bosman Edition) can join your online game with a small Windows app,
 *CM01/02.app Link* (version 0.1.0, on our GitHub releases page). You switch on *Friends on the PC game may join* in
-Settings, Online. Fair warning: **we haven't tried it with a real 3.9.68 game yet.** The app says so too. It isn't
-signed yet either, so Windows shows "Windows protected your PC": click *More info*, then *Run anyway*. If you're the
-first to try it, we'd love to hear how it went!
+Settings, Online. It is new and isn't signed yet, so Windows shows "Windows protected your PC": click *More info*,
+then *Run anyway*. If you try it, we'd love to hear how it went!
 
 **👥 Bigger squads**
 New rule option *Squad size limit*: 50 (as the original), 60 or 75 players for clubs a human manages. You pick it for a

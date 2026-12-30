@@ -41,6 +41,7 @@
 #include "season_rules.h"
 #include "season_calendar.h"
 #include "rules.h"
+#include "foreign_limits.h"
 #include "work_permits.h"
 
 #include <stdio.h>
@@ -391,7 +392,7 @@ static void news_for(const SeasonNation *n, int season)
             season_change_news("%s: the transfer windows are now %s.", n->name, a);
         }
     }
-    if (!rule_on(RULE_NO_FOREIGN_LIMITS)) limit_news(n, &was, &now);
+    if (!foreign_limits_off_id(rd32(g_mem, n->key_global))) limit_news(n, &was, &now);
     if (!was.brexit && now.brexit && !rule_on(RULE_NO_WORK_PERMITS))
         season_change_news("%s: from 1 January 2021 players from the EU need a work permit to sign for a club.", n->name);
 }
@@ -489,8 +490,11 @@ RT_WRAP(008cf6b0, restriction_lookup)
 {
     uint32_t fixture = rd32(g_mem, cpu.esp + 4), rec = rd32(g_mem, cpu.esp + 8);
     o_008cf6b0();
-    if (!rt_unwinding && readable(rec) && rule_on(RULE_NO_FOREIGN_LIMITS)) {     /* foreign_limits.c */
+    uint32_t limits_comp = readable(fixture) ? rd32(g_mem, fixture + 0x14) : 0;
+    if (!rt_unwinding && readable(rec) &&                                        /* foreign_limits.c */
+        foreign_limits_off(readable(limits_comp) ? rd32(g_mem, limits_comp + 0x5du) : 0)) {
         for (uint32_t i = 0; i < 6; i++) wr8(g_mem, rec + i, 0xff);
+        foreign_limits_log(rd32(g_mem, limits_comp + 0x5du));
         return;
     }
     if (rt_unwinding || !active() || !readable(fixture) || !readable(rec)) return;

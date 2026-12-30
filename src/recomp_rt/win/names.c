@@ -67,6 +67,8 @@ void o_005e6d80(void);
 void o_0055f7c0(void);
 void star_players_forget(uint32_t display);
 void star_players_widget_drawn(uint32_t w);
+void attr_display_forget(uint32_t display);
+int attr_display_text_box(uint32_t w);
 void foreign_forget(void);
 
 /* The reset of a Display to empty (0x55f7c0, thiscall, 1 stack argument): the game does it when it builds
@@ -75,6 +77,7 @@ void foreign_forget(void);
 RT_WRAP(0055f7c0, display_reset)
 {
     star_players_forget(cpu.ecx);               /* the marks and the ranking of the squad list (star_players.c) */
+    attr_display_forget(cpu.ecx);               /* the attributes shown as stars (attr_display.c) */
     if (cpu.ecx == DISPLAY) {
         foreign_forget();                   /* the rules of the foreign player colour (foreign.c) */
         memset(hashed, 0, sizeof hashed);
@@ -159,6 +162,7 @@ RT_WRAP(005e6d80, text_box)
             }
         }
     }
+    if (drawn_widget && attr_display_text_box(drawn_widget)) return;    /* an attribute as stars (attr_display.c) */
     o_005e6d80();
 }
 

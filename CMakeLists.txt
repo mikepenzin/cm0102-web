@@ -26,6 +26,10 @@ FetchContent_Declare(mbedtls
     ${MBEDTLS_FETCH_EXTRA})
 FetchContent_MakeAvailable(mbedtls)
 
+# A call to a function that no header declares is an error, as emcc makes it: gcc only warns, so such a call passed here and
+# stopped the browser build.
+add_compile_options(-Werror=implicit-function-declaration)
+
 # The browser build (web/README.md) makes the recompiled game only: the hand port and its tests need the host's SDL2.
 if(NOT EMSCRIPTEN)
 find_package(SDL2 REQUIRED)
@@ -179,6 +183,10 @@ if(NOT WIN32)
         src/recomp_rt/win/fitness_keepers.c)
     target_include_directories(match_rules_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME match_rules COMMAND match_rules_test)
+    # Substitutes (rule option): which competition gets which counts.
+    add_executable(substitutes_rule_test tests/rules/test_substitutes_rule.c src/recomp_rt/win/substitutes_rule.c)
+    target_include_directories(substitutes_rule_test PRIVATE src/recomp_rt/win)
+    add_test(NAME substitutes_rule COMMAND substitutes_rule_test)
     # No foreign player limits (0.8.0 slice 7): the calls it acts on.
     add_executable(foreign_limits_test tests/rules/test_foreign_limits.c)
     target_include_directories(foreign_limits_test PRIVATE src/recomp_rt/win)
@@ -287,6 +295,8 @@ if(NOT WIN32)
     add_test(NAME season_name_rows COMMAND season_name_rows_test)
     # Item 153 (0.6.2): the same-save runs that hold for the base game only (smoke_run.py, BASE_GAME_RUNS).
     add_test(NAME same_save_base_game COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/base_game_runs_check.py")
+    # The list addresses of national_teams.dat that the run options-tabs may differ in (smoke_run.py, OPTIONS_ROWS).
+    add_test(NAME same_save_squad_lists COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/squad_lists_check.py")
     add_test(NAME same_save_rules_pair_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/rules_pair_table_check.py")
     add_test(NAME seasons_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_db_table.py" --check)
     # The real players list (0.8.0 slice 31): the committed list alone, no private data.
@@ -598,6 +608,11 @@ if(NOT WIN32)
     add_executable(season_level_ties_test tests/seasons/test_season_level_ties.c src/recomp_rt/win/season_level_ties.c)
     target_include_directories(season_level_ties_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_level_ties COMMAND season_level_ties_test)
+    # A look at the Home or Away table leaves the rows in the league's order for the play-offs and the save.
+    add_executable(season_table_view_test tests/recomp/heap_top_stub.c tests/seasons/test_season_table_view.c
+        src/recomp_rt/win/season_table_view.c)
+    target_include_directories(season_table_view_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_table_view COMMAND season_table_view_test)
     # The cups of Britain and Ireland follow the divisions (0.7.2 league sizes, slice 4, D14): the Irish Cup, the
     # Welsh League Cup and the FA Cup take every club of a larger division, and the counts of the League Cup and the
     # Scottish cups.
@@ -625,6 +640,10 @@ if(NOT WIN32)
         src/recomp_rt/win/season_cup_forms_clubs.c)
     target_include_directories(season_cup_forms_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_cup_forms COMMAND season_cup_forms_test)
+    # The order of the days for a moved match (F172)
+    add_executable(fixture_search_day_test tests/seasons/test_fixture_search_day.c)
+    target_include_directories(fixture_search_day_test PRIVATE src/recomp_rt/win)
+    add_test(NAME fixture_search_day COMMAND fixture_search_day_test)
     add_test(NAME season_cup_forms_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_new_cup_forms.py" --check)
     add_test(NAME season_cups_more COMMAND season_cups_more_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv"
         "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/eng-academy.tsv")
@@ -650,6 +669,7 @@ if(NOT WIN32)
     add_test(NAME smoke_match_steps COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/match_steps_test.py")
     add_test(NAME season_future_history_check COMMAND python3 -I
         "${CMAKE_SOURCE_DIR}/tests/seasons/future/history_check_test.py")
+    add_test(NAME season_club_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_names.py" --check)
     add_test(NAME season_clubs_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py" --check)
     # 0.8.0 H6a: the top-division lists of the clubs table against tests/reference, and a list for each start that
     # the season database gets wrong.
@@ -749,6 +769,25 @@ if(NOT WIN32)
         src/recomp_rt/win/season_uefa_league_draw.c)
     target_include_directories(season_uefa_league_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_uefa_league COMMAND season_uefa_league_test)
+    # The fate text of a group in a cup that takes Comp's own text (F151).
+    add_executable(news_text_test tests/seasons/test_news_text.c src/recomp_rt/win/news_text.c
+        tests/recomp/heap_top_stub.c)
+    target_include_directories(news_text_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME news_text COMMAND news_text_test)
+    add_executable(round_name_news_test tests/seasons/test_round_name_news.c
+        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
+    target_include_directories(round_name_news_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME round_name_news COMMAND round_name_news_test)
+    # The match days of a cup whose stages the season code plays (C468).
+    add_executable(match_dates_test tests/seasons/test_match_dates.c src/recomp_rt/win/season_match_dates.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c tests/recomp/heap_top_stub.c)
+    target_include_directories(match_dates_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME match_dates COMMAND match_dates_test)
+    # The Polish play-off with a place still open, changing rules off (F152).
+    add_executable(pol_playoff_test tests/seasons/test_pol_playoff.c src/recomp_rt/win/season_pol_playoff.c
+        tests/recomp/heap_top_stub.c)
+    target_include_directories(pol_playoff_test PRIVATE src/recomp_rt/win src/recomp_rt)
+    add_test(NAME pol_playoff COMMAND pol_playoff_test)
     # Country protection in the UEFA qualifying and play-off rounds (0.7.4 slice 33, issue 68).
     add_executable(season_uefa_protect_test tests/seasons/test_season_uefa_protect.c
         src/recomp_rt/win/season_uefa_protect.c)
@@ -756,15 +795,10 @@ if(NOT WIN32)
     add_test(NAME season_uefa_protect COMMAND season_uefa_protect_test)
     # The real round names (Q370): the committed table matches round-names.tsv, and its lookup.
     add_test(NAME season_round_names_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_round_names.py" --check)
-    add_executable(season_round_names_test tests/seasons/test_season_round_names.c
+    add_executable(season_round_names_test tests/seasons/test_season_round_names.c src/recomp_rt/win/season_ned_playoff_plan.c
         src/recomp_rt/win/season_round_names.c src/recomp_rt/win/season_round_names_table.c)
     target_include_directories(season_round_names_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_round_names COMMAND season_round_names_test)
-    # The rounds tab and the schedule tab of the competition screen: which competitions they show as not drawn (F162).
-    add_executable(competition_tabs_test tests/seasons/test_competition_tabs.c
-        src/recomp_rt/win/season_round_names_game.c tests/recomp/heap_top_stub.c)
-    target_include_directories(competition_tabs_test PRIVATE src/recomp_rt/win src/recomp_rt)
-    add_test(NAME competition_tabs COMMAND competition_tabs_test)
     # The state of a Brazilian club (0.6.0 slice 20e, Q600): the committed table matches bra-city-states.tsv, and its
     # lookup.
     add_test(NAME season_bra_form_rows COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/check_bra_states.py")
@@ -846,11 +880,23 @@ if(NOT WIN32)
         src/recomp_rt/win/season_intl_qual.c)
     target_include_directories(season_asia_partner_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_asia_partner COMMAND season_asia_partner_test)
+    # C534: asking the South American World Cup qualifying for its match dates keeps the day its fixtures are made.
+    add_executable(conmebol_asked_test tests/recomp/heap_top_stub.c tests/seasons/test_conmebol_asked.c
+        src/recomp_rt/win/season_intl_qual.c src/recomp_rt/win/season_conmebol_days.c
+        src/recomp_rt/win/season_uefa_days.c src/recomp_rt/win/season_fifa_days_table.c)
+    target_include_directories(conmebol_asked_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME conmebol_asked COMMAND conmebol_asked_test)
     # A fixture of a stage past the stage count: the Eerste Divisie's play-off with six periods (F160).
     add_executable(season_stage_past_count_test tests/recomp/heap_top_stub.c
         tests/seasons/test_season_stage_past_count.c tests/seasons/season_load_stubs.c src/recomp_rt/win/season_load.c)
     target_include_directories(season_stage_past_count_test PRIVATE src/recomp_rt/win src/recomp_rt include)
     add_test(NAME season_stage_past_count COMMAND season_stage_past_count_test)
+    # Every European nation enters the qualifying of the Euro, with changing rules on.
+    add_executable(season_euro_pool_test tests/recomp/heap_top_stub.c tests/seasons/test_season_euro_pool.c
+        tests/seasons/season_wcq26_stubs.c tests/seasons/season_euroq_stubs.c src/recomp_rt/win/season_intl_euroq.c
+        src/recomp_rt/win/season_wcq26.c src/recomp_rt/win/season_wcq26_places.c)
+    target_include_directories(season_euro_pool_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_euro_pool COMMAND season_euro_pool_test)
     # The English names of the nations are forgotten before and after a data load (C228). season_comps.c names every
     # competition of the season code, so what the test does not reach stays unresolved.
     add_executable(season_lng_load_test tests/recomp/season_english_stub.c
@@ -860,6 +906,22 @@ if(NOT WIN32)
     target_link_options(season_lng_load_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_lng_load COMMAND season_lng_load_test)
+    # The renamed nations in a game in another language (F159). Not position independent: with symbols left unresolved
+    # some loaders refuse the other form ("unexpected PLT reloc type").
+    add_executable(season_nation_names_test tests/recomp/heap_top_stub.c tests/seasons/test_season_nation_names.c
+        src/recomp_rt/win/season_intl.c src/recomp_rt/win/season_intl_rules.c)
+    target_include_directories(season_nation_names_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_nation_names_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_nation_names COMMAND season_nation_names_test)
+    # The nations of the tables in a game in another language (C457). It writes its eng.lng into its own folder.
+    add_executable(season_lng_find_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_find.c
+        src/recomp_rt/win/season_lng.c)
+    target_include_directories(season_lng_find_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_lng_find_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lng_find)
+    add_test(NAME season_lng_find COMMAND season_lng_find_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/lng_find)
     # The names of the other records in a game in another language (F161). It writes its .lng files into its own folder.
     add_executable(season_english_test tests/recomp/heap_top_stub.c tests/seasons/test_season_english.c
         src/recomp_rt/win/season_english.c)
@@ -868,20 +930,6 @@ if(NOT WIN32)
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
     add_test(NAME season_english COMMAND season_english_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/season_english)
-    # The key nations of a load in another language (F157). Not position independent: with symbols left unresolved some
-    # loaders refuse the other form ("unexpected PLT reloc type").
-    add_executable(season_key_nation_test tests/recomp/heap_top_stub.c tests/seasons/test_season_key_nation.c
-        src/recomp_rt/win/season_intl.c src/recomp_rt/win/season_intl_rules.c)
-    target_include_directories(season_key_nation_test PRIVATE src/recomp_rt/win src/recomp_rt include)
-    target_link_options(season_key_nation_test PRIVATE
-        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
-    add_test(NAME season_key_nation COMMAND season_key_nation_test)
-    # A cup's round table at the end of the heap, as after a load (F155). Linked as season_key_nation.
-    add_executable(season_cup_phases_top_test tests/seasons/test_season_cup_phases_top.c)
-    target_include_directories(season_cup_phases_top_test PRIVATE src/recomp_rt/win src/recomp_rt include)
-    target_link_options(season_cup_phases_top_test PRIVATE
-        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
-    add_test(NAME season_cup_phases_top COMMAND season_cup_phases_top_test)
     # The .lng files fitted to a season database (F163). It writes its .lng files into its own folder.
     add_executable(season_lng_fit_test tests/recomp/heap_top_stub.c tests/seasons/test_season_lng_fit.c
         src/recomp_rt/win/season_lng.c src/recomp_rt/win/season_closed.c)
@@ -906,6 +954,14 @@ if(NOT WIN32)
     target_link_options(season_cup_load_before_draw_test PRIVATE
         "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
     add_test(NAME season_cup_load_before_draw COMMAND season_cup_load_before_draw_test)
+    # F201: a Copa America of two zones makes its knockout also in the year of a real cup of 16 teams.
+    add_executable(season_copa_zones_test tests/recomp/season_english_stub.c tests/seasons/test_season_copa_zones.c
+        src/recomp_rt/win/season_intl_copa.c src/recomp_rt/win/season_intl_rules.c src/recomp_rt/win/season_intl_table.c
+        src/recomp_rt/win/season_nl_table.c)
+    target_include_directories(season_copa_zones_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    target_link_options(season_copa_zones_test PRIVATE
+        "$<IF:$<PLATFORM_ID:Darwin>,-Wl$<COMMA>-undefined$<COMMA>dynamic_lookup,-no-pie;-Wl$<COMMA>--unresolved-symbols=ignore-all>")
+    add_test(NAME season_copa_zones COMMAND season_copa_zones_test)
     # F169: asking a league that splits for its match dates changes nothing, and an old save does not split again.
     add_executable(season_split_asked_test tests/recomp/season_english_stub.c tests/seasons/test_season_split_asked.c
         src/recomp_rt/win/season_sizes.c src/recomp_rt/win/season_split.c src/recomp_rt/win/season_split_share.c
@@ -923,12 +979,31 @@ if(NOT WIN32)
     target_include_directories(season_club_editions_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_club_editions COMMAND season_club_editions_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
     set_tests_properties(season_club_editions PROPERTIES FIXTURES_REQUIRED rules_table)
+    # The Scottish pyramid play-off: its clubs and days, and the mark of the games that play it.
+    add_executable(season_sco_pyramid_test tests/seasons/test_season_sco_pyramid.c
+        src/recomp_rt/win/season_sco_pyramid_plan.c)
+    target_include_directories(season_sco_pyramid_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_sco_pyramid COMMAND season_sco_pyramid_test)
+    add_executable(season_sco_pyramid_game_test tests/recomp/season_english_stub.c
+        tests/recomp/heap_top_stub.c tests/seasons/test_season_sco_pyramid_game.c
+        src/recomp_rt/win/season_sco_pyramid.c src/recomp_rt/win/season_sco_pyramid_plan.c)
+    target_include_directories(season_sco_pyramid_game_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_sco_pyramid_game COMMAND season_sco_pyramid_game_test)
+    add_executable(game_marks_test tests/seasons/test_game_marks.c src/recomp_rt/win/game_marks.c)
+    target_include_directories(game_marks_test PRIVATE src/recomp_rt/win)
+    add_test(NAME game_marks COMMAND game_marks_test)
+    # The club moves leave no class and no cup short (ire_prm..cpp 82, bel_third..cpp 758, por_cup..cpp 74).
+    add_executable(season_clubs_short_test tests/recomp/season_english_stub.c
+        tests/seasons/test_season_clubs_short.c src/recomp_rt/win/season_clubs.c
+        src/recomp_rt/win/season_club_names_table.c)
+    target_include_directories(season_clubs_short_test PRIVATE src/recomp_rt/win src/recomp_rt include)
+    add_test(NAME season_clubs_short COMMAND season_clubs_short_test)
     # The whole season part of a save (0.6.1 items 4 and 10): its write keeps inside its size.
     add_executable(season_part_test tests/recomp/season_english_stub.c
         tests/recomp/heap_top_stub.c tests/seasons/test_season_part.c
         src/recomp_rt/win/season_change.c src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_years.c
         src/recomp_rt/win/season_stage_plan.c src/recomp_rt/win/season_tie_legs.c
-        src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_intl_marks.c
+        src/recomp_rt/win/caps_wide.c src/recomp_rt/win/season_table_view.c src/recomp_rt/win/season_intl_marks.c
         src/recomp_rt/win/season_nl_rules.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_part_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME season_part COMMAND season_part_test)
@@ -957,6 +1032,15 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_rules.c src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_friendly_part_test PRIVATE src/recomp_rt/win src/recomp_rt)
     add_test(NAME season_friendly_part COMMAND season_friendly_part_test)
+    # The ground of a club that goes up to the top division of Scotland, by season.
+    add_executable(season_sco_ground_test tests/seasons/test_season_sco_ground.c
+        src/recomp_rt/win/season_sco_ground_rules.c)
+    target_include_directories(season_sco_ground_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_sco_ground COMMAND season_sco_ground_test)
+    # Wembley is closed until 17 March 2007, with changing rules on.
+    add_executable(season_wembley_test tests/seasons/test_season_wembley.c src/recomp_rt/win/season_wembley_rules.c)
+    target_include_directories(season_wembley_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_wembley COMMAND season_wembley_test)
     # The days a qualifier may take (0.6.2 item 168): only a national side of its nation takes the day.
     add_executable(season_side_busy_test tests/recomp/heap_top_stub.c tests/seasons/test_season_side_busy.c
         src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_stage_plan.c
@@ -1334,10 +1418,10 @@ if(EXISTS "${CM0102_EXE}")
     endif()
     target_compile_definitions(cm0102_recomp PRIVATE CM0102_DEFAULT_EXE="${CM0102_EXE}"
         CM0102_VERSION="${PROJECT_VERSION}")
-    # The generated C: exact integer wrap, no strict aliasing, no warnings (it is not read by people).
+    # The generated C: exact integer wrap, no strict aliasing. It gives no warnings; no -w, which would hide an undeclared call.
     # RECOMP_OPT: the optimisation flags of the game code (speed tests).
     set(RECOMP_OPT "-O1" CACHE STRING "Optimisation flags of the recompiled game")
-    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "${RECOMP_OPT};-w")
+    set_source_files_properties(${RECOMP_GEN} PROPERTIES GENERATED TRUE COMPILE_OPTIONS "${RECOMP_OPT}")
     target_compile_options(cm0102_recomp PRIVATE -fno-strict-aliasing -fwrapv ${RECOMP_OPT})
     # ThinLTO on the Mac (0.6.2 item 110): the linker can inline small functions of the original into their
     # callers across the generated files (the CRT float to integer call, the random function, getters), which

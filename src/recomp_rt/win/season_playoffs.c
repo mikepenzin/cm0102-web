@@ -71,6 +71,7 @@
 #include "season_gre_po.h"
 #include "season_gre_po_plan.h"
 #include "season_cro_po.h"
+#include "season_sco_pyramid.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -646,6 +647,7 @@ static void nor_ladder_draw_round(uint32_t cup, int round)
 
 void season_playoffs_draw_round(uint32_t cup, int round)
 {
+    if (season_sco_pyramid_draw_round(cup, round)) return;
     if (season_ladder_draw_round(cup, round)) return;     /* 0.7.4 slice 2: a ladder or play-out stage */
     if (season_europe_po_draw_round(cup, round)) return;  /* 0.7.4 P26: the final of a European play-off */
     if (season_ita_c_draw_round(cup, round)) return;      /* 0.7.4 slice 10: the Serie C play-offs */
@@ -1126,8 +1128,10 @@ int season_playoffs_advance(uint32_t obj)
 {
     if (season_ladder_advance(obj)) return 1;            /* 0.7.4 slice 2: a plain league with a ladder */
     if (cross_marked(obj)) {
-        if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) == -1 && readable(rd32(g_mem, obj + COMP_STAGES)))
+        if ((int32_t)rd32(g_mem, obj + COMP_STAGE_NOW) == -1 && readable(rd32(g_mem, obj + COMP_STAGES))) {
             build_cross(obj);
+            if (!rt_unwinding) season_sco_pyramid_build(obj);     /* League Two: the 10th's play-off, on the same day */
+        }
         return 1;
     }
     if (!marked(obj)) return 0;
@@ -1179,6 +1183,11 @@ static void log_ties(uint32_t obj)
 void o_00686940(void);
 RT_WRAP(00686940, playoff_result)
 {
+    /* League Two's 10th against the winner of two clubs with no division (season_sco_pyramid.c). */
+    if (season_sco_pyramid_result(cpu.ecx, rd32(g_mem, cpu.esp + 4), (int8_t)g_mem[cpu.esp + 8], g_mem[cpu.esp + 0xc])) {
+        rt_ret_stdcall(0, 6);
+        return;
+    }
     /* The Argentine Primera's knockouts (season_arg_stages.c): no news of promotion or relegation for their results. */
     if (season_arg_ko_result(cpu.ecx, (int8_t)g_mem[cpu.esp + 0xc])) {
         rt_ret_stdcall(0, 6);
@@ -1358,7 +1367,8 @@ void season_playoffs_rules(uint32_t obj)
  * that winner v the 11th, all two legs (the row's text "quarter-final 3rd v 4th, semi-final 2nd v winner"). The
  * encoded rows hold it: the lower division has 3 promotion play-off places from 2nd (po_up 3, po_up_first 2) and the
  * upper division 1 relegation play-off place (po_down 1). The League Two 10th's play-off with the Highland or Lowland
- * League winner (from 2014/15) has no league below in the game, so that club stays (the nearest form).
+ * League winner (from 2014/15) has no league below in the game: season_sco_pyramid.c plays it against clubs with no
+ * division, in a second stage of League Two. In a game made before that file the 10th stays.
  *
  * The original has no such play-off. ScoSecond and ScoThird are plain leagues (advance_stage 0x5a8f60, result
  * 0x686940). ScoFirst has its own: advance_stage 0x7ef270 builds a League_Stage of three clubs (0x68b100 at
@@ -1725,7 +1735,7 @@ static int cross_marked(uint32_t obj)
     if (!readable(obj) || !playoffs_on()) return 0;
     const char *f = season_change_file(obj);
     if (over_marked(obj)) return 1;
-    if ((int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) != 1) return 0;
+    if ((int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) != 1 && !season_sco_pyramid_marked(obj)) return 0;
     if (tie_lower(f))
         return !tie_by_ladder(f) &&
                ((int8_t)g_mem[obj + UP_PLAYOFF] == tie_count(f) ||
@@ -1856,7 +1866,7 @@ static int cross_rules(uint32_t obj)
     if (!want) {
         /* The class set_up_rules rewrites +0xbf (ScoFirst 0x7eee9a), so after a cross season the mark can be gone
          * while the stage count stays. ScoSecond and ScoThird are plain leagues with no stage of their own. */
-        if (have || (strcmp(file, "sco_first") && (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) == 1)) {
+        if (have || (strcmp(file, "sco_first") && (int32_t)rd32(g_mem, obj + COMP_STAGE_COUNT) >= 1)) {
             drop_stage(obj);
             wr32(g_mem, obj + COMP_STAGE_COUNT, 0);
             g_mem[obj + UP_PLAYOFF] = 0;
@@ -1877,6 +1887,8 @@ static int cross_rules(uint32_t obj)
                 season_change_file(upper));
         return 1;
     }
+    /* From 2014/15 the 10th of League Two plays a club from outside the league, in a second stage made at the draw. */
+    if (!strcmp(file, "sco_third")) wr32(g_mem, obj + COMP_STAGE_COUNT, (uint32_t)season_sco_pyramid_rules(obj, season));
     g_mem[obj + UP] = 1;
     g_mem[obj + UP_PLAYOFF] = CROSS_LOWER;
     fprintf(stderr, "recomp: playoffs: %s %d: places 2 to 4 play off with %s%s\n", file, season,
@@ -2899,7 +2911,8 @@ static int entry_behind(int e, int year, int upd, int today, int classic)
     return 0;
 }
 
-/* With changing rules off only the Dutch leagues of F160 are held; everything else is the original's. */
+/* With changing rules off only one play-off is waited for, that of the I liga when a late match put it past the update day
+ * (F152, season_pol_playoff.c); everything else is the original's. */
 int season_playoffs_hold(void)
 {
     int classic = !season_game_changes();
@@ -2924,9 +2937,9 @@ int season_playoffs_hold(void)
             any = 1;
             continue;
         }
-        if (classic || upd < 0 || upd >= LATE_DAY || today < upd || today - upd > WAIT_DAYS) continue;
+        if (upd < 0 || upd >= LATE_DAY || today < upd || today - upd > WAIT_DAYS) continue;
         const char *file = "";
-        int p = playoffs_on() ? entry_playoffs(e, year, &file) : 0;
+        int p = !classic && playoffs_on() ? entry_playoffs(e, year, &file) : 0;
         /* Item 104: the I liga's play-off, made late after the Ekstraklasa's spring stage (season_pol_playoff.c). It is
          * the original's play-off, not one of this kind, so RECOMP_PLAYOFFS=off does not turn it off. */
         if (p != 2) {
@@ -2936,48 +2949,48 @@ int season_playoffs_hold(void)
             else if (q && !p) p = 1;
         }
         /* Issue 150: the Belgian play-offs and the final round that waits for them. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f4 = "";
             int q = season_bel_po_unfinished(e, year, &f4);
             if (q == 2) p = 2, file = f4;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 3: a European play-off (season_europe_po.c). */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f5 = "";
             int q = season_europe_po_unfinished(e, year, &f5);
             if (q == 2) p = 2, file = f5;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 18: the play-offs of Wales and the two Irelands (season_uk_po.c). */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f7 = "";
             int q = season_uk_po_unfinished(e, year, &f7);
             if (q == 2) p = 2, file = f7;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 15: the Superliga's play-offs. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f8 = "";
             int q = season_den_unfinished(e, year, &f8);
             if (q == 2) p = 2, file = f8;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 12: the second stage of Portugal's third tier. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f6 = "";
             int q = season_por_third_unfinished(e, year, &f6);
             if (q == 2) p = 2, file = f6;
             else if (q && !p) p = 1;
         }
         /* 0.7.4 slice 14: the Greek play-offs and the Croatian play-offs of two groups. */
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f7 = "";
             int q = season_gre_po_unfinished(e, year, &f7);
             if (q == 2) p = 2, file = f7;
             else if (q && !p) p = 1;
         }
-        if (p != 2) {
+        if (!classic && p != 2) {
             const char *f8 = "";
             int q = season_cro_po_unfinished(e, year, &f8);
             if (q == 2) p = 2, file = f8;
@@ -2985,7 +2998,7 @@ int season_playoffs_hold(void)
         }
         /* The net only for an entry with a plain league that is not complete on its update day itself. */
         const char *f2 = "";
-        int u = today == upd || held_net[e] ? entry_unfinished(e, year, &f2) : 0;
+        int u = !classic && (today == upd || held_net[e]) ? entry_unfinished(e, year, &f2) : 0;
         if (today == upd) held_net[e] = u == 2;
         int net = held_net[e];
         int state = p == 2 || (net && u == 2) ? 2 : p || (net && u) ? 1 : 0;
@@ -3089,6 +3102,7 @@ void season_playoffs_final_places(void)
 
 static void playoffs_after(const SeasonChange *c)
 {
+    if (c->started && readable(c->comp)) season_sco_pyramid_news(c->comp);
     if (!playoffs_on() || !c->started || c->start || !plain_league(c->comp)) return;
     int direct = 0, clubs = shape_clubs(c->file, c->season, &direct);
     if (marked(c->comp) && clubs && !season_playoffs_shape(c->file, c->season - 1, NULL))

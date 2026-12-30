@@ -12,6 +12,7 @@
 //   it is; others are stored relative to current ability and converted by 0x544380 (or 0x5442f0, which takes a
 //   tenth of the ability, for some attributes depending on the goalkeeper rating at +0x0f).
 // - Dates are Date.cpp's: the day of the year from 0 (1 January), the year, and a leap flag (FUN_00549f70).
+import { asFile, joined } from './partsfile.js';
 
 const HEADER = 0x416ec, ENTRY = 0x10c, MAX_ENTRIES = 1000;
 const INDEX_ENTRIES = 22, INDEX_ENTRY = 0x43;
@@ -30,9 +31,9 @@ export function decodeRuns(raw, size) {
     if (b < 0x81) out[o++] = b;
     else {
       if (i >= raw.length) break;
-      const v = raw[i++], n = Math.min(b - 0x80, size - o);
-      out.fill(v, o, o + n);
-      o += n;
+      // Most runs are short: written here, as a call of fill for each took longer than all the rest.
+      const v = raw[i++], end = Math.min(o + b - 0x80, size);
+      if (v === 0) o = end; else while (o < end) out[o++] = v;
     }
   }
   if (o < size) throw Object.assign(new Error(`a member ends early: ${o} of ${size} bytes`), { key: 'a member ends early: {got} of {size} bytes', vars: { got: o, size } });
@@ -63,7 +64,8 @@ export function encodeRuns(data) {
 export class SaveFile {
   constructor(bytes) { this._init(bytes, bytes, bytes.length); }
 
-  static async open(blob) {
+  static async open(from) {
+    const blob = asFile(from);                    // a kept save's parts, as a worker gets them (partsfile.js)
     if (blob.size < HEADER) throw Object.assign(new Error('it is too short to be a saved game'), { key: 'it is too short to be a saved game' });
     const f = Object.create(SaveFile.prototype);
     f._init(new Uint8Array(await blob.slice(0, HEADER).arrayBuffer()), blob, blob.size);
@@ -153,10 +155,11 @@ export class SaveFile {
     return out;
   }
 
-  // The whole file as a Blob: the members that did not change go as slices of the file, not through memory.
+  // The whole file to store or to read: the members that did not change go as slices of the file, not through memory. A Blob, or
+  // a PartsFile where the save is one (partsfile.js): saves.js storeSave takes both; a download or a zip needs a Blob.
   toBlob() {
     const { header, parts } = this._parts();
-    return new Blob([header, ...parts]);
+    return joined([header, ...parts]);
   }
 }
 
@@ -266,7 +269,7 @@ function managerRows(game, row) {
 // { first, second } of a human manager, or null.
 export function managerName(game, row) {
   if (!humanManagers(game).includes(row)) return null;
-  const o = row * STAFF_SIZE, at = (k, list) => { const id = game.staff.dv.getInt32(o + k, true); return id >= 0 && id < list.length ? list[id] : ''; };
+  const o = row * STAFF_SIZE, at = (k, list) => { const id = game.staff.dv.getInt32(o + k, true); return id >= 0 && id < list.length ? list.at(id) : ''; };
   return { first: at(0x04, game.firstNames), second: at(0x08, game.secondNames) };
 }
 // A human manager's new name: his own first and second name rows, their text written in place (51 bytes, the rest of
@@ -287,7 +290,7 @@ export function writeManagerName(game, row, { first, second }) {
   // writes it again at each save; until then it gets the new name too, if it holds his old one (and is read).
   if (game.file.ready('general.dat')) {
     const g = game.file.read('general.dat'), at = 4 + 0x7e4 + (game.staff.count - 1 - row) * 0x78;
-    const old = `${r.first.list[r.first.row]} ${r.second.list[r.second.row]}`, text = `${want[0]} ${want[1]}`;
+    const old = `${r.first.list.at(r.first.row)} ${r.second.list.at(r.second.row)}`, text = `${want[0]} ${want[1]}`;
     const held = String.fromCharCode(...g.subarray(at, at + 0x3c)).replace(/\0[\s\S]*$/, '');
     if (at + 0x3c <= g.length && held === old && held !== text) {
       g.fill(0, at, at + 0x3c);
@@ -296,17 +299,17 @@ export function writeManagerName(game, row, { first, second }) {
     }
   }
   for (const [t, text] of [[r.first, want[0]], [r.second, want[1]]]) {
-    if (t.list[t.row] === text) continue;
+    if (t.list.at(t.row) === text) continue;
     const at = t.row * NAME_SIZE;
     t.b.fill(0, at, at + NAME_TEXT);
     for (let k = 0; k < text.length; k++) t.b[at + k] = text.charCodeAt(k);
-    t.list[t.row] = text;
+    t.list.set(t.row, text);
     game.file.changed(t.file);
   }
   // The staff list read before (nonPlayers, kept for the save): his name and search key as the list would read them now.
   const p = nonPlayerLists.get(game)?.find((x) => x.id === row);
   if (p) {
-    const common = (() => { const id = game.staff.dv.getInt32(row * STAFF_SIZE + 0x0c, true); return id >= 0 && id < game.commonNames.length ? game.commonNames[id] : ''; })();
+    const common = (() => { const id = game.staff.dv.getInt32(row * STAFF_SIZE + 0x0c, true); return id >= 0 && id < game.commonNames.length ? game.commonNames.at(id) : ''; })();
     const both = `${want[0]} ${want[1]}`;
     p.name = common || both;
     p.key = fold(`${both} ${common}`);
@@ -330,7 +333,7 @@ export function nonPlayers(game) {
   for (let i = 0; i < s.count; i++) {
     const o = i * STAFF_SIZE, k = s.dv.getInt32(o + NON_PLAYER_LINK, true);
     if (k < 0 || k >= records) continue;
-    const name = (at, list) => { const id = s.dv.getInt32(o + at, true); return id >= 0 && id < list.length ? list[id] : ''; };
+    const name = (at, list) => { const id = s.dv.getInt32(o + at, true); return id >= 0 && id < list.length ? list.at(id) : ''; };
     const common = name(0x0c, game.commonNames), both = `${name(0x04, game.firstNames)} ${name(0x08, game.secondNames)}`.trim();
     if (!common && !both) continue;
     out.push({ id: i, name: common || both, key: fold(`${both} ${common}`), club: game.clubs.get(s.dv.getInt32(o + 0x39, true)) ?? '',
@@ -575,7 +578,7 @@ export function positionText(pos) {
 
 // ---- The saved game's tables ----
 
-const latin1 = (b, o, n) => { let e = o; while (e < o + n && b[e]) e++; return String.fromCharCode(...b.subarray(o, e)); };
+const latin1 = (b, o, n) => { let s = ''; for (let e = o; e < o + n && b[e]; e++) s += String.fromCharCode(b[e]); return s; };
 const fold = (s) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // The League and Club filters of Squad Hub's players (savedit.js and dataset.js share them; features.js 'league-club').
@@ -589,7 +592,7 @@ export const filterPlayers = (players, nation = '', { league = '', club = null }
   (!nation || x.nation === nation) && (!league || x.league === league) && (club === null || club === '' || x.clubId === Number(club)));
 
 // The tables of index.dat: id -> { file, count }.
-function tablesOf(index) {
+export function tablesOf(index) {
   if (index.length < 8 + INDEX_ENTRIES * INDEX_ENTRY) throw Object.assign(new Error('the saved game has no table index'), { key: 'the saved game has no table index' });
   const tables = {};
   const dv = new DataView(index.buffer, index.byteOffset, index.byteLength);
@@ -657,6 +660,21 @@ function staffState(game, row) {
 }
 // A contract's offset in contract.dat by its row, or undefined.
 const contractAt = (c, r) => (c && r >= 0 && r < c.n ? c.start + r * CONTRACT_SIZE : undefined);
+// The club and the end of a staff row's main contract and of his loan, { main, loan }, each { club, end, reserve } or null (the
+// Squad planner, planner.js). On loan, the row's own club (+0x39) is the one he plays at (sign_loan_contract 0x4d041f,
+// written at 0x53c136), and the main contract's club the one he belongs to (end_loan 0x4d0ab5..0x4d0ad0 sends him back there),
+// where he is in the reserves again when the main contract says so (reserve: +0x35 bit 0x40, set at 0x4d039e, read at 0x4d0ae3).
+export function contractClubs(game, row) {
+  const c = contractsOf(game), st = staffState(game, row);
+  const of = (o) => (o === undefined ? null : { club: c.dv.getInt32(o + 4, true), end: readDate(c.b, o + 0x2d), reserve: (c.b[o + 0x35] & 0x40) !== 0 });
+  return { main: of(st ? contractAt(c, st.main) : c?.at.get(row)), loan: of(st ? contractAt(c, st.loan) : undefined) };
+}
+// The staff rows with a contract at a club, a main one or a loan: whom contractClubs is worth asking of the whole world.
+export function contractedTo(game, club) {
+  const c = contractsOf(game), out = new Set();
+  for (let r = 0; c && r < c.n; r++) { const o = c.start + r * CONTRACT_SIZE; if (c.dv.getInt32(o + 4, true) === club) out.add(c.dv.getInt32(o, true)); }
+  return out;
+}
 // injury.dat: 31 bytes a staff id; fitness +0x08, match condition +0x0a (0..10000), fatigue +0x0c (`Injury::get_condition`
 // 0x62c590; the words of the profile from fatigue, 0x875efc..: above 1,225 exhausted, below -750 lacking match practice
 // when he has played under 10 games).
@@ -669,6 +687,13 @@ function injuryRow(game, row) {
 // The release clauses that have an active state (0 none, 1 in the contract, 2 active: 0x4ccfdd, 0x867b50).
 const ACTIVE_CLAUSES = ['nonPromotion', 'nonPlaying', 'relegation'];
 const SQUAD_BITS = { clubMain: 1, clubReserve: 2, nationU21: 4, nationMain: 8 };   // staff +0x5e (0x7b0f30)
+
+// A table of names, each made when it is asked for: a save has 160,000 of them, and its players use one in ten.
+class Names {
+  constructor(b, count) { this.b = b; this.length = count; this.made = new Map(); }
+  at(i) { let name = this.made.get(i); if (name === undefined) this.made.set(i, name = latin1(this.b, i * NAME_SIZE, 51)); return name; }
+  set(i, name) { this.made.set(i, name); }
+}
 
 export class SaveGame {
   // bytes: the whole file, or a SaveFile (SaveGame.open).
@@ -685,7 +710,7 @@ export class SaveGame {
     };
     this.staff = table(6, STAFF_SIZE);
     this.player = table(10, PLAYER_SIZE);
-    const names = (id) => { const t = table(id, NAME_SIZE); return Array.from({ length: t.count }, (_, i) => latin1(t.b, i * NAME_SIZE, 51)); };
+    const names = (id) => { const t = table(id, NAME_SIZE); return new Names(t.b, t.count); };
     this.firstNames = names(13);
     this.secondNames = names(14);
     this.commonNames = names(15);
@@ -722,7 +747,7 @@ export class SaveGame {
       const o = i * STAFF_SIZE;
       const d = s.dv.getInt32(o + 0x61, true);
       if (d < 0 || d >= p.count) continue;
-      const name = (k, list) => { const id = s.dv.getInt32(o + k, true); return id >= 0 && id < list.length ? list[id] : ''; };
+      const name = (k, list) => { const id = s.dv.getInt32(o + k, true); return id >= 0 && id < list.length ? list.at(id) : ''; };
       // The list shows the common name when there is one; the search finds him by every name he has.
       const common = name(0x0c, this.commonNames), both = `${name(0x04, this.firstNames)} ${name(0x08, this.secondNames)}`.trim();
       const full = common || both;

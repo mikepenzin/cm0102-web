@@ -21,12 +21,12 @@ const LATER = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
 const EARLY = { 'online-play': LATER, 'online-plain-pc': LATER };
 const offer = { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' };
 const who = (level, early, legend = false) => ({ auth: true, user: { email: `${level}@example.com`, level, cloud: level !== 'free' }, offer, maxSaves: 30,
-  early: { legend, features: early, opened: {} } });
+  early: { hidden: [], legend, features: early, opened: {} } });
 const ME = {
   legend: who('legend', EARLY, true),
   squadEarly: who('squad', EARLY),
   freeEarly: who('free', EARLY),
-  out: { auth: true, user: null, offer, early: { legend: false, features: EARLY, opened: {} } },
+  out: { auth: true, user: null, offer, early: { hidden: [], legend: false, features: EARLY, opened: {} } },
   squadOpen: who('squad', {}),
   freeOpen: who('free', {}),
 };
@@ -339,11 +339,14 @@ try {
   // line (below Club Legend, with the old "closing it ends the game"). A page that hosted and went less than 5 minutes
   // ago (its note in the browser) offers "Resume your online game", only to a player who has the feature.
   const RELOAD = { 'online-reload-pause': LATER };
-  async function reloadCase(me, { note = null, hostGame = false } = {}) {
+  async function reloadCase(me, { note = null, hostGame = false, auto = null } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
     await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
     await ctx.route('**/api/online/host-pass', json(200, { pass: 'p', expireSeconds: 3600 }));
     await ctx.route('https://online.example.com/**', lobbyOk);
+    // A file of the game's Auto Save beside the career's (auto_save.c, auto_saves.txt), there before the game runs.
+    if (auto) await ctx.addInitScript((name) => { setInterval(() => { try { const { FS } = window.Module; FS.writeFile(`/user/${name}`, new Uint8Array(4)); FS.utime(`/user/${name}`, 9000, 9000);
+      FS.writeFile('/user/auto_saves.txt', `4 ${Math.floor(+FS.stat(`/user/${name}`).mtime / 1000)} ${name}\n`); } catch { /* not yet */ } }, 50); }, auto);
     const p = await ctx.newPage();
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
@@ -395,6 +398,9 @@ try {
   const rResume = await reloadCase(who('legend', { ...EARLY, ...RELOAD }, true), { note });
   check('reload pause, the page after a reload: "Resume your online game" with the badge, naming both saves',
     rResume.resume && /Resume your online game/.test(rResume.resumeText) && rResume.resumeBadge && /Sunday \(online\)\.sav/.test(rResume.resumeText) && /Sunday\.sav/.test(rResume.resumeText), rResume.resumeText);
+  check('reload pause: no word of an auto file that is not there', !/\(auto\)/.test(rResume.resumeText), rResume.resumeText);
+  const rAuto = await reloadCase(who('legend', { ...EARLY, ...RELOAD }, true), { note, auto: 'Sunday (auto).sav' });
+  check('reload pause, the Auto Save has a file of the career: Resume names it too', /newest of Sunday \(online\)\.sav, Sunday \(auto\)\.sav and Sunday\.sav/.test(rAuto.resumeText) && !rAuto.errors.length, rAuto.resumeText);
   check('reload pause, Resume with an engine that cannot restore: a toast says how to do it by hand', /Network Play, Restore Network Game/.test(rResume.toast), rResume.toast);
   const rNoResume = await reloadCase(who('squad', RELOAD), { note });
   check('reload pause, a member before the day: no Resume box', !rNoResume.resume);
@@ -462,7 +468,7 @@ try {
     && /1 of 2 players/.test(gLegend.games) && /PC players can join/.test(gLegend.games), gLegend.games.slice(0, 240));
   check('Open games, a Club Legend: Host a game has "List my game in Open games", on (the next game is listed)', gLegend.listBox && /List my game in Open games/.test(gLegend.play) && /Listed in Open games once your game is online/.test(gLegend.play));
   check('Open games, a Club Legend: Host a game and Join a game keep hosting and joining by code', host.test(gLegend.play) && join.test(gLegend.joinTab));
-  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_GAMES, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_GAMES)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_GAMES, opened: {} } }]]) {
     const r = await openGames(me, { shotName: name.replace(/ /g, '-') });
     check(`Open games, ${name}: the locked line, no list, no request to the lobby, no List my game`, locked.test(r.games) && !r.rows && !r.asked && !r.listBox, r.games.slice(0, 160));
     check(`Open games, ${name}: Join a game is still there`, join.test(r.joinTab));
@@ -565,10 +571,41 @@ try {
   check('My games: a joined game says whether its host is online (relay-state), and Join again joins it as a code does',
     /The host is online now/.test(mLegend.text) && /The host is not online now/.test(mLegend.text) && mLegend.joinedAfter === 1 && /[?&]join=K7M2Q9RT/.test(mLegend.url ?? ''), `${mLegend.url}`);
   check('C179: with four tabs, Left from My games selects Open games, Right twice selects Host a game', mLegend.left === 'Open games' && mLegend.right === 'Host a game', `${mLegend.left} / ${mLegend.right}`);
-  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { legend: false, features: EARLY_MINE, opened: {} } }]]) {
+  for (const [name, me] of [['a member while early', who('squad', EARLY_MINE)], ['signed out while early', { ...ME.out, early: { hidden: [], legend: false, features: EARLY_MINE, opened: {} } }]]) {
     const r = await myGames(me, { shotName: `mine-${name.replace(/ /g, '-')}` });
     check(`My games, ${name}: the locked line, no rows, no request to the lobby`, locked.test(r.text) && !r.hosted && !r.joined && !r.asked, r.text.slice(0, 160));
     if (name.startsWith('signed out')) check('My games, signed out: the locked line has Sign in', /Sign in/.test(r.text));
+  }
+  // The locked lines' links work, in each tab that has one: Sign in opens the account in place of the window, and Become a
+  // Club Legend makes the page ask for the new level (account.js waitForLegend).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 820 } });
+    let asked = 0;
+    await ctx.route('**/api/me', (r) => { asked++; return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...ME.out, early: { hidden: [], legend: false, features: { ...EARLY_GAMES, ...EARLY_MINE }, opened: {} } }) }); });
+    await ctx.route('https://example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'the membership page' }));
+    const p = await ctx.newPage();
+    await p.goto(site.BASE);
+    await p.evaluate(() => { localStorage.setItem('cm0102-tour-seen', '1'); localStorage.setItem('cm0102-news-seen', '9999-12-31'); });
+    await p.reload();
+    await p.waitForSelector('#online-open:not([hidden])');
+    for (const [name, tab, body] of [['Open games', 'games', '#online-games-body'], ['My games', 'mine', '#online-mine-body'], ['Host a game', 'play', '#settings-online-body']]) {
+      await p.click('#online-open');
+      await p.click(`#online-tab-${tab}`);
+      await p.click(`${body} [data-early-signin]`);
+      const open = await p.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join());
+      check(`${name}, signed out: Sign in on the locked line opens the account`, open === 'account', open);
+      await p.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
+    }
+    await p.click('#online-open');
+    await p.click('#online-tab-games');
+    asked = 0;
+    const tab = ctx.waitForEvent('page');
+    await p.click('#online-games-body .early-join');
+    await (await tab).close();
+    await p.bringToFront();
+    await p.waitForTimeout(5500);                     // it asks every 5 s, and when the player is back
+    check('Become a Club Legend on a locked line: the page asks for the new level from then on', asked > 0, `${asked}`);
+    await ctx.close();
   }
   const mOpen = await myGames(ME.freeOpen);
   check('My games, open to everyone: the rows, no badge', mOpen.hosted === 2 && mOpen.joined === 2 && !mOpen.badge);
@@ -816,7 +853,7 @@ try {
     }
     const squadPc = await pcTab(who('squad', PC_EARLY));
     check('PC by address, a member while early: its locked line, no address', locked.test(squadPc.text) && !/203\.0\.113\.7/.test(squadPc.text), squadPc.text.slice(0, 300));
-    const outPc = await pcTab({ auth: true, user: null, offer, early: { legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
+    const outPc = await pcTab({ auth: true, user: null, offer, early: { hidden: [], legend: false, features: { ...EARLY, ...PC_EARLY }, opened: {} } });
     check('PC by address, signed out: no hosting, no address, Sign in on the locked line', !/203\.0\.113\.7/.test(outPc.text) && /Sign in/.test(outPc.text));
     const openPc = await pcTab(who('squad', {}));
     check('PC by address, open: a member sees the line with no badge', typed.test(openPc.line) && !openPc.lineBadge, openPc.line);

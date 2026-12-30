@@ -28,6 +28,7 @@
  * proof: docs/research/2026-10-17-season-save-part.md. */
 #include "win.h"
 #include "season.h"
+#include "auto_save.h"
 #include "tier_a.h"
 #include "season_names.h"
 #include "season_change.h"
@@ -42,6 +43,8 @@
 #include "rules.h"
 #include "real_players.h"
 #include "squad_size.h"
+#include "game_marks.h"
+#include "season_sco_pyramid.h"
 #include "player_log.h"
 #include "save_part.h"
 #include "season_shape.h"
@@ -187,7 +190,7 @@ static int part_needed(void)
 static int parts_needed(void)
 {
     return part_needed() || rules_part_needed() || real_players_part_needed() || player_log_needed() ||
-           squad_size_part_needed();
+           squad_size_part_needed() || game_marks_part_needed();
 }
 static int add_part(const char *host);
 /* 0 on success, 1 when the season part could not be added, 2 when the rule options part could not, 3 when the part
@@ -196,6 +199,7 @@ static int add_part(const char *host);
 static int add_parts(const char *host)
 {
     if (part_needed() && add_part(host)) return 1;
+    if (game_marks_part_needed() && game_marks_write(host)) return 1;
     if (rules_part_needed() && rules_write(host)) return 2;
     if (real_players_part_needed() && real_players_write(host)) return 3;
     if (squad_size_part_needed() && squad_size_write(host)) return 5;
@@ -289,7 +293,10 @@ RT_WRAP(008395b0, save_last_part)
     snprintf(path, sizeof path, "%.1023s", win_str(rt_arg(0)));
     o_008395b0();
     if (rt_unwinding || !saving || !parts_needed()) return;
-    if (win_existing_file(path, host, sizeof host) && !add_parts(host)) part_added = 1;
+    if (!win_existing_file(path, host, sizeof host)) return;
+    int failed = add_parts(host);
+    if (!failed) part_added = 1;
+    else if (failed != 4) win_save_no_room(host);       /* the Auto Save's own file: the last one stays (files.c) */
 }
 
 /* A save above 4 GB fails (files.c, win_save_begin): the box says so, the result is that of a failed save. */
@@ -298,6 +305,10 @@ static int save_too_big(void)
     int failed = win_save_end();
     if (!failed) return 0;
     if (rt_unwinding) return 1;
+    if (failed == 3) {                          /* no room for the Auto Save's own file: the Auto Save has its box */
+        cpu.eax = 0;
+        return 1;
+    }
     season_box("Save Game", failed == 1 ? "The game is not saved: the saved game would be larger than 4 GB. Your "
                "earlier saved game is not changed." : "The game is not saved: the saved game would be larger than "
                "4 GB. The game deleted the earlier saved game of this name before it saved.");
@@ -383,7 +394,9 @@ RT_WRAP(0082e430, save_game)
     void rt_web_note_saving(int on);
     rt_web_note_saving(1);
 #endif
+    int own = auto_save_begin();                /* option auto_save_own_file: another file for the Auto Save */
     save_game_body();
+    if (!rt_unwinding) auto_save_end(own);
 #ifdef __EMSCRIPTEN__
     if (!rt_unwinding) rt_web_note_saving(0);
 #endif
@@ -691,8 +704,10 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         squad_size_reset();
+        game_marks_reset();
         o_0082a9c0();
         if (!rt_unwinding && cpu.eax) game_on = 1;
+        if (!rt_unwinding) auto_save_loaded(cpu.eax != 0);
         return;
     }
     char host[2048], path[1024];
@@ -775,6 +790,9 @@ RT_WRAP(0082a9c0, load_game)
         return;
     }
     if (!found) squad_size_reset();
+    if (!found) game_marks_reset();
+    else if (game_marks_read(host) < 0)          /* the game loads and keeps to the rules without marks */
+        fprintf(stderr, "cm0102_recomp: the marks of the save %s are damaged and left out.\n", path);
     rt_season_year = (uint32_t)year;
     rules_now = rules;
     if (found) rules_take(&set);
@@ -797,6 +815,7 @@ RT_WRAP(0082a9c0, load_game)
         season_change_loaded();
         season_calendar_log_entry("load");
         season_move_log_entries("load");
+        auto_save_loaded(1);
     } else {                                    /* a failed load: back to the values of a new game */
         rt_season_year = (uint32_t)new_year;
         rules_now = 0;
@@ -804,6 +823,7 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         squad_size_reset();
+        game_marks_reset();
         season_change_reset();
         caps_wide_reset();
     }
@@ -822,19 +842,25 @@ RT_WRAP(00828110, create_game)
     real_players_reset();
     player_log_reset();
     squad_size_reset();
+    game_marks_new_game(rules_now);
+    auto_save_made = 0;
     season_change_reset();
     caps_wide_reset();
     season_dates_at_create();                   /* slice 11b: the dates of the loaded data fit this year */
     season_intl_at_create();                    /* slice 27: Australia in Asia from 2006/07 */
     season_change_creating(1);
     season_divisions_test_extra();              /* slice 20 test switch, before the trims of create_game (item 226) */
+    leagues_run_select();                       /* RECOMP_DONOR_LEAGUES only (leagues_run.c) */
     o_00828110();
     season_change_creating(0);
     if (!rt_unwinding && cpu.eax) {
         game_on = 1;
         season_change_new_game();
+        season_sco_pyramid_created();
+        leagues_run_created();                  /* RECOMP_DONOR_LEAGUES only */
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
+        game_marks_reset();
     }
 }
 
@@ -853,6 +879,7 @@ RT_WRAP(0082ff40, free_game)
     real_players_reset();
     player_log_reset();
     squad_size_reset();
+    game_marks_reset();
     season_change_reset();
     caps_wide_reset();
     o_0082ff40();

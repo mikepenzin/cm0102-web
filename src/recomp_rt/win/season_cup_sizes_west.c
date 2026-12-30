@@ -33,6 +33,7 @@
  *   15 (0x63fbfe), so with a Serie A of 20 the clubs placed 15 to 17, which stay in Serie A, enter no loop. Here
  *   every club of Serie A and Serie B takes part: a missing one takes the place of the weakest pool club that is
  *   in neither division.
+ *   On data of another season the 16 can be too few: see season_cup_sizes_ita_cup_short.
  * - FraCup::collect_entrants 0x5baa50: 222 places; its three lower passes (0x5bab90, 0x5bac3c, 0x5bacf0) take the
  *   room left by Ligue 1 and Ligue 2 (rt_cup_add). When the list stays short (sete at 0x5bae36 gives 0 and
  *   FraCup::FraCup stops at fra_cup.cpp 76, 0x5ba2d1), other French clubs take the empty places before Ligue 2.
@@ -392,6 +393,35 @@ void season_cup_sizes_ita_cup(uint32_t cup)
     if ((moved && logging()) || missing)
         fprintf(stderr, "recomp: cup sizes: Coppa Italia: %d clubs of Serie A and B take pool places%s\n", moved,
                 missing ? " (some find no place)" : "");
+}
+
+/* Data of another season (a data set started in an earlier year). The last 16 places go to the Italian clubs whose last
+ * season was Serie B placed 1 or 2 or Serie A placed 9 to 14 (0x63fdca..0x63fe67), then Serie A placed 1 to 8
+ * (0x63fe8a..0x63feee), and nothing fills a place that they leave: in a data set whose last season was another one too few
+ * clubs have such a place, and the constructor stopped at an empty one (0x4a2551, box comp_stats..CPP 1664). The places
+ * left take the Italian clubs that are not in the list, the highest division first, then the highest reputation. */
+void season_cup_sizes_ita_cup_short(uint32_t cup)
+{
+    uint32_t list = rd32(g_mem, cup + 0xeeu), nation = nation_of_key(ITA_NATION);
+    int count = (int)rd32(g_mem, cup + 0xf2u), clubs = club_count(), placed = ITA_CUP_POOL;
+    if (!readable(list) || count != ITA_CUP_PLACES || !readable(rd32(g_mem, CLUBS))) return;
+    for (int i = 0; i < clubs; i++) {
+        uint32_t c = club_at(i), last = rd32(g_mem, c + CLUB_LAST_DIVISION);
+        if (rd32(g_mem, c + CLUB_NATION) != nation || !readable(last)) continue;
+        int place = (int8_t)g_mem[c + CLUB_LAST_POSITION];
+        placed += (rd32(g_mem, last) == rd32(g_mem, ITA_B) && place < 3) ||
+                  (rd32(g_mem, last) == rd32(g_mem, ITA_A) && place < 15);
+    }
+    if (placed >= count) return;
+    int from = placed;
+    struct list4 l = {list, placed};
+    for (; placed < count; l.n = ++placed) {
+        uint32_t c = best_club(nation, NULL, 0, 0, in_list4, &l);
+        if (!c) break;
+        wr32(g_mem, list + 4u * (uint32_t)placed, c);
+    }
+    fprintf(stderr, "recomp: cup sizes: Coppa Italia: %d places with no club of last season, %d filled\n", count - from,
+            placed - from);
 }
 
 /* ---- French Cup ---- */

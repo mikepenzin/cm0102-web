@@ -23,6 +23,17 @@ This release makes days pass faster with the same game, plays the new MLS format
 - A save of 0.8.0 or earlier with the OFC Nations Cup 2008 set up by an old version crashed in June 2008 during Processing Competitions. The save is repaired when it loads (issue 151).
 - The history of the October 2026 database gives the Africa Cup of Nations 2025 to Senegal, with Morocco second.
 - The option `history_appearances` shows a player's appearances on Player History as one number (`total`: "20" for "10 (10)") or his league appearances only (`league`), as the CombineApps patches of the CM0102 Patcher community did. The default `split` shows starts (subs), as the original. Squads tab of the Options box.
+- The option `compare_without_asking` sets a player as the 1st or 2nd player of a comparison at once, without the question. Off by default. Squads tab of the Options box.
+- The option `more_offer_amounts` adds 125, 150 and 175 million to the amounts of a bid, and gives the Asking Price list the same amounts. Off by default.
+- The option `attribute_display` shows attributes as one to five stars (`stars`) or not at all (`hidden`), on profiles, squad lists, the player search, training and the comparison. The default `numbers` is the original's. Squads tab of the Options box.
+- The option `clear_future_line` draws the Future line that names a team mate like the other lines, without its darker band. Off by default. Squads tab of the Options box.
+- The option `tactics_positions` shows each player's positions in every view of the tactics screen, not only in Position(s) and Condition. Off by default. Squads tab of the Options box.
+- The option `middle_scores` puts the two scores at the top of the match screens side by side in the middle. Off by default. Squads tab of the Options box.
+- The option `auto_save_own_file` makes the game's Auto Save write a file of its own, `<name> (auto).sav`, so the save you made yourself stays as it is. Off by default. Game tab of the Options box.
+- The option `no_price_complaints` stops the players of your club getting upset about the asking price you set for them. Off by default. Squads tab of the Options box.
+- The option `any_squad_status` shows the squad status of a computer club's player on the Contract tab of his profile, as for your own players. Off by default. Squads tab of the Options box.
+- The option `facilities_number` shows a club's training facilities out of 20 on its General Info, after the words. Off by default. Squads tab of the Options box.
+- The column of hidden attributes on the player profile no longer takes words from the names of the other attributes in languages other than English.
 
 ### Known limits
 
@@ -207,7 +218,7 @@ In a season game with Changing rules on, the game plays more of the real play-of
 
 - A 2003 start gives the American place of the 2005 Copa Sudamericana to Real Salt Lake, which is wrong.
 - Brazil: only the eight state championships above play forms by season, and of their 208 rows 125 are not exact (see above).
-- A play-off against a division that the game does not hold is not played, and the place goes to a club with no division. This covers Scottish League Two, the Segunda Divisão B tie with the Açores champion, Polish third-tier play-offs, the K League 1 relegation play-off, the J2 22nd against the JFL runner-up in 2012, and others (rows P02, P25, P38, P45, P46, P48, P52, P54, P56, P58, P60, P61, P69, X13 and X18).
+- A play-off against a division that the game does not hold is not played, and the place goes to a club with no division. This covers the Segunda Divisão B tie with the Açores champion, Polish third-tier play-offs, the K League 1 relegation play-off, the J2 22nd against the JFL runner-up in 2012, and others (rows P25, P38, P45, P46, P48, P52, P54, P56, P58, P60, P61, P69, X13 and X18).
 - K League splits play one table where the database holds too few Korean clubs.
 - Seasons of 2019/20 that were cut short play in full, then take the real end rules.
 - Leagues hold fewer clubs than in real life only where the missing clubs are absent from the database by name: the K League, the Portuguese third tier, Série C, the Danish 2nd Divisions and the Turkish third tier. In the Portuguese 2007/08 season 21 of 60 clubs go down, against 20 of 55 in real life.

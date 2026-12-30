@@ -110,7 +110,8 @@ static const struct { const char *name; int from_staff; uint32_t off; int kind; 
 #define HIDDEN_COUNT ((int)(sizeof HIDDEN / sizeof HIDDEN[0]))
 
 /* From the build 0x87a510 at 0x87a54f (hidden_attributes.py), at its start: whether this build draws four columns,
- * and the 4th column's pair of area bytes after the game's three ([esp+0x4c..0x51] = 3, 2, 3, 2, 3, 2). */
+ * and then the area bytes of the names and values of four columns over the game's three pairs ([esp+0x4c..0x51] =
+ * 3, 2, 3, 2, 3, 2) and after them. */
 void rt_hidden_columns(uint32_t esp)
 {
     /* A plain joiner's profile (the standard PC game through CM01/02.app Link) keeps the original's three columns
@@ -119,8 +120,11 @@ void rt_hidden_columns(uint32_t esp)
      * keeps the 4th column. */
     groups.hidden = column_mode() && options_bool(OPT_HIDDEN_ATTRIBUTES) && !display_plain_joiner();
     if (!groups.hidden) return;
-    wr8(g_mem, esp + 0x52, 3);
-    wr8(g_mem, esp + 0x53, 2);
+    /* With 3 to 2 in each of four columns a long name of another language was not drawn at all ("Beschleunigung",
+     * "Determinazione") or lost a word ("Gioco di Squadra"; docs/research/2026-12-22-patch-screens-2.md). A value is a number,
+     * but for the words of the 3rd column (Preferred Foot, Morale, Condition), so the names get the room. */
+    static const uint8_t widths[8] = {66, 15, 60, 15, 60, 46, 54, 19};
+    for (uint32_t i = 0; i < 8; i++) wr8(g_mem, esp + 0x4c + i, widths[i]);
 }
 
 int rt_hidden_active(void) { return groups.hidden; }

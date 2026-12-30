@@ -32,7 +32,9 @@
 // it then come back into the user folder (materialize). The Asyncify engine's game files still go through it
 // (instantiate with asyncify): an iPhone held all of them in memory and iOS closed the tab (report 7ksrt3).
 
+import { engineSaves } from './midsave.js';
 import { whyNot } from './notkept.js';
+import { PartsFile, isChromium } from './partsfile.js';
 import { NUDGE_PAGES, nudgeCollection } from './memcheck.js';
 
 export const VAULT_DB = 'cm0102-vault';
@@ -82,6 +84,11 @@ export function vaultNames(list, mb) {
 }
 const isSave = (path) => /^\/user\/[^/]+\.sav$/i.test(path);
 const isTemp = (path) => /^\/user\/temp_save_file\.sav$/i.test(path);
+
+// Chromium: a kept file is read part by part, and no Blob is made from a stored one but for a download or a zip (partsfile.js).
+const CHROMIUM = isChromium(globalThis.navigator?.userAgent);
+// The start looks at the first part of every save, and at the others for this long (about 2 ms each): the game's open looks at all of a save's.
+const CHECK_MS = 1000;
 
 const done = (r) => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 
@@ -172,12 +179,10 @@ export function asyncifyImport(A, fn, failed) {
   };
 }
 
-// Whether the game is in the middle of a save (host/web.c rt_web_saving: from the start of save_game_data to its end). It
-// stays so when the engine stops in one.
-function engineSaves() { try { return Boolean(globalThis.Module?._rt_web_saving?.()); } catch { return true; } }
-
+// onLost(paths, held): the browser's storage no longer has these files, though the page removed none of them (gonesaves.js). held: those
+// still in memory; the round stores them again, where there is room.
 // log(text): the engine log. idb: indexedDB (a test can pass another). saving(): engineSaves.
-export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
+export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.indexedDB, stable = STABLE, onBlocked = null, onLost = () => {}, waitLimitMs = WAIT_LIMIT, saving = engineSaves }) {
   const getFS = typeof fsOrGetter === 'function' ? fsOrGetter : () => fsOrGetter;
   const FS = new Proxy({}, { get: (_, k) => getFS()[k], set: (_, k, v) => { getFS()[k] = v; return true; } });
   let db = null, active = false, filtering = false, memory = null, exportsOf = null;
@@ -194,8 +199,10 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // names it in Saved games: the player uploads a copy (adopt) or removes it (forget).
   const unreadable = new Map();
   const cannotRead = (e) => e?.name === 'NotReadableError' || e?.name === 'NotFoundError' || e?.key === 'the browser\'s storage has {have} of the {parts} parts of this file';
-  // Reads the first byte of a record: null when it reads, else the error.
-  const probe = async (rec) => { try { await (await blobOf(rec)).slice(0, 1).arrayBuffer(); return null; } catch (e) { return e; } };
+  // Is a record's file there? null when it is, else the error. A file read in parts: the first part, the others until the time until
+  // (partsfile.js check); else its first byte.
+  const check = async (file, until) => { try { await (file.check ? file.check(until) : file.slice(0, 1).arrayBuffer()); return null; } catch (e) { return e; } };
+  const probe = async (rec, until) => { try { return await check(await fileOf(rec), until); } catch (e) { return e; } };
   const markUnreadable = (key, size, mtime, e) => {
     unreadable.set(key, { key, size, mtime, why: e?.message ?? String(e) });
     log(`page: the vault: the browser can no longer read ${key} (${e?.name ?? 'Error'}: ${e?.message ?? e}); it stays in the browser's storage until the player removes it or uploads a copy`);
@@ -244,21 +251,26 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   const keys = () => request('readonly', (s) => done(s.getAllKeys()));
   // A record's Blob: its own, or its parts joined (a Blob of the storage's own, read from disk; never in memory whole).
   async function blobOf(rec) {
-    if (rec.blob) return rec.blob;
-    if (!rec.partsId) return new Blob([]);
+    return rec.blob ?? new Blob(await partsOf(rec));
+  }
+  async function partsOf(rec) {
+    if (rec.blob) return [rec.blob];
+    if (!rec.partsId) return [];
     const parts = rec.parts ? await request('readonly', (s) => done(s.getAll(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1))))) : [];
     if (parts.length !== rec.parts) {
       throw Object.assign(new Error(`the browser's storage has ${parts.length} of the ${rec.parts} parts of this file`),
         { key: 'the browser\'s storage has {have} of the {parts} parts of this file', vars: { have: parts.length, parts: rec.parts } });
     }
-    return new Blob(parts.map((x) => x.blob));
+    return parts.map((x) => x.blob);
   }
+  // The same to read only: what the game, the start and every reader of the page take.
+  const fileOf = async (rec) => (CHROMIUM ? new PartsFile(await partsOf(rec)) : blobOf(rec));
   // A placeholder's Blob: a game file's from its source (the cache), a vault file's from its record.
   async function sourceOf(node) {
     if (node.vaultSource) return node.vaultSource(waitLimit ? { limitMs: waitLimit } : undefined);
     const rec = await limited(get(node.vaultKey), node.vaultKey);
     if (!rec) throw Object.assign(new Error(`the browser's storage has no ${node.vaultKey}`), { key: 'the browser\'s storage has no {name}', vars: { name: node.vaultKey } });
-    return blobOf(rec);
+    return fileOf(rec);
   }
   const dropParts = (id) => request('readwrite', (s) => committed(s, s.delete(IDBKeyRange.bound(`${PART}${id}:`, `${PART}${id}:\uffff`))));
   const newPartsId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -286,8 +298,8 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
 
   // After a file did not go in, with an error that does not say why: whether that can be for room. Yes when the storage takes a
   // small record without a Blob (it works), or refuses that for room too. Room itself is never tried with large records: a disk
-  // filled to its last bytes makes Chromium's next small write fail, and Chromium then starts an empty storage, without any
-  // save (24 December 2026, test/smalldisk-check.cjs).
+  // filled to its last bytes makes Chromium's next small write fail, and Chromium then looks at once for storage to delete:
+  // this site's, unless it promised to keep it (gonesaves.js; test/smalldisk-check.cjs).
   async function canBeRoom() {
     const id = newPartsId();
     writing.add(id);
@@ -347,7 +359,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (node.vault !== 'out') return;
       let blob = await sourceOf(node);
       if (!node.vaultSource) {
-        const e = await (async () => { try { await blob.slice(0, 1).arrayBuffer(); return null; } catch (x) { return x; } })();
+        const e = await check(blob);
         if (e) { blob = null; gone(node, e); }
       }
       if (node.vault !== 'out') return;
@@ -395,7 +407,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
           if (again) throw e;
           again = true;
           log(`page: ${nameOf(node)}: a read failed (${e?.name ?? 'Error'}: ${e?.message ?? e}): read again from a fresh copy`);
-          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await limited(get(node.vaultKey).then(blobOf), nameOf(node));
+          const fresh = node.vaultSource ? await node.vaultSource({ fresh: true }) : await limited(get(node.vaultKey).then(fileOf), nameOf(node));
           if (fresh?.size !== size) throw e;
           blob = fresh;
           if (node.vaultBlobId === id) node.vaultBlob = fresh;
@@ -468,11 +480,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   async function records() {
     return request('readonly', (s) => new Promise((ok, bad) => {
       const out = [];
-      const c = s.openCursor();
+      const c = s.openCursor(IDBKeyRange.upperBound(PART, true));   // not the parts: a walk over them asks for a handle of each
       c.onsuccess = () => {
         const cur = c.result;
         if (!cur) { ok(out); return; }
-        if (!(typeof cur.key === 'string' && cur.key.startsWith(PART))) out.push({ key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
+        out.push({ key: cur.key, size: cur.value.size, mtime: cur.value.mtime, partsId: cur.value.partsId ?? null });
         cur.continue();
       };
       c.onerror = () => bad(c.error);
@@ -504,10 +516,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const list = [];                            // { key, size } of each placeholder: the log names them
     const all = await records();
     await dropUnnamedParts(new Set(all.map((r) => r.partsId).filter(Boolean)));
+    const until = performance.now() + CHECK_MS;
     for (const r of all) {
       if (lookup(r.key)) { isThere(r.key, r); continue; }   // a file there already (an older page put it in IDBFS): it wins
       const rec = await get(r.key);
-      const e = rec ? await probe(rec) : null;
+      const e = rec ? await probe(rec, until) : null;
       if (e && cannotRead(e)) { markUnreadable(r.key, r.size, r.mtime, e); continue; }
       isThere(r.key, r);
       placeholder(r.key, r.size, r.mtime);
@@ -618,7 +631,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       if (lookup(r.key)) continue;
       const rec = await get(r.key);
       let data;
-      try { data = new Uint8Array(await (await blobOf(rec)).arrayBuffer()); } catch (e) {
+      try { data = new Uint8Array(await (await fileOf(rec)).arrayBuffer()); } catch (e) {
         if (!cannotRead(e)) throw e;
         markUnreadable(r.key, r.size, r.mtime, e);
         continue;
@@ -788,6 +801,9 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   // writes all that fits, and with a try every round a full disk was written about 45 GB an hour (review C296). At once
   // when something was removed, or in a forced round.
   const refused = new Map();
+  // The placeholders whose record the browser deleted (Chromium, the whole storage of the site, on a low disk).
+  const lost = new WeakSet();
+  const isLost = (path) => { const node = lookup(path); return isAway(node) && lost.has(node); };
   const REFUSED_WAIT = [2000, 60000];
 
   // One pass: renamed files keep their records; records that no file needs go (first: a save the player deletes makes
@@ -802,10 +818,17 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
       for (const node of [...managed]) if (!alive(node)) managed.delete(node);
       await moveRenamed();
       const wanted = new Set([...managed].map((n) => n.vaultKey));
-      const there = new Set(await keys());
+      const there = new Set(await keys()), lostNow = [], held = [];
+      for (const node of managed) {
+        if (there.has(node.vaultKey)) lost.delete(node);
+        else if (node.vault === 'in') { node.vault = undefined; held.push(node.vaultKey); }      // its bytes are still in memory: stored again below
+        else if (isAway(node) && !lost.has(node)) { lost.add(node); lostNow.push(node.vaultKey); }
+      }
+      for (const k of [...mine.keys()]) if (!there.has(k)) mine.delete(k);          // no version before is there either (hasOlder)
+      if (lostNow.length || held.length) onLost(lostNow, held);
       for (const k of [...mine.keys()]) {
         if (wanted.has(k) || !unwanted(k)) continue;
-        if (there.has(k)) { await del(k); removed++; }
+        await del(k); removed++;
         mine.delete(k);
       }
       for (const p of [...deleted]) if (!mine.has(p) || lookup(p)) deleted.delete(p);
@@ -874,7 +897,7 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
   async function bytes(path) {
     const node = lookup(path);
     if (isAway(node) && node.vaultSource) return new Uint8Array(await (await node.vaultSource()).arrayBuffer());
-    if (isAway(node)) return new Uint8Array(await (await blobOf(await record(node, path))).arrayBuffer());
+    if (isAway(node)) return new Uint8Array(await (await fileOf(await record(node, path))).arrayBuffer());
     return FS.readFile(path);
   }
   async function view(path) {
@@ -883,10 +906,11 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     const n = node ?? FS.lookupPath(path).node;
     return n.contents instanceof Uint8Array ? n.contents.subarray(0, n.usedBytes ?? n.contents.length) : FS.readFile(path);
   }
-  async function blob(path) {
+  // toRead: only read (file, below), so no Blob is made from a stored one; else a Blob of the browser's, for a download or a zip.
+  async function blob(path, toRead = false) {
     const node = lookup(path);
     if (isAway(node) && node.vaultSource) return node.vaultSource();
-    if (isAway(node)) return blobOf(await record(node, path));
+    if (isAway(node)) return (toRead ? fileOf : blobOf)(await record(node, path));
     const n = node ?? FS.lookupPath(path).node;
     return new Blob([n.contents instanceof Uint8Array ? n.contents.subarray(0, n.usedBytes ?? n.contents.length) : FS.readFile(path)]);
   }
@@ -958,34 +982,38 @@ export function createVault({ FS: fsOrGetter, log = () => {}, idb = globalThis.i
     get exports() { return exportsOf; },
     stop,
     set active(on) { active = Boolean(on); },
-    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, hasOlder, older, bytes, view, blob, owns, stores, records,
+    open, migrateFrom, mount, materialize, clear, instantiate, wrapFS, persist, dropped, isLost, hasOlder, older, bytes, view, blob, file: (path) => blob(path, true), inParts: CHROMIUM, owns, stores, records,
     openForGame, readForGame, settle, adopt, adoptStream, canBeRoom, copy, dropUnnamedParts, gameFile, forget, retry,
     unreadable: unreadableList,
     get gameFiles() { return gameFiles; },
     held: () => [...managed].filter((n) => n.vault === 'in').length,
+    cachedBytes: () => [...pieces.values()].reduce((n, p) => n + p.length, 0),      // the read cache
   };
 }
 
 // The saves this browser keeps, read before the game runs (the year story's invite and its story, yearcard.js): the
 // vault's records of saves (*.sav at the top of the user folder), then those an older engine's IDBFS keeps. [{ name,
 // blob() }], read only: nothing is written, and a storage that is not there yet is not made (its creation is aborted).
-export async function savesInStorage(idb = globalThis.indexedDB) {
+export async function savesInStorage(idb = globalThis.indexedDB, { whole = false } = {}) {
   if (!idb) return [];
   const names = typeof idb.databases === 'function' ? await idb.databases().then((l) => l.map((d) => d.name), () => null) : null;
   const SAVE = /^\/user\/([^/]+\.sav)$/i;
   const out = [], seen = new Set();
+  let shut = null;                                               // why one of them did not open
   const openAs = (name) => new Promise((ok) => {
     let r;
-    try { r = idb.open(name); } catch { ok(null); return; }
+    try { r = idb.open(name); } catch (e) { shut = e; ok(null); return; }
     r.onupgradeneeded = () => r.transaction.abort();               // not there: make nothing
     r.onsuccess = () => ok(r.result);
-    r.onerror = () => ok(null);
-    r.onblocked = () => ok(null);
+    r.onerror = () => { if (r.error?.name !== 'AbortError') shut = r.error ?? new Error('the storage did not open'); ok(null); };
+    r.onblocked = () => { shut = new Error('the storage is blocked'); ok(null); };
   });
   for (const [db, store, blobOf] of [
-    [VAULT_DB, STORE, (rec, get) => (rec?.blob ? rec.blob : rec?.partsId
-      ? get(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1)), true).then((parts) => new Blob(parts.map((x) => x.blob)))
-      : new Blob([]))],
+    [VAULT_DB, STORE, async (rec, get) => {
+      const blobs = rec?.blob ? [rec.blob] : rec?.partsId
+        ? (await get(IDBKeyRange.bound(partKey(rec.partsId, 0), partKey(rec.partsId, rec.parts - 1)), true)).map((x) => x.blob) : [];
+      return CHROMIUM ? new PartsFile(blobs) : rec?.blob ?? new Blob(blobs);
+    }],
     ['/user', IDBFS_STORE, (rec) => new Blob([rec?.contents ?? new Uint8Array(0)])],
   ]) {
     if (names && !names.includes(db)) continue;
@@ -1009,5 +1037,6 @@ export async function savesInStorage(idb = globalThis.indexedDB) {
       }
     } finally { d.close(); }
   }
+  if (whole && shut) throw shut;
   return out;
 }

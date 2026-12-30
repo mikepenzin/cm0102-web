@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "season_closed.h"
+#include "season_mls_plan.h"
 
 #define FOREVER 9999
 #define A_LEAGUE_FIRST 2005            /* row aus-jap-kor-28; the National Soccer League plays before it */
@@ -153,7 +154,7 @@ const char *season_closed_league(const char *division)
 
 int season_closed_active(const char *league, int season)
 {
-    return strcmp(league, "aus_nsl") || season >= A_LEAGUE_FIRST;
+    return season >= (strcmp(league, "aus_nsl") ? MLS_FIRST_SEASON : A_LEAGUE_FIRST);
 }
 
 int season_closed_abroad(const char *league, const char *name, const char *short_name)

@@ -35,6 +35,7 @@ void o_00784100(void) {}
 void o_00784eb0(void) {}
 int season_start_year(void) { return 2001; }
 int season_game_changes(void) { return 1; }
+void season_intl_conmebol_day(void) {}
 int season_changing_rules(void) { return 1; }
 int season_code_on(void) { return 1; }
 int season_day_of_year(int y, int m, int d) { (void)y, (void)m; return d; }
@@ -47,6 +48,7 @@ void season_from_abs_day(long z, int *y, int *m, int *d)
 {
     *y = (int)(z / 372), *m = (int)(z % 372 / 31), *d = (int)(z % 31);
 }
+void patch_rules_test(void) { }                        /* RECOMP_TEST_PATCH_RULES, at a new game */
 int season_gold_cup_busy(int y, int doy) { (void)y, (void)doy; return 0; }
 const SeasonCompClass season_comp_classes[1];
 const int season_comp_class_count = 0;
@@ -57,6 +59,9 @@ void season_comps_reset(void) {}
 void season_cup_groups_reset(void) {}
 void season_chain_reset(void) {}
 void season_intl_qual_reset(void) {}
+void season_intl_language_changed(int season) { (void)season; }
+int season_game_on(void) { return 0; }
+int season_names_in_table(uint32_t obj) { (void)obj; return 1; }
 void season_uefa_league_reset(void) {}
 void season_subgroups_reset(void) {}
 void season_den2_reset(void) {}

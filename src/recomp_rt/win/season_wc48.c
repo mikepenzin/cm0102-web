@@ -17,6 +17,8 @@
  * Research: docs/research/2026-10-19-world-cup-48.md (the sites, read in 3.9.68). The bracket and the table of
  * thirds: Annex C of the 2026 regulations as listed by Wikipedia (season_wc48_thirds.c). */
 #include "win.h"
+#include "season_match_dates.h"
+#include "season_uefa_days.h"
 #include "season_intl.h"
 #include "season_wc48.h"
 
@@ -55,6 +57,8 @@
 #define ROUND_LAST_DATE 0x00521eb0u
 #define ROUND_SLOT 0x00521f10u
 
+#define GAME_DAY 0xae2c90u              /* today: s16 day of the year, s16 year (0x51cedc) */
+
 #define SLOTS 0x14u
 #define SLOT_COUNT 0x36u
 #define SLOT_ROOM 0x38u
@@ -67,6 +71,9 @@
 #define GROUPS 12
 #define KO 11
 #define ROUNDS 6
+/* The kick-off slot in the record of the round of 32: the first two rounds of the knockout on the real days, or late (F194) */
+#define ON_TIME 1
+#define LATE 2
 
 static int logging(void)
 {
@@ -214,15 +221,15 @@ static void round_fields(uint32_t rec, int round, int value, int teams, int firs
 }
 
 /* The knockout of 48 teams: 6 rounds (month from 0, 5 = June, 6 = July). The original's round of 16 to final
- * (0x92c8a1..0x92cc63) keep their dates, weekday codes, x and y arguments, slots, values and flags, 8 days later:
- * round of 16 26 June to 30 June becomes 4 to 8 July, quarter-finals 9 to 12 July, semi-finals 13 to 16 July,
+ * (0x92c8a1..0x92cc63) keep their dates, weekday codes, x and y arguments, values and flags, and from the quarter-finals on
+ * their slots, 8 days later:
+ * round of 16 26 June to 30 June becomes 4 to 7 July, quarter-finals 9 to 12 July, semi-finals 13 to 16 July,
  * third place 17 to 18 July and final 18 to 19 July (the third place first, review 2). The first date of a round must come before its last: a first
  * form with both on the match day for the third place and the final never played them, so the cup never ended
  * and the World Cup and its sections never moved on (a 2025 start: four teams with status 0 on 21 July 2026).
- * The round of 32 (16 matches) plays from 27 June (the groups end on 26 June, groups I to L two days after A to D)
- * to 3 July, with no
- * kick-off slots: a round holds 8 (0x521f10 takes index 0 to 7, 0x521f28), and the matches then fall between
- * the two dates (inference). The real 2026 dates: round of 32 28 June to 3 July, round of 16 4 to 7 July,
+ * The round of 32 (16 matches) begins on 28 June (F192: groups J to L end on 27 June) and plays to 3 July. A round
+ * holds 8 slots (0x521f10 takes index 0 to 7, 0x521f28) and one match day, so each tie gets its own (F194,
+ * season_wc48_tie_begin), as in the round of 16, and both are without the slot bit 0x100 (0x51ec3d). The real 2026 dates: round of 32 28 June to 3 July, round of 16 4 to 7 July,
  * quarter-finals 9 to 11 July, semi-finals 14 and 15 July, third place 18 July, final 19 July. The table's first
  * day moves all dates (the date shift of the caller). The value +7 of the round of 32 is that of the round of 16
  * (0x14; meaning unknown). */
@@ -234,22 +241,16 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     uint32_t rec = game_malloc(ROUNDS * ROUND_SIZE);
     if (rt_unwinding || !rec) return 0;
     int y = year_of(self);
-    /* Round of 32: first 27 June (the day after the last group day of I to L), last 3 July */
-    first_date(rec, 0, 27, 5, 5, y);
-    last_date(rec, 0, 3, 6, 5, 1, y, 1);
-    round_fields(rec, 0, 0x14, 32, 1, y, 0x383);
-    /* Round of 16 (0x92c8a1, 0x92c8b8: 26 to 30 June) */
+    /* Round of 32: first 28 June (the day after the last group day, a Sunday in 2026), last 3 July (a Friday) */
+    first_date(rec, 0, 28, 5, 6, y);
+    last_date(rec, 0, 3, 6, 4, ON_TIME, y, 1);
+    slot(rec, 0, 0, -1, -1, -1, 0);
+    round_fields(rec, 0, 0x14, 32, 1, y, 0x283);
+    /* Round of 16 (0x92c8a1, 0x92c8b8: 26 to 30 June): 3 July, after the last tie of the round of 32, to 7 July (a Tuesday) */
     first_date(rec, 1, 4, 6, 4, y);
     last_date(rec, 1, 8, 6, 1, 1, y, 1);
-    slot(rec, 1, 0, 5, 1, 3, 0x40);
-    slot(rec, 1, 1, 5, 2, 3, 0x80);
-    slot(rec, 1, 2, 6, 2, 3, 0x200);
-    slot(rec, 1, 3, 6, 1, 3, 4);
-    slot(rec, 1, 4, 0, 2, 3, 0x4000);
-    slot(rec, 1, 5, 0, 1, 3, 0x800);
-    slot(rec, 1, 6, 1, 2, 3, 0x1000);
-    slot(rec, 1, 7, 1, 1, 3, 0x2000);
-    round_fields(rec, 1, 0x14, 16, 0, y, 0x383);
+    slot(rec, 1, 0, -1, -1, -1, 0);
+    round_fields(rec, 1, 0x14, 16, 0, y, 0x283);
     /* Quarter-finals (0x92c9b2, 0x92c9cd: 1 to 4 July) */
     first_date(rec, 2, 9, 6, 2, y);
     last_date(rec, 2, 12, 6, 5, 1, y, 1);
@@ -277,6 +278,34 @@ static uint32_t knockout_template(uint32_t self, uint32_t out_rounds, uint32_t o
     return rt_unwinding ? 0 : rec;
 }
 
+/* F192. The days of June 2026 of the groups A to L: the two matches of each of the three rounds (local dates,
+ * https://en.wikipedia.org/wiki/2026_FIFA_World_Cup and its pages of the groups, read 26 December 2026). */
+static const uint8_t group_days[GROUPS][3][2] = {
+    {{11, 11}, {18, 18}, {24, 24}}, {{12, 13}, {18, 18}, {24, 24}}, {{13, 13}, {19, 19}, {24, 24}},
+    {{12, 13}, {19, 19}, {25, 25}}, {{14, 14}, {20, 20}, {25, 25}}, {{14, 14}, {20, 20}, {25, 25}},
+    {{15, 15}, {21, 21}, {26, 26}}, {{15, 15}, {21, 21}, {26, 26}}, {{16, 16}, {22, 22}, {26, 26}},
+    {{16, 16}, {22, 22}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}}, {{17, 17}, {23, 23}, {27, 27}},
+};
+#define LEAGUE_ROUND 0x41u              /* +0 the day of the year, +2 the year offset, +4 the kick-off slot of its matches (fixture +0x3f; 0x683a15) */
+#define ROUND_SLOTS 5u                  /* 8 television slots of 7 bytes: +4 the weekday (0 Monday), +6 0xff at the end (0x685869, 0x68589d) */
+
+/* The original's template has the matchdays 12, 19 and 24 June, each on its weekday (0x68a182), and two slots a round. The move for
+ * television 0x685640 takes a match of the round to the slot's weekday, up to 3 days either way (0x54a2d0). So the round gets
+ * the day of its first match, and each slot the weekday of its own. The first round of the template is a Friday, 12 June in
+ * 2026: in another year, and with another first day in the table, all days move with it and keep their weekdays. */
+static void real_days(uint32_t rec, int rounds, int group)
+{
+    if (!readable(rec) || rounds != 3) return;
+    int first = (int16_t)rd16(g_mem, rec);
+    for (int i = 0; i < 3; i++) {
+        uint32_t r = rec + (uint32_t)i * LEAGUE_ROUND;
+        const uint8_t *day = group_days[group][i];
+        wr16(g_mem, r, (uint32_t)(first + day[0] - 12));
+        for (uint32_t k = 0; k < 2 && rd8(g_mem, r + ROUND_SLOTS + 7u * k + 6u) != 0xffu; k++)
+            wr8(g_mem, r + ROUND_SLOTS + 7u * k + 4u, (day[k] - 1u) % 7u);         /* 1 June 2026: a Monday */
+    }
+}
+
 /* thiscall (index as a byte, short *rounds, short *id, int *flag), ret 0x10. 48 teams: index -1 to 10 are the
  * groups A to L. The original has 8 group templates (jump table 0x92ccd0, index -1 to 6; index 7 its knockout),
  * all with the matchdays 12, 19 and 24 June (0x92c335, 0x92c360, 0x92c38c) and their own kick-off flags. Groups
@@ -298,18 +327,7 @@ uint32_t season_wc48_template(void (*original)(void))
         original();
         if (rt_unwinding) return cpu.eax;
         if (mapped != idx && readable(out_id)) wr16(g_mem, out_id, (uint32_t)(idx + 0x420));
-        /* Groups E to H play a day after A to D, groups I to L two days after: 8 World Cup matches a day at
-         * most (the original's 8 groups play 16 on each of its three days; the real 2026 groups played from 11
-         * to 27 June). A league round record is 0x41 bytes: +0 the day of the year, +2 the year offset, +4 the
-         * weekday code (league_round_set_date 0x68a160: 0x68a1a5..0x68a1b4). The days stay in June. */
-        int later = idx >= 7 ? 2 : idx >= 3 ? 1 : 0, rounds = readable(out_rounds) ? (int16_t)rd16(g_mem, out_rounds) : 0;
-        uint32_t rec = cpu.eax;
-        for (int i = 0; later && readable(rec) && i < rounds && i < 8; i++) {
-            uint32_t r = rec + (uint32_t)i * 0x41u;
-            wr16(g_mem, r, rd16(g_mem, r) + (uint32_t)later);
-            int wd = rd8(g_mem, r + 4u);
-            if (wd <= 6) wr8(g_mem, r + 4u, (uint32_t)((wd + later) % 7));
-        }
+        real_days(cpu.eax, readable(out_rounds) ? (int16_t)rd16(g_mem, out_rounds) : 0, idx + 1);
         return cpu.eax;
     }
     uint32_t rec = knockout_template(self, rd32(g_mem, sp + 8u), rd32(g_mem, sp + 0xcu), rd32(g_mem, sp + 0x10u));
@@ -502,6 +520,11 @@ RT_WRAP(0092e940, wc_draw)
     }
     uint32_t res = draw48(self);
     if (rt_unwinding) return;
+    /* Group A is the League object itself: its rounds (+0xba, +0xa9 of them) come from the stage builder (0x92d2eb, 0x92d2f2),
+     * years before the draw, and are in the save. One of an older program has another weekday in its
+     * first slot than the Thursday of 11 June 2026. The groups B to L are made after the draw. */
+    uint32_t days = rd32(g_mem, self + 0xbau);
+    if (readable(days) && rd8(g_mem, days + ROUND_SLOTS + 4u) != 3u) real_days(days, (int16_t)rd16(g_mem, self + 0xa9u), 0);
     rt_ret_stdcall(res, 0);
 }
 
@@ -594,6 +617,111 @@ static const struct { signed char kind, group; } bracket32[32] = {
     {W, 9}, {R, 7}, {R, 3}, {R, 6},             /* 86: 1J v 2H, 88: 2D v 2G */
     {W, 1}, {T, 1}, {W, 10}, {T, 6},            /* 85: 1B v 3, 87: 1K v 3 */
 };
+
+/* F194. The matches of the round of 32 and of the round of 16 in the order of bracket32: the days from the last day of the
+ * round (3 and 7 July 2026, local dates, https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage, read 26 December
+ * 2026), the kick-off slot (1 for the day's first match, else 2, the evening: 0x51d1b8..0x51d1ca), and the venue flag: a
+ * ground of the hosts (0x85c63b..0x85c6e8, 0x85c9a0..0x85cae7), another one for each match of a day. */
+typedef struct { signed char day, time; uint16_t venue; } TieDay;
+static const TieDay ties32[16] = {
+    {-4, 2, 0x40}, {-3, 2, 0x40},               /* 74 on 29 June, 77 on 30 June */
+    {-5, 1, 0x200}, {-4, 2, 0x80},              /* 73 on 28 June, 75 on 29 June */
+    {-1, 2, 0x40}, {-1, 1, 0x80},               /* 83 and 84 on 2 July */
+    {-2, 2, 0x40}, {-2, 2, 0x80},               /* 81 and 82 on 1 July */
+    {-4, 1, 0x100}, {-3, 1, 0x80},              /* 76 on 29 June, 78 on 30 June */
+    {-3, 2, 0x100}, {-2, 1, 0x100},             /* 79 on 30 June, 80 on 1 July */
+    {0, 2, 0x40}, {0, 1, 0x80},                 /* 86 and 88 on 3 July */
+    {-1, 2, 0x100}, {0, 2, 0x100},              /* 85 on 2 July, 87 on 3 July */
+};
+/* The flags of the round of 16 are the original's, day by day (0x92c8cb on). */
+static const TieDay ties16[8] = {
+    {-3, 2, 0x80}, {-3, 1, 0x40},               /* 89 and 90 on 4 July */
+    {-1, 1, 0x800}, {-1, 2, 0x4000},            /* 93 and 94 on 6 July */
+    {-2, 1, 4}, {-2, 2, 0x200},                 /* 91 and 92 on 5 July */
+    {0, 1, 0x2000}, {0, 2, 0x1000},             /* 95 and 96 on 7 July */
+};
+
+/* Cup::create_tie_fixtures 0x51cb90 (wrapped in season_kind_cup_breaks.c) takes the match day (+3, 0x51ce7c), the kick-off
+ * slot (+6, 0x51ce85) and the venue flags (+0x13, 0x51ceb9) from the record of the round, the same for all its ties. These
+ * two rounds have the ones of the tie there for the time of the call. Returns the record, or 0: also for a round of an older
+ * save, which has the slot bit. A venue flag of 1 is a match with no ground (0x85c5d5). */
+static uint32_t tie_day, tie_time, tie_venue;
+
+/* The rounds for groups that end after 27 June (a save of an older program with the groups drawn: 30 June). There is no room
+ * for six days before the round of 16: the first eight ties play on 4 July and the others on 6 July, the round of 16 on 7 and
+ * 8 July, as these careers had it. The kick-off slot of the first round's record says so (the ties have their own). The
+ * round of 16 is drawn on the last day before it: a tie that is still open on the day of the draw gets its fixture from
+ * Cup::process_fixture (0x51ba41, 0x51bb73), with the day and the venue flag of the round. */
+static TieDay late_tie(int round, int tie)
+{
+    static const uint16_t grounds[8] = {0x40, 0x80, 0x200, 4, 0x4000, 0x800, 0x1000, 0x2000};   /* the round of 16's */
+    TieDay t = round ? ties16[tie] : (TieDay){0, (signed char)(1 + (tie & 1)), grounds[tie % 8]};
+    t.day = (signed char)(round ? tie / 4 : 1 + 2 * (tie / 8));
+    return t;
+}
+
+uint32_t season_wc48_tie_begin(uint32_t cup, int round, int tie)
+{
+    if (round < 0 || round > 1 || tie < 0 || tie >= 16 >> round || !readable(cup)) return 0;
+    if ((int8_t)rd8(g_mem, cup + 0x44u) != KO || (int16_t)rd16(g_mem, cup + 0x3cu) != ROUNDS || year_of(cup) < 2026) return 0;
+    uint32_t comp = rd32(g_mem, cup + 4u), rec = rd32(g_mem, cup + 0xa3u);
+    if (!readable(comp) || rd32(g_mem, comp) != rd32(g_mem, WC_KEY) || !readable(rec)) return 0;
+    rec += (uint32_t)round * ROUND_SIZE;
+    if ((int16_t)rd16(g_mem, rec + 0x1au) != 16 >> round || rd16(g_mem, rec + 0xdu) & 0x100u) return 0;
+    int late = rd8(g_mem, rec - (uint32_t)round * ROUND_SIZE + 6u) == LATE;
+    TieDay t = late ? late_tie(round, tie) : round ? ties16[tie] : ties32[tie];
+    tie_day = rd16(g_mem, rec + 3u), tie_time = rd8(g_mem, rec + 6u), tie_venue = rd32(g_mem, rec + 0x13u);
+    wr16(g_mem, rec + 3u, (uint32_t)((int16_t)tie_day + t.day));
+    wr8(g_mem, rec + 6u, (uint32_t)t.time);
+    wr32(g_mem, rec + 0x13u, t.venue);
+    return rec;
+}
+
+/* The record of a round has one day, so the list of match days (season_match_dates.c) had one for each of these two rounds. A knockout
+ * that is not made yet will be late when the groups end late (as knockout48 finds it). One of an older program has its slots. */
+int season_wc48_dates(uint32_t comp, long groups_end, SeasonDates *d)
+{
+    uint32_t stages = rd32(g_mem, comp + 0xcu), rec = 0;
+    if (!season_wc48(comp)) return 0;
+    if ((int32_t)rd32(g_mem, comp + 0x30u) >= KO && readable(stages)) {
+        uint32_t cup = rd32(g_mem, stages + 4u * KO);
+        rec = readable(cup) ? rd32(g_mem, cup + 0xa3u) : 0;
+        if (!readable(rec)) return 0;
+    }
+    int late = rec && rd8(g_mem, rec + 6u) == LATE, was = d->n, keep = 0;
+    SeasonDate of[2];
+    long last[2] = {0, 0};
+    for (int i = 0; i < was; i++) {
+        SeasonDate r = d->row[i];
+        int old = r.stage == KO && (r.round == 0 || r.round == 1) && rec && rd16(g_mem, rec + (uint32_t)r.round * ROUND_SIZE + 0xdu) & 0x100u;
+        if (r.stage != KO || r.round < 0 || r.round > 1 || old) d->row[keep++] = r;
+        else of[r.round] = r, last[r.round] = season_abs_day(r.year, 1, 1) + r.day;
+    }
+    if (keep == was) return 0;
+    d->n = keep;
+    if (!rec && groups_end && last[0]) late = groups_end >= last[0] + ties32[2].day;
+    for (int round = 0; round < 2; round++) {
+        int has[2 * 8] = {0};                                   /* the days from 8 before the round's own */
+        for (int tie = 0; last[round] && tie < 16 >> round; tie++) {
+            TieDay t = late ? late_tie(round, tie) : round ? ties16[tie] : ties32[tie];
+            SeasonDate r = of[round];
+            int m, day;
+            if (has[8 + t.day]++ || d->n >= SEASON_DATES_MAX) continue;
+            season_from_abs_day(last[round] + t.day, &r.year, &m, &day);
+            r.day = (int)(last[round] + t.day - season_abs_day(r.year, 1, 1));
+            d->row[d->n++] = r;
+        }
+    }
+    return 1;
+}
+
+void season_wc48_tie_end(uint32_t rec)
+{
+    if (!rec) return;
+    wr16(g_mem, rec + 3u, tie_day);
+    wr8(g_mem, rec + 6u, tie_time);
+    wr32(g_mem, rec + 0x13u, tie_venue);
+}
 
 /* The knockout of 48 teams. The 32-team original (0x92d770) takes the top two of the 8 groups in fixed pairs
  * and makes a Cup_Stage of 16 at stage[7]. The best thirds are ranked as copa_america::create_knockout_stage
@@ -719,6 +847,13 @@ static void knockout48(uint32_t self)
     } else {
         cup = 0;
     }
+    uint32_t round32 = readable(cup) ? rd32(g_mem, cup + 0xa3u) : 0;
+    int today = (int16_t)rd16(g_mem, GAME_DAY);
+    int last = readable(round32) ? (int16_t)rd16(g_mem, round32 + 3u) : 0;
+    if (last && today >= last + ties32[2].day) {
+        wr8(g_mem, round32 + 6u, LATE);
+        wr16(g_mem, round32 + ROUND_SIZE, (uint32_t)(last + late_tie(0, 15).day));      /* the draw of the round of 16 */
+    }
     wr32(g_mem, stages + 4u * KO, cup);
     game_free(teams);
     game_free(tmpl);
@@ -735,8 +870,8 @@ static void knockout48(uint32_t self)
         char thirds[GROUPS + 1];
         for (int p = 0; p < 8; p++) thirds[p] = (char)('A' + rank_group[p]);
         thirds[8] = 0;
-        fprintf(stderr, "recomp: season intl: world_cup %d round of 32, best thirds of groups %s, option %d\n",
-                year_of(self), thirds, row ? (int)(row - season_wc48_thirds) + 1 : 0);
+        fprintf(stderr, "recomp: season intl: world_cup %d round of 32, best thirds of groups %s, option %d, day %d\n",
+                year_of(self), thirds, row ? (int)(row - season_wc48_thirds) + 1 : 0, today);
     }
 }
 

@@ -25,7 +25,8 @@ export function mountDraw({ account, toast, log = () => {} }) {
   // A player who pays for Club Legend has the prize already (/api/me user.paidLevel; the owner, 10 December 2026): no
   // invitation to join, the card's or Account's; one already in the draw still sees Leave the draw. Below Club Legend
   // the prize is an upgrade, so the invitation stays.
-  const paysLegend = () => account.me?.user?.paidLevel === 'legend';
+  // The same for a tester, whom the draw leaves out (draw.mjs TESTERS_OUT).
+  const paysLegend = () => account.me?.user?.paidLevel === 'legend' || Boolean(st?.testersOut && account.me?.user?.tester);
 
   function drawCard() {
     if (!st || !card) return;
@@ -107,7 +108,7 @@ export function mountDraw({ account, toast, log = () => {} }) {
       await load();
     };
   }
-  // The Scout searched (editor.js): counted for a winner in the prize month only, at most once a minute.
+  // The Scout searched (app/src/hub/scout-search.ts): counted for a winner in the prize month only, at most once a minute.
   let scoutAt = 0;
   addEventListener('cm-scout', () => {
     if (!account.me?.user?.prize || Date.now() - scoutAt < 60000) return;

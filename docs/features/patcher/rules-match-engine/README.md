@@ -14,6 +14,8 @@ goalkeepers, keepers too strong; and a limit on which tactics the player may use
 
 ## How it would work in the Bosman Edition
 
+**Built** (22 December 2026): rule options `marking_limit` and `restricted_tactics`; 127 is `creativity_marking_fix`, there before. [How it works](../../../research/2026-12-22-patch-rules-small.md).
+
 Every one changes matches. A fix of a real bug of the original could be for everyone, but it changes every result:
 Max's call for a release, with the match checks. Never a switch during a career.
 
@@ -56,3 +58,7 @@ Addresses of the clean 3.9.68 (patch file offset + 0x400000, the same for .text,
 ## Open questions
 
 - Max: is the creativity bug (reflexes used for creativity) a fix the edition wants?
+
+## Left out
+
+- The super keepers fix: measured on 23 December 2026, [no keeper is unbeatable in the original](../../../research/2026-12-23-super-keepers.md).

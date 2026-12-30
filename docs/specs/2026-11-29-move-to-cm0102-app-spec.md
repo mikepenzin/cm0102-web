@@ -102,7 +102,7 @@ An installed app on Android or a computer shares the browser's storage, and Move
 
 The zip back (the card's text, wherever Download all is offered): Upload a save… takes its saves and tactics; an older
 copy (`backups/`, named `<save>.1.sav`) is unzipped and uploaded on its own, under a name of its own; a data set
-(`Databases/`) goes under Data sets.
+(`Databases/`) goes in the tab Databases.
 
 ## Before the switch (Mike)
 

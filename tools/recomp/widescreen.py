@@ -246,6 +246,21 @@ from squad_size import INSNS as SQUAD_SIZE_INSNS, PATCHES as SQUAD_SIZE_PATCHES 
 assert not set(SQUAD_SIZE_INSNS) & (set(INSNS) | set(PATCHES)) and not set(SQUAD_SIZE_PATCHES) & (set(PATCHES) | set(INSNS))
 INSNS.update(SQUAD_SIZE_INSNS)
 PATCHES.update(SQUAD_SIZE_PATCHES)
+# The rule option substitutes: the two classes that pack the counts of a fixture themselves (substitutes.py).
+from substitutes import INSNS as SUBSTITUTE_INSNS  # noqa: E402
+
+assert not set(SUBSTITUTE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SUBSTITUTE_INSNS)
+# The rule options "30 players for European cups" and "Bigger national squads" (squad_rules.py).
+from squad_rules import INSNS as SQUAD_RULE_INSNS  # noqa: E402
+
+assert not set(SQUAD_RULE_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SQUAD_RULE_INSNS)
+# The rule option "Restricted tactics" (restricted_tactics.py).
+from restricted_tactics import INSNS as RESTRICTED_INSNS  # noqa: E402
+
+assert not set(RESTRICTED_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(RESTRICTED_INSNS)
 # The OFC Champions League at a load after Australia's move to Asia (oceania_entry.py).
 from oceania_entry import INSNS as OCEANIA_INSNS  # noqa: E402
 
@@ -336,6 +351,21 @@ from board_veto import INSNS as BOARD_VETO_INSNS  # noqa: E402
 
 assert not set(BOARD_VETO_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(BOARD_VETO_INSNS)
+# A human's players keep quiet about their asking price with the option no_price_complaints (price_complaints.py).
+from price_complaints import INSNS as PRICE_COMPLAINT_INSNS  # noqa: E402
+
+assert not set(PRICE_COMPLAINT_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(PRICE_COMPLAINT_INSNS)
+# The squad status of a computer club's player with the option any_squad_status (any_squad_status.py).
+from any_squad_status import INSNS as SQUAD_STATUS_INSNS  # noqa: E402
+
+assert not set(SQUAD_STATUS_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(SQUAD_STATUS_INSNS)
+# A club's training facilities as a number with the option facilities_number (facilities_number.py).
+from facilities_number import INSNS as FACILITIES_INSNS  # noqa: E402
+
+assert not set(FACILITIES_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(FACILITIES_INSNS)
 
 # A 4th column of hidden attributes on the player profile with the option hidden_attributes in the browser
 # (hidden_attributes.py, groups.c column_mode).

@@ -26,6 +26,23 @@ export function namesIn(FS, dir = '/user') {
 export const cutReport = (message, lines = [], { line = 400, message: m = 500 } = {}) =>
   [String(message).slice(0, m), ...lines.slice(-60).map((l) => String(l).slice(0, line))];
 
+// The engine's own lines that name an online game, its host, its human managers or a save with no ".sav" to know it by
+// (src/recomp_rt/win: net_lobby.c, invite.c, options_screen.c, savename.c, play.c; review C403, C404, C411). A name may
+// hold quotes and ": ", so each runs to the last one of its line; a line cut in the name goes to its end. The walk's fixed
+// rows ("0.0.0.3", why a join ends) stay.
+const GAME = '"[an online game]"', MANAGER = '[a manager]', TIMES = String.raw`(?= \(\d+ times in a row\)$|$)`;
+const ENGINE = [
+  [/(recomp: lobby: (?:this game hosts|list (?:row|leaves)) )"(?:.*"|.*)/, `$1${GAME}`],
+  [/(recomp: invite: \S+ is )"(?:.*(?=, version )|.*)/, `$1${GAME}`],
+  [/(recomp: invite: Join )(?!"\d+\.\d+\.\d+\.\d+"(?: \(|$))"(?:.*"|.*)/, `$1${GAME}`],
+  [new RegExp(`(recomp: save name suggested: ).*?${TIMES}`), `$1${SAVE}`],
+  [/(recomp: play: the game's file name is )(?:.*(?= again; Exit Game)|.*)/, `$1${SAVE}`],
+  [/(recomp: play: )(?!the game's file name is )(?:(.*)(?=: [^:]*$)|.*)/, (_, before, name = '') => `${before}${SAVE}${/\(Restore Network Game\b/.test(name) ? ' (Restore Network Game)' : ''}`],
+  // The host's Options box, Network (options_screen.c; review C411): the human managers.
+  [/(recomp: options box: )(?!New manager ping |Kick )\S.*(?= ping (?:\d+ ms|\.\.\.))/, `$1${MANAGER}`],
+  [/(recomp: options box: Kick )(?!this new human manager\?)(?:.*(?=\? Their clubs? go)|.*(?=: (?:yes|no|gone already)(?: \(|$))|.*)/, `$1${MANAGER}`],
+];
+
 export function withoutNames(lines, names = []) {
   const known = [];
   for (const n of new Set(names.map(String))) {
@@ -37,10 +54,18 @@ export function withoutNames(lines, names = []) {
   known.sort((a, b) => b[0].length - a[0].length);   // the longest first: "Leeds 2003.sav" before "Leeds 2003"
   return lines.map((line) => {
     let s = String(line);
+    if (s.includes('recomp: ')) for (const [re, as] of ENGINE) s = s.replace(re, as);
     for (const [n, as] of known) s = s.replace(word(n), as);
+    s = s.replace(/\bgetting (?!\[a save\])[^/\\:\n]*?\.sav(?= from the cloud)/gi, `getting ${SAVE}`);   // loader.js, a visit's step
     // Names the page does not know (a save gone, one in the cloud only): any "….sav" after a separator.
     // A name may hold brackets ("X (before edit).sav"): it runs from the last separator before ".sav".
     s = s.replace(/([/\\:]\s?|^)([^/\\:\n]*?\.sav(?:\.\d+)?)(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${SAVE}`);
+    // More saves after it in the same line, with no separator before them: a list ("no longer has A.sav, B.sav"), or the
+    // name it was downloaded under ("A.sav for the PC game as B.sav").
+    for (let was = ''; was !== s;) {
+      was = s;
+      s = s.replace(/(\[a save\](?: for the PC game as|,)?\s?)(?!\[a save\])[^/\\:\n[]*(?:\[(?!a save\])[^/\\:\n[]*)*?\.sav(?:\.\d+)?(?=$|[\s:),'"\]])/i, (_, before) => `${before}${SAVE}`);
+    }
     // The names of the other files a player brings (training schedules, searches, tactics, a zip): the page's log lines
     // carry none of them now (userfiles.js fileLine); this is a second net, the same shape as the save names above.
     s = s.replace(/(\b(?:from|as)\s|[/\\:]\s?|^)((?:(?!\b(?:from|as)\s)[^/\\:\n])*?\.(?:tsh|pls|tct|zip))(?=$|[\s:),'"\]])/gi, (_, sep) => `${sep}${FILE}`);

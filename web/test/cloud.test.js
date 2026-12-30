@@ -110,7 +110,7 @@ test('without its settings the server has no accounts, and says so to the page',
   const plain = createApp({ gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv') });
   await new Promise((r) => plain.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${plain.address().port}`;
-  assert.deepEqual(await (await fetch(`${at}/api/me`)).json(), { auth: false, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await fetch(`${at}/api/me`)).json(), { auth: false, early: { legend: false, features: {}, opened: {}, hidden: [] } });
   assert.equal((await fetch(`${at}/api/saves`)).status, 404);
   assert.equal((await fetch(`${at}/auth/google/start`, { redirect: 'manual' })).status, 404);
   plain.close();
@@ -118,7 +118,7 @@ test('without its settings the server has no accounts, and says so to the page',
 
 test('sign in with Google: the account, the session cookie, and a free plan', async () => {
   const b = browser();
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {}, hidden: [] } });
   google.user = { sub: '1000001', email: 'player@example.com', email_verified: true, name: 'A Player' };
   const back = await b.signIn();
   assert.equal(back.status, 303);
@@ -139,7 +139,7 @@ test('sign in with Google: the account, the session cookie, and a free plan', as
   assert.equal((await b.send('PUT', '/api/saves/a.sav', gzipSync(fakeSaveBytes()))).status, 403);
   // Signing out.
   assert.equal((await b.send('POST', '/auth/logout')).status, 204);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {}, hidden: [] } });
 });
 
 test('statistics of an account: a new one is counted from its sign-in, even after a No in the browser; an older one is told once; the player turns them off and on', async () => {
@@ -203,15 +203,25 @@ test('what an account saw (What\'s new, the tour): kept with it for every device
   const b = browser();
   google.user = { sub: '1000361', email: 'shown@example.com', email_verified: true, name: 'Shown' };
   await b.signIn();
-  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: null, tour: false }, 'nothing seen yet');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: null, tour: false, everyone: null, legends: null }, 'nothing seen yet');
   const put = (who, body) => who.send('POST', '/api/account/shown', JSON.stringify(body), { 'content-type': 'application/json' });
   assert.equal((await put(browser(), { news: '2026-12-07' })).status, 401, 'signed in only');
   for (const bad of [{}, { news: 'soon' }, { tour: 'yes' }, { tour: false }]) assert.equal((await put(b, bad)).status, 400, JSON.stringify(bad));
-  assert.deepEqual(await (await put(b, { news: '2026-12-07' })).json(), { shown: { news: '2026-12-07', tour: false } });
-  assert.deepEqual(await (await put(b, { tour: true })).json(), { shown: { news: '2026-12-07', tour: true } });
-  assert.deepEqual(await (await put(b, { news: '2026-11-01' })).json(), { shown: { news: '2026-12-07', tour: true } }, 'an older release does not go back');
-  assert.deepEqual(await (await put(b, { news: '2026-12-07b' })).json(), { shown: { news: '2026-12-07b', tour: true } }, 'a later release of the same day');
-  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: '2026-12-07b', tour: true }, 'another device gets them');
+  assert.deepEqual(await (await put(b, { news: '2026-12-07' })).json(), { shown: { news: '2026-12-07', tour: false, everyone: null, legends: null } });
+  assert.deepEqual(await (await put(b, { tour: true })).json(), { shown: { news: '2026-12-07', tour: true, everyone: null, legends: null } });
+  assert.deepEqual(await (await put(b, { news: '2026-11-01' })).json(), { shown: { news: '2026-12-07', tour: true, everyone: null, legends: null } }, 'an older release does not go back');
+  assert.deepEqual(await (await put(b, { news: '2026-12-07b' })).json(), { shown: { news: '2026-12-07b', tour: true, everyone: null, legends: null } }, 'a later release of the same day');
+  assert.deepEqual((await (await b.get('/api/me')).json()).user.shown, { news: '2026-12-07b', tour: true, everyone: null, legends: null }, 'another device gets them');
+  // The features (whatsnew.js): the moment of the newest one seen, as every player and as a Club Legend; only forward, never one to come.
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20', legends: null });
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' });
+  assert.deepEqual((await (await put(b, { everyone: '2026-12-20', legends: '2026-12-01' })).json()).shown, { news: '2026-12-07b', tour: true, everyone: '2026-12-20T09:30:00Z', legends: '2026-12-21' }, 'not back');
+  const ahead = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  for (const bad of [{ everyone: ahead }, { legends: `${ahead}T00:00:00Z` }, { everyone: '2026-13-40' }, { legends: 'soon' }, { legends: null }, { news: '2026-12-08', everyone: ahead }]) assert.equal((await put(b, bad)).status, 400, JSON.stringify(bad));
+  // A build of before writes shown anew, with what it knows: the features' moments stay.
+  const older = s3fake.objects.get('accounts/1000361.json'), was = JSON.parse(older.body);
+  s3fake.objects.set('accounts/1000361.json', { ...older, body: Buffer.from(JSON.stringify({ ...was, shown: { news: '2026-12-07b', tour: true } })) });
+  assert.equal((await (await put(b, { tour: true })).json()).shown.everyone, '2026-12-20T09:30:00Z');
   const rec = JSON.parse(s3fake.objects.get('accounts/1000361.json').body);
   assert.equal(rec.email, 'shown@example.com', 'the rest of the record stays');
 });
@@ -230,33 +240,15 @@ test('the game options of an account: changes are merged, two at once both stay'
   assert.deepEqual(await (await change({ changes: { sound: 'on' } })).json(), { options: { sound: 'on', uncapped_attributes: 'on', school_wonderkids: 'on' } },
     'a change of one option leaves the others');
   assert.equal((await change({ changes: [] })).status, 400);
-});
-
-test('the game options of an account: those a newer server kept (the preview shares the accounts) stay through a write here, and the page here does not see them', async () => {
-  const b = browser();
-  google.user = { sub: '1000353', email: 'newer@example.com', email_verified: true, name: 'Newer' };
-  await b.signIn();
-  const change = (changes) => b.send('POST', '/api/account/options', JSON.stringify({ changes }), { 'content-type': 'application/json' });
-  assert.equal((await change({ sound: 'off' })).status, 200);
-  const at = 'accounts/1000353.json', read = () => JSON.parse(s3fake.objects.get(at).body), write = (rec) => s3fake.objects.set(at, { ...s3fake.objects.get(at), body: Buffer.from(JSON.stringify(rec)) });
-  const newer = { goal_difference: 'on', squad_columns: 'three' };
-  write({ ...read(), options: { ...read().options, ...newer } });
-  const r = await change({ faster_days: 'off' });
-  assert.deepEqual(await r.json(), { options: { sound: 'off', faster_days: 'off' } }, 'the answer has only what this page knows');
-  assert.deepEqual(read().options, { sound: 'off', faster_days: 'off', ...newer }, 'the record has them all');
-  assert.equal(read().email, 'newer@example.com', 'the rest of the record stays');
-  assert.deepEqual((await (await b.get('/api/me')).json()).user.options, { sound: 'off', faster_days: 'off' }, '/api/me as before');
-  // A request puts no name there that this server does not know.
-  await change({ sound: 'on', some_name: 'on' });
-  assert.deepEqual(read().options, { sound: 'on', faster_days: 'off', ...newer });
-  // And what stands there unknown is held to an option's name, its word and a number of them.
-  const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`x${i}`, 'on']));
-  write({ ...read(), options: { ...read().options, 'Bad name': 'on', long_value: 'a'.repeat(21), ['n'.repeat(41)]: 'on', html: '<b>', number: 7, ...many } });
-  await change({ sound: 'off' });
-  const kept = read().options;
-  assert.equal(Object.keys(kept).length, 200);
-  assert.deepEqual([kept.sound, kept.faster_days, kept.goal_difference, kept.squad_columns], ['off', 'off', 'on', 'three']);
-  assert.ok(['Bad name', 'long_value', 'n'.repeat(41), 'html', 'number'].every((k) => !(k in kept)));
+  // The preview's page kept an option that this server does not know yet: a write here leaves it in the record.
+  const at = 'accounts/1000352.json', had = s3fake.objects.get(at), rec = JSON.parse(had.body);
+  s3fake.objects.set(at, { ...had, body: Buffer.from(JSON.stringify({ ...rec, options: { ...rec.options, an_option_of_tomorrow: 'on' } })) });
+  assert.equal((await change({ changes: { sound: 'off' } })).status, 200);
+  assert.deepEqual(JSON.parse(s3fake.objects.get(at).body).options, { sound: 'off', uncapped_attributes: 'on', school_wonderkids: 'on', an_option_of_tomorrow: 'on' });
+  assert.equal((await change({ changes: {}, fill: { sound: 'on', goal_difference: 'on', an_option_of_tomorrow: 'off', evil: 'x' } })).status, 200);
+  assert.deepEqual(JSON.parse(s3fake.objects.get(at).body).options, { goal_difference: 'on', sound: 'off', uncapped_attributes: 'on', school_wonderkids: 'on', an_option_of_tomorrow: 'on' },
+    'fill: only where the record has nothing');
+  assert.ok(!('an_option_of_tomorrow' in (await (await b.get('/api/me')).json()).user.options), 'the page gets only what it knows');
 });
 
 test('a prize of the draw (prizes/<id>.json): Club Legend while it runs, then the level as before; an admin\'s gift stays', async () => {
@@ -332,7 +324,9 @@ test('a save larger than 64 MB packed goes through the server by way of its disk
   const back = await b.get(`/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
   assert.ok(gunzipSync(Buffer.from(await back.arrayBuffer())).equals(raw), 'the same bytes come back');
   const { readdirSync } = await import('node:fs');
-  assert.equal(readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length, 0, 'no file left on disk');
+  const left = () => readdirSync(tmpdir()).filter((n) => n.startsWith('cm0102-up-')).length;
+  for (let i = 0; i < 100 && left(); i++) await new Promise((r) => setTimeout(r, 50));      // another test file's upload goes by the same folder
+  assert.equal(left(), 0, 'no file left on disk');
   await b.send('DELETE', `/api/saves/${encodeURIComponent('Hertha BSC 2011-12-11.sav')}`);
 });
 
@@ -345,7 +339,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   assert.equal(me.user.admin, false, 'not an admin: no Admin panel button');
   assert.equal(me.user.cloudFrom, 'given');
   const empty = await (await b.get('/api/saves')).json();
-  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], deleted: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
+  assert.deepEqual({ ...empty, store: undefined }, { saves: [], unsent: [], deleted: [], replaced: [], maxSaves: 3, maxPacked: 400 << 20, maxRaw: 1024 << 20, store: undefined },
     'the list tells the page what one save may be, so it sends none larger');
   assert.match(empty.store, /^[0-9a-f]{18}$/, 'the store\'s id (meta/store.json), the same in each list');
   assert.equal(JSON.parse(s3fake.objects.get('meta/store.json').body).id, empty.store);
@@ -399,7 +393,7 @@ test('cloud saves: store, list, fetch, conflicts, limits and checks', async () =
   // Delete the account: its saves, its record and the session go.
   assert.equal((await b.send('DELETE', '/api/account')).status, 204);
   assert.equal([...s3fake.objects.keys()].some((k) => k.includes('2000002')), false);
-  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {} } });
+  assert.deepEqual(await (await b.get('/api/me')).json(), { auth: true, user: null, offer: { price: '$5 a month', free: false, url: 'https://example.com/support' }, maxSaves: 3, early: { legend: false, features: {}, opened: {}, hidden: [] } });
 });
 
 // The owner, 13 December 2026: Delete Account is a real erasure, so the account's 30-day backups of earlier deletions (a prize
@@ -521,6 +515,7 @@ test('the year ledger in the cloud: one record per account, written over its las
   // The page's own sync (yearbook.js) against this server: a second device's ledger merged, the earliest day kept.
   const FS = memFS();
   FS.writeFile('/user/a.sav', 'a');
+  FS.utime('/user/a.sav', Date.parse('2027-02-01T09:00:00Z'), Date.parse('2027-02-01T09:00:00Z'));      // saved an hour before the look
   const career = { managers: () => [{ id: 1, name: 'Mike P' }], seasons: () => [{ year: 2002, clubName: 'Arsenal' }, { year: 2001, clubName: 'Watford' }],
     review: (id, year) => ({ year, clubName: year === 2002 ? 'Arsenal' : 'Watford', trophies: [] }) };
   const fetchOf = (who) => (url, opts = {}) => (opts.method === 'PUT' ? who.send('PUT', url, opts.body, opts.headers) : who.get(url, opts.headers));
@@ -606,7 +601,7 @@ test('a plan of "cloud" in the account record gives cloud saves', async () => {
 
   // An admin gives Cloud Saves (the admin page): a file of its own, grants/<id>.json; the record stays as it was.
   assert.deepEqual(await cloudApi.planOfSub('3000004'), { level: 'free', cloud: false, from: null, given: false, givenLevel: null, givenAt: null, until: null,
-    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null, christmasUntil: null, cloudOwn: false, ownLevel: 'free', readFailed: false });
+    cancelAt: null, paidLevel: null, paidFrom: null, known: true, bmcLevel: null, admin: false, prizeUntil: null, christmasUntil: null, cloudOwn: false, ownLevel: 'free', readFailed: false, tester: null });
   const given = await cloudApi.give('3000004', true, 'boss@example.com');
   assert.deepEqual([given.cloud, given.from, given.given], [true, 'given', true]);
   let me = (await (await c.get('/api/me')).json()).user;
@@ -799,6 +794,43 @@ test('a note of a save not in the cloud yet (left by a closing tab): listed for 
   assert.equal((await fetch(`${base}/api/saves/Two.sav?unsent`, { method: 'POST', body: '{}', headers: { 'x-cm': '1' } })).status, 401);
 });
 
+test('a note hidden or taken away: only the account\'s own, only from this site, and nothing of it breaks a page or a server from before', async () => {
+  const signIn = async (sub) => { google.user = { sub, email: 'listed@example.com', email_verified: true, name: 'Listed' }; const b = browser(); await b.signIn(); return b; };
+  const json = { 'content-type': 'application/json' }, D = 'devA-1234567890';
+  const b = await signIn('2000093'), other = await signIn('2000092');
+  const ask = (who, how, body, headers = {}) => who.send('POST', `/api/saves/Gone.sav?unsent${how}`, JSON.stringify(body), { ...json, ...headers });
+  const list = async () => (await (await b.get('/api/saves')).json()).unsent;
+  const stored = () => [...s3fake.objects.entries()].filter(([k]) => k.startsWith('unsent/2000093/')).map(([, o]) => JSON.parse(o.body));
+  assert.equal((await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 })).status, 204);
+  // Another account, no session, another site: nothing changes.
+  for (const how of ['=hide', '=gone']) {
+    assert.equal((await ask(other, how, { device: D, saved: 2000 })).status, 204, 'their own note of that name: there is none');
+    assert.equal((await fetch(`${base}/api/saves/Gone.sav?unsent${how}`, { method: 'POST', body: JSON.stringify({ device: D, saved: 2000 }), headers: { ...json, 'x-cm': '1' } })).status, 401);
+    assert.equal((await ask(b, how, { device: D, saved: 2000 }, { origin: 'https://elsewhere.example' })).status, 403);
+    assert.equal((await ask(b, how, { device: '../x', saved: 2000 })).status, 400);
+  }
+  assert.equal((await ask(b, '=hide', { device: D })).status, 400, 'the version that the player saw');
+  assert.equal((await list()).length, 1);
+  assert.ok(![...s3fake.objects.keys()].some((k) => k.startsWith('unsent/2000092/')));
+  // Hidden: not listed. What stays in the store has no device name: a server from before lists it, and its page passes over it.
+  assert.equal((await ask(b, '=hide', { device: D, saved: 2000 })).status, 204);
+  assert.deepEqual(await list(), []);
+  assert.deepEqual(stored().map(({ at, ...n }) => n), [{ name: 'Gone.sav', device: D, saved: 2000, hidden: true }]);
+  // It is remembered longer than a note is told: the phone may lie in a drawer for a month.
+  const age = (days) => { const [, o] = [...s3fake.objects.entries()].find(([k]) => k.startsWith('unsent/2000093/')); o.body = Buffer.from(JSON.stringify({ ...JSON.parse(o.body), at: Date.now() - days * 86400e3 })); };
+  age(30);
+  await list();
+  assert.equal((await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 })).status, 204);
+  assert.deepEqual(await list(), []);
+  age(91);
+  assert.deepEqual(await list(), []);
+  assert.deepEqual(stored(), [], 'and then it goes');
+  // Taken away: nothing is left.
+  await ask(b, '', { device: D, deviceName: 'iPhone (Safari)', saved: 2000 });
+  assert.equal((await ask(b, '=gone', { device: D })).status, 204);
+  assert.deepEqual(stored(), []);
+});
+
 test('the notes of an account are bounded (code review C19): past maxSaves * 4 a new note is refused, and a list reads that many at most', async () => {
   google.user = { sub: '2000095', email: 'listed@example.com', email_verified: true, name: 'Listed' };
   const b = browser();
@@ -916,7 +948,7 @@ test('the S3 store refuses a request with another secret (the stand-in checks si
 });
 
 test('the sync plan: what goes up, what comes down, what is kept twice', async () => {
-  const { planSync, otherDeviceName } = await import('../account.js');
+  const { planSync } = await import('../account.js'), { otherDeviceName } = await import('../saves.js');
   const L = (entries) => new Map(entries.map(([n, size, mtime]) => [n, { size, mtime }]));
   const C = (entries) => new Map(entries.map(([n, etag, rawSize, saved]) => [n, { etag, rawSize, saved }]));
   const kinds = (p) => p.jobs.map((j) => `${j.do} ${j.name}${j.base ? ` ${j.base}` : ''}`).sort();

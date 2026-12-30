@@ -1,5 +1,6 @@
 /* Test of the settings file reader (src/recomp_rt/win/options.c).
  * Usage: options_test   (it makes and removes its own temporary folder) */
+#include "attr_display.h"
 #include "options.h"
 #include "../../src/recomp_rt/host.h"
 
@@ -91,11 +92,23 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_CHAIRMAN_ATTRIBUTES) == 0);
     CHECK(options_bool(OPT_BOARD_ALLOWS_ANY_FEE) == 0);
     CHECK(options_bool(OPT_CONTRACT_BACK) == 0);
+    CHECK(options_bool(OPT_TACTICS_POSITIONS) == 0);
+    CHECK(options_bool(OPT_MIDDLE_SCORES) == 0);
+    CHECK(options_bool(OPT_NO_PRICE_COMPLAINTS) == 0);
+    CHECK(options_bool(OPT_AUTO_SAVE_OWN_FILE) == 0);
+    CHECK(options_bool(OPT_ANY_SQUAD_STATUS) == 0);
+    CHECK(options_bool(OPT_FACILITIES_NUMBER) == 0);
     /* The Quick Result button of the match screen (0.8.0 slice 14): on by default, as before the option. */
     CHECK(options_bool(OPT_QUICK_RESULT_BUTTON) == 1);
     /* Player History's appearances: the original's starts (subs) by default. */
     CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
     CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
+    /* The screen patches of 22 December 2026: off, the original's screens. */
+    CHECK(options_bool(OPT_COMPARE_WITHOUT_ASKING) == 0);
+    CHECK(options_bool(OPT_MORE_OFFER_AMOUNTS) == 0);
+    CHECK(options_enum(OPT_ATTRIBUTE_DISPLAY) == ATTR_NUMBERS && !strcmp(options_string(OPT_ATTRIBUTE_DISPLAY), "numbers"));
+    CHECK(options_check(OPT_ATTRIBUTE_DISPLAY, "hidden") == 1 && options_check(OPT_ATTRIBUTE_DISPLAY, "on") == 0);
+    CHECK(options_bool(OPT_CLEAR_FUTURE_LINE) == 0);
     /* The page's link (web_options.c): an option by its name, and a value checked without setting it. */
     CHECK(options_find("uncapped_attributes") == (int)OPT_UNCAPPED_ATTRIBUTES && options_find("no_such") == -1);
     CHECK(options_check(OPT_UNCAPPED_ATTRIBUTES, "on") == 1 && options_check(OPT_UNCAPPED_ATTRIBUTES, "maybe") == 0);
@@ -151,6 +164,18 @@ int main(void)
     /* The squad size limit (rule option, squad_size.c): off is the original's 50. */
     CHECK(strstr(get(), "\nsquad_size_limit = off\n") != NULL);
     CHECK(strstr(get(), "squad_size_limit = off|60|75 (Squad size limit of your club)") != NULL);
+    /* Substitutes (rule option, season_kind_subs.c): off is each competition's own count. */
+    CHECK(strstr(get(), "\nsubstitutes = off\n") != NULL);
+    CHECK(strstr(get(), "substitutes = off|7|9_5|9_5_not_england|england|brazil|italy|french_finals|libertadores "
+                        "(Substitutes)") != NULL);
+    CHECK(strstr(get(), "\neuropean_squad_30 = off\n") != NULL);
+    CHECK(strstr(get(), "\nbigger_national_squads = off\n") != NULL);
+    CHECK(strstr(get(), "\nbasque_clubs_any_player = off\n") != NULL);
+    CHECK(strstr(get(), "\nno_foreign_limits_in = off\n") != NULL);
+    CHECK(strstr(get(), "\nloans_end_any_time = off\n") != NULL);
+    CHECK(strstr(get(), "\nrestricted_tactics = off\n") != NULL);
+    CHECK(strstr(get(), "\nmanager_potential_200 = off\n") != NULL);
+    CHECK(strstr(get(), "\nmarking_limit = off\n") != NULL);
     CHECK(strstr(get(), "\nattribute_scheme = green\n") != NULL);
     CHECK(strstr(get(), "attribute_scheme = green colours the best attribute numbers (16 to 20) green") != NULL);
     CHECK(strstr(get(), "\nuncapped_attributes = off\n") != NULL);
@@ -171,11 +196,27 @@ int main(void)
     CHECK(strstr(get(), "history_appearances = total shows a player's appearances on Player History as one number") != NULL);
     CHECK(strstr(get(), "\nboard_allows_any_fee = off\n") != NULL);
     CHECK(strstr(get(), "board_allows_any_fee = on stops your board cancelling your transfers") != NULL);
+    CHECK(strstr(get(), "\nno_price_complaints = off\n") != NULL);
+    CHECK(strstr(get(), "\nauto_save_own_file = off\n") != NULL);
+    CHECK(strstr(get(), "auto_save_own_file = on makes the game's Auto Save (Game Options, Game Settings) write a file of its own") != NULL);
+    CHECK(strstr(get(), "no_price_complaints = on stops the players of your club getting upset about the asking price") != NULL);
+    CHECK(strstr(get(), "\nany_squad_status = off\n") != NULL);
+    CHECK(strstr(get(), "any_squad_status = on shows the squad status of a computer club's player") != NULL);
+    CHECK(strstr(get(), "\nfacilities_number = off\n") != NULL);
+    CHECK(strstr(get(), "facilities_number = on shows a club's training facilities also as a number out of 20") != NULL);
     CHECK(strstr(get(), "\ncontract_back = off\n") != NULL);
     CHECK(strstr(get(), "contract_back = on lets you go back to a contract you offered a player you are buying") != NULL);
     CHECK(strstr(get(), "Offer Contract lets you choose another one at once") != NULL);
     CHECK(strstr(get(), "\nquick_result_button = on\n") != NULL);
     CHECK(strstr(get(), "quick_result_button = off takes the Quick Result button off the match screen") != NULL);
+    CHECK(strstr(get(), "\ncompare_without_asking = off\n") != NULL);
+    CHECK(strstr(get(), "compare_without_asking = on sets a player as player 1 or 2 of the comparison at once") != NULL);
+    CHECK(strstr(get(), "\nmore_offer_amounts = off\n") != NULL);
+    CHECK(strstr(get(), "more_offer_amounts = on adds 125, 150 and 175 million") != NULL);
+    CHECK(strstr(get(), "\nattribute_display = numbers\n") != NULL);
+    CHECK(strstr(get(), "attribute_display = stars shows attributes as one to five stars") != NULL);
+    CHECK(strstr(get(), "\nclear_future_line = off\n") != NULL);
+    CHECK(strstr(get(), "clear_future_line = on draws the line of a player's Future") != NULL);
     CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
     CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);
@@ -543,6 +584,10 @@ int main(void)
             CHECK(options_set(oid, "total") == 1 && options_enum(oid) == HISTORY_APPS_TOTAL);
             CHECK(options_set(oid, "league") == 1 && options_enum(oid) == HISTORY_APPS_LEAGUE);
             CHECK(options_set(oid, "both") == 0 && options_enum(oid) == HISTORY_APPS_LEAGUE);   /* a bad word changes nothing */
+        } else if (!strcmp(options_name(oid), "attribute_display")) {
+            CHECK(options_set(oid, "stars") == 1 && options_enum(oid) == ATTR_STARS);
+            CHECK(options_set(oid, "hidden") == 1 && options_enum(oid) == ATTR_HIDDEN);
+            CHECK(options_set(oid, "off") == 0 && options_enum(oid) == ATTR_HIDDEN);   /* a bad word changes nothing */
         } else {
             CHECK(options_set(oid, "off") == 1 && options_bool(oid) == 0);
         }

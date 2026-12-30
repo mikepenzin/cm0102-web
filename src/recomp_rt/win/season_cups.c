@@ -364,6 +364,105 @@ int season_cup_league_draw(int clubs, int pots, int (*random_below)(int), int16_
     return n;
 }
 
+/* Pairs the clubs of match day d and of the days after it: met[c] the pots that club c has met, by bit. The first free club
+ * takes the first later club that has not met its pot, so the list is the same for each count. 1 when every day is whole. */
+typedef struct {
+    int clubs, size, days, own;
+    unsigned met[SEASON_CUP_LEAGUE_CLUBS];
+    int8_t busy[SEASON_CUP_LEAGUE_CLUBS];           /* the last day the club plays on, from 1 */
+    int16_t x[SEASON_CUP_LEAGUE_CLUBS * SEASON_CUP_LEAGUE_MATCHES / 2], y[SEASON_CUP_LEAGUE_CLUBS * SEASON_CUP_LEAGUE_MATCHES / 2];
+} PotDraw;
+
+static int pot_days(PotDraw *w, int n)
+{
+    if (n == w->clubs / 2 * w->days) return 1;
+    int day = n / (w->clubs / 2) + 1, a = 0;
+    int8_t was[2];
+    while (w->busy[a] == day) a++;
+    for (int b = a + 1; b < w->clubs; b++) {
+        int pa = a / w->size, pb = b / w->size;
+        if (w->busy[b] == day || (pa == pb && !w->own) || w->met[a] >> pb & 1u || w->met[b] >> pa & 1u) continue;
+        was[0] = w->busy[a], was[1] = w->busy[b];
+        w->busy[a] = w->busy[b] = (int8_t)day;
+        w->met[a] |= 1u << pb, w->met[b] |= 1u << pa;
+        w->x[n] = (int16_t)a, w->y[n] = (int16_t)b;
+        if (pot_days(w, n + 1)) return 1;
+        w->busy[a] = was[0], w->busy[b] = was[1];
+        w->met[a] &= ~(1u << pb), w->met[b] &= ~(1u << pa);
+    }
+    return 0;
+}
+
+static void shuffle(int *v, int n, int (*random_below)(int))
+{
+    for (int i = n - 1; i > 0; i--) {
+        int j = random_below(i + 1), t = v[i];
+        v[i] = v[j], v[j] = t;
+    }
+}
+
+int season_cup_pot_draw(int clubs, int pots, int own, int (*random_below)(int), int16_t *home, int16_t *away)
+{
+    int days = own ? pots : pots - 1;
+    if (pots < 2 || days > SEASON_CUP_LEAGUE_MATCHES || clubs < pots || clubs > SEASON_CUP_LEAGUE_CLUBS || clubs % pots ||
+        clubs % 2 || (own && clubs / pots % 2))
+        return 0;
+    PotDraw w = {.clubs = clubs, .size = clubs / pots, .days = days, .own = own};
+    if (!pot_days(&w, 0)) return 0;
+    int matches = clubs / 2 * days, per = clubs / 2;
+    /* The draw: which pot, which club of a pot and which day of the list each one is. */
+    int pot[SEASON_CUP_LEAGUE_CLUBS], club[SEASON_CUP_LEAGUE_CLUBS], day[SEASON_CUP_LEAGUE_MATCHES];
+    for (int i = 0; i < pots; i++) pot[i] = i;
+    for (int i = 0; i < days; i++) day[i] = i;
+    shuffle(pot, pots, random_below);
+    shuffle(day, days, random_below);
+    for (int p = 0; p < pots; p++) {
+        int *c = club + p * w.size;
+        for (int i = 0; i < w.size; i++) c[i] = pot[p] * w.size + i;
+        shuffle(c, w.size, random_below);
+    }
+    /* The home side: walk the matches as a closed way, each left from the club at home. With an odd number of days a match
+     * more between clubs 2k and 2k + 1 closes the way and is not played, so a club is one match off the half. */
+    int edges = matches + (days % 2 ? per : 0), from[SEASON_CUP_LEAGUE_CLUBS * (SEASON_CUP_LEAGUE_MATCHES + 1) / 2];
+    int8_t done[SEASON_CUP_LEAGUE_CLUBS * (SEASON_CUP_LEAGUE_MATCHES + 1) / 2] = {0};
+#define END(e, s) ((e) < matches ? (s) ? w.y[e] : w.x[e] : 2 * ((e) - matches) + (s))
+    for (int e0 = 0; e0 < edges; e0++) {
+        if (done[e0]) continue;
+        int e = e0, at = END(e0, random_below(2));
+        while (e >= 0) {
+            done[e] = 1, from[e] = at;
+            at = END(e, 0) == at ? END(e, 1) : END(e, 0);
+            for (e = 0; e < edges && (done[e] || (END(e, 0) != at && END(e, 1) != at)); e++) {}
+            if (e == edges) e = -1;
+        }
+    }
+    for (int d = 0, n = 0; d < days; d++)
+        for (int i = 0; i < per; i++, n++) {
+            int e = day[d] * per + i, x = w.x[e], y = w.y[e];
+            home[n] = (int16_t)club[from[e]];
+            away[n] = (int16_t)club[from[e] == x ? y : x];
+        }
+#undef END
+    return matches;
+}
+
+const SeasonCupRow *season_cup_row_before(const SeasonCupRow *row)
+{
+    static SeasonCupRow made[8];                    /* the table has four of them (test_season_cups.c) */
+    static const SeasonCupRow *of[8];
+    if (!row || !row->before.groups) return NULL;
+    for (int i = 0; i < 8; i++) {
+        if (of[i] == row) return &made[i];
+        if (of[i]) continue;
+        made[i] = *row;
+        made[i].groups[0] = row->before;
+        memset(&made[i].before, 0, sizeof made[i].before);
+        of[i] = row;
+        return &made[i];
+    }
+    return NULL;
+}
+
 int season_cup_engine_groups_row(const SeasonCupRow *row)
 {
     return season_cup_engine_row(row) && row->types && strchr(row->types, 'G') != NULL;
@@ -378,6 +477,15 @@ int season_cup_spec_north(const SeasonCupGroupSpec *g, int clubs)
 
 int season_cup_spec_sizes(const SeasonCupGroupSpec *g, int clubs, int *sizes)
 {
+    if (g->one) {
+        int size = g->groups > 0 && clubs % g->groups == 0 ? clubs / g->groups : 0;
+        if (g->groups < 1 || g->groups > SEASON_CUP_GROUPS_MAX || g->meetings != 1 || g->up || g->north || g->one > 2 || !size ||
+            size > SEASON_CUP_LEAGUE_CLUBS || size % 2 || g->pots < 2 || size % g->pots || (g->one == 2 && size / g->pots % 2) ||
+            g->league != (g->one == 2 ? g->pots : g->pots - 1) || g->league > SEASON_CUP_LEAGUE_MATCHES)
+            return 0;
+        for (int i = 0; i < g->groups; i++) sizes[i] = size;
+        return 1;
+    }
     if (g->league) {
         if (g->groups != 1 || g->meetings != 1 || g->next || g->pots < 3 || g->pots > 4 || !season_cup_league_can(clubs, g->league)) return 0;
         sizes[0] = clubs;

@@ -10,6 +10,7 @@
  * season_names_rename_object (season_names.c), which calls season_change_rename for the long name. */
 #include "win.h"
 #include "season_change.h"
+#include "season_comps.h"
 #include "season_names.h"
 
 #include <stdio.h>
@@ -19,6 +20,9 @@
 static void names_after(const SeasonChange *c)
 {
     char old[64], now[64];
+    /* F167: a group with no season keeps its name. The table has no row for it, so it took the name of the last one:
+     * "Super League 2 South is now called Super League 2." beside the same line for the North. */
+    if (season_comps_not_held(c->comp, c->season)) return;
     if (!season_names_rename_object(c->comp, c->season, old, sizeof old)) return;
     uint32_t rec = rd32(g_mem, c->comp + 4);
     snprintf(now, sizeof now, "%.50s", win_str(rec + 4));

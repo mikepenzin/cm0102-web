@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_ANSWER, createStats } from '../stats.mjs';
+import { MAX_ANSWER, createStats, reportInLog } from '../stats.mjs';
 import { createApp } from '../server.mjs';
 
 const A = '11111111-2222-4333-8444-555555555555', B = '99999999-2222-4333-8444-555555555555';
@@ -64,7 +64,8 @@ test('answers: at most 20 a player, the newest kept', async () => {
   let t = Date.parse('2026-12-08T10:00:00Z');
   const s = createStats({ store: memoryStore(), now: () => t });
   const keys = [];
-  for (let i = 0; i < 22; i++) { t += 1000; const { key } = await s.send({ anon: A, note: String(i) }, null); keys.push(key); await s.setAnswer(key, `answer ${i}`, 'admin'); }
+  for (let i = 0; i < 22; i++) { t += 3600e3;           // over two days: 20 reports a person a day
+    const { key } = await s.send({ anon: A, note: String(i) }, null); keys.push(key); await s.setAnswer(key, `answer ${i}`, 'admin'); }
   const mine = await s.answersOf([`a:${A}`]);
   assert.equal(mine.length, 20);
   assert.deepEqual(mine.map((a) => a.text).slice(0, 2), ['answer 21', 'answer 20'], 'the newest first');
@@ -101,7 +102,7 @@ test('the routes: the admin answers (not the support token, not a player); a pag
     assert.equal((await answer({ cookie: 'admin', 'x-cm': '1' }, { key: guest.key, text: 'x'.repeat(MAX_ANSWER + 1) })).status, 400, 'too long');
     assert.equal((await answer({ cookie: 'admin', 'x-cm': '1' }, { key: guest.key, text })).status, 200);
     assert.equal((await answer({ authorization: `Bearer ${ADMIN}` }, { key: account.key, text: 'Yours.' })).status, 200, 'the admin token');
-    assert.ok(logs.some((l) => l.includes(guest.key)) && !logs.some((l) => l.includes(text) || l.includes(A) || l.includes('p@example.com')), 'the log names the report, not the text or the player');
+    assert.ok(logs.some((l) => l.includes(reportInLog(guest.key))) && !logs.some((l) => l.includes(guest.key)) && !logs.some((l) => l.includes(text) || l.includes(A) || l.includes('p@example.com')), 'the log names the report, not the text or the player');
     // The admin's list shows the answer.
     const list = await (await fetch(`${base}/api/admin/errors`, { headers: { authorization: `Bearer ${ADMIN}` } })).json();
     assert.equal(list.reports.find((r) => r.key === guest.key).answer.text, text);

@@ -24,6 +24,7 @@
 #include "rules.h"
 #include "save_part.h"
 #include "season.h"
+#include "season_intl.h"
 #include "season_names.h"
 #include "youth_pool.h"
 #include "../host.h"
@@ -218,12 +219,19 @@ static int due(int i, int season)
     return !out_now[i] && (all_due() || real_due(&list[i], season_start_year(), season));
 }
 
+/* The list is in English, and has one name for a nation through all seasons. A game in another language holds its own
+ * names: by those, 49 to 78 of the list's 110 nations were not found, and their players never came. The game's own renames
+ * (Turkey is Turkiye from 2022, Czech Republic Czechia from 2016) did the same in English (F158). So: the English name of
+ * the row, then the name that it had before the renames. */
 static int nation_named(const char *name)
 {
-    uint32_t table = rd32(g_mem, NATION_TABLE);
-    int n = (int)rd32(g_mem, NATION_COUNT);
-    for (int i = 0; table && *name && i < n; i++)
-        if (real_same_name(name, (const char *)g_mem + table + (uint32_t)i * NATION_SIZE + 4)) return i;
+    int n = rd32(g_mem, NATION_TABLE) && *name ? (int)rd32(g_mem, NATION_COUNT) : 0;
+    for (int i = 0; i < n; i++)
+        if (real_same_name(name, season_lng_nation_english(i))) return i;
+    for (int i = 0; i < n; i++) {
+        const char *first = season_intl_first_name(season_lng_nation_english(i));
+        if (first && real_same_name(name, first)) return i;
+    }
     return -1;
 }
 
@@ -310,7 +318,10 @@ static uint32_t club_for(const RealPlayer *r, int nation, int *real)
     for (int i = 0; i < n; i++) {
         uint32_t c = table + (uint32_t)i * CLUB_SIZE, where = rd32(g_mem, c + 0x53);
         if (!where) continue;
-        int m = real_club_match(r, clubs, club_rows, nations, nation_rows, (const char *)g_mem + c + 4, (const char *)g_mem + where + 4);
+        const char *nation_now = season_lng_nation_english((int)((where - rd32(g_mem, NATION_TABLE)) / NATION_SIZE));
+        const char *first = season_intl_first_name(nation_now), *name = season_lng_club_english(c);
+        int m = real_club_match(r, clubs, club_rows, nations, nation_rows, name, nation_now);
+        if (!m && first) m = real_club_match(r, clubs, club_rows, nations, nation_rows, name, first);
         if (m > best) best = m, found = c;
     }
     *real = found && squad(found) < SQUAD;

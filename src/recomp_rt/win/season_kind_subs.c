@@ -23,14 +23,20 @@
  *
  * The kind has no new_game, loaded or season hook: the fixtures of the first season are made inside the game's
  * creation, after the start year is set, and the fixtures of each later season in start_new_season (before hook
- * of this file), so the wraps see every fixture. RECOMP_SEASON_SUBS_LOG=1 prints each change. */
+ * of this file), so the wraps see every fixture. RECOMP_SEASON_SUBS_LOG=1 prints each change.
+ *
+ * The rule option substitutes (rules_list.h, substitutes_rule.c) raises the two nibbles after the original has packed
+ * them and after the season's counts, so it holds in the base game too, in the fixed rounds of the classes above, and
+ * never takes a substitute away that the season gives. docs/research/2026-12-22-patch-rules-substitutes.md. */
 #include "win.h"
+#include "rules.h"
 #include "season.h"
 #include "season_change.h"
 #include "season_cups.h"
 #include "season_rules.h"
 #include "season_subs_rule.h"
 #include "season_tie_rules.h"
+#include "substitutes_rule.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +45,7 @@
 #define COMP_YEAR 0x40u              /* s16: the season year of the competition */
 #define COMP_NAMED 0x49u             /* byte: named substitutes */
 #define COMP_USED 0x4au              /* byte: substitutes used */
+#define FINAL_ROUND 0x96             /* the round code of a final (fixture +0x30; FraCup reads it, 0x5bb104) */
 
 static int pass_season;              /* the season of the last before hook, valid on the day it was set */
 static int pass_day, pass_year;
@@ -139,38 +146,72 @@ static void apply(uint32_t comp)
     }
 }
 
+/* The rule option substitutes, on a fixture whose word at +0x4d is made. */
+static void add_option(uint32_t comp, uint32_t fixture)
+{
+    int value = rule_value(RULE_SUBSTITUTES);
+    if (!value || rt_unwinding || !readable(comp) || !readable(fixture)) return;
+    const char *file;
+    if (!season_ties_competition(comp, &file)) file = "?";
+    uint32_t word = rd16(g_mem, fixture + 0x4d);
+    int named = (int)(word & 0xf), used = (int)(word >> 4 & 0xf);
+    substitutes_rule(value, file, (int16_t)rd16(g_mem, fixture + 0x30) == FINAL_ROUND, &named, &used);
+    uint32_t raised = (word & ~0xffu) | (uint32_t)named | (uint32_t)used << 4;
+    if (raised == word) return;
+    if (logging())
+        fprintf(stderr, "recomp: substitutes: %s round %d: named %u -> %d, used %u -> %d\n", file,
+                (int16_t)rd16(g_mem, fixture + 0x30), word & 0xf, named, word >> 4 & 0xf, used);
+    wr16(g_mem, fixture + 0x4d, (uint16_t)raised);
+}
+
+/* Two classes make fixtures on the stack and pack the counts of the competition into them themselves: UsaMls::
+ * create_season_fixtures 0x9086e0 (0x9087eb..0x908822) and WcSouthAmericanLeague::add_fixed_fixture 0x922350
+ * (0x9223be..0x9223ec). tools/recomp/substitutes.py gives the packed word here. (EurChampQual 0x582ef0 and
+ * WcEuropeLeague 0x91db60 do the same for matches that were played before the game starts.) */
+uint32_t rt_subs_option(uint32_t comp, uint32_t word)
+{
+    int value = rule_value(RULE_SUBSTITUTES), named = (int)(word & 0xf), used = (int)(word >> 4 & 0xf);
+    const char *file;
+    if (!value) return word;
+    if (!season_ties_competition(comp, &file)) file = "?";
+    substitutes_rule(value, file, 0, &named, &used);
+    return (word & ~0xffu) | (uint32_t)named | (uint32_t)used << 4;
+}
+
 /* Comp::set_fixture_substitutes 0x48f2d0, thiscall (fixture), ret 4. */
 void o_0048f2d0(void);
 RT_WRAP(0048f2d0, comp_set_fixture_subs)
 {
-    apply(cpu.ecx);
+    uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
+    apply(comp);
     o_0048f2d0();
+    add_option(comp, fixture);
 }
 
 /* AusNsl::set_fixture_substitutes 0x4124e0 (same arguments). */
 void o_004124e0(void);
 RT_WRAP(004124e0, aus_nsl_set_fixture_subs)
 {
-    apply(cpu.ecx);
+    uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
+    apply(comp);
     o_004124e0();
+    add_option(comp, fixture);
 }
 
 /* FraCup and FraLgeCup set_fixture_substitutes 0x5bb100. */
 void o_005bb100(void);
 RT_WRAP(005bb100, fra_cup_set_fixture_subs)
 {
-    apply(cpu.ecx);
+    uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
+    apply(comp);
     o_005bb100();
+    add_option(comp, fixture);
 }
 
 /* GreCup::set_fixture_substitutes 0x5ea3d0, thiscall (fixture), ret 4: the original writes the word (0x77 for
  * round 10, else 0x37) and ignores +0x49 and +0x4a, so the table's counts go into the nibbles afterwards. */
-void o_005ea3d0(void);
-RT_WRAP(005ea3d0, gre_cup_set_fixture_subs)
+static void gre_cup_counts(uint32_t comp, uint32_t fixture)
 {
-    uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
-    o_005ea3d0();
-    if (rt_unwinding) return;
     /* 0.7.4 slice 23: in a season of the cup engine the stage of the fixture is not the class's 10 for its knockout
      * (season_cup_engine.c): the word of the stage's kind, as the original writes it for round 10 and the others. */
     int ko = season_cup_engine_ko_fixture(comp, fixture);
@@ -189,6 +230,51 @@ RT_WRAP(005ea3d0, gre_cup_set_fixture_subs)
         word = (word & ~0xfu) | (uint32_t)bench;
     if (mask & SEASON_SUBS_USED) word = (word & ~0xf0u) | ((uint32_t)used << 4);
     wr16(g_mem, fixture + 0x4d, word);
+}
+
+void o_005ea3d0(void);
+RT_WRAP(005ea3d0, gre_cup_set_fixture_subs)
+{
+    uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
+    o_005ea3d0();
+    if (rt_unwinding) return;
+    gre_cup_counts(comp, fixture);
+    add_option(comp, fixture);
+}
+
+/* RECOMP_MATCH_SUBS_LOG=1: at the end of each match (CM3_MATCH_ENGINE::pick_man_of_the_match 0x6d0f80, thiscall (match),
+ * called at 0x6b98de and 0x6ba94f), the players named on the bench and those of them who came on, for each side. The
+ * players of a side lie from match +0x4796, 0x1be bytes each, the bench from the 12th on; 0x6d0fcb..0x6d0fd6 tells who
+ * took part: on the pitch (+0x19 not negative) or off it with a minute (+0x20 not 0xff). */
+#define MATCH_FIXTURE 0x4792u
+#define MATCH_PLAYERS 0x4796u
+#define SIDE_SIZE 0x22d8u
+#define PLAYER_SIZE 0x1beu
+#define PLAYER_STAFF 0x69u
+void o_006d0f80(void);
+RT_WRAP(006d0f80, man_of_the_match)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("RECOMP_MATCH_SUBS_LOG") != NULL;
+    if (on) {
+        uint32_t match = cpu.ecx, fixture = rd32(g_mem, match + MATCH_FIXTURE), word = rd16(g_mem, fixture + 0x4d);
+        int bench[2] = {0}, came[2] = {0};
+        for (uint32_t side = 0; side < 2; side++)
+            for (uint32_t k = 11; k < 20; k++) {
+                uint32_t p = match + MATCH_PLAYERS + side * SIDE_SIZE + k * PLAYER_SIZE;
+                if (!rd32(g_mem, p + PLAYER_STAFF)) continue;
+                bench[side]++;
+                came[side] += (int8_t)rd8(g_mem, p + 0x19) >= 0 || rd8(g_mem, p + 0x20) != 0xff;
+            }
+        int32_t id = (int32_t)rd32(g_mem, fixture);
+        uint32_t table = rd32(g_mem, 0xadadfc), comp = id >= 0 && readable(table) ? rd32(g_mem, table + 4u * (uint32_t)id) : 0;
+        const char *file = "?";
+        if (readable(comp)) season_ties_competition(comp, &file);
+        fprintf(stderr, "recomp: match subs: %s round %d allows %u and %u: bench %d %d, came on %d %d, %s\n", file,
+                (int16_t)rd16(g_mem, fixture + 0x30), word & 0xf, word >> 4 & 0xf, bench[0], bench[1], came[0], came[1],
+                rd8(g_mem, match) ? "quick" : "full");
+    }
+    o_006d0f80();
 }
 
 static void subs_before(const SeasonChange *c)

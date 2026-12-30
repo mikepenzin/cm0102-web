@@ -105,6 +105,18 @@ or later (for `--os` and `--cpu`) and the npm registry, and installs again only 
 earlier stage (modules and stamp) and leaves the empty folder. npm skips an optional package whose integrity is bad
 silently; the stage's check for the `canvas-linux-x64-gnu` build is what catches it.
 
+**The Angular screens** (`web/app`; `web/README.md`, "Angular screens") are built by the stage too, on the machine that
+stages: `stage.mjs` runs `web/build-app.mjs` first (`npm ci` in `web/app` when its lock changed, then the build), and the
+scripts go into `stage/web/app/dist`, in the image's last layer. It needs Node.js 22.22.3 or later in 22, 24.15 or later in
+24, or 26 and later, and stops with a message on another one. `node -v` tells which one a Mac has. Without the built screens
+the stage stops. `cloud-deploy.sh` removes the packages after the stage (about 380 MB).
+
+**A fix that cannot wait while that build is broken:** `cloud-deploy.sh --no-app` or `release.sh --no-app`. Nothing of Angular
+is built; the screens the main site serves now go out again, as they are (`stage.mjs --live-app`). If it has none, or does not
+answer three times, the deploy goes without them and says so in capitals: a player who opens such a screen then reads that it could not be
+loaded. Not for a change of what the page gives the screens (`PAGE` in `web/app/src/page.ts`): the older screens would run in
+a page they do not know. Repair the build and deploy again without the option.
+
 ## From a cloud session
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
@@ -137,6 +149,58 @@ only the layers that changed.
 
 The orchestrator session deploys `main` this way after each reviewed merge (CLAUDE.md).
 
+## Going back
+
+The version on the main site is bad and the one before it must return. Two commands, in a checkout of main:
+
+```bash
+web/deploy/cloud-deploy.sh --back --dry-run     # to what, whether its image is there, what runs now; changes nothing
+web/deploy/cloud-deploy.sh --back               # does it: that image, the site check, deploy/main and deploy/engine back
+```
+
+- **The server's settings go back too** (`server-settings.txt`, below): it prints the values of that version. A secret of the same name set by hand stays and wins; it says so.
+  When the image runs already but with other values, it is deployed again with them.
+- Nothing is built, so it does not meet the engine guard, which refuses `--from <an older commit>` once a newer engine is live.
+- **What it goes back to:** each main deploy (`--promote` too) first notes on the branch `deploy/back` what the site runs: the image's digest, `deploy/main`
+  and `deploy/engine` (`way-back.sh`). It goes back also when the deploy ended badly and moved no branch.
+- **Further back:** `--back <commit>`, one that the main site ran and that has a note. An unknown one lists those there are.
+- **It refuses** when nothing was noted, or when the Mac deployed since (`release.sh` makes no note): name the commit then. A deploy that could not
+  note says NO WAY BACK WAS NOTED and goes on.
+- **It runs on the owner's word:** it changes the main site, and moves deploy/main and deploy/engine backwards (a forced push of these two). They must go back
+  with the image: with deploy/engine still on the newer commit, a later small fix of main would go live on the old engine, and the guard would not see it.
+- When the site check or the push fails, it says that the two branches are not moved: run it again before any other deploy. It then deploys nothing twice, only
+  checks the site and moves them. Run once more it has nothing to do: it never goes forward to the bad version.
+- After a deploy whose site check failed, the next one is noted with the way back of before both.
+- What players stored under the newer version: `docs/live-readiness.md`, part 4, for the version of the end of December 2026.
+- **Before it, a step of its own when that version does not know testers** ("Testers and going back", below).
+- Test: `bash web/test/way-back-test.sh`.
+
+### Testers and going back
+
+Every version up to `2cc642fa`, and any other without `/api/admin/tester` in `web/server.mjs`, does not read the tester's role (web/README.md, "Testers"). A tester is at their own level there. If that is Free or Supporter,
+that version takes their cloud files for those of ended Cloud Saves (its hourly job, from 29 December 2026; its first look is about a minute after its start):
+
+| What the tester has in the cloud | What happens on the older version |
+|---|---|
+| A save, a data set, a tactic or a picture | The goodbye email about an hour later. The files go two weeks after that email, never sooner, and stay 30 more days in the backups. When a version that knows testers runs again before that, its first look clears the note and the files stay |
+| **Only the year ledger**, or it and the careers of the diary | **The ledger is deleted about an hour later, with no email and no backup** (review C388). A browser that has it sends it again; what only the account had is gone. The careers stay |
+
+The gift Club Legend prevents both, for every version reads it. So:
+
+1. **When you make somebody a tester**, while the version to go back to does not know testers: on the same person's line in the list of Admin, People press **Give Club Legend** too. Then a way back in an emergency needs nothing.
+   No such button on the line: they are a Club Legend by a paid membership or a gift already, which is enough while it lasts.
+2. **Before `--back`, if you are not sure that it was done:** Admin, People, the filter **Testers** lists them all. On each line with **Give Club Legend**, press it. No line has it: go on.
+3. **When the site is down and Admin does not open:** go back first. Within the first hour, on the older version's Admin, People, search each tester by email and press **Give Club Legend**. That page
+   does not know testers, so the names must come from who gave the role.
+4. **Who can press it:** an admin signed in on the admin page. A cloud session cannot by itself: its support token reads neither People nor gives a level, and an action of the Admin MCP waits for a person's approval.
+   So for a way back without the owner, step 1 must have been done.
+5. **When the way back is a version that knows testers:** the gift is not needed any more. **Take back** on the line takes only the gift; the role stays.
+
+**The monthly draw** on the older version does not leave testers out, though its rules page there does not say so either: one who joined can win if it runs on the 1st of a month.
+
+The same holds while only the preview knows testers, for both sites share the store: make testers after the main site has this version.
+
+
 ## Preview
 
 A Bosman Edition update goes to Club Legends first, on the preview, for at least a day, then to everyone (skill
@@ -144,7 +208,7 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
 `cm0102-web-preview` at `https://preview.cm0102.app`, with the same image as the main site would get and
 `CM_CHANNEL=preview`. It shares the bucket with the main app: accounts, levels, cloud saves, the library, reports.
 
-**Two uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
+**Three uses, one site** (preview.mjs `audience`, decided at the preview's start and then each minute):
 - **A Bosman update** (the preview runs a newer release than the main site, from `preview/main.json`, which the main
   site writes at its start): for Club Legends and admins. The main site offers it to Club Legends. 24 hours before the
   promote.
@@ -154,6 +218,20 @@ A Bosman Edition update goes to Club Legends first, on the preview, for at least
   same release, so nothing is held, nothing set aside as "(main site)", and a withdraw is refused (C29). The release
   stamp tells Bosman releases apart, not two builds of one: a beta whose engine changes the save (the fork's own
   parts) shares its saves with the main site, so test such a change on a copy of a save.
+- **Every signed-in player** (`cloud-deploy.sh --preview --players`), on the main site's own release: a beta that anyone
+  with the address may try. Only by that flag; a deploy without it, or with `--admins`, is for admins again, from the
+  moment the new server answers (a game already running goes on until its page loads again; a start with no connection,
+  or while the server is slow, runs the browser's kept copy). The rules are the main site's: levels, early access, limits.
+  The owner (23 December 2026), told that the preview and the main site share cloud saves: "Same restrictions as in main site, just not admin only".
+  **What it means:** players share their cloud saves between two builds of one release, which review d refuses for
+  `--legends`; a fault in the beta's engine can reach a save the main site then loads. The page
+  tells each player before the first game to play a test career. So a change of the engine or of the save goes there only
+  after `same-save-check`; the deploy prints a reminder when `src` differs from the main site's
+  (`same-save-reminder.sh`; it stops nothing). Refused for a newer release (`preview-audience.sh`, and the server): a Bosman update goes to
+  Club Legends first. **Before the test ends**, tell its players: a player without Cloud Saves has the saves made there
+  only in their browser, under the preview's address (the note before the game says so; review C326). Back on
+  `--admins` the box still gives them (Download all); `--stop-preview` sends everyone to the main site, and then nobody
+  can get at them: leave it on `--admins` for a while first. The main site does not link to it, and no search engine lists it (`X-Robots-Tag: noindex`).
 - Not knowing the main site's release (`preview/main.json` not written yet): admins only, the safe side.
 - `cloud-deploy.sh --preview --admins` keeps a Bosman update to admins (the secret `CM_PREVIEW_FOR`; a deploy without
   a flag clears it). `--legends` is only for a newer release: on the main site's own release it is refused, by the
@@ -168,7 +246,7 @@ Small fixes and server-only changes go straight to main, as before. The orchestr
 unsure.
 
 - **Who plays there.** Its server gives the game (`files.json`, `/engine/`, `/game/`) to a signed-in Club Legend or
-  admin only; everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
+  admin only (or to every signed-in player, `--players`); everyone else sees a box with Sign in and Back to the main site (`preview.js`). The page, the sign-in
   and the account answer everyone. On the main site, while a preview of a newer release runs, Settings, Account shows a
   Club Legend **Open the preview** with the Early access badge, and everyone else the locked line (features.js
   `preview`: the Club Legends' for good, it never opens to everyone; the admin page's Early access tab lists it under
@@ -183,7 +261,7 @@ unsure.
   server also refuses the sync's download of such a save (409 `newer`: the preview may send it after the list the sync
   planned from); Saved games has a **Download** beside each, the player's own copy as a `.sav` file (`?file=1`).
 - **Reports** of the preview carry `channel: 'preview'` and `game`; the admin page's Errors tab marks them Preview.
-- **No scheduled work there.** With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
+- **No scheduled work there** (an account's deletion is whole there all the same, the draw's and Christmas's files too: `web/README.md`, Accounts). With `CM_CHANNEL=preview` the server runs no draw, no end-of-Cloud-Saves emails and no
   move, so nothing is sent twice. The preview writes `preview/state.json` in the bucket at each start (its address,
   release and since when); the main site reads it.
 
@@ -192,7 +270,7 @@ unsure.
 1. A Bosman update (or a change for the owner's beta) is reviewed and merged into main. For a Bosman update the main
    app's deploy stops from then at `web/deploy/bosman-guard.sh` ("a Bosman Edition update: Club Legends play it on the
    preview first"); for a beta the orchestrator deploys the preview instead of the main site.
-2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` to choose who it is for): builds
+2. `web/deploy/cloud-deploy.sh --preview --build-engine` (`--legends` / `--admins` / `--players` to choose who it is for): builds
    the engines of `origin/main` and stages. `web/deploy/preview-image.sh deploy` builds the image here under a tag of
    its own build, `registry.fly.io/cm0102-web-preview:preview-<commit>-<UTC time>`, pushes it and deploys the preview's
    app with `--image`. The script then checks the preview (`/healthz`, the page, `files.json` 403 to a signed-out
@@ -249,7 +327,9 @@ guards (the second also the wait).
      CM_COFFEE_URL=<as on the main app> CM_SELLER="<as on the main app>" CM_CONTACT=<as on the main app>
    ```
    `CM_CHANNEL=preview` is what makes it the preview; without it the app would run the draw and the emails a second
-   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app.
+   time. Leave out the webhook secret (`BMC_WEBHOOK_SECRET`): Buy Me a Coffee calls the main app, and the preview reads the
+   memberships it kept (keep `CM_LEVELS` the same on both). `CM_REPORT_WEBHOOK` as on
+   the main app gives the notices of the preview's reports, and of a fixed error that came back, there too.
 3. The bucket's CORS rule for both addresses, on **both** apps (each sets the rule at its start, and one address alone
    would shut the other out):
    ```bash
@@ -292,6 +372,52 @@ token, which the proxy cannot send beside the first for the same host.
 
 Cost: one shared-cpu-1x 512 MB machine that stops when nobody visits (a few Club Legends a day: well under US$1 a
 month), the certificate of one more name, and the image stored once more (about 700 MB).
+
+### Answers with the support token
+
+The owner's commands, in a terminal of your own, each line on its own. They let a developer's session answer reports from the preview, which has
+the main site's reports too (`web/README.md`, "Answers with the support token"). First the preview must run a version that has this. Each `fly
+secrets` command starts the preview again (a minute); no player's game is ended by it, except on the preview.
+
+**Step 1: answers in Help only.** No email can go. The token is made here and never shown; the third line puts it on the clipboard (on a Mac), for the
+secure form where the session asks for it (host `preview.cm0102.app`, Bearer), or the cloud environment's settings, Network secrets. Never in the chat.
+
+```bash
+T="$(openssl rand -hex 32)"
+fly secrets set -a cm0102-web-preview CM_SUPPORT_TOKEN="$T" CM_SUPPORT_ANSWERS=1
+printf %s "$T" | pbcopy
+```
+
+When it is saved there:
+
+```bash
+pbcopy < /dev/null
+unset T
+```
+
+**Step 2: emails too.** Only when the main site's privacy page has the paragraph "When you send a report from your account, or the game sends one
+after an error, the developer may send the answer to your email too …" (Emails from the site). The first line takes the main app's mail key to the
+preview without showing it; the second sends a sample to you, from support@cm0102.app; the third turns the emails on.
+With the key the preview sends answers to reports and nothing else. The link that stops these emails goes to preview.cm0102.app and works for every player, also while the
+preview is stopped (`--stop-preview`), but not when its app is gone.
+
+```bash
+fly secrets set -a cm0102-web-preview RESEND_API_KEY="$(fly ssh console -a cm0102-web -C 'printenv RESEND_API_KEY' | grep -o 're_[A-Za-z0-9_]*')"
+fly ssh console -a cm0102-web-preview -C "node web/mailtest.mjs you@example.com en answer"
+fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=email
+```
+
+**Edit or take back such an answer in the preview's Admin** (https://preview.cm0102.app/admin, Error reports), not in the main site's until that runs
+this version too: the main site's Admin does not write down that you took an answer of your own back, so the session could answer that report again.
+
+**Off.** The first line stops only the emails, the second the answers too; the third takes the token away (it also reads the reports). What was answered stays, and is
+taken back one by one in the preview's Admin.
+
+```bash
+fly secrets set -a cm0102-web-preview CM_SUPPORT_ANSWERS=1
+fly secrets unset -a cm0102-web-preview CM_SUPPORT_ANSWERS
+fly secrets unset -a cm0102-web-preview CM_SUPPORT_TOKEN
+```
 
 ## Accounts and cloud saves (optional)
 
@@ -338,7 +464,8 @@ but "not seen" has Membership waiting until they sign in with Google using that 
 The levels: `CM_LEVELS` lists the Buy Me a Coffee level names lowest first (Supporter, Squad Player, Club Legend by
 default); it replaces `BMC_CLOUD_LEVELS`, which still works alone (`fly logs` says so; `fly secrets unset
 BMC_CLOUD_LEVELS` once `CM_LEVELS` is set). Club Legends get new features and Library databases early: the admin page's
-**Early access** tab and the library form's day (`web/README.md`, "Levels and early access").
+**Early access** tab, where the owner releases each feature to them and then to everyone, and the library form's day
+(`web/README.md`, "Levels and early access"). A new feature is hidden from every player until it is released there.
 
 Paddle, the first way to pay, was removed on 7 December 2026 (no one had a subscription through it). Its settings
 are unused; once: `fly secrets unset PADDLE_ENV PADDLE_CLIENT_TOKEN PADDLE_PRICE_ID PADDLE_WEBHOOK_SECRET PADDLE_API_KEY`
@@ -375,7 +502,8 @@ off in Settings, Options, with no question (EU consent rules want the question);
 **A notice when a player sends a report.** Set a webhook and each report a player sends (Send to the developer) gives
 you a short message: the game's error, the browser, whether there is a note, the save's name and size, and a link to
 the admin page. The note, the log and the save stay on the server. It waits up to 90 seconds for the save, so one
-report is one message; at most 30 a day, then one that says more came.
+report is one message; at most 30 a day, then one that says more came. A fixed error that comes back in a version with
+the fix gives one too (once for an error and a version).
 
 ```bash
 fly secrets set CM_REPORT_WEBHOOK=<the webhook's URL>
@@ -400,7 +528,7 @@ full screen so it never covers the game.
 
 ## The video guides
 
-The game page's footer gets a "Video guides" link and Help a line about the two how-to videos when the server knows
+The game page's footer gets a "Video guides" link and Help a line with a link to them when the server knows
 the YouTube channel:
 
 ```bash
@@ -691,8 +819,22 @@ is small (shared CPU, 512 MB), and `fly.toml` stops it when idle.
 
 Since 8 December 2026 the Asyncify engine (iPhones and iPads before iOS 27, Safari) reads the large game files from
 the browser's cache instead of holding all 467 MB in memory (`web/README.md`, "The game files out of memory"; report
-7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari), `all`, or `memory` (every file in
-memory, as before). The way back, one step and no rebuild: `fly secrets set -a cm0102-web CM_ASYNCIFY_READS=memory`
-(`-a cm0102-web-preview` for the preview). The app restarts with it, and each page takes it at its next start
-(files.json). `fly secrets unset -a cm0102-web CM_ASYNCIFY_READS` brings the default back. `fly logs` names the
+7ksrt3). The server says where: `webkit` (the default: an iPhone, iPad or Safari, Firefox, and a device of 2 GB or less), `all`, or `memory` (every file in
+memory, as before). Each site's value is in `web/deploy/server-settings.txt` (next section). The way back at once, with no deploy:
+`fly secrets set -a cm0102-web CM_ASYNCIFY_READS=webkit` (or `memory`; `-a cm0102-web-preview` for the preview). The app restarts with it, and
+each page takes it at its next start (files.json). A secret wins over the file, also at later deploys, until `fly secrets unset -a cm0102-web
+CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
+
+## Settings kept in the repository (server-settings.txt)
+
+`web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.
+Each deploy gives a site its own lines (`fly deploy --env`) and prints them, at a dry run too: `cloud-deploy.sh` for the preview, the main site,
+`--promote` and `--back`, and `release.sh` on the Mac.
+
+- **They come from the commit that is deployed**, never from the checkout (`server-settings.sh`). A promote deploys the preview's commit: to give everyone
+  a new value, change the `main` line on main once the owner says so, deploy the preview again, then promote; or deploy main.
+- **`--back` puts back the values of the version it goes back to.** A commit from before the file gets the server's defaults, and the script says so.
+- **A line taken out** gives the site the server's default. A new setting needs its default in `server-settings.sh` first; one that it does not know stops the deploy.
+- **By hand, at once:** `fly secrets set -a <app> NAME=value`. A secret wins on Fly over the value of the repository, also after `--back`; each deploy says when
+  there is one. `fly secrets unset -a <app> NAME` ends it.
