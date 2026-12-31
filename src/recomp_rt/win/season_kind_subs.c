@@ -6,8 +6,9 @@
  *   used at +0x4a (0x48c5cd sets 3). A fixture holds both in the word at +0x4d: the named substitutes in bits 0
  *   to 3, the substitutes used in bits 4 to 7. Comp::set_fixture_substitutes 0x48f2d0 (vtable +0x7c) packs them
  *   when a fixture is made (0x48f2fa..0x48f32d).
- * - Three classes override the slot and still pack the two fields: AusNsl 0x4124e0, FraCup and FraLgeCup 0x5bb100
- *   (a final round sets the named substitutes to 5, 0x5bb10c). GreCup 0x5ea3d0 does not read them: it writes
+ * - Three classes override the slot and still pack the two fields: AusNsl 0x4124e0 (its finals get 5 named and 3
+ *   used, 0x4124f2), FraCup and FraLgeCup 0x5bb100 (a final round sets the named substitutes to 5,
+ *   0x5bb10c); raise_final gives such a final the season's counts. GreCup 0x5ea3d0 does not read them: it writes
  *   0x77 (round 10) or 0x37 into the word. The kind changes the nibbles after it with the table's counts.
  * - The match engine and the team screens read the nibbles: the squad is 11 plus the low nibble (for example
  *   0x459aa8, 0x474e49, 0x6d0f8c, 0x6db9ad, 0x8cf8cf), and CM3_MATCH_ENGINE::init_match 0x6b7fe6..0x6b8015 sets a
@@ -120,18 +121,26 @@ static int lookup(const char *file, int season, int *used, int *bench)
     return mask;
 }
 
-/* The competition's own fields, before the original packs them into a fixture. */
-static void apply(uint32_t comp)
+/* The counts of the season for a competition or its knockout stage: the bits of season_subs_rule, 0 for none. */
+static int counts_of(uint32_t comp, const char **file, int *season, int *used, int *bench)
 {
-    if (!active() || !readable(comp)) return;
+    if (!active() || !readable(comp)) return 0;
     /* 0.7.4 slice 7: a knockout stage (Cup_Stage, class file "cup_stage") plays the counts of its competition, the
      * object of its record (season_ties_competition). The stage copies the competition's +0x49 and +0x4a only when
      * it is made (Cup_Stage::Cup_Stage 0x522ea5..0x522ebf), so without this a new season's counts missed it. */
-    const char *file = season_change_file(comp);
-    uint32_t owner = season_tie_rules_off() ? (strcmp(file, "?") ? comp : 0) : season_ties_competition(comp, &file);
-    if (!owner) return;
-    int season = season_of(owner), used, bench;
-    int mask = lookup(file, season, &used, &bench);
+    *file = season_change_file(comp);
+    uint32_t owner = season_tie_rules_off() ? (strcmp(*file, "?") ? comp : 0) : season_ties_competition(comp, file);
+    if (!owner) return 0;
+    *season = season_of(owner);
+    return lookup(*file, *season, used, bench);
+}
+
+/* The competition's own fields, before the original packs them into a fixture. */
+static void apply(uint32_t comp)
+{
+    const char *file;
+    int season, used, bench;
+    int mask = counts_of(comp, &file, &season, &used, &bench);
     if ((mask & SEASON_SUBS_USED) && rd8(g_mem, comp + COMP_USED) != (uint32_t)used) {
         if (logging())
             fprintf(stderr, "recomp: season subs: %s %d/%02d used %u -> %d\n", file, season, (season + 1) % 100,
@@ -144,6 +153,24 @@ static void apply(uint32_t comp)
                     rd8(g_mem, comp + COMP_NAMED), bench);
         wr8(g_mem, comp + COMP_NAMED, (uint32_t)bench);
     }
+}
+
+/* F216: a final whose counts the original fixes: AusNsl 0x4124e7..0x4124f9 (every match of the finals: fixture +0x42
+ * not negative) writes 5 named and 3 used, FraCup and FraLgeCup 0x5bb10c..0x5bb119 (round 0x96) 5 named. The season's
+ * counts raise them and never lower them: the A-League's 4 named of 2005/06 to 2012/13 is the league's, and its grand
+ * finals of those years named 5. */
+static void raise_final(uint32_t comp, uint32_t fixture)
+{
+    const char *file;
+    int season, used = 0, bench = 0;
+    if (rt_unwinding || !readable(fixture)) return;
+    int mask = counts_of(comp, &file, &season, &used, &bench);
+    uint32_t word = rd16(g_mem, fixture + 0x4d), raised = season_subs_raise(word, mask, used, bench);
+    if (raised == word) return;
+    if (logging())
+        fprintf(stderr, "recomp: season subs: %s %d/%02d final round %d: %02x -> %02x\n", file, season,
+                (season + 1) % 100, (int16_t)rd16(g_mem, fixture + 0x30), word & 0xffu, raised & 0xffu);
+    wr16(g_mem, fixture + 0x4d, (uint16_t)raised);
 }
 
 /* The rule option substitutes, on a fixture whose word at +0x4d is made. */
@@ -195,6 +222,7 @@ RT_WRAP(004124e0, aus_nsl_set_fixture_subs)
     uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
     apply(comp);
     o_004124e0();
+    if (readable(fixture) && (int8_t)rd8(g_mem, fixture + 0x42) >= 0) raise_final(comp, fixture);
     add_option(comp, fixture);
 }
 
@@ -205,6 +233,7 @@ RT_WRAP(005bb100, fra_cup_set_fixture_subs)
     uint32_t comp = cpu.ecx, fixture = rd32(g_mem, cpu.esp + 4);
     apply(comp);
     o_005bb100();
+    if (readable(fixture) && (int16_t)rd16(g_mem, fixture + 0x30) == FINAL_ROUND) raise_final(comp, fixture);
     add_option(comp, fixture);
 }
 

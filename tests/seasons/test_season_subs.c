@@ -184,6 +184,13 @@ int main(int argc, char **argv)
         season_subs_rule(2028, nine[i], NULL, &bench);
         CHECK(bench == SEASON_SUBS_MAX, "2028 %s: bench %d, want %d", nine[i], bench, SEASON_SUBS_MAX);
     }
+    /* F216: a final whose counts the original fixes (0x35, or 5 named and the season's used): higher counts only. */
+    CHECK(season_subs_raise(0x35, both, 5, 7) == 0x57, "a final takes 7 and 5");
+    CHECK(season_subs_raise(0x35, both, 3, 4) == 0x35, "4 named of the league does not lower a final");
+    CHECK(season_subs_raise(0xa35, both, 5, 12) == 0xa59, "no more than 9, and the other bits stay");
+    CHECK(season_subs_raise(0x35, SEASON_SUBS_BENCH, 0, 9) == 0x39 && season_subs_raise(0x35, SEASON_SUBS_USED, 5, 0) == 0x55,
+          "one count alone");
+    CHECK(season_subs_raise(0x35, 0, 0, 0) == 0x35, "no count: the original's");
     /* F218: the edition of 2025 (row 2024) allows 5 used; the seasons after it have no edition in the table. */
     for (int y = 2024; y <= 2028; y++) expect(y, "jap_super", both, 5, 9);
     /* NULL arguments do nothing. */
