@@ -1,8 +1,9 @@
-# Review: claude/error-reports-sweep @ a79f633c, then c5a880bf
+# Review: claude/error-reports-sweep @ a79f633c, then c5a880bf, then d6da8a6b
 
 31 December 2026, by the second reviewer. Base: main a0b5d13f. One commit, one file: `web/test/lastclose-check.mjs`. A light review.
 
-**Verdict on both commits, a0b5d13f..c5a880bf: ready to merge. No finding.** The second commit is in the last section.
+**Verdict on all three commits, a0b5d13f..d6da8a6b: ready to merge. No finding that must be answered.** The second and the third have a section
+each below.
 
 **Read:** the whole difference, the check around it, `web/lastvisit.js`, and each place of the page that goes over localStorage.
 
@@ -32,7 +33,7 @@ with the new wait it passes 3 of 3, in 62 seconds each.
 
 ## What can a player no longer see or do after it?
 
-Nothing: only a check changes.
+Nothing: only checks change, and with the third commit one of the day's anonymous counts.
 
 ## Run here
 
@@ -68,3 +69,29 @@ server that ends at its start would still leave the check waiting in silence unt
 Run here: the whole check in Chromium, all ok in 50 s; the two broken pages, each with both versions; the frozen browser. CI on this head: Firefox and
 WebKit green (52943770335, their lines read). Not run: Firefox and WebKit here (not installed), the Web workflow on this head. The cause of the hang
 is not known, as the author says; this change is there to show it the next time.
+
+## Third commit, d6da8a6b: how a visit's end is counted (31 December 2026)
+
+**Verdict: ready to merge. No finding that must be answered; one small point is worth two swapped lines.** `web/visitend.js`, `web/lastvisit.js`, `web/loader.js`, the
+check and two unit tests.
+
+**Can a visit with no mark, whose note names no end, be anything but a page that ended?** In one order of writes only, and hardly ever. All
+the writes were gone through with the page's own modules: five ways to end (a stop on screen, a stop in the background, an error box, a close, back
+with the back button and then a stop), the disk left at every state after it, up to the next visit's start, and the last note at every word it ever had, or refused.
+
+- The visit itself: never. `begin` and `resume` write the mark before the note, an error box writes "screen" before the mark goes, and
+  a start that failed takes its note away first.
+- **The next visit's start: the exception.** `web/loader.js:3721-3723` takes the mark off (`takeLastStop`) and then the note (`visitEnd.take`). A browser killed
+  with only the first on the disk, and the last note's "told" not there (refused, or not in time), leaves just that state, and the visit after it counts the
+  stop as closed. Before this commit such a stop was not counted, or as "in the background".
+- What is told to the player and sent as a report does not depend on this: only the day's count does.
+
+Small point (no answer needed): take the note first (`visitEnd.take()` before `takeLastStop`). In the same model a stop is then never told as closed: the half-way
+state has a mark and no note, and nothing is counted. The two writes follow each other at once, so this is rarer by far than the case the commit mends.
+
+**Can the script that reads the storage early disturb a case?** No. It only reads. It opens the note's database only when `indexedDB.databases()` lists it, so it never
+makes one; it goes by the browser's own `open`, taken before the check's wrappers, so `__noteDb` and the refused note stay as they were; and it closes at once.
+
+Run here: `lastclose-check.mjs` whole, 69 of 69 ok; the new case with the fix's line taken out fails as in CI ("null"), and the message names what the visit
+found; unit tests of visitend, lastvisit and stats: 57 pass, 0 fail; the model above. It merges with main 1d6751cd without a conflict (the result was not run). Not run: closing
+a browser hundreds of times under load (the author did), Firefox, Safari, a phone, CI on this head.
