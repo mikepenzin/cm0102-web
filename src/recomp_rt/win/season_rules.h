@@ -77,6 +77,8 @@ const char *season_rules_new_cup_file(const SeasonRule *r);
  * ended competition (SEASON_RULE_ENDED or later). The after-table rule (Q248): after the last row of the file that
  * row stays, with no lookback limit, so the league, play-off, size and nation rules go on (0.6.2 faults 8 and 9). */
 int season_rules_last_season(int season, const char *file);
+/* The latest season of the table (2027 for 2027/28), 0 with no table. */
+int season_rules_end(void);
 
 /* The Irish calendar move of 2003 (gap row 2 of 0.7.2, season_calendar.h). From 2003/04 the rows of the League of
  * Ireland and of its FAI, League, Leinster and President's Cups hold calendar years ("2004" in row 2003/04), and while

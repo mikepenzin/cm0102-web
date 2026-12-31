@@ -22,9 +22,10 @@
  * count above SEASON_SUBS_MAX gives SEASON_SUBS_MAX. A count that the season's rows give only as "unknown" keeps the
  * latest count of an earlier season of the file (item 274): rows "as the Champions League" follow the main row, a
  * season with an n/a, not held or description row keeps none and stops the search back, and no count of a season
- * before SEASON_SUBS_ERA reaches a season from it on. *used and *bench (either may be NULL) are written only for
- * the counts found. Returns the bits SEASON_SUBS_USED and SEASON_SUBS_BENCH of the counts found, 0 when the file
- * has no such row (also for a season outside the table). */
+ * before SEASON_SUBS_ERA reaches a season from it on. A season after the table's last takes the latest count of the
+ * file from SEASON_SUBS_ERA on (F215, the after-table rule Q248), past n/a rows too. *used and *bench (either may be
+ * NULL) are written only for the counts found. Returns the bits SEASON_SUBS_USED and SEASON_SUBS_BENCH of the counts
+ * found, 0 when the file has no such row. */
 int season_subs_rule(int season, const char *file, int *used, int *bench);
 
 /* 0.7.4 slice 7 (L11): the counts of the tie rules table (season_tie_rules.h, tools/seasons/tie_rules.tsv) join the

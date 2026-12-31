@@ -56,7 +56,7 @@ int main(int argc, char **argv)
     expect(2001, "world_cup", both, 3, SEASON_SUBS_MAX);
     /* A file that the table does not hold, and a season outside it. */
     expect(2001, "no_such_file", 0, 0, 0);
-    expect(2100, "eng_prm", 0, 0, 0);
+    expect(SEASON_RULE_ENDED, "eng_prm", 0, 0, 0);
     expect(2000, "eng_prm", 0, 0, 0);
     /* The first numeric row of a file with qualifying rows after it: the Champions League in 2012/13. */
     expect(2012, "european_cup", both, 3, 7);
@@ -137,8 +137,20 @@ int main(int argc, char **argv)
     expect(2024, "bra_reg_bahia", SEASON_SUBS_USED, 5, 0);
     /* The season's own row of the rules table stays before the tie rules table. */
     expect(2024, "bel_first", both, 5, SEASON_SUBS_MAX);
-    /* Past the rules table's last season a count of the tie rules table answers alone, so a league with 7 in 2020 and
-     * 9 later has a row for the 9 too: a long career does not go back to 7. */
+    /* F215: after the rules table's last season (2027/28) its latest count goes on (the after-table rule, Q248). The
+     * lookup had no count from 2028/29, so the objects that a new season makes again played with the original's 3 and
+     * 5: the Championship, League One and League Two. */
+    expect(2028, "eng_prm", both, 5, 9);
+    expect(2028, "eng_first", both, 5, 9);
+    expect(2028, "eng_second", both, 5, 7);
+    expect(2028, "eng_third", both, 5, 7);
+    expect(2100, "eng_first", both, 5, 9);
+    expect_from(2100, "eng_first", 2027, 2027);
+    /* A season that a tournament skips has a row n/a: the World Cup of 2030 takes the counts of 2026. */
+    expect(2029, "world_cup", both, 5, SEASON_SUBS_MAX);
+    /* A competition whose last count is of a season before 2020 keeps its own values. */
+    expect(2028, "kor_league_cup", 0, 0, 0);
+    /* The latest count wins there too, not the 7 of 2020 that the tie rules table gives alone. */
     static const char *const nine[] = { "bel_first", "con_champ", "den_prm", "fin_cup", "jap_j1", "jap_j2",
                                         "jap_j_cup", "jap_super", "kor_league", "swe_first", "swe_prm",
                                         "usa_open_cup" };
