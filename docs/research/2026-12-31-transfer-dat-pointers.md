@@ -25,6 +25,8 @@ All with start.sav and the match of 24 July 2001 played to its end, saved the da
 - A count of every allocation by its callers: between runs of the same clicks only the drawing's small blocks and the buffers of a redraw differ in number.
 - Three browser saves, two of which differ from the third in these bytes, loaded by main's build and saved again, at once and after one day:
   equal in every byte.
+- The same three loaded by main's build, then 14 days on holiday with identical input (the matches between are the assistant's): the three saves
+  of 19481574 bytes are equal in every byte, and so is a repeat of the first run.
 
 ## Is it this, or a fault?
 

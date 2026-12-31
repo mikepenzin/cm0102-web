@@ -71,3 +71,19 @@ test('two lines of one moment: each has its time under the pitch, the goal the l
   assert.ok(seen['GOAL!!'] >= 1.9, `the goal ${seen['GOAL!!']}`);
   assert.ok(seen['That\'s in'] >= 0.7, `the next ${seen['That\'s in']}`);
 });
+
+test('at a quick commentary speed every goal is shown, soon after its line', () => {
+  const m = made(), V = new MatchPicture(m.n), at = {}, shown = {};
+  let wall = 0, goals = 0;
+  const run = (n) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); wall += 1 / 60; const c = V.caption; if (c?.kind === 'G') shown[c.text] ??= wall; } };
+  const say = (id, who, ball, text) => { m.E.push({ tick: m.n.ticks, id, who, other: -1, ball, goals: [goals, 0] }); m.L.push({ event: m.E.length, text }); at[text] = wall; };
+  // Three attacks, each of nine passes across the pitch, told in three seconds.
+  for (let a = 1; a <= 3; a++) {
+    for (let i = 0; i < 60; i++) { m.add(ALL, [goals, 0], a * 25 + (i >> 3)); run(4); }
+    for (let i = 0; i < 9; i++) { say(8283, i % 2 ? 9 : 3, [i % 2 ? 1 : 7, 2 + i], `pass ${a} ${i}`); m.add(ALL, [goals, 0], a * 25 + 8); run(18); }
+    goals++; say(8191, 9, [4, 11], `goal ${a}`); run(12);
+  }
+  for (let i = 0; i < 40; i++) { m.add(ALL, [goals, 0], 100); run(20); }
+  for (let a = 1; a <= 3; a++) { const s = shown[`goal ${a}`] - at[`goal ${a}`]; assert.ok(s < 7, `goal ${a}: shown after ${s} s`); }
+  assert.equal(V.score[0], 3);
+});

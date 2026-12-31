@@ -121,15 +121,15 @@ try {
   }
   // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
   await p.evaluate(() => {
-    const W = window.__watch = { ahead: 0, early: [], frames: 0, over: 0, worst: 0, lag: [], cuts: 0, lines: 0, ticks: 0, numbers: null, times: [], linked: 0, captions: 0 };
+    const W = window.__watch = { ahead: 0, early: [], frames: 0, over: 0, worst: 0, lag: [], cuts: 0, lines: 0, ticks: 0, numbers: null, times: [], linked: 0, captions: 0, goals: 0, goalsShown: 0 };
     let was = 0, read = 0, caption = null;
     (function look(now) {
       const V = window.__matchView, P = V?.picture, N = V?.notes;
       if (was) { W.frames++; const d = now - was; W.times.push(Math.round(d)); }
       was = now;
       if (V?.shown && P) {
-        for (; read < N.lines; read++) if (N.line(read).event) W.linked++;
-        if (P.caption !== caption) { caption = P.caption; if (caption) W.captions++; }
+        for (; read < N.lines; read++) { const l = N.line(read); if (l.event) W.linked++; if (l.event && N.event(l.event - 1).id === 8191) W.goals++; }
+        if (P.caption !== caption) { caption = P.caption; if (caption) W.captions++; if (caption?.kind === 'G') W.goalsShown++; }
         W.cuts = P.cuts; W.lines = N.lines; W.ticks = N.ticks;
         if (P.score && N.ticks) { const v = new DataView(wasmMemory.buffer), e = v.getUint32(v.getUint32(v.getUint32(0xb74c32, true) + 0x14, true) + 0x57, true), g = [v.getUint8(e + 0xf5bd), v.getUint8(e + 0xf5f3)]; if (P.score[0] > g[0] || P.score[1] > g[1]) W.early.push([...P.score, ...g]); }
         if (P.behind !== undefined) W.lag.push(P.behind);
@@ -161,12 +161,13 @@ try {
   if (!off) {
     const r = await p.evaluate(() => {
       const W = window.__watch, N = window.__matchView.notes, t = W.times.sort((a, b) => a - b), l = W.lag.sort((a, b) => a - b), at = (a, q) => a[Math.floor((a.length - 1) * q)];
-      return { early: W.early.length, frames: W.frames, median: at(t, 0.5), p95: at(t, 0.95), worst: at(t, 1), lag: [at(l, 0.5), at(l, 0.9), at(l, 1)], cuts: W.cuts, linked: W.linked, captions: W.captions, lines: N.lines, ticks: N.ticks, events: N.events,
+      return { early: W.early.length, frames: W.frames, median: at(t, 0.5), p95: at(t, 0.95), worst: at(t, 1), lag: [at(l, 0.5), at(l, 0.9), at(l, 1)], cuts: W.cuts, linked: W.linked, captions: W.captions, goals: W.goals, goalsShown: W.goalsShown, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).map((x) => `${x.number} ${x.name}`), score: document.getElementById('matchview-score').textContent };
     });
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
-    check('nearly every line is known by its event, and many are shown under the pitch', r.linked > r.lines * 0.9 && r.captions >= 25, `${r.linked} of ${r.lines} known, ${r.captions} shown`);
+    check('nearly every line is known by its event', r.linked > r.lines * 0.9, `${r.linked} of ${r.lines} known, ${r.captions} shown`);
+    check('every goal line of the match is shown under the pitch', r.goals > 0 && r.goalsShown === r.goals, `${r.goalsShown} of ${r.goals}`);
     check('never a goal before the game had it', r.early === 0);
   }
   for (const until = Date.now() + 600000; !exit && Date.now() < until;) await wait(1000);
