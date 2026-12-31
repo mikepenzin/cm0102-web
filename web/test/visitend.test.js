@@ -119,3 +119,9 @@ test('the visit mark tells whether the last visit had taken its mark off', () =>
   const three = mountVisitMark({ storage, id: 'three' }); three.takeLastStop();
   assert.equal(three.tookOff(), true);
 });
+
+test('the next visit takes the visit\'s note off before the mark: cut between the two, a stop is not told as a normal close', async () => {
+  const { readFileSync } = await import('node:fs');
+  const code = readFileSync(new URL('../loader.js', import.meta.url), 'utf8'), note = code.indexOf('visitEnd.take()'), mark = code.indexOf('visit.takeLastStop(');
+  assert.ok(note > 0 && mark > 0 && note < mark);
+});
