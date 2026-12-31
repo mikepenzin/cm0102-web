@@ -9,7 +9,7 @@
 **Can it be done?** Probably. The tools to write players and clubs into the game's database exist, and the game already
 knows the rules of 2026/27. The hard parts are three:
 
-1. **The facts.** Who plays where today is free to read, but no free source has all of it, and the best paid ones do not
+1. **The facts.** Who plays where today is free to read, but no free source has all of it, and most paid ones do not
    let us give their data to players. Free sources look good enough for one league, with checking by hand.
 2. **The numbers.** The game needs to know how good each player is. No source gives that. We would work it out from the
    league, age, matches and goals, and people who know the league would correct it.
@@ -37,8 +37,12 @@ for one, even two weeks early, makes our position look worse. A lawyer should an
 | 1 | Do we do it, only try it, or leave it? | **Only try it: one league, private** |
 | 2 | Which league? | **Scotland.** England is what most people would want, but it is bigger and riskier |
 | 3 | If a season of ours ever comes out, who gets it first? | **Everyone at once. Club Legends pay for features** |
-| 4 | The site still tells Club Legends they get "new seasons" early. Keep saying it? | **No. Take it out until there is a season to give** |
+| 4 | The site still tells Club Legends they get "new seasons" early. Keep saying it? | **No. Take it out until there is a season to give, and email paying members first** |
 | 5 | Do we pay a lawyer to answer the questions in part 6, before anything is public? | **Yes, if the trial passes. Without it, nothing goes public** |
+
+**One more question, for now, not later: this page is public.** The project's repository can be read by anyone, so part 6, the
+questions for a lawyer, can be read too. May it stay there? If not, it moves to a private place, but the old copy
+stays in the repository's history, and others may already have copied it.
 
 ---
 
@@ -67,7 +71,7 @@ I had no game files here, so no game was run for this plan.
 **Something found on the way, worth its own small task.** The page offers seasons up to 2025/26 (`web/datasets.js:12`,
 `LAST_SEASON = 2025`), and tells a player who takes the October 2026 database that 2025/26 is the game's latest season
 (`web/setspanel.js:244`). The game code counts 26 seasons, up to 2026/27 (`src/recomp_rt/win/seasons_db.h:29`), and its call for the
-page accepts them (`season_screen.c:1191`). Read, not run. If the engine on the site agrees, the community's 2026/27
+page accepts them (`season_screen.c:1191`). Read, not run; the comment at `web/library.mjs:21` would change too. If the engine on the site agrees, the community's 2026/27
 could start in its own year today. Our season would need this too.
 
 ## 1. Sources
@@ -129,7 +133,7 @@ subscriptions", may store data locally, and "Attribution ... is welcome but neve
 - Has: birth date, nationality, position and club (checked on one player with the public test key); its documentation lists contracts, former
   teams and player statistics (read).
 - Not known: how complete it is for one league. Users write it, so mistakes are to be expected.
-- Unclear: "You cannot use third-party content in the API unless you have the owner's permission". Stored data stays "subject to the same
+- Unclear: "You cannot use third-party content in the API unless you have the owner's permission or are legally permitted to do so". Stored data stays "subject to the same
   subscription plan", with nothing about after the plan ends.
 
 **football-data.org** (terms from 1 June 2018, on the "About" page). Clause 9.1: after cancelling, the customer "is not
@@ -268,7 +272,7 @@ Martin O'Neill as Celtic's manager, as in 2001. The tool must update such a pers
 | Clubs in 2001 and now | 12, 12 | 20, 20 | 14, 16 | 12, 12 |
 | Players to do (about 30 a club, guess) | 360 | 600 | 480 | 360 |
 | Current squads with matches and goals on English Wikipedia | 10 of 12 checked | 1 of 20 checked | not checked | not checked |
-| Place among Europe's leagues, 2001 and now (UEFA points) | 16th, 18th | 3rd, 1st | 15th, 13th | 21st, 13th |
+| Place among Europe's leagues, 2001 and now (UEFA points) | 16th, 18th | 3rd, 1st | 15th, 14th | 21st, 13th |
 | How many would play it (guess) | some | most | few | few |
 | Claims over names (guess) | lower | highest | lower | lower |
 
@@ -291,11 +295,13 @@ Nothing of the trial is public: no player sheet and no database goes into this r
    below 16 or above 50, or a letter the game cannot show. The same sheet always gives the same database.
 5. **Numbers**, then the three people's corrections.
 6. **Ten seasons**, then five years on, against the table in part 2.
-7. **The owner plays it** on the preview, admins only.
+7. **The owner plays it.** The owner gets the database as a zip and uploads it in Saved games, Databases, as their own. **It must not
+   go into the Library, not even on the preview:** the preview and the live site share one library, which has no entry for admins
+   only (`web/deploy/README.md`, Preview), so every player on the live site would be offered it.
 
 ### What the owner sees at the end
 
-- A game on the preview: "Scotland 2026/27, trial".
+- A database of their own to start a game with: "Scotland 2026/27, trial".
 - The player sheet, with a source for every fact and a note for every number a person changed.
 - One page of results against the pass marks, failures included, and the hours each step really took.
 
@@ -401,7 +407,7 @@ For the trial:
 
 Against a full season now:
 - players already have a 2026/27 database, free, with the whole world in it;
-- the good paid sources do not allow what we need, or their terms could not be read;
+- most paid sources do not allow what we need, or their terms could not be read;
 - the ratings are untested, and the work comes back twice a year;
 - the rights in the 2001 base are an open question that only a lawyer can narrow.
 
@@ -414,5 +420,11 @@ league. Then England next, with made-up players in the clubs not covered.
 2. *Which league.* Advice: **Scotland**; England if demand matters more than cost.
 3. *Who gets a season of ours first.* Advice: **everyone at once**; Club Legends pay for features.
 4. *The words "new seasons" in what Club Legends are promised.* Advice: **take them out** of the terms, pricing, account and e-mails, in ten languages, until there is a season to give.
-   It takes back something promised to paying members, so it is the owner's call, and members should be told.
+   It takes back something promised to paying members, so it is the owner's call.
+   - **An email first.** Section 7 of the terms promises to tell subscribers by email before a change that affects what they pay for.
+   - The same words are in the monthly draw: its card and window (`web/drawui.js`, `web/index.html`), its e-mails and its rules
+     (`web/draw-rules.html`). The level's text on Buy Me a Coffee may have them too (not looked at).
+   - The work was done once: `claude/no-early-seasons` and `claude/no-early-seasons-live` (27 December) changed the words in ten
+     languages. The review says they were put on hold by the owner's decision that day, so this asks the owner to think again. They also
+     stop any database from having an early day, which fits decision 3.
 5. *A lawyer.* Advice: **yes, after a passed trial and before anything is public**, with the ten questions above.
