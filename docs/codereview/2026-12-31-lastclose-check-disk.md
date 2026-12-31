@@ -1,9 +1,8 @@
-# Review: claude/error-reports-sweep @ a79f633c, then c5a880bf, then d6da8a6b
+# Review: claude/error-reports-sweep @ a79f633c, then c5a880bf, then d6da8a6b, then e11c0e0d
 
 31 December 2026, by the second reviewer. Base: main a0b5d13f. One commit, one file: `web/test/lastclose-check.mjs`. A light review.
 
-**Verdict on all three commits, a0b5d13f..d6da8a6b: ready to merge. No finding that must be answered.** The second and the third have a section
-each below.
+**Verdict on all four commits, a0b5d13f..e11c0e0d: ready to merge. No open finding.** Each later commit has a section below.
 
 **Read:** the whole difference, the check around it, `web/lastvisit.js`, and each place of the page that goes over localStorage.
 
@@ -95,3 +94,11 @@ makes one; it goes by the browser's own `open`, taken before the check's wrapper
 Run here: `lastclose-check.mjs` whole, 69 of 69 ok; the new case with the fix's line taken out fails as in CI ("null"), and the message names what the visit
 found; unit tests of visitend, lastvisit and stats: 57 pass, 0 fail; the model above. It merges with main 1d6751cd without a conflict (the result was not run). Not run: closing
 a browser hundreds of times under load (the author did), Firefox, Safari, a phone, CI on this head.
+
+## Fourth commit, e11c0e0d: the small point taken (31 December 2026)
+
+**Verdict: ready to merge.** The next visit takes the note first, then the mark; nothing else of the page changed. `take()` cannot throw, and neither call uses what
+the other gives, so the order changes nothing else. This is the order in which the model above never tells a stop as closed.
+
+Run here: `lastclose-check.mjs` whole, 69 of 69 ok; unit tests of visitend and lastvisit: 37 pass, 0 fail. It merges with main 1d6751cd without a conflict (the result was
+not run). CI on this head: none started.
