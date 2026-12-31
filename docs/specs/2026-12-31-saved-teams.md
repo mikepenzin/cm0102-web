@@ -32,7 +32,7 @@ The store is `[0xde1d08]`, its rows at +0x601, 0x91 bytes each, the row number f
 | +0x86 | 11 shootout takers, each a **place** 0 to 19, not a player | 0x8980c2 |
 
 - 0x8982b0: a human's first team has its club's row. His reserves (or a national B team) have a row of his own after the clubs' rows.
-- The match keeps a copy (0x6dbafc) and `save_team_selection` 0x6dbb10 writes a row back with 0x8984d0. So the team stays after a match. When exactly: not traced.
+- The match keeps a copy (0x6dbafc) and `save_team_selection` 0x6dbb10 writes a row back with 0x8984d0. That is the destructor of the match's sides (0x6b9863), so the row comes back when the match is taken away, not at the whistle.
 - It is saved in `tactics.dat` (0x8995d0).
 
 **The tactic** is a block of 0x18e3 bytes. Each human has 5 (first team 0, reserves 1, national 2, national B 3, one more kind of side 4:
@@ -44,7 +44,8 @@ team and puts back each player who is still at the club (0x762600 to 0x76267b). 
 
 ## Choosing a team, step by step
 
-1. Find each saved player in the club's squad now (`rt_squad_slots`, squad_size.c, the extra places too).
+1. Find each saved player in the club's squad now (`rt_squad_slots`, squad_size.c, the extra places too). A place saved as empty is
+   filled by the rule of step 4, and nobody is called missing for it.
 2. Can he play the next match? The tests of picker.c `load`: injured 0x62c400, away 0x7757d0, then the squad screen's own 0x45cbe0 (loaned out, banned,
    not eligible, no work permit). Run them inside `picking`, so that no daily update runs and no random number is drawn.
 3. The reason, in the order and words of the original's check before a match (0x7260f0): international duty, loan, cup-tied, not registered for Europe, banned,
@@ -54,8 +55,13 @@ team and puts back each player who is still at the club (0x762600 to 0x76267b). 
 5. The bench is as long as the next match allows (fixture +0x4d, low 4 bits; 5 with no match in 30 days, at most 9, as picker.c). Longer saved bench: the first
    ones. Shorter: filled by the same rule, and the box says so only when somebody is missing.
 6. The tactic, if saved with the team. If not, today's tactic stays; when its positions (+0x12d) differ from those at the save, the same eleven are placed again by the Assistant's rule.
-7. Write with the original's functions: clear 0x896fe0, players 0x896a90, captain 0x897880, playmakers 0x897ee0, takers 0x897bb0, shootout 0x898150.
-   Captain missing: the original's best choice (0x6e1cf0, as picker.c). Taker missing: the second choice moves up. Shootout places keep only players of the eleven.
+7. Write with the original's functions, **every field, the empty ones too**: the clear 0x896fe0 empties only the 20 players, so without this the takers of the team before would stay.
+   In this order:
+   - clear 0x896fe0, then the players 0x896a90;
+   - captain 0x897880, never without a player (it opens the game's error box). Captain missing: the original's best choice (0x6e1cf0, as picker.c);
+   - playmakers 0x897ee0 and set pieces 0x897bb0. A first choice who is missing: the second moves up. Empty places: the second choice first, then the first, since emptying the first
+     moves the second up (0x897fab, 0x897c83);
+   - shootout 0x898150, last: for each of the 11 saved **players**, the place where he stands now. One who is missing: the place of his replacement. Not in the eleven: -1, empty.
 
 **Restricted tactics** (the rule of the game, restricted_tactics.c) still holds. On: no tactic can be loaded, so a saved team brings the players only and the tick is not shown.
 `positions_only`: a saved tactic gets the same treatment as a loaded one. A tactic kept before the rule was changed must not be a way round it: a check of its own.
@@ -66,8 +72,12 @@ Undo: 0x896a90 throws the game's own undo copy away (0x896b9c to 0x896bd4), so t
 
 A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_part.h`; the order of the writes in season.c `add_parts`). Written only when a team is saved.
 
-- One entry: the human's number, first team or not, club or nation, name (32 bytes), flags, the ids and places above, the 11 positions, and the tactic block if wanted.
+- One entry: the human's number, first team or not, club or nation, name (32 bytes), flags, the ids above, the 11 positions, and the tactic block if wanted.
   About 6.6 KB with a tactic, under 0.3 without.
+- **The shootout order is kept as 11 player ids**, not as the game's places: step 6 can put the same eleven in other places.
+- **A temporary grey player** (staff id at or above the staff count `[0xae2364]`) is never saved: his place, and any role he has, is saved as empty. His id is used again for others.
+- **In memory** the teams go with each new game, each load without the part and each failed load, at the places in season.c where `player_log_reset` stands. A failed write of the part counts as the
+  player log's: the save is whole without it. It comes last in `add_parts`.
 - **The human's number** is counted back from the end of the staff list, never his staff id: Add leagues puts new people in before the humans (leaguesmerge.js 332). **A national
   team** is kept by its nation: its club id moves too when clubs are added.
 - **A player's id can be used again** by a new youngster after he retires (0x7abac0). The hook exists: `PlayerStats::reset_player` 0x7c6650 (clean_sheets.c). There the id leaves every saved team.
@@ -85,7 +95,7 @@ A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_
 | National team, B team, reserves | Lists of their own. A player not called up is missing |
 | Network, host | As alone |
 | Network, joiner | The host's game builds his screens and keeps his teams, in the host's save. He has it when the host has it. Typing a name on his screen is to be tried in step A |
-| During a match | Not offered. The tactics screen is as today |
+| During a match | Not offered while the match exists, whatever screen is open: the match writes its copy of the row back when it is taken away (0x6dbb10, from 0x6b9863), over any team chosen before that. The tactics screen is as today |
 
 ## Texts, phone, gate
 
@@ -106,8 +116,9 @@ A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_
 
 ## Checks
 
-1. Unit tests: the part (empty, full, damaged, later version, 16 humans), the replacement rule, a used-again id, bench 5, 7 and 9.
-2. Game run: save three teams, choose each, compare all 0x91 bytes but the first two and the tactic; save, load, compare again; play a match and compare.
+1. Unit tests: the part (empty, full, damaged, later version, 16 humans), the replacement rule, a used-again id, a grey player, the shootout order after
+   the eleven moved, a second career in the same run, bench 5, 7 and 9.
+2. Game run: save three teams, one of them with no takers. Start from a row with every field filled, choose each, compare all 0x91 bytes but the first two and the tactic; save, load, compare again; play a match and compare.
 3. One run for each reason: injured, banned, sold, loaned out, away, not registered for Europe, no keeper, foreign limit.
 4. Reserves, national team, two managers, change of club, Add leagues, the PC game's file.
 5. Network: host and joiner each save and choose; the joiner reconnects.
