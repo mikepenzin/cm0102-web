@@ -33,7 +33,7 @@ whether the league plays like the real one. If it fails the tests below, we stop
 |---|---|---|
 | 1 | Do we do it, only try it, or leave it? | **Only try it: one league, private** |
 | 2 | Which league? | **Scotland.** England is what most people would want, but it is bigger |
-| 3 | If a season of ours ever comes out, who gets it first? | **Everyone at once. Club Legends pay for features** |
+| 3 | If a season of ours ever comes out, who gets it first? | **Everyone at once. Club Legends pay for features.** This goes against the promise in 4, which stands unless you change it |
 | 4 | Keep telling Club Legends that they get "new seasons" early? | **Answered by the owner on 30 December: "Keep it for our seasons".** The promise stays, for seasons we make ourselves |
 | 5 | Rights | **To be cleared first; notes kept with the owner** |
 
