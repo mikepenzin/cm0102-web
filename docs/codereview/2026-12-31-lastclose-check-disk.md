@@ -26,7 +26,7 @@ with the new wait it passes 3 of 3, in 62 seconds each.
 
 ## Small points (no answer needed)
 
-- `onDisk` takes every fault as "not yet". Should a later Chromium keep localStorage elsewhere, about 16 cases fail with "the visit did not
+- `onDisk` takes every fault as "not yet". Should a later Chromium keep localStorage elsewhere, 14 cases fail with "the visit did not
   come to the disk", which points at the machine. CI pins the Playwright used here (1.63.0), so this can only come with an update of it.
 - The head of the file says "About a minute"; it is about two now.
 
