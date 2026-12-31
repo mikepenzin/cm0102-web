@@ -3,7 +3,7 @@ src/recomp_rt/win/original_faults.c). The fixes act in every game, the base game
 RECOMP_ORIGINAL_FAULTS=keep turns them all off. "keep:managers", "keep:money", "keep:age", "keep:olympics",
 "keep:ire_super", "keep:nsl", "keep:holiday", "keep:callups", "keep:wc_pots", "keep:confed", "keep:club_regulars",
 "keep:match_numbers", "keep:squad_moves", "keep:squad_loans", "keep:club_keys", "keep:callup_counts", "keep:stale_terms",
-"keep:injury_levels" or "keep:apply_b_team" (or a list:
+"keep:injury_levels", "keep:apply_b_team" or "keep:record_counts" (or a list:
 "keep:money,age") turns off one group or more.
 
 National managers (fault 26, Q23). `club_can_be_managed` 0x544820 takes a senior national team (club id from club
@@ -329,6 +329,31 @@ human managers on holiday apply too.
 The computer's side of the same answer stays the original's, because it decides games: 0x68fd75 (a computer candidate
 is not appointed), 0x69d08e (the month check opens no vacancy) and 0x69c46d (a human on holiday does not apply).
 Test: tests/smoke/apply_b_team_run.py.
+
+Records of 128 or more (fault F213, group record_counts, the owner's career of 31 December 2026: "Top Goalscorer: Andrea
+Pirlo - 22" beside "Top League Goalscorer: Maxim Tsigalko - 72"). The original keeps the goals of a goalscoring record in
+one byte, 0xff for none. It writes it from an unsigned count and reads it back as signed (movsx). So a record of 128 to
+254 is below zero: the next player of the club who has scored in the same or the next match takes it with any total, and
+the text shows "-" for it (cmp with 0xff, jle). Every read of these bytes takes 0 to 254 as they are here:
+- `Club_Records::update_records_for_match` 0x444930, this season's record and the club's of all time: goals +0x168
+  (0x4460ec, 0x446132), league goals +0x183 (0x446246, 0x44628f), assists +0x1d6 (0x446583, 0x4465c8). The text
+  `club_records_format_record_text` 0x449810 and the news `club_records_write_record_news_text` 0x44c650.
+- `Comp_Stats::record_match_result` 0x49f570, the same two records of a competition: goals (0x4a0c37, 0x4a0c83) and
+  assists (0x4a0f07, 0x4a0f53). The text `comp_stats_format_record_text` 0x4a5690 and the news
+  `comp_stats_write_record_news_text` 0x4a7f50.
+The news writers 0x453120 and 0x4ad9c0 put the byte in a slot of 32 bits with movsx, and the news takes the low byte of
+the slot (0x44cc9c, 0x44cd37, 0x4a85ad, 0x4a8663), so they stay as they are.
+A wrong record is right again at the player's next goal in the same season: his total is then above the wrong one.
+
+The player's own goals and assists are one byte too: `PlayerStats::record_match` 0x7c0d70 (+2 at 0x7c1116, +6 at
+0x7c1145) and the competition's (0x4a0c06, 0x4a0edb) add with no check, so the 256th goal gave 0, and 255 as a record is
+"none". Here they stop at 254. The flags of these adds are not read.
+
+What stays as it is, because it cannot reach 128: a player's goals in one match (+0x19e), the scores of a match
+(0x7e4a30, 0x7e4b00, 0x7e4be0), the man of the match awards (+0x210), cards (+0x22b, +0x22c) and matches (+0x20d) of one
+season, at most one or two a match. And what is wider than a byte: the runs of matches are 32 bits (+0x118, 0x44588f),
+the career's league matches and goals 16 bits (+0x247, +0x261, 0x448cb0).
+Test: tests/smoke/record_counts_run.py.
 """
 
 # address: (the instruction in the original, C code)
@@ -415,3 +440,38 @@ INSNS = {
     0x5F74AC: ("mov bl, byte ptr [esp + 0x20]",
                "if (eax == 0u) rt_crash_site(0x5f74a7u); ebx = (ebx & 0xffffff00u) | R8(esp + 0x20u);"),
 }
+
+# Records of 128 or more (F213, group record_counts): {address: (register, the byte's operand)} of the movsx that read them,
+# {address: (operand, the original's jump)} of the jumps after cmp <byte>, 0xff that take a record as none.
+_RECORD_READS = {
+    0x4460EC: ("edx", "al"), 0x446132: ("edx", "al"),                               # club: goals
+    0x446246: ("eax", "al"), 0x44628F: ("ecx", "al"),                               # club: league goals
+    0x446583: ("edx", "al"), 0x4465C8: ("edx", "al"),                               # club: assists
+    0x4A0C37: ("edx", "al"), 0x4A0C83: ("edx", "al"),                               # competition: goals
+    0x4A0F07: ("eax", "al"), 0x4A0F53: ("eax", "al"),                               # competition: assists
+    0x44AE7C: ("eax", "ebp + 0x168"), 0x44AEA8: ("eax", "ebp + 0x168"),             # the club's text
+    0x44AFAB: ("eax", "ebp + 0x183"), 0x44AFD7: ("eax", "ebp + 0x183"),
+    0x44B338: ("ecx", "ebp + 0x1d6"), 0x44B364: ("ecx", "ebp + 0x1d6"),
+    0x4A6D7B: ("ecx", "ebp + 0x113"), 0x4A6DAF: ("edx", "ebp + 0x113"),             # the competition's text
+    0x4A721A: ("eax", "ebp + 0x16a"), 0x4A723A: ("ecx", "ebp + 0x16a"),
+    0x44ED37: ("edx", "esp + 0x198"), 0x44EE71: ("edx", "esp + 0x1b3"),             # the news
+    0x44F2AB: ("ecx", "esp + 0x20e"), 0x4A9E0B: ("ecx", "esp + 0x147"), 0x4AA2F9: ("ecx", "esp + 0x19e"),
+}
+_RECORD_NONE = {
+    0x44AE2C: ("ebp + 0x168", 0x44C479), 0x44AF5B: ("ebp + 0x183", 0x44C479), 0x44B2E8: ("ebp + 0x1d6", 0x44C479),
+    0x4A6CE0: ("ebp + 0x113", 0x4A6E82), 0x4A716B: ("ebp + 0x16a", 0x4A730D),
+    0x44ECDA: ("esp + 0x198", 0x450829), 0x44EE14: ("esp + 0x1b3", 0x450829), 0x44F233: ("esp + 0x206", 0x450829),
+    0x4A9D79: ("esp + 0x13f", 0x4AAF75), 0x4AA267: ("esp + 0x196", 0x4AAF75),
+}
+_RECORD_ADDS = {0x7C1116: ("dl", "cl"), 0x7C1145: ("dl", "cl"), 0x4A0C06: ("cl", "al"), 0x4A0EDB: ("cl", "al")}
+_REG32 = {"al": "eax", "cl": "ecx", "dl": "edx"}
+
+for _a, (_reg, _at) in _RECORD_READS.items():
+    _byte = _at in _REG32
+    INSNS[_a] = (f"movsx {_reg}, {_at}" if _byte else f"movsx {_reg}, byte ptr [{_at}]",
+                 f"{_reg} = rt_record_count({_REG32[_at] if _byte else f'R8({_at}u)'});")
+for _a, (_at, _to) in _RECORD_NONE.items():
+    INSNS[_a] = (f"jle {_to:#x}", f"if ((int32_t)rt_record_count(R8({_at}u)) <= -1) goto L_{_to:x};")
+for _a, (_to, _by) in _RECORD_ADDS.items():
+    INSNS[_a] = (f"add {_to}, {_by}", f"{_REG32[_to]} = ({_REG32[_to]} & 0xffffff00u) | "
+                                      f"rt_record_add({_REG32[_to]}, {_REG32[_by]});")
