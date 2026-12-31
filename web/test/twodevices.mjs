@@ -63,10 +63,10 @@ export async function site(t, way, { logs = [], store: kind = {} } = {}) {
   return { store, watch, versions, base, cookie, s3, cloud, clouds };
 }
 // from: a device whose files this one goes on with (its page loaded again).
-export function device(id, log, toasts = [], { from = null, holdBig = true } = {}) {
+export function device(id, log, toasts = [], { from = null, holdBig = true, onTry = () => {} } = {}) {
   const FS = from?.FS ?? memFS();
   const sync = createCloudSync({ FS, sync: () => {}, log: (l) => log.push(`${id}: ${l}`), toast: (text) => toasts.push(`${id}: ${text}`), account: 'two@example.com', device: { id: `device-${id}-0001`, name: id },
-    holdBig, game: id });                                                   // the tab's release: here it tells the two devices' calls apart
+    holdBig, onTry, game: id });                                                   // the tab's release: here it tells the two devices' calls apart
   return {
     sync, FS,
     save(bytes, time, name = NAME) { FS.writeFile(`/user/${name}`, bytes); FS.utime(`/user/${name}`, time, time); },

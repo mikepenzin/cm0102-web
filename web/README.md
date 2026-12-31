@@ -370,7 +370,17 @@ planSync): the next start finds that one, and the cloud's comes down over it. Wi
 changed here and went up over the newer game in the cloud. The vault keeps the size and time of each record itself and does not
 read them then: with 0 bytes left Chromium closes the storage in the middle of it (review C552). Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
-after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+after any other failure of the storage the older one stays and the next sync tries again. A new save of the cloud that finds no room here
+waits (`noRoom`, `account.js`; until 31 December 2026 it was fetched again at each sync: once a minute and at each look at another tab, up to
+the whole save each time). It is tried again when the site uses so much less than before that try that the save fits (looked at once a minute,
+with no request), when the player presses **Try again** on its line in Saved games, or at the next visit: its start does not wait for a save that this device never had (`later`; a message says so), which is tried once while the game runs, named in the visit's mark (`cloudTry`):
+when the tab closes suddenly during it, the save stays in the cloud on this device, with "Get it here" in Account, as one that closed the tab at the start (review C639). A save that
+was here is tried at each start, since no file is replaced while the game runs. Meanwhile Saved games leaves out what the browser says it allows. Chromium's own number for the room
+is no help: it said 1024 MB with 6 MB free. A save larger than the room the browser itself names is not fetched at all (not in Safari, which can give
+more once asked; nor when the player asks, nor for a newer version of a save here). A failure that names no room is tried once more at the next sync; when that fails too, the storage is asked whether it works at all
+(`outOfRoom`): then it is for room, and else the download is tried every 10 minutes (review C636). The save
+stays in the cloud as it is, the other saves go on both ways, and a save here that waits with it (played on here and on another device)
+still counts as not in the cloud: its message and its line in Saved games say that the one here is in this browser only, and not to delete it (`roomHere`, review C635). The error decides (`outOfRoom`):
 the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
 blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
 `UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
@@ -4198,6 +4208,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
 - `NODE_PATH=$(npm root -g) node web/test/savesroom-check.mjs [screenshot folder] [--measure]`: the room of the list in Saved games on a
   phone, sideways and upright, under every message, in ten languages; the messages' folding.
+- `NODE_PATH=$(npm root -g) node web/test/noroom-check.mjs [screenshot folder]`: a save of the cloud that finds no room in this browser: fetched
+  once however often the player looks at another tab, its message, its line in Saved games (a phone, ten languages), Try again. The sync itself:
+  `test/noroom.test.js`; on a disk that is really full: `ONLY=down` of `smalldisk-check.cjs`.
 - `NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]`: the tabs Training, Searches and
   Printouts of Saved games (early access `user-files`): the seven tabs, Saves first; each list, Upload with its refusals and
   a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the

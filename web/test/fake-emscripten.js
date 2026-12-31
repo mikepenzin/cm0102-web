@@ -34,9 +34,10 @@
       if (!dirs.has(path.slice(0, path.lastIndexOf('/')) || '/')) throw new Error(`no folder for ${path}`);
       files.set(path, { data, size: data.length, own: Boolean(opts?.canOwn), mtime: new Date() });
     },
-    readFile(path) {
+    readFile(path, opts) {
       if (!files.has(path)) throw enoent(path);
       const { data } = files.get(path);
+      if (opts?.encoding === 'utf8' && data instanceof Uint8Array) return new TextDecoder().decode(data);
       return data.slice?.() ?? data;                   // a copy, as the engine's; page-check's file of 3 GB is a length alone
     },
     readdir(dir) {
