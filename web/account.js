@@ -342,7 +342,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const sentNow = new Set();                      // the names sent in this visit (planSync)
   // The saves of the cloud that this browser's storage did not take: each waits, for a try fetches it again, up to the whole of it (31 December 2026: 270 MB once a
   // minute and at each look at another tab). Until the site uses so much less that it fits (roomCame), the player asks (tryRoom), or the next visit.
-  // name -> { went: the bytes that did go in, usage: what the site used before the try }, null for a first failure that names no room: tried once more.
+  // name -> { went: the bytes that did go in, usage: what the site used right before the try, rawSize }, null for a first failure that names no room: tried once more, and when
+  // the storage does not work at all then (outOfRoom), { until }: no lack of room, and tried every BIG_EVERY_MS.
   // Chromium's free room says nothing (10 GB more than is used, however full the disk is), so only what the site itself uses is compared.
   const noRoom = new Map();
   // state.unfit: those of them that this device never had, by name, for the next visit: its start does not wait for them, and they are tried once while the game runs. One that
@@ -351,7 +352,9 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   let roomWaits = [];                             // those of them that the last sync would have fetched
   const cameRoom = (name, rawSize, room) => {
     const w = noRoom.get(name);
-    return !w || (w.usage != null && room?.usage != null && w.usage - room.usage >= Math.max(ROOM_GREW, (rawSize || w.rawSize || Infinity) - w.went));
+    if (!w || w.until) return !w || Date.now() >= w.until;
+    if (rawSize && rawSize <= Math.max(w.went, w.rawSize / 2)) return true;        // a version that is much smaller
+    return (w.usage != null && room?.usage != null && w.usage - room.usage >= Math.max(ROOM_GREW, (rawSize || w.rawSize || Infinity) - w.went));
   };
   const noted = new Set(), noting = new Map();    // the notes the server took, and those on their way: '<name> <time>'
   const listeners = new Set();
@@ -824,7 +827,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     const failed = [...plan.refused], notStored = [], notSent = [], kept = [], keptHere = keptInCloud();
     // A waiting copy goes up with its save (overCopy), not by itself: a later version may take its place first (keepBoth).
     // asked: the player wants the saves that wait for room tried now, whatever the browser says of its room.
-    const waited = new Set([...noRoom.keys()].filter((n) => noRoom.get(n))), room = plan.jobs.some(brings) ? await noteRoom() : null, noPlace = [], later = [];
+    const waited = new Set([...noRoom.keys()].filter((n) => noRoom.get(n))), noPlace = [], later = [];
+    let room, came = true;                                        // what the browser says of its room: asked again before the next download once one came in; null: it does not say
     for (const n of Object.keys(state.unfit ?? {})) if (!cloud.has(n) || local.has(n)) delete state.unfit[n];
     const withTheirs = new Set(plan.jobs.map((j) => j.beside ?? (j.do === 'both' ? waitingCopy(j.name) : null)));
     for (const job of plan.jobs) {
@@ -836,7 +840,12 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           later.push(job.name);
           continue;
         }
-        if (!asked && !cameRoom(job.name, rawSize, room)) { noPlace.push(job.name); continue; }
+        if (came && room !== null) room = await noteRoom();
+        came = false;
+        if (!asked && !cameRoom(job.name, rawSize, room)) {
+          if (noRoom.get(job.name).until) { failed.push(job.name); notStored.push(job.name); } else noPlace.push(job.name);
+          continue;
+        }
         // The browser's own number says that it does not fit: not fetched. Not Safari's, which can give more once asked, nor for a version that takes the place of the one here (downInstead; its refusal is noted: older).
         if (!asked && (job.do !== 'down' || !local.has(job.name)) && room && rawSize > room.left && !isWebKit()) {
           log(`page: cloud saves: ${job.name} is not fetched: ${(rawSize / 1048576).toFixed(1)} MB, and the browser has ${(room.left / 1048576).toFixed(1)} MB left for this site: it waits for room`);
@@ -873,14 +882,15 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
         } else {
           await keepBoth(job.name, job.cloud, cloud.keys(), signal, replace);
         }
-        if (brings(job)) { noRoom.delete(job.name); delete state.unfit?.[job.name]; }
+        noRoom.delete(job.name);
+        if (brings(job)) { came = true; delete state.unfit?.[job.name]; }
       } catch (err) {
         // One save that did not go (the server or the store failed it, after the tries; or the browser's storage did not
         // take it: notStored): the others still go, and it waits for the next sync. A lost connection or a stop ends the sync.
         if (err.name === 'AbortError' || err.name === 'TimeoutError' || err instanceof TypeError || !(err.again || err.notStored)) throw err;
-        const waitsRoom = err.notStored && (noRoom.has(job.name) || asked || await outOfRoom(err.cause, false));
-        if (err.notStored) noRoom.set(job.name, waitsRoom ? { went: err.went ?? 0, usage: room?.usage ?? null, rawSize: cloud.get(job.name)?.rawSize } : null);
-        log(`page: cloud saves: ${err.message}${err.refused ? '' : waitsRoom ? '; it waits: for more room, Try again in Saved games, or the next visit' : '; it goes at the next sync'}`);
+        const waitsRoom = err.notStored && await outOfRoom(err.cause, noRoom.has(job.name) || asked);
+        if (err.notStored) noRoom.set(job.name, waitsRoom ? { went: err.went ?? 0, usage: room?.usage ?? null, rawSize: cloud.get(job.name)?.rawSize } : noRoom.has(job.name) ? { until: Date.now() + BIG_EVERY_MS } : null);
+        log(`page: cloud saves: ${err.message}${err.refused ? '' : waitsRoom ? '; it waits: for more room, Try again in Saved games, or the next visit' : err.notStored && noRoom.get(job.name) ? `; it is tried again in ${BIG_EVERY_MS / 60000} minutes` : '; it goes at the next sync'}`);
         if (waitsRoom && isNew(job)) (state.unfit ??= {})[job.name] = 1;
         // One that only the start brings (over the save here) is not asked for again in this visit.
         if (waitsRoom && (job.do !== 'down' || !isHere(job.name))) noPlace.push(job.name);
@@ -937,6 +947,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
     info: () => ({ last, count, max, full }),
     // The cloud's saves that wait for room in this browser; whether one may have it now (no request); a try now, as the player asks.
     noRoom: () => (stopped ? [] : roomWaits),
+    // Those of them that are here too, played on and not in the cloud: the cloud's is another device's version (both), or the one here cannot be read (copy).
+    roomHere: () => (stopped ? [] : roomWaits.filter((n) => isHere(n) || unreadable().has(n))),
     async roomCame() {
       if (stopped || !roomWaits.length) return false;
       const room = await noteRoom();

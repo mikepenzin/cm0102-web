@@ -117,6 +117,16 @@ try {
   await waitFor('the save', () => p.evaluate((n) => window.Module.FS.readdir('/user').includes(n), NAME));
   check('with room it comes, the line goes, and the list has it', await waitFor('the line to go', async () => !(await p.isVisible('#saves-room'))) && (await p.textContent('#saves-list')).includes('From iPad') && fetched() === before + 2, [fetched(), (await log()).slice(-900)]);
   check('and the cloud has it as it was', store.objects.has(key));
+  // The same save played on here and on another device, the other's the later, and no room for it: the one here is in this browser only, and nothing calls it safe (review C635).
+  await p.evaluate(() => { document.getElementById('saves-close').click(); window.__full = true; window.__toasts.length = 0; });
+  await s3.put(`saves/${PLAYER.sub}/${Buffer.from('Both.sav').toString('base64url')}.gz`, gzipSync(fakeSaveBytes(21)), { type: 'application/gzip', metadata: { 'raw-size': fakeSaveBytes(21).length, saved: Date.now() + 3600e3 } });
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Both.sav', new Uint8Array(b)), [...fakeSaveBytes(22)]);
+  const ONLY = /The Both\.sav of your other device did not fit in this browser\. The one here is not in the cloud: do not delete it, and download it to be safe\./;
+  await waitFor('the message', async () => (await said()).some((x) => ONLY.test(x)), 40000);
+  check('no room for another device\'s version of a save that is here: the message says that the one here is not in the cloud, and not to delete it', (await said()).some((x) => ONLY.test(x)) && !(await said()).some((x) => /safe in the cloud/.test(x)), [await said(), (await log()).slice(-900)]);
+  await p.click('#saves-open');
+  check('Saved games has one line for it, not two, and none that says to keep the page open', /^1 save is not in the cloud$/.test((await p.textContent('#saves-room .msg > span')).trim()) && !(await p.isVisible('#saves-behind')) && !/keep this page open/.test(await p.getAttribute('#cloud-status', 'title') ?? ''), await p.textContent('#saves-notices'));
+  if (SHOTS) await p.screenshot({ path: join(resolve(SHOTS), 'noroom-here.png') });
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();
 server.close(); store.close(); google.close();

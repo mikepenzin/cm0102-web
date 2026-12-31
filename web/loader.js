@@ -1157,8 +1157,14 @@ const notYet = ({ failed: names, notStored = [], notSent = [], refused = [] }) =
     other: '{n} saves are not in the cloud yet: the cloud did not take them this time. They go up in a minute.' }));
 
 // The cloud's saves that found no room in this browser (account.js noRoom) wait: they are no reason to sync again each minute. The player hears it once a
-// visit, and after a Try again; Saved games has a line for them, with Try again.
+// visit of each, and after a Try again; Saved games has a line for them, with Try again.
 const isBehind = (jobs) => jobs === null || jobs.failed.some((n) => !jobs.noRoom.includes(n)) || jobs.held?.length > 0 || jobs.later?.length > 0;
+// A save of that name that is here as well and not in the cloud (roomHere) has a sentence of its own: it is in this browser only, and must not go for the room (review C635).
+const roomHereText = (name) => t('The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.', { name });
+const roomLines = (names) => {
+  const here = names.filter((n) => cloud?.roomHere().includes(n)), others = names.filter((n) => !here.includes(n));
+  return [...here.map(roomHereText), ...(others.length ? [roomText(others)] : []), ...(others.length > 1 ? others : [])];
+};
 const roomText = (names) => (names.length === 1
   ? t('{name} did not fit in this browser. It is safe in the cloud. Free some space on the disk, then press Try again in Saved games.', { name: names[0] })
   : tn(names.length, { one: '{n} save did not fit in this browser. It is safe in the cloud. Free some space on the disk, then press Try again in Saved games.',
@@ -1169,13 +1175,14 @@ const laterText = (names) => (names.length === 1
   : tn(names.length, { one: '{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.',
     other: '{n} saves did not fit in this browser last time. They are safe in the cloud, and are tried again while you play.' }));
 const roomNames = new Set();                             // the saves told of so: when one comes after all, the player hears it
-let roomTold = false;
+const roomTold = new Set();                              // the saves told of in this visit, each once
 function sayRoom(jobs, again = false) {
   for (const n of [...(jobs?.noRoom ?? []), ...(jobs?.later ?? [])]) roomNames.add(n);
   if (jobs?.later.length) toast(laterText(jobs.later), { ms: 9000 });
-  if (!jobs?.noRoom.length || (roomTold && !again)) return;
-  roomTold = true;
-  toast(roomText(jobs.noRoom), { ms: 9000 });
+  const here = cloud?.roomHere() ?? [], tell = (jobs?.noRoom ?? []).filter((n) => again || !roomTold.has(here.includes(n) ? `here ${n}` : n)), others = tell.filter((n) => !here.includes(n));
+  for (const n of tell) roomTold.add(here.includes(n) ? `here ${n}` : n);
+  for (const n of tell.filter((x) => here.includes(x))) toast(roomHereText(n), { kind: 'bad', ms: 15000 });
+  if (others.length) toast(roomText(others), { ms: 9000 });
 }
 function sayFailed(jobs, ms) {
   const failed = jobs.failed.filter((n) => !jobs.noRoom.includes(n));
@@ -1230,8 +1237,8 @@ setInterval(async () => {                              // the try again says not
 // (an iPhone, an iPad, an Android phone), the player is also told it is not in the cloud yet; a computer kept sending.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !running || !cloud || cloud.stopped) return;
-  const names = cloud.behind();
-  if (names.length && (appleMobile() || /Android/.test(navigator.userAgent))) toast(behindText(names), { kind: 'bad', ms: 9000 });
+  const names = cloud.behind(), goes = names.filter((n) => !cloud.roomHere().includes(n));
+  if (goes.length && (appleMobile() || /Android/.test(navigator.userAgent))) toast(behindText(goes), { kind: 'bad', ms: 9000 });
   if (cloudBehind || names.length) cloudAfterSave(true);
 });
 
@@ -1249,7 +1256,11 @@ function drawCloudBar() {
   const el = $('cloud-status');
   const lines = [];
   if (cloudBar.paused) lines.push(['reload', t('Reload to sync'), pausedShort()]);
-  if (cloudBar.behind.length && cloudBar.behindShown) lines.push(['behind', t('Not in the cloud yet'), behindShort(cloudBar.behind.length)]);
+  if (cloudBar.behind.length && cloudBar.behindShown) {
+    // One whose other version found no room here does not go up while the page stays open: Saved games says what to do.
+    const here = cloud?.roomHere() ?? [], goes = cloudBar.behind.filter((n) => !here.includes(n)).length;
+    lines.push(['behind', t('Not in the cloud yet'), goes ? behindShort(goes) : roomHereShort(cloudBar.behind.length)]);
+  }
   if (cloudBar.elsewhere.length) lines.push(['elsewhere', t('On another device'), elsewhereShort(cloudBar.elsewhere.length)]);
   el.hidden = !lines.length;
   if (!lines.length) return;
@@ -1357,6 +1368,7 @@ const newerText = (n) => (n.withdrawn
 const pausedShort = () => notKeptLine() ?? t('Cloud sync is paused');
 const behindShort = (n) => tn(n, { one: '{n} save is not in the cloud yet: keep this page open', other: '{n} saves are not in the cloud yet: keep this page open' });
 const roomShort = (n) => tn(n, { one: '{n} save from the cloud did not fit in this browser', other: '{n} saves from the cloud did not fit in this browser' });
+const roomHereShort = (n) => tn(n, { one: '{n} save is not in the cloud', other: '{n} saves are not in the cloud' });
 const elsewhereShort = (n) => tn(n, { one: '{n} save on another device not uploaded', other: '{n} saves on another device not uploaded' });
 const newerShort = (n) => tn(n, { one: '{n} save made on the preview', other: '{n} saves made on the preview' });
 const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
@@ -1365,14 +1377,14 @@ let newerShown = [], notesShown = [];                // the held saves drawn in 
 const foldLine = (id, text, x = '') => `<div class="msg"><button type="button" class="fold" data-fold="${id}" aria-expanded="${unfolded.has(id)}">${esc(text)} ${ICON('M6 9l6 6 6-6')}</button>${x}</div>`;
 const noteX = (i, says) => `<button type="button" class="msg-x" data-note-hide="${i}" aria-label="${esc(says)}" title="${esc(says)}">${ICON('M6 6l12 12M18 6L6 18')}</button>`;
 function drawNotices() {
-  const on = cloud && !cloud.stopped, paused = cloudBar.paused, behind = cloudBar.behind, notes = cloudBar.elsewhere, newer = on ? cloud.newer() : [], noRoom = on ? cloud.noRoom() : [];
+  const on = cloud && !cloud.stopped, paused = cloudBar.paused, here = on ? cloud.roomHere() : [], behind = cloudBar.behind.filter((n) => !here.includes(n)), notes = cloudBar.elsewhere, newer = on ? cloud.newer() : [], noRoom = on ? cloud.noRoom() : [];
   newerShown = newer;
   notesShown = notes;
   const hideOne = (n) => t('Hide this message. {name} on {device} stays as it is.', { name: n.name, device: n.deviceName });
   const html = {
     reload: paused ? `<div class="msg act"><span>${esc(pausedShort())}</span>${infoTag('sync-paused', t('About this message'), [pausedText(paused)])}<button class="primary" data-reload>${esc(t('Reload'))}</button></div>` : '',
     behind: behind.length ? `<div class="msg act"><span>${esc(behindShort(behind.length))}</span>${infoTag('sync-behind', t('About this message'), [behindText(behind)])}</div>` : '',
-    room: noRoom.length ? `<div class="msg act"><span>${esc(roomTry || roomShort(noRoom.length))}</span>${infoTag('sync-room', t('About this message'), [roomText(noRoom), ...(noRoom.length > 1 ? noRoom : [])])}<button data-room-again${roomTry === null ? '' : ' disabled'}>${esc(t('Try again'))}</button></div>` : '',
+    room: noRoom.length ? `<div class="msg act"><span>${esc(roomTry || (here.length ? roomHereShort(here.length) : roomShort(noRoom.length)))}</span>${infoTag('sync-room', t('About this message'), roomLines(noRoom))}<button data-room-again${roomTry === null ? '' : ' disabled'}>${esc(t('Try again'))}</button></div>` : '',
     elsewhere: notes.length ? foldLine('elsewhere', elsewhereShort(notes.length), noteX('all', notes.length === 1 ? hideOne(notes[0]) : t('Hide these messages. The saves on your other devices stay as they are.')))
       + (unfolded.has('elsewhere') ? `<div class="unfolded">${notes.map((n, i) => `<p class="note"><span>${esc(elsewhereText(n))}</span>${notes.length > 1 ? noteX(i, hideOne(n)) : ''}</p>`).join('')}<p>${esc(t('This does not stop your other saves from uploading.'))}</p></div>` : '') : '',
     newer: newer.length ? foldLine('newer', newerShort(newer.length))

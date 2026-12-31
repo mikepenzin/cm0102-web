@@ -364,8 +364,10 @@ the whole save each time). It is tried again when the site uses so much less tha
 with no request), when the player presses **Try again** on its line in Saved games, or at the next visit: its start does not wait for a save that this device never had (`later`; a message says so), which is tried once while the game runs. A save that
 was here is tried at each start, since no file is replaced while the game runs. Meanwhile Saved games leaves out what the browser says it allows. Chromium's own number for the room
 is no help: it said 1024 MB with 6 MB free. A save larger than the room the browser itself names is not fetched at all (not in Safari, which can give
-more once asked; nor when the player asks, nor for a newer version of a save here). A failure that names no room is tried once more at the next sync, and then waits too. The save
-stays in the cloud as it is, the other saves go on both ways, and a save here that waits with it still counts as not in the cloud. The error decides (`outOfRoom`):
+more once asked; nor when the player asks, nor for a newer version of a save here). A failure that names no room is tried once more at the next sync; when that fails too, the storage is asked whether it works at all
+(`outOfRoom`): then it is for room, and else the download is tried every 10 minutes (review C636). The save
+stays in the cloud as it is, the other saves go on both ways, and a save here that waits with it (played on here and on another device)
+still counts as not in the cloud: its message and its line in Saved games say that the one here is in this browser only, and not to delete it (`roomHere`, review C635). The error decides (`outOfRoom`):
 the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
 blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
 `UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a

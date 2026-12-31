@@ -17,11 +17,12 @@ async function noRoom(t, way, { takes = 0, error = FULL, usage = 800 * MB, quota
   globalThis.fetch = (url, opts = {}) => { if ((opts.method ?? 'GET') === 'GET' && /\/saves\/[^?]/.test(new URL(String(url), 'http://x').pathname) && !/[?&]direct/.test(String(url)) && opts.headers?.['x-cm-game'] !== 'A') s.fetched++; return its(url, opts); };
   const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: ua ?? 'Mozilla/5.0 Chrome/140.0 Safari/537.36', storage: { estimate: async () => (s.usage === null ? null : { usage: s.usage, quota: s.quota }) } } });
-  useVault({ active: true, stores: () => true, dropped: () => {}, persist: async () => ({}), older: async () => null, canBeRoom: async () => true,
+  useVault({ active: true, stores: () => true, dropped: () => {}, persist: async () => ({}), older: async () => null, canBeRoom: async () => s.works ?? true,
     adoptStream: async (path, stream, mtime, check, onBytes = () => {}) => {
       const got = new Uint8Array(await new Response(stream).arrayBuffer());
-      if (s.full) { if (s.takes) onBytes(s.takes); throw s.error(); }
+      if (typeof s.full === 'function' ? s.full(path.slice(6)) : s.full) { if (s.takes) onBytes(s.takes); throw s.error(); }
       b.FS.writeFile(path, got); b.FS.utime(path, mtime, mtime);
+      if (s.usage !== null) s.usage += got.length;
       return null;
     } });
   t.after(() => { useVault(null); Object.defineProperty(globalThis, 'navigator', nav); });
@@ -188,4 +189,61 @@ test('a save that did not fit and is gone from the cloud, or here by now, is for
   s.b.save(fakeSaveBytes(33), T, 'Other.sav');
   await s.b.run();
   assert.deepEqual(Object.keys(kept()), []);
+});
+
+test('a storage that is broken for a while, not full: no word of room, no download each minute, and it comes within ten minutes once it works (review C636)', async (t) => {
+  const s = await noRoom(t, 'server', { error: () => new DOMException('Connection to Indexed Database server lost', 'UnknownError') });
+  s.works = false;
+  await s.b.run();
+  for (let i = 0; i < 5; i++) {
+    const jobs = await s.b.run();
+    assert.deepEqual([[...jobs.failed], [...jobs.notStored], [...jobs.noRoom]], [[NAME], [NAME], []], 'the page syncs on, and says that the storage did not take it');
+  }
+  assert.deepEqual([s.fetched, s.b.sync.noRoom()], [2, []]);
+  s.full = false;
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10 * 60000 + 1000 });
+  await s.b.run();
+  assert.ok(s.b.names().includes(NAME), s.log.join('\n'));
+});
+
+test('several saves of the cloud, and the last finds no room: what the site used right before it counts, so that freeing enough brings it (review C637)', async (t) => {
+  const s = await noRoom(t, 'server', { bytes: Buffer.concat([fakeSaveBytes(3), Buffer.alloc(60 * MB)]), takes: 40 * MB });
+  s.a.save(Buffer.concat([fakeSaveBytes(4), Buffer.alloc(60 * MB)]), T, 'Second.sav');
+  await s.a.run();
+  let first = null;
+  s.full = (name) => name !== (first ??= name);
+  const [wait] = (await s.b.run()).noRoom;
+  assert.ok(wait && s.b.names().length === 1);
+  s.usage -= 30 * MB;
+  assert.equal(await s.b.sync.roomCame(), true);
+  s.full = false;
+  await s.b.run();
+  assert.equal(s.b.names().length, 2);
+});
+
+test('no room for the other device\'s version of a save that is here: it is named as one that is here (review C635); once this one is in the cloud, a later version is tried again', async (t) => {
+  const s = await noRoom(t, 'server');
+  s.b.save(fakeSaveBytes(7), T - 60000);
+  await s.b.run();
+  assert.deepEqual([s.b.sync.noRoom(), s.b.sync.roomHere()], [[NAME], [NAME]]);
+  s.b.save(fakeSaveBytes(8), T + 5000);
+  await s.b.run();
+  assert.deepEqual(s.b.sync.roomHere(), []);
+  s.b.save(fakeSaveBytes(9), T + 6000);
+  await s.a.run({ replace: true });
+  s.a.save(fakeSaveBytes(10), T + 90000);
+  await s.a.run();
+  const before = s.fetched;
+  await s.b.run();
+  assert.equal(s.fetched, before + 1);
+});
+
+test('a much smaller version takes the place of the one that waits: it is tried by itself', async (t) => {
+  const s = await noRoom(t, 'server', { bytes: Buffer.concat([fakeSaveBytes(3), Buffer.alloc(50 * MB)]) });
+  await s.b.run();
+  s.a.save(fakeSaveBytes(4), T + 60000);
+  await s.a.run();
+  s.full = false;
+  await s.b.run();
+  assert.ok(s.b.read().equals(fakeSaveBytes(4)));
 });
