@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
 import { MatchPicture } from '../matchplay.js';
+import { kits } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -39,43 +40,21 @@ const SIDE = [...Array(11).keys()], ALL = [...SIDE, ...SIDE.map((i) => i + 20)];
 test('a goal is not shown before its line, and a man who was replaced leaves the pitch', () => {
   const m = made(), V = new MatchPicture(m.n);
   for (let i = 0; i < 12; i++) { m.add(ALL, [0, 0], 11 + i); for (let k = 0; k < 15; k++) V.frame(1 / 60); }
-  m.E.push({ tick: m.n.ticks, id: 8600, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
-  for (let k = 0; k < 600; k++) { V.frame(1 / 60); assert.notEqual(V.score?.[0], 1, 'the goal has no line yet'); }
+  m.E.push({ tick: m.n.ticks, id: 8191, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
+  // The next moment is known too, as in the game: the men run on, but the ball does not get to the goal.
+  for (let k = 0; k < 600; k++) { V.frame(1 / 60); assert.equal(V.goals, 0, 'the goal has no line yet'); assert.ok((V.play.ballAt(V.play.now)?.x ?? 50) < 103, 'the ball is not in the goal'); }
   m.L.push({ event: 1, text: 'Goal' });
   const later = ALL.map((i) => (i === 10 ? 13 : i));
   for (let i = 0; i < 40; i++) { m.add(later, [1, 0], 30 + i); for (let k = 0; k < 60; k++) V.frame(1 / 60); }
-  assert.equal(V.score[0], 1);
+  assert.equal(V.goals, 1);
   const P = V.play, on = [...P.players.values()].filter((p) => P.now >= (p.since ?? 0) && (p.on || P.now < p.off)).map((p) => p.id);
   assert.equal(on.length, 22); assert.ok(on.includes(13) && !on.includes(10));
 });
 
-test('after a cut the line of the moment before is marked as past, and goes when it was read', () => {
-  const m = made();
-  for (let i = 0; i < 9; i++) m.add(ALL, [0, 0], i);
-  const p = new MatchPicture(m.n);
-  p.caption = { t: 0, text: 'Kick Off', kind: '-', at: 0 };
-  p.start(6);
-  p.frame(1 / 60);
-  assert.equal(p.caption.past, true);
-  for (let k = 0; k < 180; k++) p.frame(1 / 60);
-  assert.equal(p.caption, null);
-});
-
-test('two lines of one moment: each has its time under the pitch, the goal the longest', () => {
-  const m = made(), V = new MatchPicture(m.n), seen = {};
-  const run = (n) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); if (V.caption && !V.caption.past) seen[V.caption.text] = (seen[V.caption.text] ?? 0) + 1 / 60; } };
-  for (let i = 0; i < 12; i++) { m.add(ALL, [0, 0], 11 + i); run(15); }
-  m.E.push({ tick: m.n.ticks, id: 8191, who: 9, other: -1, ball: [4, 11], goals: [1, 0] }, { tick: m.n.ticks, id: 8140, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
-  m.L.push({ event: 1, text: 'GOAL!!' }, { event: 2, text: 'That\'s in' });
-  for (let i = 0; i < 12; i++) { m.add(ALL, [1, 0], 23 + i); run(40); }
-  assert.ok(seen['GOAL!!'] >= 1.9, `the goal ${seen['GOAL!!']}`);
-  assert.ok(seen['That\'s in'] >= 0.7, `the next ${seen['That\'s in']}`);
-});
-
 test('at a quick commentary speed every goal is shown, soon after its line', () => {
-  const m = made(), V = new MatchPicture(m.n), at = {}, shown = {};
+  const m = made(), V = new MatchPicture(m.n), at = {}, shown = [];
   let wall = 0, goals = 0;
-  const run = (n) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); wall += 1 / 60; const c = V.caption; if (c?.kind === 'G') shown[c.text] ??= wall; } };
+  const run = (n) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); wall += 1 / 60; if (V.goals > shown.length) shown.push(wall); } };
   const say = (id, who, ball, text) => { m.E.push({ tick: m.n.ticks, id, who, other: -1, ball, goals: [goals, 0] }); m.L.push({ event: m.E.length, text }); at[text] = wall; };
   // Three attacks, each of nine passes across the pitch, told in three seconds.
   for (let a = 1; a <= 3; a++) {
@@ -84,6 +63,17 @@ test('at a quick commentary speed every goal is shown, soon after its line', () 
     goals++; say(8191, 9, [4, 11], `goal ${a}`); run(12);
   }
   for (let i = 0; i < 40; i++) { m.add(ALL, [goals, 0], 100); run(20); }
-  for (let a = 1; a <= 3; a++) { const s = shown[`goal ${a}`] - at[`goal ${a}`]; assert.ok(s < 7, `goal ${a}: shown after ${s} s`); }
-  assert.equal(V.score[0], 3);
+  for (let a = 1; a <= 3; a++) { const s = shown[a - 1] - at[`goal ${a}`]; assert.ok(s >= 0 && s < 3, `goal ${a}: shown after ${s} s`); }
+  assert.equal(V.goals, 3);
+});
+
+test('the discs: in the colours of the score bar, never like the grass or each other, the number readable', () => {
+  const lum = (c) => { const [a, b, d] = c.match(/\d+/g).map(Number); return a * 0.299 + b * 0.587 + d * 0.114; }, side = (back, ink) => ({ back, ink });
+  const [h, a] = kits([side(0xffff, 0), side(0xe000, 0xffff)]);
+  assert.deepEqual([h.disc, h.ink, a.disc, a.ink], ['rgb(255,255,255)', 'rgb(0,0,0)', 'rgb(230,0,0)', 'rgb(255,255,255)']);
+  for (const two of [[side(0xe000, 0xffff), side(0xe000, 0xffff)], [side(0x0300, 0x0300), side(0x01e0, 0x0000)], [side(0, 0), side(0x0861, 0)], [side(0x001f, 0xffff), side(0x0018, 0x001f)]]) {
+    const k = kits(two);
+    assert.notEqual(k[0].disc, k[1].disc);
+    for (const c of k) assert.ok(Math.abs(lum(c.disc) - lum(c.ink)) > 60, `${c.disc} with ${c.ink}`);
+  }
 });

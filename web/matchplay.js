@@ -293,91 +293,102 @@ export class MatchPlay {
 }
 
 // Which moments are drawn, and how fast. The match runs on its own: many ticks pass in a second while it has nothing to say, and it
-// waits at each line. So the picture plays what leads to each line and skips quiet play with a cut, and it stays behind the
-// game: an event is drawn once its line is on the match screen, or once the match is a tick further.
+// waits at each line. It works out a whole attack before it tells the first line of it, and takes no further tick before the last one
+// is told. So the picture knows what comes: the men already run to the next place, but the ball does not get there before its
+// line is on the match screen (the gate). Then it is there within about a second, or the picture cuts to it.
 //
 // notes: { match, ticks, events, lines, tick(i), event(i), line(i) } as matchnotes.js reads them; i counts from the start of the match.
-const READ = 2.5, LATE = 4.5, LATER = 8, FASTEST = 1.5, LEAD = 2, KEPT = 240, FADE = 0.16;
+const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT = 240, NEAR = 5, FADE = 0.16;
+const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
 export class MatchPicture {
   constructor(notes) { this.notes = notes; this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
 
   reset() {
     const n = this.notes;
     this.match = n.match; this.next = Math.max(0, n.ticks - 1); this.nextEvent = n.ticks ? n.tick(this.next).firstEvent : 0;
-    this.told = this.nextEvent; this.seen = n.lines; this.waiting = []; this.captions = []; this.score = null;
-    this.rate = 1; this.leaving = 0; this.skip = 0; this.cutAt = 0; this.shade = 0; this.cuts = 0; this.scores = []; this.clocks = []; this.clock = 0; this.play.restart();
+    this.told = this.nextEvent; this.seen = n.lines; this.known = [n.ticks, n.events];
+    this.lines = [];                                       // told, and the picture is not there yet: { event, at, goal }
+    this.marks = [];                                       // the events on the way ahead: { event, t, gate }
+    this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.lastCut = -9; this.cutAt = 0; this.to = null;
+    this.goals = 0; this.delays = []; this.skipped = 0; this.play.restart();
   }
 
   // The match went on: what of it may be drawn now.
   read() {
     const n = this.notes;
     if (n.match !== this.match || n.ticks < this.next) this.reset();
-    this.told = Math.max(this.told, this.nextEvent);
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
-      if (l.event) this.told = Math.max(this.told, l.event);
-      this.waiting.push({ event: (l.event || this.told) - 1, text: l.text, at: this.wall });
+      if (!l.event) continue;
+      this.told = Math.max(this.told, l.event);
+      if (l.event - 1 >= n.events - 500) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
-    if (this.waiting.length > 40) this.waiting.splice(0, this.waiting.length - 40);
+    // A further tick: every line of what was known before it has been told.
+    if (n.ticks > this.known[0]) { this.told = Math.max(this.told, this.known[1]); this.known = [n.ticks, n.events]; }
   }
-
-  get holding() { const c = this.caption; return Boolean(c) && !c.past && this.wall - c.at < (c.kind === 'G' ? 2 : 0.7); }
-
-  get goal() { return this.caption?.kind === 'G'; }
-
-  // Whether a goal is still to be shown, or is being read.
-  get goalOn() { return this.captions.some((c) => c.kind === 'G') || (this.goal && this.holding); }
-
-  get late() { return this.behind > 2; }
 
   // How long the oldest line of the match screen waits for the picture, in seconds.
-  get behind() { const w = this.captions[0] ?? this.waiting.find((l) => l.event >= this.nextEvent); return w ? this.wall - (w.read ?? w.at) : 0; }
+  get behind() { return this.lines.length ? this.wall - this.lines[0].at : 0; }
 
-  // Play that is known but would be shown too late: the moment to jump to, just before the first goal in it, else a shot, else the newest line.
-  jump() {
-    const C = this.captions, c = C.find((l) => l.kind === 'G') ?? C.find((l) => 'sP'.includes(l.kind)) ?? C[C.length - 1];
-    if (!c || (this.goal && this.holding)) return 0;
-    const to = c.t - LEAD;
-    return this.wall - c.read + (c.t - this.play.now) / FASTEST > (c.kind === 'G' ? LATE : LATER) && to > this.play.now + 1 ? to : 0;
-  }
+  mark(event) { return this.marks.find((m) => m.event === event); }
 
-  // The tick to come to next: that of the first line the picture has not come to. When it comes too late to it: of the newest
-  // line, or of a goal on the way there (else a shot), so that no goal is skipped.
-  key() {
-    const n = this.notes, tick = (l) => n.event(l.event).tick - 1, all = this.waiting.filter((l) => l.event >= this.nextEvent && l.event >= n.events - 500), first = all[0];
-    if (!first) return { tick: -1 };
-    const goal = all.find((l) => kindOf(n.event(l.event).id) === 'G');
-    const late = this.wall - first.at + (this.play.ahead + Math.max(0, tick(first) - this.next) * 1.5) / FASTEST > LATE;
-    return { late, goal: Boolean(goal), tick: tick(late ? goal ?? all.find((l) => 'sP'.includes(kindOf(n.event(l.event).id))) ?? all[all.length - 1] : first) };
-  }
+  // The picture goes on from tick `tick`, or from time t of the way ahead.
+  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.marks = []; this.cutAt = 0; this.drop(this.nextEvent); }
+  skip(t) { this.play.go(t); this.pass(false); }
+  drop(before) { const left = this.lines.filter((l) => l.event >= before); this.skipped += this.lines.length - left.length; this.lines = left; }
 
-  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; if (this.caption) this.caption.past = true; this.scores = []; this.clocks = []; this.cutAt = 0; this.skip = 0; }
-
-  skipTo(t) { this.play.go(t); this.captions = this.captions.filter((c) => c.t >= t); if (this.caption) this.caption.past = true; this.skip = 0; }
-
-  feed() {
-    const n = this.notes, P = this.play, { tick: key, late, goal } = this.key();
-    if (this.next < n.ticks - KEPT) { this.start(n.ticks - 3); this.cuts++; return; }
-    // Too far behind the line on the match screen: go on from just before it.
-    if (late && key - LEAD > this.next && !this.goalOn) { this.leaving = FADE; this.to = key - LEAD; return; }
-    if (this.cutAt) { if ((P.now >= this.cutAt || (late && goal)) && !this.goalOn && (this.late || (!this.captions.length && !this.holding))) { this.leaving = FADE; this.to = this.next; } return; }
-    for (let turns = 0; turns < 12 && (P.ahead < 2.4 || (key >= 0 && this.next <= key) || this.told > this.nextEvent); turns++) {
+  // Until event `until` is on the way ahead, and some seconds of play.
+  feed(until) {
+    const n = this.notes, P = this.play;
+    if (this.cutAt) return;
+    for (let turns = 0; turns < 24 && (P.ahead < 3 || (this.nextEvent <= until && n.event(until).tick - this.next < NEAR)); turns++) {
       const e = this.nextEvent < n.events ? n.event(this.nextEvent) : null;
       if (e && e.tick <= this.next) {
-        if (this.nextEvent >= this.told && e.tick >= n.ticks) break;                         // its line is not on the screen yet
-        const lines = this.waiting.filter((l) => l.event === this.nextEvent), o = P.event({ ...e, told: lines.length > 0 });
-        for (const l of lines) this.captions.push({ t: o ? o.t : P.time, text: l.text, kind: kindOf(e.id), read: l.at });
-        this.waiting = this.waiting.filter((l) => l.event > this.nextEvent);
-        if (kindOf(e.id) === 'G') this.scores.push({ t: o ? o.t : P.time, goals: e.goals, by: e.who });
+        const o = P.event({ ...e, told: this.lines.some((l) => l.event === this.nextEvent) }), k = kindOf(e.id), t = o ? o.t : P.time, a = P.touches[P.touches.length - 2];
+        this.marks.push({ event: this.nextEvent, t, goal: k === 'G', gate: o && a && TELLS.includes(k) ? t - a.f * 0.4 : t - 0.03 });
         this.nextEvent++;
       } else if (this.next < n.ticks) {
         const K = n.tick(this.next);
-        if (P.ticks.length && P.need(K) > 3.4) { this.cutAt = P.time + (this.captions.length ? 0.9 : 0.4); break; }
+        if (P.ticks.length && P.need(K) > 3.4) { this.cutAt = P.time + 0.5; break; }
         this.next++;
-        const t = P.tick(K);
+        P.tick(K);
         this.nextEvent = Math.max(this.nextEvent, K.firstEvent);
-        this.scores.push({ t, goals: K.goals }); this.clocks.push({ t, clock: K.clock });
       } else break;
+    }
+  }
+
+  // The line the picture has to get to: a goal before all else, or the newest one.
+  get aim() { return this.lines.find((l) => l.goal) ?? this.lines[this.lines.length - 1]; }
+
+  // Whether the picture must cut to be there in time: { t } on the way ahead, or { tick }.
+  late() {
+    const n = this.notes, P = this.play, l = this.aim;
+    if (this.next < n.ticks - KEPT) return { tick: n.ticks - 2 };
+    if (this.cutAt && ((P.now >= this.cutAt && !this.lines.some((x) => x.event < this.nextEvent)) || (l && l.event >= this.nextEvent))) return { tick: this.next };
+    if (!l || (!l.goal && this.wall - this.lastCut < BETWEEN)) return null;
+    const m = this.mark(l.event), way = m ? m.t - P.now : P.ahead + 1.2 * Math.max(1, n.event(l.event).tick - this.next);
+    if (way <= BEFORE + 0.6 || this.wall - l.at + way / FASTEST < LATE) return null;
+    return m ? { t: m.t - BEFORE } : { tick: Math.max(this.next, n.event(l.event).tick - 1) };
+  }
+
+  cut(to) {
+    this.cuts++; this.rate = 1; this.lastCut = this.wall;
+    if (to.t !== undefined) { this.skip(to.t); return; }
+    this.start(Math.max(0, Math.min(to.tick, this.notes.ticks - 1)));
+    const l = this.aim;
+    if (!l) return;
+    this.feed(l.event);
+    const m = this.mark(l.event);
+    if (m && m.t - BEFORE > this.play.now) this.skip(m.t - BEFORE);
+  }
+
+  // The lines the picture has come to. shown: it was drawn, not cut out.
+  pass(shown) {
+    const now = this.play.now;
+    while (this.marks.length && this.marks[0].t <= now + 0.04 && this.marks[0].event < this.told) {
+      const m = this.marks.shift();
+      for (const l of this.lines) if (l.event === m.event) { if (shown) this.delays.push(this.wall - l.at); else this.skipped++; if (l.goal && shown) this.goals++; }
+      this.lines = this.lines.filter((l) => l.event !== m.event);
     }
   }
 
@@ -386,22 +397,19 @@ export class MatchPicture {
     this.read();
     if (!this.notes.ticks) return;
     const P = this.play;
-    if (this.leaving) { this.leaving -= dt; this.shade = Math.min(1, this.shade + dt / FADE); if (this.leaving <= 0) { this.leaving = 0; this.cuts++; this.rate = 1; if (this.skip) this.skipTo(this.skip); else this.start(this.to); } } else this.shade = Math.max(0, this.shade - dt / 0.3);
-    if (!this.leaving) this.feed();
-    if (!this.leaving && (this.skip = this.jump())) this.leaving = FADE;
-    const line = this.captions[this.captions.length - 1], far = line ? line.t - P.now : 0;
-    const want = far > 0.05 ? clamp(far / 1.2, 0.9, FASTEST) : this.cutAt ? 1 : P.ahead > 1.6 ? 1.2 : clamp(P.ahead / 1.3, 0.15, 1);
-    this.rate += (want - this.rate) * Math.min(1, dt * 6);
-    P.go(P.now + dt * this.rate);
-    if (P.end * 0.2 > P.now) P.settle(3);
-    // Many lines can tell one moment: each stays long enough to be seen, a goal longest. When the picture is late only a goal
-    // keeps its time, and of the lines due together the newest is shown.
-    while (this.captions.length && this.captions[0].t <= P.now && !(this.holding && (this.goal || !this.late))) {
-      this.caption = this.captions.shift(); this.caption.at = this.wall;
-      if (this.goal || !this.late) break;
+    if (this.leaving) {
+      this.leaving -= dt; this.shade = Math.min(1, this.shade + dt / FADE);
+      if (this.leaving <= 0) { this.leaving = 0; this.cut(this.late(this.lastCut = -9) ?? this.to); }
+    } else this.shade = Math.max(0, this.shade - dt / 0.25);
+    if (!this.leaving) {
+      this.feed(this.aim?.event ?? -1);
+      if ((this.to = this.late())) this.leaving = FADE;
     }
-    if (this.caption?.past && this.wall - this.caption.at > READ) this.caption = null;           // after a cut the last line stays, dimmed, till it is read
-    while (this.scores.length && this.scores[0].t <= P.now) this.score = this.scores.shift().goals;
-    while (this.clocks.length && this.clocks[0].t <= P.now) this.clock = this.clocks.shift().clock;
+    const stop = this.marks.find((m) => m.event >= this.told), gate = stop ? stop.gate : P.time, l = this.aim, m = l && this.mark(l.event), far = m ? m.t - P.now : 0;
+    const want = far > 0.05 ? clamp(far / SOON, 1, FASTEST) : this.cutAt && !stop ? 1 : clamp((gate - P.now) / 0.9, 0.06, 1.2);
+    this.rate += (want - this.rate) * Math.min(1, dt * 8);
+    P.go(Math.max(P.now, Math.min(P.now + dt * this.rate, stop ? gate : Infinity)));
+    if (P.end * 0.2 > P.now) P.settle(3);
+    this.pass(true);
   }
 }
