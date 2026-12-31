@@ -1,7 +1,7 @@
 // managerstatus.js: a restored network game that waits at Manager Status; play.js: Play on a network career says what it does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { managersToTakeBack, friendScreen } from '../managerstatus.js';
+import { managersToTakeBack, hostHasManager, friendScreen } from '../managerstatus.js';
 import { mountPlay } from '../play.js';
 
 function game() {
@@ -27,6 +27,13 @@ test('Manager Status in a running game: a friend with a password who dropped hol
   const g = game(); g.manager(15); g.manager(14, { holiday: 1, password: 'bb' });
   assert.equal(managersToTakeBack(engine, g.memory), 1, 'before Finish');
   g.v.setUint32(0xdd7118, 1, true); assert.equal(managersToTakeBack(engine, g.memory), 0, 'Finish was clicked: the game runs');
+});
+
+test('the host has a manager of their own once they took one', () => {
+  const g = game();
+  assert.equal(hostHasManager(g.memory), false);
+  g.v.setUint32(0xb74c26, 0xc80000, true); assert.equal(hostHasManager(g.memory), true);
+  assert.equal(hostHasManager(undefined), false); assert.equal(hostHasManager({ buffer: new ArrayBuffer(8) }), false);
 });
 
 test('nothing to say on another screen, with no game, or without the memory', () => {

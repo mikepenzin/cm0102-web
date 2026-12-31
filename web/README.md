@@ -3623,7 +3623,8 @@ them and sends clicks. In the browser the network under it is new:
   December 2026). The original opens Manager Status after a restore: every manager is Not Playing, the side bar has only Restart
   Game and Exit Game, and Finish is grey until all are taken back. While the hosted game waits there, Host a game says so above
   its steps, with how many managers are missing, and a message over the game says it once the window is closed; after a minute
-  there, once more with the number (31 December 2026: a host whose friends had all connected and clicked nothing). A friend's page
+  there, once more with the number (31 December 2026: a host whose friends had all connected and clicked nothing), or the first
+  message again while the host's own manager is the missing one. Each message goes once its moment has passed (`ui.js` dropToast). A friend's page
   says to click their own name, and at the password box to click the box first: its field takes no typing until then, unlike the
   host's (`friendScreen`: the host's screen is in the friend's Display). The page reads the state from the engine's memory.
   No key of its own: it is part of `online-play`.

@@ -29,6 +29,11 @@ export function managersToTakeBack(module, memory = globalThis.wasmMemory) {
   } catch { return 0; }
 }
 
+// Whether the host has taken a manager of their own: the host's channel is the first, its manager 0 until then (0x823395, 0x8233a9).
+export function hostHasManager(memory = globalThis.wasmMemory) {
+  try { return new DataView(memory.buffer).getUint32(0xb74c26, true) !== 0; } catch { return false; }
+}
+
 // A friend who joined has no managers of its own to read: its engine shows the screen the host sends. Its own top screen stays the game
 // list 0x81f8d0 (run_network_client runs inside it, 0x81fe16); the host's widgets are in its Display: how many at +0x12e9a0 (0x55f9d0),
 // each 396 bytes (0x55f9e1), the command at +0xba966, the text at +0xba9de. On Manager Status widget 9 is the server's address (the tab's

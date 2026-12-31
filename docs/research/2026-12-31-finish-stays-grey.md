@@ -14,7 +14,7 @@ computer controlled (0x8206a5) and none On Holiday has a password (0x82034a..0x8
 | Case | Result |
 |---|---|
 | Both friends connected, nobody clicked | eight rows Not Playing, Finish grey; their pages said nothing |
-| A friend at the password box types at once | nothing is typed until the field is clicked; the host's field takes it at once. Not looked into: why, and whether the original does the same |
+| A friend at the password box types at once | nothing is typed until the field is clicked; the host's field takes it at once. The original's own rule: the click that opened the box still counts as held when the box arrives, and a press outside a field ends its typing (0x5617c0). With a slow link the button can be up by then, and the field may take the typing |
 | Ok after typing | grey until Enter or a click elsewhere |
 | A wrong password | "The password entered is incorrect.", and the box again |
 | A friend with a password took their team and left | On Holiday, no "(locked)" in the row, and it still holds Finish |
