@@ -48,9 +48,10 @@ export const ZOOM_SNAP = 1.1;    // a pinch that ends under this is the whole pi
 // onRightUsed(): the armed right click was used (or disarmed); the page's button shows it.
 // pictureWidth(): the width of the game's picture in its own pixels (1280, or 800 in classic mode).
 // opensSubmenu(x, y): the game has a menu open and the item under this place of the page has a submenu.
+// takes(x, y): a tap at this place is the page's own (the 2D match over the game, matchview.js): the game gets nothing of it.
 // zoom(): a pinch may zoom the picture (the feature is open to this player).
 export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {},
-  zoom = () => false, opensSubmenu = () => false }) {
+  zoom = () => false, opensSubmenu = () => false, takes = () => false }) {
   let mode = 'idle';              // idle | pending | drag | right | scroll | pinch | done (right: the long press's button is down)
   const own = new Set();          // the identifiers of the fingers that started on the canvas: a thumb resting elsewhere is none
   let first = null;               // the first finger: {id, x0, y0, x, y, t0, button}
@@ -275,7 +276,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     holdEnd();
     const cancelled = e.type === 'touchcancel';
     if (mode === 'pending' && find(ch, first.id)) {
-      if (!cancelled && rightArmed) {
+      if (!cancelled && takes(first.x, first.y)) ping(first.x, first.y, 'tap');
+      else if (!cancelled && rightArmed) {
         rightArmed = false;
         ping(first.x, first.y, 'right');
         click(first.x, first.y, 2);

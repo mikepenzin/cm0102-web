@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
 import { MatchPicture } from '../matchplay.js';
+import { MatchFigures, matchRecord } from '../matchstats.js';
 import { kits } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
@@ -76,4 +77,25 @@ test('the discs: in the colours of the score bar, never like the grass or each o
     assert.notEqual(k[0].disc, k[1].disc);
     for (const c of k) assert.ok(Math.abs(lum(c.disc) - lum(c.ink)) > 60, `${c.disc} with ${c.ink}`);
   }
+});
+
+// The game's record of the match, as 0x729ff0 fills it: what matchstats.js reads of it.
+test('the figures come from the game\'s record: shots counted there, cards, substitutions and goals with their minutes', () => {
+  const v = new DataView(new ArrayBuffer(8192)), R = 512, b = (o, x) => v.setInt8(R + o, x), man = (id, o, x) => b(0x190 + Math.floor(id / 20) * 0x625 + id % 20 * 0x49 + o, x);
+  v.setUint32(64 + 0x5f, R, true);
+  b(0x57, -1);
+  for (let id = 0; id < 40; id++) { man(id, 0x1d, id % 20 < 14 ? 6 : 0xfb); for (const o of [0x30, 0x32, 0x33, 0x34]) man(id, o, -1); }
+  const m = made(), F = new MatchFigures(m.n), read = () => F.read(matchRecord(v, 64)), what = () => F.events.map((e) => [e.minute, e.what, e.id, e.side, e.off ?? null].join());
+  v.setInt16(R + 0x4f, 495, true); m.add(ALL, [0, 0], 1);
+  assert.ok(read()); assert.ok(!read(), 'nothing new'); assert.deepEqual(F.record.five, [50, 50]);
+  // Two shots of the notes, a defender stops the first: nothing is shown until the record has them, and then only what it counts.
+  m.E.push({ tick: 0, id: 8077, who: 5, ball: [4, 9] }, { tick: 0, id: 8068, who: 25, ball: [4, 9] }, { tick: 0, id: 8082, who: 9, ball: [4, 11] }, { tick: 0, id: 8191, who: 9, ball: [4, 11] });
+  read(); assert.equal(F.shots.length, 0);
+  b(0x127, 1); b(0x142, 60); b(0x142 + 0x625, 40); [0, 9, 1, 11].forEach((x, i) => b(0x57 + i, x)); b(0x5b, -1); v.setInt16(R + 0x4d, 12, true);
+  assert.ok(read()); assert.deepEqual([F.shots.length, F.shots[0].goal, F.shots[0].side, F.record.five], [1, true, 0, [60, 40]]); assert.deepEqual(what(), ['12,goal,9,0,']);
+  // An own goal has the other side's colour; a card's minute is the one at which it came; the man who came on is with the man he replaced.
+  [1, 3, 2, 29].forEach((x, i) => b(0x5b + i, x)); b(0x5f, -1); man(24, 0x2c, 1); v.setInt16(R + 0x4d, 30, true); read();
+  man(24, 0x2d, 1); man(24, 0x34, 70); [1, 4, 5, 70].forEach((x, i) => b(0x5f + i, x)); b(0x63, -1); man(7, 0x30, 60); man(12, 0x32, 60); v.setInt16(R + 0x4d, 70, true); read();
+  assert.deepEqual(what(), ['71,red,24,1,', '61,sub,12,0,7', '31,yellow,24,1,', '30,own,23,0,', '12,goal,9,0,']);
+  b(0x53, 1); assert.equal(matchRecord(v, 64).five, null, 'no possession in a shoot-out, as on the game\'s screen');
 });

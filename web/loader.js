@@ -797,7 +797,7 @@ const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', Str
 // with the account below, before any touch can come.
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
   onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn(),
-  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)) });
+  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)), takes: (x, y) => window.__matchView?.takes(x, y) ?? false });
 // A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
 // Only a real change of size: a browser may send a resize with the same size (a bar shown again).
 let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
@@ -3070,7 +3070,7 @@ function runEngine(files, info) {
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
-      // The match from above (matchview.js): with the option Match from above on (Settings, Patches; early access 'match-view').
+      // The 2D match (matchview.js): with the option 2D match on (Settings, Patches; early access 'match-view').
       if (!editorAlone) {
         const matchView = mountMatchView({ module: () => window.Module, stage: $('stage'), canvas, on: () => gameHas(MATCH_VIEW_KEY, 'match_view', 'on'), t, onLanguage, log });
         window.__matchView = matchView;                      // the option's change (settings, above) and test/matchview-check.mjs

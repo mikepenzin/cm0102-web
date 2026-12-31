@@ -36,7 +36,7 @@ test('every option of Settings follows the player, but Display mode, Text size a
   assert.deepEqual(cleanOptions({ restricted_tactics: 'positions_only' }), { restricted_tactics: 'positions_only' });
 });
 
-test('the page\'s own option (Match from above) is kept with the player and never goes into the engine\'s settings.txt', () => {
+test('the page\'s own option (2D match) is kept with the player and never goes into the engine\'s settings.txt', () => {
   assert.equal(DEFAULTS.match_view, 'off');
   assert.deepEqual(cleanOptions({ match_view: 'on' }), { match_view: 'on' });
   assert.equal(withOptions('sound = on\n', { match_view: 'on', sound: 'off' }), 'sound = off\n');

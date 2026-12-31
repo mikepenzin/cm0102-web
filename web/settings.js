@@ -89,7 +89,7 @@ const GROUPS = () => [
     // The match screen and a past match's screen (src/recomp_rt/win/scoreboard.c).
     ['middle_scores', t('Scores in the middle'), t('When a match screen opens next'), null, 'middle-scores'],
     // The page's own (gameoptions.js PAGE_OPTIONS, matchview.js): the engine has no such option, and it counts at once.
-    ['match_view', t('Match from above'), t('Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.'), null, 'match-view'],
+    ['match_view', t('2D match'), t('Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.'), null, 'match-view'],
     // The tactics screen's View menu: the positions in every entry (src/recomp_rt/win/columns.c).
     ['tactics_positions', t('Positions in tactics'), t('In every view of the tactics screen; when it opens next'), null, 'tactics-positions'],
   ]],

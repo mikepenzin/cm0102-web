@@ -1559,8 +1559,8 @@ place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check run
 - **By hand** too: `test/submenu-check.mjs` (a browser build of the engine and the game files; `--asyncify`): on a phone held sideways, a tap
   on an item with a submenu opens it, in the side bar, the search, a player's Action and the tactics; the mouse as in the original. Two minutes.
 - **By hand** too: `test/matchview-check.mjs` (a browser build of the engine, the game files and `start.sav`): a match is played to full time
-  under the match from above; the option off and on, every line of the game in view under the pitch, no goal before its line, and with `--save` and `--off` the two saves
-  to compare. `--speed` takes another Commentary Speed, `--slow 4` and `--phone` are for the frame times, `--look` only takes pictures. About five minutes.
+  under the 2D match; the option off and on, every line of the game in view under the pitch, no goal before its line, the figures equal to the game's, the large
+  view, and with `--save` and `--off` the two saves to compare. `--speed` takes another Commentary Speed, `--slow 4` and `--phone` are for the frame times, `--look` only takes pictures. About five minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1635,7 +1635,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
-| `match-view` | Settings, Patches row (group Game; the page's own option `match_view`, off by default); the match opens with a pitch in the middle of Match Overview, and the button there (on a phone at the foot of the side bar) goes to the usual middle and back | CI; by hand | `test/settings-check.mjs` ("Match from above: off at first, on and off again at once"); `test/matchview-check.mjs` ("the option on: the match opens on the pitch", "every line of the game is on its bar", "never a goal before its line") |
+| `match-view` | Settings, Patches row (group Game; the page's own option `match_view`, off by default); the match opens with a pitch, the commentary and the match's figures between the tabs of Match Overview, and the button 2D Match at the foot of the game's side bar goes to the usual middle and back | CI; by hand | `test/settings-check.mjs` ("2D match: off at first, on and off again at once"); `test/matchview-check.mjs` ("the option on: the match opens on the pitch", "every line of the game is on its bar", "never a goal before its line", "the shots are those of Match Stats", "a press on the pitch: as large as the page") |
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; a restored game that waits for its managers, and Play on a network career: `test/managerstatus.test.js`, `test/online-check.mjs` ("a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works", "Play on a network career: asks, and says where Host again is; No opens nothing"); the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
@@ -2977,20 +2977,27 @@ click: on the game, the page turns it into the right button from the press to th
 `touch.js`). The game reads no Control with a click, so nothing is lost. With a mouse the right-button drag worked
 already (a run of the real engine in Chromium: the dashed target while held, the run after the release).
 
-**The match from above** (`matchview.js`; features.js `match-view`): with the option Match from above on (Settings,
+**The 2D match** (`matchview.js`; features.js `match-view`): with the option 2D match on (Settings,
 Patches; `match_view`, kept with the player as the game's options are, `gameoptions.js` PAGE_OPTIONS, but unknown to the engine) a match opens with a
-pitch in the middle of the match screen's Match Overview. It is off by default; a change counts at once; off: no button, and the engine takes no notes.
+pitch on the match screen's Match Overview. It is off by default; a change counts at once; off: no button, and the engine takes no notes.
 
-- *Where*: between the upper tabs and Last 5 Mins, as wide as the dark panel. All else stays the game's own: score, minute, tabs, side bar and commentary.
-  `overview()` finds the places from the game's widgets, so it holds in every picture size. The other tabs have no pitch.
-- *The commentary*: the game draws its bar in the middle of that panel, so the pitch lies over it. The page copies the bar, as the game drew it, from the game's
-  picture to the free place just under the pitch, right after the game draws a new line or flashes one (`copy()`). The engine's memory is only read.
-  The copy counts when its ends have the bar's colours; else there is no line, and the strip is clear.
-- *The button*: at the right end of the row over the pitch, or at the foot of the side bar where that row is under 22 px high or a finger is the pointer. It
-  goes to the usual middle and back; the next match opens from above again.
-- *What the pitch covers*: First Half, date, competition, and who scored; the scorers stand in the row over the pitch, each side's on its own.
+- *Where*: everything between the upper and the lower tabs. The score bar, both rows of tabs, the side bar and the stadium bar stay uncovered.
+  `overview()` finds the places from the game's widgets, so it holds in every picture size. The other tabs have no pitch. At the left the pitch in nearly its
+  real shape, under it the commentary, at the right the figures. On a small picture (a phone held sideways) the figures go without the shot map; under
+  420 px of width (a phone upright) there are none.
+- *The commentary*: `speak()` reads the game's own commentary widget each frame, its words, its colours (the attacking club's) and, at a goal, its flashing, which
+  is the game swapping the two colours. The line before stands small below it. Nothing is written into the engine.
+- *The figures* (`matchstats.js`): shots, Last 5 mins, goals, cards and substitutions come from the game's record of the match, the one Match Stats and Player Ratings are drawn
+  from; the game fills it after the last line of a moment, so they are never ahead. Attacks by minute (ticks with the ball at a man in the last third, home up, away
+  down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. A yellow card's minute is the one
+  at which the record first has it; the record keeps none.
+- *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
+  goes to the usual middle and back (first half or second, date, competition, referee, attendance and weather are there); the next match opens from above again.
+- *Large*: a tap (or click) on the pitch makes it as large as the page beside the page's own buttons, with the clubs, goals, minute and events at the left; one more, a menu or a question
+  of the game, another screen, half time and the end bring the usual size back. A tap on the view never reaches the game under it (`takes()`, asked by
+  `touch.js`); a pinch, a long press and a drag on the usual size do what they do on the game. Large, the view takes all of them.
 - *When there is none*: before kick-off, after a Quick Result, and at a friend's computer in online play (the match runs on the host's). From the start of
-  a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A menu of the game hides the pitch while it is open.
+  a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A menu of the game hides the view while it is open.
 - *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
   `src/recomp_rt/win/match_record.c` (its head has the addresses) copies the ticks, the events and the shown lines to a buffer of its own while the
   page asks (`rt_web_match_record`); it only reads the game. `matchnotes.js` reads the buffer.
@@ -3001,7 +3008,7 @@ pitch in the middle of the match screen's Match Overview. It is off by default; 
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
   line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
 - *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or
-  like the grass); a keeper has a green ring, the man on the ball a yellow one and his name. The pitch is drawn longer than it is, the discs stay round.
+  like the grass); a keeper has a green ring, the man on the ball a yellow one and his name. 
   With less motion asked of the device, still pictures: one at each line.
 
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
