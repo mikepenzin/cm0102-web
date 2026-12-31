@@ -1,0 +1,105 @@
+// A save of the cloud that finds no room in this browser, on the page itself: fetched once however often the player looks at another tab, one line in Saved games
+// with Try again, and once there is room it comes (account.js noRoom; loader.js roomText).
+// Needs Playwright: NODE_PATH=$(npm root -g) node web/test/noroom-check.mjs [screenshot folder]
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { createCloud } from '../cloud.mjs';
+import { createS3 } from '../s3.mjs';
+import { createApp } from '../server.mjs';
+import { fakeGoogle, fakeS3, fakeSaveBytes } from './fakes.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const SHOTS = process.argv[2] ?? null, HERE = dirname(fileURLToPath(import.meta.url));
+if (SHOTS) mkdirSync(resolve(SHOTS), { recursive: true });
+let failed = 0;
+const check = (what, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok || more === '' ? '' : `: ${(typeof more === 'string' ? more : JSON.stringify(more)).slice(0, 1500)}`}`); };
+const tmp = mkdtempSync(join(tmpdir(), 'cm0102-noroom-')), game = join(tmp, 'game'), build = join(tmp, 'build-web');
+mkdirSync(join(game, 'Data'), { recursive: true });
+mkdirSync(join(build, 'seasons'), { recursive: true });
+const files = { 'cm0102.exe': Buffer.from('MZ the game'), 'Data/staff.dat': Buffer.alloc(5000, 3) };
+for (const [n, b] of Object.entries(files)) writeFileSync(join(game, n), b);
+writeFileSync(join(tmp, 'manifest.tsv'), Object.entries(files).map(([n, b]) => `${createHash('sha256').update(b).digest('hex')}\t${b.length}\t${n}\n`).join(''));
+for (const t of ['rules', 'names', 'clubs', 'club_records']) writeFileSync(join(build, 'seasons', `${t}.tsv`), 'x\n');
+copyFileSync(join(HERE, 'fake-emscripten.js'), join(build, 'cm0102_recomp.js'));
+writeFileSync(join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
+writeFileSync(join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
+const PLAYER = { sub: '4000006', email: 'player@example.com', email_verified: true, name: 'Alex Player' }, NAME = 'From iPad.sav';
+const store = await fakeS3(), google = await fakeGoogle();
+google.user = PLAYER;
+const s3 = createS3({ endpoint: store.endpoint, bucket: store.bucket, accessKeyId: 'tid_test', secretAccessKey: 'tsec_test', pathStyle: true });
+const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: 'z'.repeat(40), cloudUsers: [PLAYER.email], google: google.google, log: () => {} });
+const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, manifestPath: join(tmp, 'manifest.tsv'), cloud, log: () => {} });
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}`, browser = await chromium.launch(), bytes = fakeSaveBytes(11);
+const key = `saves/${PLAYER.sub}/${Buffer.from(NAME).toString('base64url')}.gz`;
+await s3.put(key, gzipSync(bytes), { type: 'application/gzip', metadata: { 'raw-size': bytes.length, saved: Date.now() - 86400e3 } });
+const fetched = () => store.requests.filter((r) => r.startsWith('GET ') && r.includes(key.split('/')[2])).length;
+const waitFor = async (what, fn, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 150)); } console.log(`  (waited ${ms} ms for ${what})`); return false; };
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => {
+    for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v);
+    window.__toasts = [];
+    new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__toasts.push(n.textContent); }).observe(document, { childList: true, subtree: true });
+    window.__full = true;
+  });
+  // The browser's storage takes no save of the cloud while the disk is "full": the bytes come, and it says no, as Chromium does (QuotaExceededError with no words). A real
+  // full disk: smalldisk-check.cjs.
+  await ctx.route(/\/saves\.js(\?|$)/, async (r) => {
+    const res = await r.fetch(), js = await res.text(), its = js.replace('export async function storeSaveStream(', 'async function storeReally(');
+    if (its === js) check('saves.js has the function that this check stands in for', false);
+    await r.fulfill({ response: res, body: `${its}\nexport async function storeSaveStream(FS, name, stream, more) { if (!window.__full) return storeReally(FS, name, stream, more); await new Response(stream).arrayBuffer(); throw new DOMException('', 'QuotaExceededError'); }\n` });
+  });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => check('no page error', false, e.message));
+  p.on('dialog', (d) => d.accept());
+  await p.goto(`${BASE}/auth/google/start?mode=page`);
+  await p.waitForFunction(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); if (!window.__fake && document.getElementById('go')?.offsetParent) document.getElementById('go').click(); return window.__fake; }, null, { polling: 300, timeout: 60000 });
+  const SAID = /From iPad\.sav did not fit in this browser\. It is safe in the cloud\. Free some space on the disk, then press Try again in Saved games\./;
+  const said = () => p.evaluate(() => window.__toasts), log = () => p.textContent('#log');
+  await waitFor('the message', async () => (await said()).some((x) => SAID.test(x)));
+  check('no room for the cloud\'s save: a plain message says so, where it is, and what to do', (await said()).filter((x) => SAID.test(x)).length === 1, [await said(), (await log()).slice(-900)]);
+  check('it was fetched once', fetched() === 1, fetched());
+  const see = (hidden) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  for (let i = 0; i < 6; i++) { await see(i % 2 === 0); await p.waitForTimeout(700); }
+  await p.evaluate((b) => window.Module.FS.writeFile('/user/Mine 2001-07-20.sav', new Uint8Array(b)), [...fakeSaveBytes(12)]);
+  await p.waitForTimeout(6000);
+  check('three looks at another tab and a save of the game later: still once, and the message came once', fetched() === 1 && (await said()).filter((x) => SAID.test(x)).length === 1, [fetched(), (await log()).slice(-1500)]);
+  await p.click('#saves-open');
+  check('Saved games has one line for it, with Try again', /^1 save from the cloud did not fit in this browser/.test(await p.textContent('#saves-room .msg > span')) && await p.isVisible('#saves-room [data-room-again]'), await p.textContent('#saves-notices'));
+  if (SHOTS) await p.screenshot({ path: join(resolve(SHOTS), 'noroom.png') });
+  // On a phone, in ten languages, also in a wide font: the line, its (i) and the button are two lines at most, and nothing is off the window.
+  const narrow = {};
+  for (const wide of [false, true]) {
+    if (wide) await p.evaluate(() => { const s = document.createElement('style'); s.id = 'wide'; s.textContent = 'body, body * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }'; document.head.append(s); });
+    for (const [width, height] of [[375, 667], [667, 375]]) for (const l of ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate((code) => import('/i18n.js').then((m) => m.setLanguage(code)), l);
+      const r = await p.evaluate(() => { const box = document.getElementById('saves-room').getBoundingClientRect(), b = document.querySelector('[data-room-again]'), at = b.getBoundingClientRect(), body = document.querySelector('#saves .dlg-body');
+        return { high: Math.round(box.height), cut: at.right > box.right + 1 || b.scrollWidth > b.clientWidth + 1 || body.scrollWidth > body.clientWidth + 1 }; });
+      if (r.high > 60 || r.cut) narrow[`${l} ${width}${wide ? ' wide' : ''}`] = r;
+      if (SHOTS && l === 'de' && !wide) await p.screenshot({ path: join(resolve(SHOTS), `noroom-de-${width}.png`) });
+    }
+  }
+  check('on a phone, in ten languages: two lines at most, and the button is whole', !Object.keys(narrow).length, narrow);
+  await p.evaluate(() => { document.getElementById('wide').remove(); return import('/i18n.js').then((m) => m.setLanguage('en')); });
+  await p.setViewportSize({ width: 1200, height: 800 });
+  await p.click('#saves-room [data-room-again]');
+  await waitFor('the second try', () => fetched() === 2);
+  await waitFor('the button again', () => p.isEnabled('#saves-room [data-room-again]').catch(() => false));
+  check('Try again with no room: one more try, and it says so again', fetched() === 2 && await waitFor('the message', async () => (await said()).filter((x) => SAID.test(x)).length === 2), await said());
+  await p.evaluate(() => { window.__full = false; });
+  await p.click('#saves-room [data-room-again]');
+  await waitFor('the save', () => p.evaluate((n) => window.Module.FS.readdir('/user').includes(n), NAME));
+  check('with room it comes, the line goes, and the list has it', await waitFor('the line to go', async () => !(await p.isVisible('#saves-room'))) && (await p.textContent('#saves-list')).includes('From iPad') && fetched() === 3, [fetched(), (await log()).slice(-900)]);
+  check('and the cloud has it as it was', store.objects.has(key));
+} catch (e) { check('the check ran to its end', false, e.stack); }
+await browser.close();
+server.close(); store.close(); google.close();
+console.log(failed ? `no room check: ${failed} failed` : 'no room check: all ok');
+process.exit(failed ? 1 : 0);

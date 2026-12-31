@@ -141,8 +141,9 @@ export async function noteRoom() {
     let timer;
     const e = await Promise.race([globalThis.navigator?.storage?.estimate?.(), new Promise((ok) => { timer = setTimeout(() => ok(null), 2000); })]);
     clearTimeout(timer);
-    room = e && e.quota > 0 ? { left: Math.max(0, e.quota - (e.usage ?? 0)), quota: e.quota } : null;
+    room = e && e.quota > 0 ? { left: Math.max(0, e.quota - (e.usage ?? 0)), quota: e.quota, usage: e.usage ?? null } : null;
   } catch { room = null; }
+  return room;
 }
 // QuotaExceededError (by name) as a text a player can act on, else null. The figures only where they agree with the refusal: Chrome
 // names 10 GB more than the site uses, however full the disk is, so a player read "no room left: 10240 MB of the 10566 MB
@@ -439,10 +440,10 @@ export async function storeUploadedSave(FS, name, one, { log = () => {} } = {}) 
 // vault it goes in parts as it comes (vault.adoptStream): never whole in the page's memory, which an iPhone could not
 // hold for a 446 MB save (18 November 2026). Without it, as storeSave. Resolves to why it was refused, or null.
 // refuse(): asked once the stream has ended, before the save takes its name: why it may not, or null.
-export async function storeSaveStream(FS, name, stream, { mtime = Date.now(), refuse = () => null } = {}) {
+export async function storeSaveStream(FS, name, stream, { mtime = Date.now(), refuse = () => null, onBytes } = {}) {
   const path = `${SAVE_DIR}/${name}`;
   if (vaultRef?.active && typeof vaultRef.adoptStream === 'function')
-    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size) ?? refuse());
+    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size) ?? refuse(), onBytes);
   const kept = await toStoredBlob(stream);
   try { return refuse() ?? await storeSave(FS, name, kept.blob, { mtime, owned: kept.owned }); } finally { await kept.done(); }
 }

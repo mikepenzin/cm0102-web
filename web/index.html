@@ -766,10 +766,10 @@
   #saves-notices .msg-x { flex: none; justify-content: center; width: 26px; height: 26px; margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); }
   #saves-notices .info-tag { margin: 0 6px 0 0; }        /* its 44 px (button::after) inside the scroll box */
   @media (hover: hover) and (pointer: fine) { #saves-notices .fold:hover:not(:disabled), #saves-notices .msg-x:hover:not(:disabled) { background: none; color: var(--text); } }
-  #saves-notices .msg button[data-reload] { flex: none; height: 28px; }
+  #saves-notices .msg button:is([data-reload], [data-room-again]) { flex: none; height: 28px; }
   #saves-notices .unfolded { padding: 0 0 6px 15px; } #saves-notices .unfolded p { display: flex; align-items: center; gap: 8px; margin: 4px 0; } #saves-notices .unfolded p span { min-width: 0; overflow-wrap: anywhere; }
   @media (pointer: coarse) { #saves-notices .msg, #saves-notices .fold, #saves-notices .unfolded p:has(.msg-x) { min-height: 44px; } #saves-notices .msg-x { width: 44px; height: 44px; margin-right: -4px; }
-    #saves-notices .msg button[data-reload] { height: 36px; } #saves-notices .unfolded p { margin: 6px 0; } }
+    #saves-notices .msg button:is([data-reload], [data-room-again]) { height: 36px; } #saves-notices .unfolded p { margin: 6px 0; } }
   /* A phone: the list comes first, and what is only to read, the installing and the Membership line are under it. Sideways the window also
      has its title and Close on one line and its tabs on one. test/savesroom-check.mjs measures it. */
   @media (max-width: 640px), (max-height: 480px) { #saves-intro, #saves-install, #saves-promo, #saves-space:not(.warn) { order: 1; } #saves-intro { margin-top: 10px; }
@@ -1463,6 +1463,7 @@
     <div id="saves-notices" class="small">
       <div id="saves-reload" hidden></div>
       <div id="saves-behind" hidden></div>
+      <div id="saves-room" hidden></div>
       <div id="saves-more" hidden></div>
       <div id="saves-elsewhere" hidden></div>
       <div id="saves-newer" hidden></div>

@@ -12,7 +12,7 @@
 // (a full disk that the download fills to its last KB); the cloud has the save all the same.
 // no-store below keeps the browser's cache off this disk, so that the room left is the same at every run.
 // Linux, as root or with sudo (it mounts a disk of its own): NODE_PATH=$(npm root -g) node web/test/smalldisk-check.cjs
-// BROWSER=firefox or webkit; ONLY=6 runs that case alone, ONLY=up the way up; WEB=<folder> checks another copy of web/.
+// BROWSER=firefox or webkit; ONLY=6 runs that case alone, ONLY=up the way up, ONLY=down a new save of the cloud; WEB=<folder> checks another copy of web/.
 const { createServer } = require('node:http');
 const { execFileSync } = require('node:child_process');
 const { mkdirSync, mkdtempSync, rmSync, statSync, statfsSync, truncateSync } = require('node:fs');
@@ -273,8 +273,52 @@ function cloudKit() {
       rmSync(at, { recursive: true, force: true });
     }
   };
+  // A new save of the cloud that does not fit (31 December 2026: 270 MB fetched again at each sync): once, and once more when the player asks after making room.
+  const downCase = async (free) => {
+    const at = mkdtempSync(join(tmpdir(), 'cm-small-')), disk = join(at, 'disk'), image = join(at, 'image');
+    mkdirSync(disk);
+    execFileSync('truncate', ['-s', '400M', image]);
+    let ctx = null, mounted = false;
+    try {
+      try { execFileSync('mkfs.ext4', ['-q', '-m', '0', image]); root('mount', '-o', 'loop', image, disk); } catch { root('mount', '-t', 'tmpfs', '-o', 'size=400M', 'tmpfs', disk); }
+      mounted = true;
+      if (process.getuid() !== 0) root('chown', String(process.getuid()), disk);
+      ctx = await playwright[WHICH].launchPersistentContext(join(disk, 'p'), WHICH === 'chromium' ? { args: ['--disk-cache-size=1', '--disable-gpu-shader-disk-cache'] } : {});
+      const p = await ctx.newPage();
+      await p.goto(url);
+      await p.evaluate(kit);
+      await p.evaluate(cloudKit);
+      await p.evaluate(async () => {
+        window.v = await visit();
+        await new Promise((ok) => setTimeout(ok, 500));
+        window.syncNow = cloudOf(v);
+        await syncNow.run();
+        window.got = 0;
+        const its = window.fetch;
+        window.fetch = async (u, o) => { if (!String(u).startsWith('https://store/get/')) return its(u, o); got++; return its(u, o); };
+        cloud.set('New.sav', { etag: '"N1"', saved: THEN + 9000, version: 4, bytes: version(4, 60) });
+      });
+      fillUp(disk, free);
+      const r = await p.evaluate(async () => {
+        const rooms = [];
+        for (let i = 0; i < 6; i++) { const jobs = await syncNow.run(); rooms.push(jobs ? [...(jobs.noRoom ?? jobs.failed)].join() : 'the whole sync'); await new Promise((ok) => setTimeout(ok, i < 3 ? 500 : 5000)); }
+        return { got, rooms, room: await navigator.storage.estimate(), here: v.FS.nodes.has('/user/New.sav'), lines: v.lines };
+      });
+      check(`${free} MB free, a new save of 60 MB in the cloud, six syncs: fetched once`, r.got === 1 && !r.here, `${r.got} times; it waits: ${r.rooms}; the browser says ${Math.round((r.room.quota - r.room.usage) / MB)} MB are left${r.got === 1 ? '' : `\n     ${r.lines.slice(-8).join('\n     ')}`}`);
+      for (const f of ['fill', 'fill2']) rmSync(join(disk, f), { force: true });
+      const then = await p.evaluate(async () => {
+        await syncNow.tryRoom?.();
+        return { got, whole: v.FS.nodes.has('/user/New.sav') && await sum(await v.vault.bytes('/user/New.sav')) === await sum(version(4, 60)), lines: v.lines };
+      });
+      check(`${free} MB free, then room is made and the player asks: it comes, whole`, then.whole && then.got === 2, `${then.whole ? 'whole' : 'NOT WHOLE'}, fetched ${then.got} times${then.whole ? '' : `\n     ${then.lines.slice(-8).join('\n     ')}`}`);
+    } catch (e) { check(`${free} MB free, a new save of the cloud: ran to its end`, false, e.message.split('\n')[0]); } finally {
+      await ctx?.close().catch(() => {});
+      if (mounted) root('umount', '-l', disk);
+      rmSync(at, { recursive: true, force: true });
+    }
+  };
   const cases = [0, 1, 6, 20, 25, null].filter((x) => !process.env.ONLY || String(x) === process.env.ONLY);
-  try { for (let i = 0; i < cases.length; i += 2) await Promise.all(cases.slice(i, i + 2).map(one)); if (!process.env.ONLY || process.env.ONLY === 'up') for (const free of [0, 6, 20]) await upCase(free); } finally { server.close(); }
+  try { for (let i = 0; i < cases.length; i += 2) await Promise.all(cases.slice(i, i + 2).map(one)); if (!process.env.ONLY || process.env.ONLY === 'up') for (const free of [0, 6, 20]) await upCase(free); if (!process.env.ONLY || process.env.ONLY === 'down') for (const free of [6, 25]) await downCase(free); } finally { server.close(); }
   if (lost) console.log(`     Chromium started an empty storage in ${lost} of ${cases.length} cases (0 MB: always)`);
   console.log(ok ? `${WHICH}: small disk check: all ok` : `${WHICH}: small disk check: FAILED`);
   process.exit(ok ? 0 : 1);

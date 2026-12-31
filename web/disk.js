@@ -32,7 +32,7 @@ async function tempDir() {
 // 28 December 2026; WebKitGTK 2.52.6). There the bytes go in parts into an IndexedDB of their own, as the vault keeps saves: on the disk, not in memory,
 // not counted, and gone once they are deleted. A part's key: <time>-<tab>-<random>:<number>. The tab holds a lock of the browser while it is open, so
 // the parts of one that iOS closed go at the next start (sweepDisk).
-const isWebKit = () => /AppleWebKit\//.test(globalThis.navigator?.userAgent ?? '') && !isChromium(globalThis.navigator?.userAgent);
+export const isWebKit = () => /AppleWebKit\//.test(globalThis.navigator?.userAgent ?? '') && !isChromium(globalThis.navigator?.userAgent);
 const PARTS_DB = 'cm0102-tmp', PARTS = 'parts', PART_SIZE = 4 << 20;
 const partKey = (id, i) => `${id}:${String(i).padStart(6, '0')}`, allOf = (id) => IDBKeyRange.bound(`${id}:`, `${id}:\uffff`);
 const TAB = Math.random().toString(36).slice(2, 10), LOCK = 'cm0102-tmp:';
