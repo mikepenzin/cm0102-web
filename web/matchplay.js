@@ -321,6 +321,8 @@ export class MatchPicture {
     if (this.waiting.length > 40) this.waiting.splice(0, this.waiting.length - 40);
   }
 
+  get holding() { const c = this.caption; return Boolean(c) && !c.past && this.wall - c.at < (c.kind === 'G' ? 2 : 0.7); }
+
   // How long the oldest line of the match screen waits for the picture, in seconds.
   get behind() { const w = this.waiting.find((l) => l.event >= this.nextEvent); return w ? this.wall - w.at : 0; }
 
@@ -339,8 +341,9 @@ export class MatchPicture {
     const n = this.notes, P = this.play, { tick: key, late } = this.key();
     if (this.next < n.ticks - KEPT) { this.start(n.ticks - 3); this.cuts++; return; }
     // Too far behind the line on the match screen: go on from just before it.
-    if (late && key - LEAD > this.next) { this.leaving = FADE; this.to = key - LEAD; return; }
-    if (this.cutAt) { if (P.now >= this.cutAt) { this.leaving = FADE; this.to = this.next; } return; }
+    const goal = this.captions.some((c) => c.kind === 'G') || (this.caption?.kind === 'G' && this.holding);
+    if (late && key - LEAD > this.next && !goal) { this.leaving = FADE; this.to = key - LEAD; return; }
+    if (this.cutAt) { if (P.now >= this.cutAt && !this.captions.length && !this.holding) { this.leaving = FADE; this.to = this.next; } return; }
     for (let turns = 0; turns < 12 && (P.ahead < 2.4 || (key >= 0 && this.next <= key) || this.told > this.nextEvent); turns++) {
       const e = this.nextEvent < n.events ? n.event(this.nextEvent) : null;
       if (e && e.tick <= this.next) {
@@ -373,7 +376,8 @@ export class MatchPicture {
     this.rate += (want - this.rate) * Math.min(1, dt * 6);
     P.go(P.now + dt * this.rate);
     if (P.end * 0.2 > P.now) P.settle(3);
-    while (this.captions.length && this.captions[0].t <= P.now) { this.caption = this.captions.shift(); this.caption.at = this.wall; }
+    // Many lines can tell one moment: each stays long enough to be seen, a goal longest.
+    if (this.captions.length && this.captions[0].t <= P.now && !this.holding) { this.caption = this.captions.shift(); this.caption.at = this.wall; }
     if (this.caption?.past && this.wall - this.caption.at > READ) this.caption = null;           // after a cut the last line stays, dimmed, till it is read
     while (this.scores.length && this.scores[0].t <= P.now) this.score = this.scores.shift().goals;
     while (this.clocks.length && this.clocks[0].t <= P.now) this.clock = this.clocks.shift().clock;

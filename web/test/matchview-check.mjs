@@ -4,8 +4,10 @@
 // of the game's own match record; the match screen is there again with the same button; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--slow n] [--phone]
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--look folder] [--slow n] [--phone]
 //
+// --look folder: only pictures of a match to look at (play, a goal, the usual screen with the button), at twice the pixels; with --phone those of a
+// phone held sideways. They show the game: never into git.
 // By hand (it needs the game files, start.sav and an engine build): about four minutes. --slow n: the page's processor n times slower.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -17,8 +19,8 @@ import { createApp } from '../server.mjs';
 const { chromium } = createRequire(`${process.env.NODE_PATH ?? ''}/`)('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..', '..'), args = process.argv.slice(2);
 const flag = (n) => args.includes(n), value = (n) => (flag(n) ? args[args.indexOf(n) + 1] : null);
-const [build, game, save] = args.slice(0, 3).map((a) => resolve(a)), shots = value('--shots'), off = flag('--off'), slow = Number(value('--slow') ?? 1);
-if (shots) mkdirSync(shots, { recursive: true });
+const [build, game, save] = args.slice(0, 3).map((a) => resolve(a)), shots = value('--shots'), pictures = value('--look'), off = flag('--off'), slow = Number(value('--slow') ?? 1);
+for (const d of [shots, pictures]) if (d) mkdirSync(d, { recursive: true });
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,6 +30,7 @@ sys.path[:0]=['tests/smoke','tests/fixtures']
 import quick_result_option_run as q, smoke_run
 print(json.dumps(smoke_run.scaled_steps('widescreen','.',q.steps('x',True))))`], { cwd: ROOT, encoding: 'utf8' }));
 const kick = STEPS.lastIndexOf('wait label:Kick Off');
+if (pictures) STEPS[STEPS.indexOf('1000 click 192 365')] = '1000 click 192 403';      // Medium, not Very Fast
 STEPS.splice(kick + 1, 0, '15000 move 400 30');              // time to open the view before kick-off
 
 process.env.CM_WEB_SKIP_VERIFY = '1';
@@ -37,7 +40,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend', options: { match_view: off ? 'off' : 'on' } }, early: { hidden: [], legend: true, features: {} }, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 const problems = [], browser = await chromium.launch();
 try {
-  const ctx = await browser.newContext(flag('--phone') ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext(flag('--phone') ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: value('--look') ? 2 : 1 });
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.route('**/start.sav', (r) => r.fulfill({ body: readFileSync(save) }));
   let exit = null;
@@ -96,17 +99,39 @@ try {
     check('the option on: the match opens on the pitch at kick-off, with the button', await p.locator('#matchview-open').isVisible());
   }
   if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
+  if (pictures) {
+    const look = async (n) => { const path = join(pictures, `${flag('--phone') ? 'phone' : 'desktop'}-${n}.png`); await p.screenshot({ path }); console.log(path); };
+    // The page itself stops the picture at the moment (a screenshot takes longer than a moment lasts).
+    const when = (what) => p.evaluate((w) => new Promise((done, no) => {
+      const P = window.__matchView.picture, late = setTimeout(() => { delete P.frame; no(new Error(`no moment of ${w}`)); }, 500000);
+      P.frame = function (dt) {
+        Object.getPrototypeOf(P).frame.call(P, dt);
+        const c = P.caption;
+        if (!c || c.past || P.shade || P.wall - c.at < 0.5 || !(w === 'goal' ? c.kind === 'G' : P.clock > 55 && c.kind !== 'G' && P.play.ballAt(P.play.now)?.who >= 0)) return;
+        P.frame = () => {};
+        clearTimeout(late); setTimeout(done, 100);
+      };
+    }), what);
+    const on = () => p.evaluate(() => { delete window.__matchView.picture.frame; });
+    await when('play'); await look('play'); await on();
+    await when('goal'); await look('goal'); await on();
+    await wait(2500); await p.click('#matchview-open'); await wait(600); await look('usual-screen');
+    await browser.close(); server.close();
+    process.exit(0);
+  }
   // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
   await p.evaluate(() => {
-    const W = window.__watch = { ahead: 0, early: [], frames: 0, over: 0, worst: 0, lag: [], cuts: 0, lines: 0, ticks: 0, numbers: null, times: [] };
-    let was = 0;
+    const W = window.__watch = { ahead: 0, early: [], frames: 0, over: 0, worst: 0, lag: [], cuts: 0, lines: 0, ticks: 0, numbers: null, times: [], linked: 0, captions: 0 };
+    let was = 0, read = 0, caption = null;
     (function look(now) {
       const V = window.__matchView, P = V?.picture, N = V?.notes;
       if (was) { W.frames++; const d = now - was; W.times.push(Math.round(d)); }
       was = now;
       if (V?.shown && P) {
+        for (; read < N.lines; read++) if (N.line(read).event) W.linked++;
+        if (P.caption !== caption) { caption = P.caption; if (caption) W.captions++; }
         W.cuts = P.cuts; W.lines = N.lines; W.ticks = N.ticks;
-        if (P.score && N.ticks) { const g = N.tick(N.ticks - 1).goals; if (P.score[0] > g[0] || P.score[1] > g[1]) W.early.push([...P.score, ...g]); }
+        if (P.score && N.ticks) { const v = new DataView(wasmMemory.buffer), e = v.getUint32(v.getUint32(v.getUint32(0xb74c32, true) + 0x14, true) + 0x57, true), g = [v.getUint8(e + 0xf5bd), v.getUint8(e + 0xf5f3)]; if (P.score[0] > g[0] || P.score[1] > g[1]) W.early.push([...P.score, ...g]); }
         if (P.behind !== undefined) W.lag.push(P.behind);
       }
       requestAnimationFrame(look);
@@ -136,11 +161,12 @@ try {
   if (!off) {
     const r = await p.evaluate(() => {
       const W = window.__watch, N = window.__matchView.notes, t = W.times.sort((a, b) => a - b), l = W.lag.sort((a, b) => a - b), at = (a, q) => a[Math.floor((a.length - 1) * q)];
-      return { early: W.early.length, frames: W.frames, median: at(t, 0.5), p95: at(t, 0.95), worst: at(t, 1), lag: [at(l, 0.5), at(l, 0.9), at(l, 1)], cuts: W.cuts, lines: N.lines, ticks: N.ticks, events: N.events,
+      return { early: W.early.length, frames: W.frames, median: at(t, 0.5), p95: at(t, 0.95), worst: at(t, 1), lag: [at(l, 0.5), at(l, 0.9), at(l, 1)], cuts: W.cuts, linked: W.linked, captions: W.captions, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).map((x) => `${x.number} ${x.name}`), score: document.getElementById('matchview-score').textContent };
     });
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
+    check('nearly every line is known by its event, and many are shown under the pitch', r.linked > r.lines * 0.9 && r.captions >= 25, `${r.linked} of ${r.lines} known, ${r.captions} shown`);
     check('never a goal before the game had it', r.early === 0);
   }
   for (const until = Date.now() + 600000; !exit && Date.now() < until;) await wait(1000);

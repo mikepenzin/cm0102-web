@@ -60,3 +60,14 @@ test('after a cut the line of the moment before is marked as past, and goes when
   for (let k = 0; k < 180; k++) p.frame(1 / 60);
   assert.equal(p.caption, null);
 });
+
+test('two lines of one moment: each has its time under the pitch, the goal the longest', () => {
+  const m = made(), V = new MatchPicture(m.n), seen = {};
+  const run = (n) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); if (V.caption && !V.caption.past) seen[V.caption.text] = (seen[V.caption.text] ?? 0) + 1 / 60; } };
+  for (let i = 0; i < 12; i++) { m.add(ALL, [0, 0], 11 + i); run(15); }
+  m.E.push({ tick: m.n.ticks, id: 8191, who: 9, other: -1, ball: [4, 11], goals: [1, 0] }, { tick: m.n.ticks, id: 8140, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
+  m.L.push({ event: 1, text: 'GOAL!!' }, { event: 2, text: 'That\'s in' });
+  for (let i = 0; i < 12; i++) { m.add(ALL, [1, 0], 23 + i); run(40); }
+  assert.ok(seen['GOAL!!'] >= 1.9, `the goal ${seen['GOAL!!']}`);
+  assert.ok(seen['That\'s in'] >= 0.7, `the next ${seen['That\'s in']}`);
+});

@@ -142,7 +142,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       g.fillStyle = dark ? colour : INK; g.font = `700 ${r * (n.length > 1 ? 1.1 : 1.3)}px ${font}`; g.fillText(n, m.x, m.y + r * 0.06);
     }
     const holder = men.find((m) => m.has);
-    if (holder) name(holder, men, r, Math.max(11, 2 * k), w, h, font);
+    if (holder) name(holder, b && { x: X(b.x), y: Y(b.y) }, men, r, Math.max(11, 2 * k), w, h, font);
     if (b) {
       const x = X(b.x), y = Y(b.y), up = b.z * k * 0.75, s = Math.max(3, 0.62 * k) * (1 + Math.min(0.5, b.z * 0.06));
       g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x + up * 0.25, y + 1.5, s, s * 0.6, 0, 0, 7); g.fill();
@@ -151,14 +151,15 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     g.globalAlpha = 1;
   }
 
-  // The name of the man on the ball, on the side of him where it covers the fewest others.
-  function name(m, men, r, px, w, h, font) {
+  // The name of the man on the ball, on the side of him where it covers the fewest others and not the ball.
+  function name(m, ball, men, r, px, w, h, font) {
     g.font = `650 ${px}px ${font}`;
     const half = g.measureText(m.info.name).width / 2 + 3, gap = r + px * 0.75 + 3;
     let best = null;
     for (const [x, y] of [[m.x, m.y - gap], [m.x, m.y + gap], [m.x + r + half + 4, m.y], [m.x - r - half - 4, m.y]]) {
       let bad = x - half < 0 || x + half > w || y - px / 2 < 0 || y + px / 2 > h ? 50 : 0;
       for (const o of men) if (o !== m && Math.abs(o.x - x) < half + r && Math.abs(o.y - y) < px / 2 + r) bad++;
+      if (ball && Math.abs(ball.x - x) < half + 4 && Math.abs(ball.y - y) < px / 2 + 4) bad++;
       if (!best || bad < best.bad - (best.at === m.nameAt ? 0 : 0.5)) best = { x, y, bad };
     }
     g.lineWidth = 3.5; g.strokeStyle = INK; g.strokeText(m.info.name, best.x, best.y); g.fillStyle = '#fff'; g.fillText(m.info.name, best.x, best.y);

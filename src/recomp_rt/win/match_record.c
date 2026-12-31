@@ -14,6 +14,7 @@
  * The addresses (cm0102.exe 3.9.68), engine = CM3_MATCH_ENGINE:
  *   0x6bd930 one tick, thiscall (engine): the places are read before it. +0 is set in a quick simulation (0x6beeb0): no places.
  *   0x6d6f70 a new event, cdecl (id, engine, player, side, other player, his side, x).
+ *            It keeps an event in 14 bytes: +0 the id (0x6d722e), +5 the player, +6 his side (0x6d7244, 0x6d7259).
  *   0x801c70 sets a widget's text, thiscall (widget, text): the call at 0x6d8a78 in show_event_text 0x6d7b00 has the finished line.
  *   engine +0x4792 the fixture: +0x1c and +0x20 the clubs (name at +4), +0x40 and +0x41 not 0 for a first team
  *          +0x4796 MATCH_PLAYER[2][20], 0x1be bytes each: +0x19 his place in the team (below 0: not on the pitch),
@@ -40,6 +41,8 @@
 #define PLAYERS 0x4796u
 #define PLAYER_SIZE 0x1beu
 #define SHOWN_LINE 0x6d8a7du          /* the return address of the call at 0x6d8a78 */
+
+#define GOAL 8191                      /* the event "GOAL FOR ..." */
 
 #define VERSION 1
 #define TICKS 256                     /* rings: the page reads many times a second */
@@ -220,7 +223,7 @@ static int8_t who(uint32_t player, uint32_t side)
 
 RT_WRAP(006d6f70, match_record_event)
 {
-    if (live && notes.ticks && ours(rt_arg(1))) {
+    if (live && ours(rt_arg(1))) {
         Event *v = &notes.event[notes.events++ % EVENTS];
         v->tick = notes.ticks;
         v->id = (uint16_t)rt_arg(0);
@@ -239,14 +242,15 @@ RT_WRAP(006d6f70, match_record_event)
 static void note_line(uint32_t text, uint32_t event)
 {
     uint16_t id = rd16(g_mem, event) & 0x7fff;
-    int8_t player = who(g_mem[event + 4], g_mem[event + 5]);
+    int8_t player = who(g_mem[event + 5], g_mem[event + 6]);
     Line *l = &notes.line[notes.lines % LINES];
     uint32_t oldest = notes.events > EVENTS ? notes.events - EVENTS : 0;
     l->event = 0;
     for (uint32_t i = told > oldest ? told - (told > 0) : oldest; i < notes.events; i++) {
-        const Event *v = &notes.event[i % EVENTS];
+        Event *v = &notes.event[i % EVENTS];
         if (v->id != id || v->who != player) continue;
         l->event = told = i + 1;
+        if (id == GOAL) { v->goals[0] = g_mem[engine + 0xf5bd]; v->goals[1] = g_mem[engine + 0xf5f3]; }      /* counted after the event, before its line */
         break;
     }
     copy_text(l->text, sizeof l->text, text);
