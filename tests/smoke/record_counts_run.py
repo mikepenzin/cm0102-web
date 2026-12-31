@@ -16,6 +16,8 @@ season and of all time. The cases play the same state, on holiday for 16 days of
   simulation, which leaves the records alone, in the original too). Some of 130 grew, and nothing passes 254, also not after a goal of a player who has 254.
 - keep: with RECOMP_ORIGINAL_FAULTS=keep:record_counts, the original. A team mate with few goals takes records of 130 in
   clubs and competitions, and a total of 254 starts again.
+- recover: the save at the end of keep, played on for 16 days with the fix: a club whose holder scored again has his
+  total as the record of this season and of all time, where a team mate had them.
 - ref: the same check as keep on another build (--ref-build), one from before the fix.
 - screen: Arsenal, History, Records, in the state as made: <out>/screen/records.bmp shows Top Goalscorer and Top League
   Goalscorer with 130.
@@ -110,6 +112,30 @@ def check_fixed(after):
     return "; ".join(wrong[:5]) or None
 
 
+def taken(x):
+    """The records of goals (this season's, all time) that another player holds although the holder has more."""
+    return [k for k in (0, 3) if x["has"] and x["stays"] and x["records"][k][1] != x["staff"]
+            and x["records"][k][0] < x["has"][0]]
+
+
+def check_recovered(before, after):
+    """Every record of goals that was wrong is right again where the holder scored since; none of them is left out."""
+    wrong, right = [], [0, 0]
+    for key, x in before["clubs"].items():
+        now = after["clubs"][key]
+        if not x["played"] or not now["stays"] or not now["has"] or now["has"][0] <= x["has"][0]:
+            continue
+        for k in taken(x):
+            if now["records"][k] == [now["has"][0], x["staff"]]:
+                right[k // 3] += 1
+            else:
+                wrong.append(f"{x['name']}: {now['records'][k]}, the holder has {now['has'][0]}")
+    print(f"  recover: right again after the holder's next goal: this season's {right[0]}, all time {right[1]}")
+    if not all(right):
+        wrong.append("no wrong record was put right: the case proves nothing")
+    return "; ".join(wrong[:5]) or None
+
+
 def check_original(after):
     c = counts(after)
     wrong = [f"no {kind[:-1]} record of 130 went to another player" for kind in ("clubs", "comps") if not c[kind, 130][1]]
@@ -155,7 +181,7 @@ def main():
     }
     if "--ref-build" in opts:
         cases["ref"] = (os.path.abspath(opts["--ref-build"]), PLAY_ON, save_days, check_original)
-    names = opts["--cases"].split(",") if "--cases" in opts else list(cases)
+    names = opts["--cases"].split(",") if "--cases" in opts else list(cases) + ["recover"]
 
     def one(name):
         build, steps, env, check = cases[name]
@@ -177,7 +203,16 @@ def main():
         return why
 
     with ThreadPoolExecutor(3) as pool:
-        failed = sum(1 for why in pool.map(one, names) if why)
+        failed = sum(1 for why in pool.map(one, [n for n in names if n != "recover"]) if why)
+    if "recover" in names:
+        wrong_save = os.path.join(out, "keep", smoke_run.SAVE_NAME)      # of this run, or of an earlier one
+        folder = os.path.join(out, "recover")
+        code, took = play(program, game, wrong_save, folder, PLAY_ON, save_days)
+        save = os.path.join(folder, smoke_run.SAVE_NAME)
+        why = (f"no saved game at the end (code {code})" if code or not os.path.exists(save)
+               else check_recovered(tool("read", wrong_save, rows), tool("read", save, rows)))
+        print(f"{'FAIL' if why else 'ok'}: recover ({took:.0f} s){': ' + why if why else ''}")
+        failed += bool(why)
     if not failed and {"screen", "screen-keep"} <= set(names):
         a, b = (smoke_run.read_bmp(os.path.join(out, n, "records.bmp")) for n in ("screen", "screen-keep"))
         why = None

@@ -343,7 +343,10 @@ the text shows "-" for it (cmp with 0xff, jle). Every read of these bytes takes 
   `comp_stats_write_record_news_text` 0x4a7f50.
 The news writers 0x453120 and 0x4ad9c0 put the byte in a slot of 32 bits with movsx, and the news takes the low byte of
 the slot (0x44cc9c, 0x44cd37, 0x4a85ad, 0x4a8663), so they stay as they are.
-A wrong record is right again at the player's next goal in the same season: his total is then above the wrong one.
+The record of all time is compared only when this season's is beaten (0x4460f7 jumps over 0x446128), so the low total took
+both. Both are right again at the player's next goal in the same season: his total is then above the wrong one. Without
+another goal that season the wrong ones stay: this season's for good, and the record of all time until a player's total of
+a later season is above it (the old total does not come back).
 
 The player's own goals and assists are one byte too: `PlayerStats::record_match` 0x7c0d70 (+2 at 0x7c1116, +6 at
 0x7c1145) and the competition's (0x4a0c06, 0x4a0edb) add with no check, so the 256th goal gave 0, and 255 as a record is
