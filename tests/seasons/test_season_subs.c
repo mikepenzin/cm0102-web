@@ -97,6 +97,28 @@ int main(int argc, char **argv)
      * than the rules table's carried count does not win: 2026 keeps 2025 above. */
     expect(2023, "eng_auto_cup", both, 5, 7);
     expect_from(2023, "eng_auto_cup", 2021, 2023);
+    /* F212: the Trophy of 2020/21 had no count, and none of a season before 2020 reaches it, so a career that starts
+     * there named the class's own 5. 7 named (the final of March 2021), 3 used (the EFL's change to 5 of November 2020
+     * left the Trophy out). No English competition is without counts from 2018/19 to 2024/25. */
+    expect(2020, "eng_auto_cup", both, 3, 7);
+    expect_from(2020, "eng_auto_cup", 2020, 2020);
+    expect(2021, "eng_auto_cup", both, 5, 7);
+    static const char *const english[] = {"eng_prm", "eng_first", "eng_second", "eng_third", "eng_conf", "eng_fa_cup",
+                                          "eng_cc_cup", "eng_auto_cup", "eng_fa_trophy", "eng_charity"};
+    for (int y = 2018; y <= 2024; y++)
+        for (unsigned i = 0; i < sizeof english / sizeof english[0]; i++)
+            CHECK(season_subs_rule(y, english[i], NULL, NULL) == both, "%d %s: a count is missing", y, english[i]);
+    /* A player's question: a bench that is smaller after the season change. A division never names fewer than the season
+     * before; the National League names 5 up to 2023/24, League Two 7, so a club that goes down names two fewer. */
+    for (int y = 2019; y <= 2024; y++)
+        for (unsigned i = 0; i < 5; i++) {
+            int before = 0, now = 0;
+            season_subs_rule(y - 1, english[i], NULL, &before);
+            season_subs_rule(y, english[i], NULL, &now);
+            CHECK(now >= before, "%d %s: bench %d after %d", y, english[i], now, before);
+        }
+    for (int y = 2018; y <= 2024; y++) expect(y, "eng_third", both, y < 2022 ? 3 : 5, 7);
+    for (int y = 2018; y <= 2024; y++) expect(y, "eng_conf", both, y < 2024 ? 3 : 5, y < 2024 ? 5 : 7);
     /* Issue 224, the Belgian Cup of 2026/27: the rules table row is unknown and carries 5 and 9 from 2025; the tie
      * rules table gives 5 used and 12 named in 2026 (the match sheets of the round of 32), so 5 and the engine's 9
      * from 2026. In 2023 the rules table gives 5 used and no bench, and the tie rules table 7 named (Pro League notice:
