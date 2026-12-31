@@ -1158,13 +1158,21 @@ const notYet = ({ failed: names, notStored = [], notSent = [], refused = [] }) =
 
 // The cloud's saves that found no room in this browser (account.js noRoom) wait: they are no reason to sync again each minute. The player hears it once a
 // visit, and after a Try again; Saved games has a line for them, with Try again.
-const isBehind = (jobs) => jobs === null || jobs.failed.some((n) => !jobs.noRoom.includes(n)) || jobs.held?.length > 0;
+const isBehind = (jobs) => jobs === null || jobs.failed.some((n) => !jobs.noRoom.includes(n)) || jobs.held?.length > 0 || jobs.later?.length > 0;
 const roomText = (names) => (names.length === 1
   ? t('{name} did not fit in this browser. It is safe in the cloud. Free some space on the disk, then press Try again in Saved games.', { name: names[0] })
   : tn(names.length, { one: '{n} save did not fit in this browser. It is safe in the cloud. Free some space on the disk, then press Try again in Saved games.',
     other: '{n} saves did not fit in this browser. They are safe in the cloud. Free some space on the disk, then press Try again in Saved games.' }));
+// Those that did not fit the last time: the start goes on without them (account.js later), and the next sync, a minute after it at most, tries each once.
+const laterText = (names) => (names.length === 1
+  ? t('{name} did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.', { name: names[0] })
+  : tn(names.length, { one: '{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.',
+    other: '{n} saves did not fit in this browser last time. They are safe in the cloud, and are tried again while you play.' }));
+const roomNames = new Set();                             // the saves told of so: when one comes after all, the player hears it
 let roomTold = false;
 function sayRoom(jobs, again = false) {
+  for (const n of [...(jobs?.noRoom ?? []), ...(jobs?.later ?? [])]) roomNames.add(n);
+  if (jobs?.later.length) toast(laterText(jobs.later), { ms: 9000 });
   if (!jobs?.noRoom.length || (roomTold && !again)) return;
   roomTold = true;
   toast(roomText(jobs.noRoom), { ms: 9000 });
@@ -1200,6 +1208,8 @@ function cloudAfterSave(quiet = false, force = false) {
   crashWord.during('cloud', cloud.run({ replace: false, force })).then((jobs) => {
     cloudBehind = isBehind(jobs);
     sayRoom(jobs);
+    const came = jobs?.filter((j) => j.do === 'down' && roomNames.has(j.name) && !jobs.failed.includes(j.name) && roomNames.delete(j.name)).length ?? 0;
+    if (came) toast(tn(came, { one: '{n} saved game came from the cloud', other: '{n} saved games came from the cloud' }));
     if (jobs === null) {
       if (quiet || cloud.paused) return;                            // paused: it has a message of its own (drawPaused)
       if (cloud.noConnection) toast(t('Not in the cloud yet: no connection. It goes up later.'), { kind: 'bad', ms: 6000 });

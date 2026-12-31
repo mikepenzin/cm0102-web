@@ -361,7 +361,8 @@ the older one goes and the cloud's comes in its place (`downInstead`; a full dis
 after any other failure of the storage the older one stays and the next sync tries again. A new save of the cloud that finds no room here
 waits (`noRoom`, `account.js`; until 31 December 2026 it was fetched again at each sync: once a minute and at each look at another tab, up to
 the whole save each time). It is tried again when the site uses so much less than before that try that the save fits (looked at once a minute,
-with no request), when the player presses **Try again** on its line in Saved games, or at the next visit. Chromium's own number for the room
+with no request), when the player presses **Try again** on its line in Saved games, or at the next visit: its start does not wait for a save that this device never had (`later`; a message says so), which is tried once while the game runs. A save that
+was here is tried at each start, since no file is replaced while the game runs. Meanwhile Saved games leaves out what the browser says it allows. Chromium's own number for the room
 is no help: it said 1024 MB with 6 MB free. A save larger than the room the browser itself names is not fetched at all (not in Safari, which can give
 more once asked; nor when the player asks, nor for a newer version of a save here). A failure that names no room is tried once more at the next sync, and then waits too. The save
 stays in the cloud as it is, the other saves go on both ways, and a save here that waits with it still counts as not in the cloud. The error decides (`outOfRoom`):

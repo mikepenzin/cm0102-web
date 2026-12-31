@@ -59,8 +59,10 @@ try {
   p.on('pageerror', (e) => check('no page error', false, e.message));
   p.on('dialog', (d) => d.accept());
   await p.goto(`${BASE}/auth/google/start?mode=page`);
-  await p.waitForFunction(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); if (!window.__fake && document.getElementById('go')?.offsetParent) document.getElementById('go').click(); return window.__fake; }, null, { polling: 300, timeout: 60000 });
+  const started = (q) => q.waitForFunction(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); if (!window.__fake && document.getElementById('go')?.offsetParent) document.getElementById('go').click(); return window.__fake; }, null, { polling: 300, timeout: 60000 });
+  await started(p);
   const SAID = /From iPad\.sav did not fit in this browser\. It is safe in the cloud\. Free some space on the disk, then press Try again in Saved games\./;
+  const LAST = /From iPad\.sav did not fit in this browser last time\. It is safe in the cloud, and is tried again while you play\./;
   const said = () => p.evaluate(() => window.__toasts), log = () => p.textContent('#log');
   await waitFor('the message', async () => (await said()).some((x) => SAID.test(x)));
   check('no room for the cloud\'s save: a plain message says so, where it is, and what to do', (await said()).filter((x) => SAID.test(x)).length === 1, [await said(), (await log()).slice(-900)]);
@@ -72,6 +74,7 @@ try {
   check('three looks at another tab and a save of the game later: still once, and the message came once', fetched() === 1 && (await said()).filter((x) => SAID.test(x)).length === 1, [fetched(), (await log()).slice(-1500)]);
   await p.click('#saves-open');
   check('Saved games has one line for it, with Try again', /^1 save from the cloud did not fit in this browser/.test(await p.textContent('#saves-room .msg > span')) && await p.isVisible('#saves-room [data-room-again]'), await p.textContent('#saves-notices'));
+  check('and no word of 10 GB more, which is wrong here', /^2 saves, /.test(await p.textContent('#saves-space')) && !/allows/.test(await p.textContent('#saves-space')), await p.textContent('#saves-space'));
   if (SHOTS) await p.screenshot({ path: join(resolve(SHOTS), 'noroom.png') });
   // On a phone, in ten languages, also in a wide font: the line, its (i) and the button are two lines at most, and nothing is off the window.
   const narrow = {};
@@ -93,10 +96,26 @@ try {
   await waitFor('the second try', () => fetched() === 2);
   await waitFor('the button again', () => p.isEnabled('#saves-room [data-room-again]').catch(() => false));
   check('Try again with no room: one more try, and it says so again', fetched() === 2 && await waitFor('the message', async () => (await said()).filter((x) => SAID.test(x)).length === 2), await said());
+  // The next visit: the start does not wait for it, says so, and it is tried once while the game runs.
+  const before = fetched();
+  // The stand-in's folder does not outlive the page: its files come back as a browser's storage gives them.
+  const files2 = await p.evaluate(() => ['.cloud-sync.json', ...window.Module.FS.readdir('/user').filter((n) => n.endsWith('.sav'))].map((n) => { const b = window.Module.FS.readFile(`/user/${n}`); return [n, Array.from(typeof b === 'string' ? new TextEncoder().encode(b) : b)]; }));
+  await ctx.route(/\/seed\/\d+$/, (r) => r.fulfill({ body: Buffer.from(files2[Number(r.request().url().split('/').pop())][1]) }));
+  await ctx.addInitScript((l) => { window.__userSeedUrls = Object.fromEntries(l.map((n, i) => [`/user/${n}`, `/seed/${i}`])); }, files2.map(([n]) => n));
+  await p.reload();
+  await started(p);
+  await waitFor('the word of it', async () => (await said()).some((x) => LAST.test(x)));
+  check('the next visit: the game starts without fetching it, and says so', fetched() === before && (await said()).some((x) => LAST.test(x)), [fetched(), await said()]);
+  await waitFor('the try while the game runs', () => fetched() === before + 1, 80000);
+  await waitFor('the message', async () => (await said()).some((x) => SAID.test(x)));
+  await see(true); await see(false);
+  await p.waitForTimeout(2000);
+  check('it is tried once while the game runs, and told as before', fetched() === before + 1 && (await said()).filter((x) => SAID.test(x)).length === 1, [fetched(), await said()]);
+  await p.click('#saves-open');
   await p.evaluate(() => { window.__full = false; });
   await p.click('#saves-room [data-room-again]');
   await waitFor('the save', () => p.evaluate((n) => window.Module.FS.readdir('/user').includes(n), NAME));
-  check('with room it comes, the line goes, and the list has it', await waitFor('the line to go', async () => !(await p.isVisible('#saves-room'))) && (await p.textContent('#saves-list')).includes('From iPad') && fetched() === 3, [fetched(), (await log()).slice(-900)]);
+  check('with room it comes, the line goes, and the list has it', await waitFor('the line to go', async () => !(await p.isVisible('#saves-room'))) && (await p.textContent('#saves-list')).includes('From iPad') && fetched() === before + 2, [fetched(), (await log()).slice(-900)]);
   check('and the cloud has it as it was', store.objects.has(key));
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();

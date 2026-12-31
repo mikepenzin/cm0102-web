@@ -886,7 +886,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       ${shown.backups.map((f, i) => row(f, i, 'backup')).join('')}</table></details>`;
     spaceState(FS).then((sp) => {
       const el = document.getElementById('saves-space');
-      const space = spaceText(sp.estimate, sp.bytes, sp.count, t, tn);
+      // A save of the cloud found no room, whatever number the browser names: not that number then (it once stood under the refusal, 31 December 2026).
+      const space = spaceText(!sp.low && cloud()?.noRoom?.().length ? null : sp.estimate, sp.bytes, sp.count, t, tn);
       el.textContent = sp.count || sp.bytes ? (sp.low
         ? tx({ key: '{space}. That is little: a save may not fit. Download the saves you want to keep, then delete some here or remove the older copies.', vars: { space } })
         : space) : '';

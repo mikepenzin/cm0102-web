@@ -118,15 +118,6 @@ test('the save is changed on both devices and the cloud\'s finds no room: the on
   assert.deepEqual([s.b.sync.noRoom(), s.b.sync.behind()], [[], []]);
 });
 
-test('the next visit tries once', async (t) => {
-  const s = await noRoom(t, 'server');
-  await s.b.run();
-  const again = device('B', s.log, [], { from: s.b });
-  await again.run({ replace: true });
-  await again.run();
-  assert.equal(s.fetched, 2);
-});
-
 test('a save that came in the end is asked for at once when the cloud has a newer one: the wait of before is forgotten', async (t) => {
   const s = await noRoom(t, 'server');
   await s.b.run();
@@ -152,4 +143,49 @@ test('the cloud has a newer version of a save here, and the browser says that it
   s.b.save(fakeSaveBytes(22), T + 90000);
   await s.b.run();
   assert.ok(s.at.versions().find(([n]) => n === NAME)[1].equals(fakeSaveBytes(22)));
+});
+
+test('a save that did not fit the last time does not hold up the next start: it is told, tried once while the game runs, and the start after a success is as ever', async (t) => {
+  const s = await noRoom(t, 'server');
+  await s.b.run({ replace: true });
+  assert.equal(s.fetched, 1);
+  const visit = async (from) => { const d = device('B', s.log, [], { from }); return [d, await d.run({ replace: true })]; };
+  const [second, start] = await visit(s.b);
+  assert.deepEqual([[...start.later], [...start.failed], [...start.noRoom], start.length, s.fetched], [[NAME], [], [], 0, 1], s.log.join('\n'));
+  assert.deepEqual([[...(await second.run()).noRoom], s.fetched], [[NAME], 2]);
+  await second.run();
+  assert.equal(s.fetched, 2);
+  s.full = false;
+  const [third] = await visit(second);
+  assert.deepEqual([...(await third.run())].map((j) => j.name), [NAME], 'with room it comes while the game runs');
+  s.a.save(fakeSaveBytes(31), T + 60000);
+  await s.a.run();
+  const [fourth, last] = await visit(third);
+  assert.deepEqual([[...last.later], fourth.read().equals(fakeSaveBytes(31))], [[], true], 'a newer version of it comes at the start');
+});
+
+test('a save this device has or had is tried at each start: never an older one to play on while the newer waits unsaid', async (t) => {
+  const s = await noRoom(t, 'server');
+  s.full = false;
+  await s.b.run();
+  s.full = true;
+  s.a.save(fakeSaveBytes(32), T + 60000);
+  await s.a.run();
+  const first = await device('B', s.log, [], { from: s.b }).run({ replace: true });
+  assert.deepEqual([[...first.later], [...first.failed], s.fetched], [[], [NAME], 2]);
+  s.b.FS.unlink(`/user/${NAME}`);                                // it went for the room (downInstead), and the cloud's still did not fit
+  await device('B', s.log, [], { from: s.b }).run();
+  const before = s.fetched, jobs = await device('B', s.log, [], { from: s.b }).run({ replace: true });
+  assert.deepEqual([[...jobs.later], s.fetched], [[], before + 1]);
+});
+
+test('a save that did not fit and is gone from the cloud, or here by now, is forgotten', async (t) => {
+  const s = await noRoom(t, 'server'), kept = () => JSON.parse(s.b.FS.readFile('/user/.cloud-sync.json', { encoding: 'utf8' })).unfit ?? {};
+  await s.b.run();
+  assert.deepEqual(Object.keys(kept()), [NAME]);
+  await s.a.sync.remove(NAME);
+  await s.b.run();
+  s.b.save(fakeSaveBytes(33), T, 'Other.sav');
+  await s.b.run();
+  assert.deepEqual(Object.keys(kept()), []);
 });
