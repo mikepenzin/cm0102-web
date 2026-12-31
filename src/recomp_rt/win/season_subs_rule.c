@@ -28,10 +28,35 @@ int season_subs_rule(int season, const char *file, int *used, int *bench)
     return season_subs_rule_from(season, file, used, bench, NULL, NULL);
 }
 
+/* A season after the table's last (F215, the after-table rule Q248): the latest count from SEASON_SUBS_ERA on. A row
+ * with no number is passed over, n/a too: a tournament has such a row in every year without an edition. */
+static int counts_after_table(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
+{
+    int found = 0;
+    if (season >= SEASON_RULE_ENDED) return 0;
+    for (int y = season_rules_end(); y >= SEASON_SUBS_ERA; y--) {
+        const SeasonRule *r;
+        for (int n = 0; (r = season_rules_find(y, file, n)) != NULL; n++) {
+            if (!(found & SEASON_SUBS_USED) && r->subs_used >= 0) {
+                *used = clamp(r->subs_used);
+                *used_from = y;
+                found |= SEASON_SUBS_USED;
+            }
+            if (!(found & SEASON_SUBS_BENCH) && r->bench >= 0) {
+                *bench = clamp(r->bench);
+                *bench_from = y;
+                found |= SEASON_SUBS_BENCH;
+            }
+        }
+    }
+    return found;
+}
+
 /* The rules table part of season_subs_rule_from. */
 static int rules_counts(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
 {
     int found = 0;
+    if (season > season_rules_end()) return counts_after_table(season, file, used, bench, used_from, bench_from);
     for (int n = 0; found != (SEASON_SUBS_USED | SEASON_SUBS_BENCH); n++) {
         const SeasonRule *r = season_rules_find(season, file, n);
         if (!r) break;
