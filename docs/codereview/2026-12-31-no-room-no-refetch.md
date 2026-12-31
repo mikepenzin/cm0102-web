@@ -2,7 +2,7 @@
 
 31 December 2026, reviewer 2. One commit on main b84ac7ec.
 
-**Verdict on d7b2db5b: C635, C636 and C637 are Fixed; two new ones, C638 and C639 (P3), are Open.** The second review is at the end. The verdict on cb7dae82 was: not ready, C635 (P2), C636 and C637 (P3).
+**Verdict on 67dcdce5: ready. C635 to C639 are Fixed, nothing is open.** The third review is at the end. Before: d7b2db5b had C638 and C639 (P3) open; cb7dae82 was not ready, C635 (P2), C636 and C637 (P3).
 
 **Read:** the whole difference; `planSync`; `downInstead`, `keepBoth`; the vault's `adoptStream`, `canBeRoom` and how it opens its storage again; every caller of `cloud.run`.
 **Run:** `noroom.test.js` with four cases of my own in its harness (below); the page of `noroom-check.mjs` with a save of the same name here; `noroom-check`, `savesroom-check`, `cloud.test.js` all ok. CI: Web 52919700723 and Vault 52919702677 green on this head.
@@ -109,6 +109,12 @@ The two places the author asked about:
 **Severity:** P3: the disk must fill in that narrow place. **How sure:** certain in the harness; how often a disk does it is not known.
 **Fix:** only for a version smaller than the one that was tried (`rawSize < w.rawSize`), with a test that takes all bytes.
 
+### Fix agent answer
+
+Taken: only a version smaller than the one that was tried (`rawSize < w.rawSize`). Red first: `noroom.test.js`, all bytes go in and the last record does not, for a save only in the cloud and for a `both`: one fetch in six syncs.
+
+### Reviewer verdict (31 December 2026, 67dcdce5): **Fixed.** Read, and its test is the case I ran: one fetch in six syncs.
+
 ## C639: the try while the game runs is not marked, so a save that closes the tab closes it in every visit
 
 **Where:** `web/loader.js` `cloudAfterSave` (its `cloud.run` has no `onStep`), against the start's `onStep`, which writes `cloudFile` in the visit's mark.
@@ -119,6 +125,26 @@ The two places the author asked about:
 **How sure:** certain that the mark is missing (read); no such tab was seen.
 **Fix:** mark the save that is coming in this try too, and take the mark off after it. Only a sudden stop should count there, not a player who closes the tab in play.
 
+### Fix agent answer
+
+Taken. `createCloudSync` names the save itself (`onTry`), so each way it can come in play has the mark: the minute, Try again and "Get it here". Only a save of `state.unfit`; any other has the next start with its mark, as on main. The mark has it in a field of its own (`cloudTry`), which stays through the game's steps and goes when the try is over. `leaveInCloud` (lastvisit.js) leaves the save in the cloud at a sudden stop only: not where the player closed the tab, nor where it was in the background. The card with the newest save (stopsave.js) still shows after such a stop. Red first: `noroom.test.js`, `lastvisit.test.js`; `noroom-check.mjs` crashes the tab during the try, and the next visit says so and does not try it again.
+
+### Reviewer verdict (31 December 2026, 67dcdce5): **Fixed.** `noroom-check.mjs` run here: the tab crashes during the try, the next visit leaves the save in the cloud and does not try it.
+
 ## What can a player no longer see or do after it?
 
 New since the first review: a save that did not fit the last time is not there when the next start is done, even when there is room by then. It comes up to a minute later and its download after that, and the player is told both times. The orchestrator asked for it. "This browser allows about … more" is left out while a save waits for room.
+
+# Third review: d7b2db5b..67dcdce5
+
+31 December 2026, reviewer 2.
+
+**Read:** the whole difference, and every use of `lastStop` in `loader.js`. The live page of today does not know `cloudTry` and passes over it.
+**Run:** `noroom`, `lastvisit`, `stopsave` tests 56 pass; `noroom-check.mjs` all ok, with the crash of the tab; the mark by itself with a page that is hidden and comes back. CI: Web 52934355048 and Vault 52934358498 green on this head.
+**Not run:** Safari, Firefox, a phone.
+
+`isSuddenStop` as the judge, which the author asked about: right. A whole browser that ended without its last note costs one press on "Get it here", and the player is told so at that start. The other way round costs play in every visit.
+
+## Small points (no answer needed)
+
+- `trying(null)` does nothing while the page is hidden for the browser's back-forward cache. A try that ends just then leaves its name in the mark when the page comes back, until the next try or load (run). A sudden stop after that would leave the save in the cloud though it was not coming. Rare, and "Get it here" brings it.
