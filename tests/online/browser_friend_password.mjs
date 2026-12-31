@@ -3,6 +3,8 @@
 // relay start a network game, the friend's manager has a password. The friend leaves (On Holiday) and joins again: the
 // game's Manager Status. The friend clicks their name, with the button down for 15, 100 and 400 ms, and types with no click
 // in the box: the letters are in the field. Then Enter and Ok: the manager is back.
+// Before that, on the list of clubs, a host screen that the friend's click on Next opened: the wheel and the arrow key move the
+// list with no further click (review C398).
 //
 //   NODE_PATH=$(npm root -g) node tests/online/browser_friend_password.mjs <game folder> <build-web> [--link <ms>] [--asyncify] [--shots <folder>]
 //
@@ -67,12 +69,30 @@ const type = async (n, t) => { await P[n].page.keyboard.type(t, { delay: 120 });
 const field = () => P.friend.page.evaluate(() => { const v = new DataView(window.wasmMemory.buffer), w = v.getUint32(0xb74c4c, true) + 0xba95e + 9 * 0x18c; let text = '';
   for (let i = 0; i < 60 && v.getUint8(w + 0x80 + i); i++) text += String.fromCharCode(v.getUint8(w + 0x80 + i));
   return { flags: v.getUint32(w + 0xc, true), cursor: v.getInt32(w + 0x44, true), text }; });
+// The first row of the friend's longest list (its areas: count +0xb78, first +0xb7a; user32.c click_log).
+const list = () => P.friend.page.evaluate(() => { const v = new DataView(window.wasmMemory.buffer), d = v.getUint32(0xb74c4c, true); let best = { rows: 0, first: 0 };
+  for (let k = 0; k < Math.min(500, v.getUint16(d + 0x12f4f6, true)); k++) { const a = d + v.getUint16(d + 0x12e9a2 + k * 2, true) * 0xbf1, rows = v.getUint16(a + 0xb78, true);
+    if (rows < 2000 && rows > best.rows) best = { rows, first: v.getUint16(a + 0xb7a, true) }; }
+  return best; });
+async function scrolls() {
+  const { page } = P.friend, was = await list(), [x, y] = await place('friend', 300, 300), seen = {};
+  await page.mouse.move(x, y); await wait(400);
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 120); await wait(250); }
+  await wait(500); seen.wheel = (await list()).first;
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); await wait(300); }
+  await wait(500); seen.key = (await list()).first;
+  await page.screenshot({ path: resolve(shots, 'list.png') });
+  check(was.rows > 20 && seen.wheel > was.first, `the wheel moves a list that a click opened (${was.rows} rows, first ${was.first}, then ${seen.wheel})`);
+  check(seen.key > seen.wheel, `so does the arrow key (first ${seen.wheel}, then ${seen.key})`);
+  for (let i = 0; i < 60 && (await list()).first > was.first; i++) { await page.mouse.wheel(0, -120); await wait(150); }
+}
 const missing = () => P.host.page.evaluate(async () => (await import('/managerstatus.js')).managersToTakeBack(window.Module));
 async function manager(n, first, second, password, row) {
   const f = async (y, t) => { await click(n, 560, y); await click(n, 560, y); await type(n, t); };
   await f(246, first); await f(310, second);
   if (password) { await f(372, password); await f(434, password); }
   await click(n, 705, 572, 1500); await click(n, 705, 572, 2000);
+  if (n === 'friend') await scrolls();
   await click(n, 155, 190 + row * 30, 2000); await click(n, 722, 14, 2000); await click(n, 705, 572, 2500);
 }
 const join = async (code) => { await open('friend', `/?join=${code}`); await seen('friend', /the join runs again|net box|Unable/); await wait(4000); };

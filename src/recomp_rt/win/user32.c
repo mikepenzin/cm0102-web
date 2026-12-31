@@ -1744,13 +1744,14 @@ static void click_log(uint32_t display, uint32_t widget)
  * lost its cursor there: a press outside the field ends the typing (0x5617c0). So a guest who clicked a manager's name at
  * Manager Status could not type the password until they clicked the field; the host can (a player's report of 31 December
  * 2026, docs/research/2026-12-31-friend-field-focus.md). Such a press now ends here: the flag goes, and the next press sets it.
- * Not click_press: that one is kept only while the real button is down, and a short click is up by then with the flag set. */
+ * Not click_press: that one is kept only while the real button is down, and a short click is up by then with the flag set.
+ * The wheel and the scroll keys set the flag too, for a count of passes in 0xb67a3c (0x5621f0): that is no press (review C398). */
 static uint32_t gave_press;                 /* the press that last gave a widget, */
 static uint64_t gave_resets;                /* and nc_resets_in at that poll */
 static int press_is_spent(uint32_t poll_ret)
 {
     return poll_ret == CLIENT_LOOP_POLL && press_count == gave_press && nc_resets_in() != gave_resets &&
-           rd32(g_mem, 0xb67a34u);
+           rd32(g_mem, 0xb67a34u) && !rd32(g_mem, 0xb67a3cu);
 }
 #endif
 
