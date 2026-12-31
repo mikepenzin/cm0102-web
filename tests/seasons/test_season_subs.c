@@ -184,6 +184,8 @@ int main(int argc, char **argv)
         season_subs_rule(2028, nine[i], NULL, &bench);
         CHECK(bench == SEASON_SUBS_MAX, "2028 %s: bench %d, want %d", nine[i], bench, SEASON_SUBS_MAX);
     }
+    /* F218: the edition of 2025 (row 2024) allows 5 used; the seasons after it have no edition in the table. */
+    for (int y = 2024; y <= 2028; y++) expect(y, "jap_super", both, 5, 9);
     /* NULL arguments do nothing. */
     CHECK(season_subs_rule(2001, NULL, NULL, NULL) == 0, "NULL file");
     int u = -1;
