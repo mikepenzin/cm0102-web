@@ -57,6 +57,9 @@ team and puts back each player who is still at the club (0x762600 to 0x76267b). 
 7. Write with the original's functions: clear 0x896fe0, players 0x896a90, captain 0x897880, playmakers 0x897ee0, takers 0x897bb0, shootout 0x898150.
    Captain missing: the original's best choice (0x6e1cf0, as picker.c). Taker missing: the second choice moves up. Shootout places keep only players of the eleven.
 
+**Restricted tactics** (the rule of the game, restricted_tactics.c) still holds. On: no tactic can be loaded, so a saved team brings the players only and the tick is not shown.
+`positions_only`: a saved tactic gets the same treatment as a loaded one. A tactic kept before the rule was changed must not be a way round it: a check of its own.
+
 Undo: 0x896a90 throws the game's own undo copy away (0x896b9c to 0x896bd4), so the runtime keeps its own row and tactic.
 
 ## Where it is stored
@@ -109,7 +112,8 @@ A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_
 4. Reserves, national team, two managers, change of club, Add leagues, the PC game's file.
 5. Network: host and joiner each save and choose; the joiner reconnects.
 6. Same-save, off, on and unused; page checks (gate, locked line, "it is there"), ten languages, phone and desktop pictures.
-7. Nothing taken away: the drop-down with the option off is today's.
+7. Restricted tactics, all three values, with a tactic saved before the change.
+8. Nothing taken away: the drop-down with the option off is today's.
 
 ## Steps and hours (agent hours, estimates)
 
