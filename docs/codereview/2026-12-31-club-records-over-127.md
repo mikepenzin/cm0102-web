@@ -4,7 +4,7 @@ Branch `claude/club-records-over-127`, against main b84ac7ec. Game code.
 
 ## Head `863ce933`
 
-READY for the code, no finding. Two things must still come in before the merge: the author's same-save runs, and Web on this head (running). Native is green. From `619850a7` to this head only the check and a comment change.
+READY, no finding. Native and Web are green on this head. Same-save against a build of main: PASS from start.sav and for a new game, run and reported by the author. From `619850a7` to this head only the check and a comment change.
 
 What can a player no longer see or do? Nothing. A record of 128 to 254 is shown as a number instead of "-", and stays with its holder. Below 128 nothing changes. One total differs on purpose: a player's 255th goal of a season is no longer counted, where the original started again from 0 at the 256th.
 
