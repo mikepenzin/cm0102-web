@@ -37,4 +37,8 @@ int season_subs_rule(int season, const char *file, int *used, int *bench);
  * NULL), written only for the counts found. */
 int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from);
 
+/* A fixture's word +0x4d (named in bits 0 to 3, used in bits 4 to 7) with the counts of mask where they are higher:
+ * a final whose counts the original fixes (F216, season_kind_subs.c). */
+unsigned season_subs_raise(unsigned word, int mask, int used, int bench);
+
 #endif

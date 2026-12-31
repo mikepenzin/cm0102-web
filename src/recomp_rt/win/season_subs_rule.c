@@ -110,6 +110,14 @@ static int rules_counts(int season, const char *file, int *used, int *bench, int
     return found;
 }
 
+unsigned season_subs_raise(unsigned word, int mask, int used, int bench)
+{
+    if ((mask & SEASON_SUBS_BENCH) && clamp(bench) > (int)(word & 0xfu)) word = (word & ~0xfu) | (unsigned)clamp(bench);
+    if ((mask & SEASON_SUBS_USED) && clamp(used) > (int)(word >> 4 & 0xfu))
+        word = (word & ~0xf0u) | (unsigned)clamp(used) << 4;
+    return word;
+}
+
 int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
 {
     if (!file) return 0;
