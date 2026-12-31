@@ -2980,7 +2980,9 @@ already (a run of the real engine in Chromium: the dashed target while held, the
 **The match from above** (`matchview.js`; features.js `match-view`): with the option Match from above on (Settings,
 Patches; `match_view`, kept with the player as the game's options are, `gameoptions.js` PAGE_OPTIONS, but unknown to the engine) a match opens on a pitch
 over the game's match screen. It is off by default; a change counts at once. A button at the foot of the game's side bar goes to the usual screen and back;
-the next match opens from above again. Off: no button, and the engine takes no notes. The page draws it, not the engine: text and discs are sharp at any
+the next match opens from above again. There is a pitch, and its button, only when the engine has noted something of the match
+on the screen: before kick-off, after a Quick Result, and at a friend's computer in online play (the match runs on the host's) the usual screen stays.
+In a penalty shoot-out the places are noted before each step of it. After a cut the line of the moment before is gone. Off: no button, and the engine takes no notes. The page draws it, not the engine: text and discs are sharp at any
 size, and nothing of the game's drawing changes. The side bar stays the game's: Kick Off, Tactics, Commentary Speed. When the game opens a menu there or another screen comes, the pitch steps aside. The game's own screen goes on
 under it, unchanged.
 

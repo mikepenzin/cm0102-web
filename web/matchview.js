@@ -1,13 +1,14 @@
 // The match from above (features.js `match-view`): over the match screen, a pitch with both sides as numbered discs and the ball, drawn
 // from what the match engine keeps (matchnotes.js reads it, matchplay.js makes the movement). The game goes on under it as ever and
 // its side bar stays free: Kick Off, the tactics and the commentary speed are the game's own buttons. With the option
-// Match from above on (Settings, Patches) a match opens so; the button at the foot of the side bar goes to the usual screen and back.
-// With it off there is no button and the engine takes no notes. Design: web/README.md, "The match from above".
+// Match from above on (Settings, Patches) a match opens so at kick-off; the button at the foot of the side bar goes to the usual screen and back.
+// Until the engine has noted something of the match on the screen there is no pitch and no button: before kick-off, after a Quick Result,
+// and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no notes. Design: web/README.md, "The match from above".
 import { MatchNotes } from './matchnotes.js';
 import { MatchPicture, LENGTH, WIDTH } from './matchplay.js';
 
 // The screen that player slot 0 sees: the first word of the top screen is the function that builds it (managerstatus.js TOP).
-// 0x718e90 build_match_screen. cm0102.exe 3.9.68.
+// 0x718e90 build_match_screen. Its value 0, at +0x14, is the entry of the match (PARAM_GET 0x7ff010). cm0102.exe 3.9.68.
 const TOP = 0xb74c32, MATCH_SCREEN = 0x718e90;
 const SIDE_BAR = 0.1125;                                   // the side bar's part of the picture's width (widescreen)
 const HOME = '#5ab4ff', AWAY = '#ffa63d', INK = '#0b0d10';
@@ -28,7 +29,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch');
   const clubs = [$('#matchview-home'), $('#matchview-away')], score = $('#matchview-score'), minute = $('#matchview-minute'), line = $('#matchview-line');
   const g = pitch.getContext('2d');
-  let wanted = true, day = null, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
+  let wanted = true, match = null, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
 
   const words = () => { button.textContent = shown ? t('Match screen') : t('Match from above'); button.setAttribute('aria-pressed', String(shown)); box.setAttribute('aria-label', t('Match from above')); };
 
@@ -48,18 +49,19 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     place = key;
     const left = c.left - s.left, top = c.top - s.top, bar = c.width * SIDE_BAR;
     Object.assign(box.style, { left: `${left + bar}px`, top: `${Math.max(0, top)}px`, width: `${Math.max(c.width - bar, s.width - left - bar)}px`, height: `${Math.min(c.height, s.height)}px` });
-    Object.assign(button.style, { left: `${left + 4}px`, width: `${bar - 8}px`, bottom: `${Math.max(0, s.height - top - c.height) + 4}px` });
+    Object.assign(button.style, { left: `${left + 4}px`, width: `${bar - 8}px`, fontSize: `${Math.max(7, Math.min(11, bar * 0.17))}px`, bottom: `${Math.max(0, s.height - top - c.height) + 4}px` });
   }
 
-  // The game's date (visitend.js TODAY): on another day it is another match, which opens from above again.
-  const today = () => new DataView(globalThis.wasmMemory.buffer).getUint32(0xae2c90, true);
+  // Which match the screen shows: its entry, and the game's date (visitend.js TODAY), for an entry's memory can be used again.
+  const which = () => { const v = new DataView(globalThis.wasmMemory.buffer); return `${v.getUint32(v.getUint32(TOP, true) + 0x14, true)} ${v.getUint32(0xae2c90, true)}`; };
 
   function look() {
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
+    if (now && match !== which()) { match = which(); wanted = true; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
-    if (now && day !== today()) { day = today(); wanted = true; }
-    if (now !== there) { there = now; button.hidden = !now; }
+    const some = now && notes.ticks > 0;
+    if (some !== there) { there = some; button.hidden = !some; }
     if (there) lay();
     const show = there && wanted;
     if (show === shown) return;

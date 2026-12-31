@@ -1,10 +1,10 @@
 // The match from above (matchview.js) with the real engine: start.sav is loaded, the game goes on to the match of 24.7.01, with the option
 // Match from above on it opens on the pitch, and the match is played to full time under it. Checks: the button shows on the match
-// screen alone; the picture never comes before the game's line and never shows a goal the game did not have; the shirt numbers are those
+// screen alone, from kick-off on; the picture never comes before the game's line and never shows a goal the game did not have; the shirt numbers are those
 // of the game's own match record; the match screen is there again with the same button; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--slow n] [--phone] [--speed 'Very Fast']
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--slow n] [--phone]
 //
 // By hand (it needs the game files, start.sav and an engine build): about four minutes. --slow n: the page's processor n times slower.
 import { createRequire } from 'node:module';
@@ -84,16 +84,18 @@ try {
   await said('script reached continue');
   check('no button before the match', !(await p.locator('#matchview-open').isVisible()));
   await said('script reached match');
+  const shot = async (n) => { if (shots) await p.screenshot({ path: join(shots, `${n}.png`) }); };
   if (off) {
     await wait(1500);
     check('the option off: no button on the match screen, no pitch, no notes', !(await p.locator('#matchview-open').isVisible()) && !(await p.locator('#matchview').isVisible()) && await p.evaluate(() => !window.__matchView.notes));
   } else {
-    await p.waitForSelector('#matchview:visible', { timeout: 20000 });
-    check('the option on: the match opens on the pitch, with the button', await p.locator('#matchview-open').isVisible());
+    await wait(1500);
+    check('before kick-off: the usual screen, no button', !(await p.locator('#matchview').isVisible()) && !(await p.locator('#matchview-open').isVisible()));
+    await shot('0-screen');
+    await p.waitForSelector('#matchview:visible', { timeout: 60000 });
+    check('the option on: the match opens on the pitch at kick-off, with the button', await p.locator('#matchview-open').isVisible());
   }
   if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
-  const shot = async (n) => { if (shots) await p.screenshot({ path: join(shots, `${n}.png`) }); };
-  await shot('0-screen');
   // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
   await p.evaluate(() => {
     const W = window.__watch = { ahead: 0, early: [], frames: 0, over: 0, worst: 0, lag: [], cuts: 0, lines: 0, ticks: 0, numbers: null, times: [] };

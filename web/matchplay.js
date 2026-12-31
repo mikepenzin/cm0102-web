@@ -304,7 +304,7 @@ export class MatchPicture {
   reset() {
     const n = this.notes;
     this.match = n.match; this.next = Math.max(0, n.ticks - 1); this.nextEvent = n.ticks ? n.tick(this.next).firstEvent : 0;
-    this.told = this.nextEvent; this.seen = n.lines; this.waiting = []; this.captions = []; this.caption = null; this.score = null;
+    this.told = this.nextEvent; this.seen = n.lines; this.waiting = []; this.captions = []; this.score = null;
     this.rate = 1; this.leaving = 0; this.cutAt = 0; this.shade = 0; this.cuts = 0; this.scores = []; this.clocks = []; this.clock = 0; this.play.restart();
   }
 
@@ -333,7 +333,7 @@ export class MatchPicture {
     return { late, tick: tick(late ? all.find((l) => 'GsP'.includes(kindOf(n.event(l.event).id))) ?? all[all.length - 1] : first) };
   }
 
-  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; this.scores = []; this.clocks = []; this.cutAt = 0; }
+  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; this.caption = null; this.scores = []; this.clocks = []; this.cutAt = 0; }
 
   feed() {
     const n = this.notes, P = this.play, { tick: key, late } = this.key();

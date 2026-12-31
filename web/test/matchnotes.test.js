@@ -48,3 +48,12 @@ test('a goal is not shown before its line, and a man who was replaced leaves the
   const P = V.play, on = [...P.players.values()].filter((p) => P.now >= (p.since ?? 0) && (p.on || P.now < p.off)).map((p) => p.id);
   assert.equal(on.length, 22); assert.ok(on.includes(13) && !on.includes(10));
 });
+
+test('after a cut the line of the moment before is gone', () => {
+  const m = made();
+  for (let i = 0; i < 9; i++) m.add(ALL, [0, 0], i);
+  const p = new MatchPicture(m.n);
+  p.caption = { t: 0, text: 'Kick Off', kind: '-' };
+  p.start(6);
+  assert.equal(p.caption, null);
+});
