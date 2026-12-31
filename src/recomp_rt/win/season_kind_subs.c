@@ -155,6 +155,8 @@ static void apply(uint32_t comp)
     }
 }
 
+void season_subs_apply(uint32_t comp) { apply(comp); }
+
 /* F216: a final whose counts the original fixes: AusNsl 0x4124e7..0x4124f9 (every match of the finals: fixture +0x42
  * not negative) writes 5 named and 3 used, FraCup and FraLgeCup 0x5bb10c..0x5bb119 (round 0x96) 5 named. The season's
  * counts raise them and never lower them: the A-League's 4 named of 2005/06 to 2012/13 is the league's, and its grand

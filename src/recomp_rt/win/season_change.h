@@ -184,6 +184,10 @@ int season_change_is_creating(void);
 /* The source file of a competition object's class (eng_first), or "?" for a class that is not known. */
 const char *season_change_file(uint32_t obj);
 
+/* Writes the substitutes used and the bench of the competition's season into its object (+0x4a, +0x49), for a class that
+ * packs them into its fixtures itself (UsaMls; season_kind_subs.c). */
+void season_subs_apply(uint32_t comp);
+
 /* The first league table entry (0 to 34) that holds the competition object, or -1. */
 int season_change_entry_of(uint32_t obj);
 
