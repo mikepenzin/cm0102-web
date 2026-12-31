@@ -614,7 +614,7 @@ module's own minimum and the heap's base (768 MB) plus 128 MB, so a smaller memo
 The page sends a heartbeat each minute while the game runs (`stats.js`): the seconds played since the last one (the
 tab visible and an input in the last 5 minutes), how many saves, older copies and data sets the browser keeps,
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
-Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
+Languages list counts the people of the last 30 days by its first part, with `pt-BR` and `pt-PT` apart and any other `pt` as `pt`, to learn which languages the
 page needs). Browsers, beside it, counts the same people by the last browser they used, from which version down (`browserGroups`: numbers
 only, 1 or 2 people as "fewer than 3"; the admin tool `overview` has it too). Most iPads are in the row of the Mac, and a Chrome
 on one in Chrome's: an iPad asks for the desktop site and calls itself a Mac. A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
