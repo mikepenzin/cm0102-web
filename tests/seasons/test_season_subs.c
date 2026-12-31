@@ -159,6 +159,9 @@ int main(int argc, char **argv)
     expect(2024, "bra_reg_bahia", SEASON_SUBS_USED, 5, 0);
     /* The season's own row of the rules table stays before the tie rules table. */
     expect(2024, "bel_first", both, 5, SEASON_SUBS_MAX);
+    /* 5 named, 7 with enough young players: the game cannot check that, and most real sides name 7. */
+    for (int y = 2020; y <= 2028; y++) expect(y, "aus_nsl", both, 5, 7);
+    for (int y = 2022; y <= 2028; y++) expect(y, "wel_first", both, 5, 7);
     /* F215: after the rules table's last season (2027/28) its latest count goes on (the after-table rule, Q248). The
      * lookup had no count from 2028/29, so the objects that a new season makes again played with the original's 3 and
      * 5: the Championship, League One and League Two. */
