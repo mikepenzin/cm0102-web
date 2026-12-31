@@ -17,6 +17,12 @@ export function toast(text, { ms = 2600, kind = '' } = {}) {
   waiting.push({ text, ms, kind });
   if (!current?.isConnected) nextToast();
 }
+// A message whose moment has passed goes at once, shown or still waiting (review C396).
+export function dropToast(text) {
+  const i = waiting.findIndex((w) => w.text === text);
+  if (i >= 0) waiting.splice(i, 1);
+  if (current?.isConnected && current.textContent === text) { clearTimeout(current.timer); nextToast(); }
+}
 function nextToast() {
   current?.remove();
   current = null;

@@ -1,7 +1,7 @@
 // managerstatus.js: a restored network game that waits at Manager Status; play.js: Play on a network career says what it does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { managersToTakeBack } from '../managerstatus.js';
+import { managersToTakeBack, hostHasManager, friendScreen } from '../managerstatus.js';
 import { mountPlay } from '../play.js';
 
 function game() {
@@ -29,6 +29,13 @@ test('Manager Status in a running game: a friend with a password who dropped hol
   g.v.setUint32(0xdd7118, 1, true); assert.equal(managersToTakeBack(engine, g.memory), 0, 'Finish was clicked: the game runs');
 });
 
+test('the host has a manager of their own once they took one', () => {
+  const g = game();
+  assert.equal(hostHasManager(g.memory), false);
+  g.v.setUint32(0xb74c26, 0xc80000, true); assert.equal(hostHasManager(g.memory), true);
+  assert.equal(hostHasManager(undefined), false); assert.equal(hostHasManager({ buffer: new ArrayBuffer(8) }), false);
+});
+
 test('nothing to say on another screen, with no game, or without the memory', () => {
   const g = game(); g.off(3);
   assert.equal(managersToTakeBack(engine, g.memory), 3);
@@ -50,4 +57,34 @@ test('Play on a network career asks first and says where Host again is; No opens
   inGame = 1; assert.equal(p.play('Cup (online).sav'), true); assert.equal(restarts, 1);
   assert.equal(asked.length, 3, 'one question, not two'); assert.match(asked[2], /^It is a network game\. .*game in play closes/);
   delete globalThis.sessionStorage;
+});
+
+// A friend's engine: its own screen stays the game list, and the host's screen is in the widgets (as read in the real game, 31 December 2026).
+function friend() {
+  const memory = { buffer: new ArrayBuffer(0xe00000) }, v = new DataView(memory.buffer), node = 0xb80000, display = 0xb90000;
+  v.setUint32(0xb74c32, node, true); v.setUint32(node, 0x81f8d0, true); v.setUint32(0xb74c4c, display, true);
+  const at = (i) => display + i * 396;
+  return { memory, node, v, count: (n) => v.setInt16(display + 0x12e9a0, n, true), command: (i, c) => v.setUint32(at(i) + 0xba966, c, true),
+    text: (i, s) => [...s, '\0'].forEach((c, k) => v.setUint8(at(i) + 0xba9de + k, c.charCodeAt(0))) };
+}
+
+test('a friend: the host shows Manager Status with a manager to take, then the password box', () => {
+  const f = friend(), is = (was) => friendScreen(f.memory, was);
+  f.count(28); f.text(9, 'Server IP Address : 10.66.66.1'); f.command(13, 0x7d5);
+  assert.equal(is(''), '', 'every row Playing: nothing to take');
+  f.command(17, 0x18);
+  assert.equal(is(''), 'managers');
+  f.count(12); f.text(9, ''); f.command(9, 0x22); f.command(10, 0x23);          // the rows behind the count stay in the memory
+  assert.equal(is('managers'), 'password');
+  assert.equal(is('password'), 'password');
+  assert.equal(is(''), '', 'the same commands on another screen, Manager Status not seen before');
+  f.count(30); assert.equal(is('password'), '', 'a longer screen is not the box');
+});
+
+test('a friend: another screen with the same command, the host itself, and no memory say nothing', () => {
+  const f = friend(); f.count(28); f.command(17, 0x18);
+  assert.equal(friendScreen(f.memory, ''), '', 'no server address: not Manager Status');
+  f.text(9, 'Server IP Address : 10.66.66.1'); f.v.setUint32(f.node, 0x81ff10, true);
+  assert.equal(friendScreen(f.memory, ''), '', 'the host');
+  assert.equal(friendScreen(undefined, ''), ''); assert.equal(friendScreen({ buffer: new ArrayBuffer(8) }, ''), '');
 });
