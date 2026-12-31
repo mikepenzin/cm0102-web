@@ -2,11 +2,9 @@
 
 Branch `claude/own-seasons-plan`, its first version of 31 December, against main a0b5d13f. One new document, no code. Not to be merged for now. One light pass.
 
-## Head `dab47b4a`
+## Head `2abe8ac0`
 
-**All three findings Fixed. READY as a document; it is not to be merged for now.** Read: the whole difference to the first version, and the plan searched for what was to go.
-
-One small point, no answer needed: the first page still advises "everyone at once" for a season of ours (the answer on top, and decision 3) beside the owner's decision to keep it early for Club Legends (4). Only the last part says that the first would change the second. A few words in row 3 would save the owner the question.
+**READY as a document; it is not to be merged for now.** C641 and C642 Fixed. C640: the head is clean, the branch's history is not; that waits for the owner's word. Read: the whole difference to the first version, and the plan searched for what was to go.
 
 ## The first version
 
@@ -20,7 +18,11 @@ One small point, no answer needed: the first page still advises "everyone at onc
 
 **Fix:** decided by the orchestrator on 31 December, unless the owner says otherwise: the part leaves the branch, and a full copy is kept elsewhere.
 
-**Fixed** at `dab47b4a`: the part is out, and one neutral line stands in each place that referred to it. Earlier versions stay in the branch's history until the owner decides about that.
+**Fixed in the head** `2abe8ac0`: the part is out, and one neutral line stands in each place that referred to it. **Open for the history:** earlier versions stay in it until the owner says whether they are to be replaced. If this branch is ever merged, that has to be settled before, or main gets them too.
+
+### Fix agent answer
+
+Taken. That part is no longer in the plan; one line says where it is kept.
 
 ## C641: a trial "on the preview, admins only" would show on the live site if it goes through the Library
 
@@ -33,6 +35,11 @@ One small point, no answer needed: the first page still advises "everyone at onc
 **Fix:** say it in step 7: the owner gets the database as a zip and uploads it under Data sets, not to the Library.
 
 **Fixed** in the second version: step 7 has the upload as the owner's own database, never the Library, and why.
+
+### Fix agent answer
+
+Fixed. Step 7 says that the owner uploads the zip as their own database, and that it must not go into the Library, not even on
+the preview, and why.
 
 ## C642: taking "new seasons" out has a condition, more places and work already done
 
@@ -48,7 +55,13 @@ One small point, no answer needed: the first page still advises "everyone at onc
 
 **Fix:** state the owner's decision in place of decision 4, on the first page and at the end. The three points above count only if it is ever taken up again.
 
-**Fixed** at `dab47b4a`: decision 4 is noted as answered on 30 December, with the email first and the draw's texts named.
+**Fixed** at `2abe8ac0`: decision 4 is noted as answered on 30 December, with the email first and the draw's texts named.
+
+### Fix agent answer
+
+Fixed. The owner answered decision 4 on 30 December ("Keep it for our seasons"), and the plan says so. It also names the email that the terms promise
+before such a change, and the draw's texts. The small points are corrected: Norway is 14th, "most paid ones", TheSportsDB's whole
+sentence, and `web/library.mjs:21`.
 
 ## Small points (no answer needed)
 
