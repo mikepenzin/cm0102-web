@@ -1,9 +1,9 @@
-# Review: claude/friend-field-focus @ c7c8d845
+# Review: claude/friend-field-focus @ c7c8d845, then c6956d65
 
 31 December 2026, by the second reviewer. Base: main 1d6751cd. One commit: 22 lines in `src/recomp_rt/win/user32.c` (browser build only), a real-engine
 test, a research note, README, skill.
 
-**Verdict: not ready. C398: a friend in the browser can no longer scroll a list with the wheel, the arrow and page keys or two fingers on a host screen that
+**Verdict on c6956d65: ready to merge. C398 is Fixed, no new finding.** On the first commit it was: **not ready. C398: a friend in the browser can no longer scroll a list with the wheel, the arrow and page keys or two fingers on a host screen that
 their click opened, until they press the button there. One condition more puts it right.** For the rest the change does what it says, and no press is swallowed.
 
 **Read:** the difference, all of `input_poll` and the press code around it, `press_hold.h`, `net_core.c` nc_resets_in, and the original: the input poll 0x55f620, the
@@ -34,6 +34,22 @@ field 0x5617c0, the pump 0x68d520, the window procedure 0x68d630, the wheel's an
 - **Fix:** a flag held by the counter is not the press: `... && rd32(g_mem, 0xb67a34u) && !rd32(g_mem, 0xb67a3cu)`, the same test that `held` uses below. While
   the wheel or a key holds the flag, the counter is at least 1 at each poll (the pump clears both together, 0x68d52f..0x68d537), so this covers it whole. A check
   in the real engine: a friend opens a screen with a long list by one click, turns the wheel without a click, and the list's first row changes; it fails now.
+
+### Fix agent answer
+
+Taken as you propose: `press_is_spent` leaves the flag alone while 0xb67a3c counts. A release of the real button does not use that
+counter (0x68d9f8..0x68da03 clears the flag itself), so short clicks are covered as before. The check first, in the real engine
+(`browser_friend_password.mjs`): on the list of clubs, which the friend's click on Next opened, four notches of the wheel and three
+presses of the arrow key, no other click. Main: first row 0, 24, 42. c7c8d845: 0, 0, 0. With the fix: 0, 24, 42,
+with JSPI and with Asyncify over a link of 200 ms, and the password box takes the typing at once in both.
+
+### Reviewer verdict (31 December 2026, c6956d65): **Fixed**
+
+The condition is the one proposed, and nothing else of the engine changed. The small program above, made again from the new file, gives main's numbers in all three
+rows. The author's check scrolls as a friend, on a list that a click opened, and failed before the fix. The PC build: `user32.c` without its `#include` lines through
+`gcc -E` is main's to the byte (run here). It merges with main 1d6751cd without a conflict (the result was not run).
+CI on this head when I looked: 12 queued, none finished; on c7c8d845 all 13 passed. Not run here: the real engine (the author did, JSPI and Asyncify, in Chromium);
+by nobody: two fingers on a phone, Firefox, Safari.
 
 ## The questions asked
 
