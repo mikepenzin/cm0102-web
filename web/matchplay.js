@@ -297,7 +297,7 @@ export class MatchPlay {
 // game: an event is drawn once its line is on the match screen, or once the match is a tick further.
 //
 // notes: { match, ticks, events, lines, tick(i), event(i), line(i) } as matchnotes.js reads them; i counts from the start of the match.
-const LATE = 4.5, FASTEST = 1.5, LEAD = 2, KEPT = 240, FADE = 0.16;
+const READ = 2.5, LATE = 4.5, FASTEST = 1.5, LEAD = 2, KEPT = 240, FADE = 0.16;
 export class MatchPicture {
   constructor(notes) { this.notes = notes; this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
 
@@ -333,7 +333,7 @@ export class MatchPicture {
     return { late, tick: tick(late ? all.find((l) => 'GsP'.includes(kindOf(n.event(l.event).id))) ?? all[all.length - 1] : first) };
   }
 
-  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; this.caption = null; this.scores = []; this.clocks = []; this.cutAt = 0; }
+  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; if (this.caption) this.caption.past = true; this.scores = []; this.clocks = []; this.cutAt = 0; }
 
   feed() {
     const n = this.notes, P = this.play, { tick: key, late } = this.key();
@@ -373,7 +373,8 @@ export class MatchPicture {
     this.rate += (want - this.rate) * Math.min(1, dt * 6);
     P.go(P.now + dt * this.rate);
     if (P.end * 0.2 > P.now) P.settle(3);
-    while (this.captions.length && this.captions[0].t <= P.now) this.caption = this.captions.shift();
+    while (this.captions.length && this.captions[0].t <= P.now) { this.caption = this.captions.shift(); this.caption.at = this.wall; }
+    if (this.caption?.past && this.wall - this.caption.at > READ) this.caption = null;           // after a cut the last line stays, dimmed, till it is read
     while (this.scores.length && this.scores[0].t <= P.now) this.score = this.scores.shift().goals;
     while (this.clocks.length && this.clocks[0].t <= P.now) this.clock = this.clocks.shift().clock;
   }

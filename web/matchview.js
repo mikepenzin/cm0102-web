@@ -100,6 +100,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (score.textContent !== text) score.textContent = text;
     if (minute.textContent !== m) minute.textContent = m;
     if (picture.caption !== drawnLine) { drawnLine = picture.caption; line.textContent = drawnLine?.text ?? ''; line.classList.toggle('goal', drawnLine?.kind === 'G'); }
+    line.classList.toggle('past', Boolean(picture.caption?.past));
   }
 
   function size() {

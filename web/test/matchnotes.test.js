@@ -49,11 +49,14 @@ test('a goal is not shown before its line, and a man who was replaced leaves the
   assert.equal(on.length, 22); assert.ok(on.includes(13) && !on.includes(10));
 });
 
-test('after a cut the line of the moment before is gone', () => {
+test('after a cut the line of the moment before is marked as past, and goes when it was read', () => {
   const m = made();
   for (let i = 0; i < 9; i++) m.add(ALL, [0, 0], i);
   const p = new MatchPicture(m.n);
-  p.caption = { t: 0, text: 'Kick Off', kind: '-' };
+  p.caption = { t: 0, text: 'Kick Off', kind: '-', at: 0 };
   p.start(6);
+  p.frame(1 / 60);
+  assert.equal(p.caption.past, true);
+  for (let k = 0; k < 180; k++) p.frame(1 / 60);
   assert.equal(p.caption, null);
 });
