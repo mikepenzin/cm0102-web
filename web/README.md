@@ -2982,7 +2982,7 @@ Patches; `match_view`, kept with the player as the game's options are, `gameopti
 over the game's match screen. It is off by default; a change counts at once. A button at the foot of the game's side bar goes to the usual screen and back;
 the next match opens from above again. There is a pitch, and its button, only when the engine has noted something of the match
 on the screen: before kick-off, after a Quick Result, and at a friend's computer in online play (the match runs on the host's) the usual screen stays.
-In a penalty shoot-out the places are noted before each step of it. After a cut the line of the moment before stays, dimmed, until it has been there 2.5 seconds. Off: no button, and the engine takes no notes. The page draws it, not the engine: text and discs are sharp at any
+From the start of a penalty shoot-out on it has the rest of the match: the engine takes about one step a kick, too few to draw. After a cut the line of the moment before stays, dimmed, until it has been there 2.5 seconds. Off: no button, and the engine takes no notes. The page draws it, not the engine: text and discs are sharp at any
 size, and nothing of the game's drawing changes. The side bar stays the game's: Kick Off, Tactics, Commentary Speed. When the game opens a menu there or another screen comes, the pitch steps aside. The game's own screen goes on
 under it, unchanged.
 

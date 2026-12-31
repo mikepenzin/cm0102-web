@@ -3,7 +3,7 @@
 // its side bar stays free: Kick Off, the tactics and the commentary speed are the game's own buttons. With the option
 // Match from above on (Settings, Patches) a match opens so at kick-off; the button at the foot of the side bar goes to the usual screen and back.
 // Until the engine has noted something of the match on the screen there is no pitch and no button: before kick-off, after a Quick Result,
-// and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no notes. Design: web/README.md, "The match from above".
+// from a penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no notes. Design: web/README.md, "The match from above".
 import { MatchNotes } from './matchnotes.js';
 import { MatchPicture, LENGTH, WIDTH } from './matchplay.js';
 
@@ -29,7 +29,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch');
   const clubs = [$('#matchview-home'), $('#matchview-away')], score = $('#matchview-score'), minute = $('#matchview-minute'), line = $('#matchview-line');
   const g = pitch.getContext('2d');
-  let wanted = true, match = null, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
+  let wanted = true, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
 
   const words = () => { button.textContent = shown ? t('Match screen') : t('Match from above'); button.setAttribute('aria-pressed', String(shown)); box.setAttribute('aria-label', t('Match from above')); };
 
@@ -55,12 +55,17 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // Which match the screen shows: its entry, and the game's date (visitend.js TODAY), for an entry's memory can be used again.
   const which = () => { const v = new DataView(globalThis.wasmMemory.buffer); return `${v.getUint32(v.getUint32(TOP, true) + 0x14, true)} ${v.getUint32(0xae2c90, true)}`; };
 
+  // A penalty shoot-out (engine +0x8eb3, run_match_steps 0x6b9b0a; the engine at the entry's +0x57) takes about one step a kick, too few
+  // to draw: from its start on the usual screen has the rest of the match.
+  const shootOut = () => { const v = new DataView(globalThis.wasmMemory.buffer), e = v.getUint32(v.getUint32(v.getUint32(TOP, true) + 0x14, true) + 0x57, true); return e !== 0 && v.getUint8(e + 0x8eb3) !== 0; };
+
   function look() {
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = false; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
-    const some = now && notes.ticks > 0;
+    kicks ||= now && notes.ticks > 0 && shootOut();
+    const some = now && notes.ticks > 0 && !kicks;
     if (some !== there) { there = some; button.hidden = !some; }
     if (there) lay();
     const show = there && wanted;

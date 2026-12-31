@@ -14,7 +14,6 @@
 #include "win.h"
 #include "teamsel.h"
 #include "season.h"
-#include "match_record.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -169,7 +168,6 @@ RT_WRAP(006be710, shootout_step_log)
     static int on = -1;
     if (on < 0) on = getenv("RECOMP_CLUB_LOG") != NULL;
     uint32_t engine = cpu.ecx;
-    match_record_shootout(engine);
     int kicks = (int8_t)g_mem[engine + 0x8e9f];
     if (on && ((kicks >= 30 || kicks < 0) ? kicks % 10 == 0 : getenv("RECOMP_TEST_SHOOTOUT_ALL") != NULL) &&
         g_mem[engine + 0x8e9e] == 0) {

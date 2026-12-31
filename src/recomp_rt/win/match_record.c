@@ -2,7 +2,7 @@
  *
  * The match engine keeps every player and the ball in one of 9 x 12 parts of the pitch and moves them once a tick, 11 ticks a
  * minute. This file copies them, the events and the commentary lines into a buffer of its own, which the page reads.
- * It only reads the game's memory. It calls nothing of the original but the wrapped functions themselves, takes no
+ * It only reads the game's memory. It calls nothing of the original but the three wrapped functions themselves, takes no
  * random number, and puts nothing on the game's heap or stack. (The original's own snapshot of the pitch, 0x6d1770, scatters the
  * players with random numbers: never call it.) Nothing is noted until the page asks (rt_web_match_record).
  *
@@ -13,8 +13,6 @@
  *
  * The addresses (cm0102.exe 3.9.68), engine = CM3_MATCH_ENGINE:
  *   0x6bd930 one tick, thiscall (engine): the places are read before it. +0 is set in a quick simulation (0x6beeb0): no places.
- *   0x6be710 one step of a penalty shoot-out, thiscall (engine, kick kind): it runs in place of a tick (0x6b9b1e..0x6b9b5f), so the
- *            places are read before it too (its wrap: season_match_grid.c).
  *   0x6d6f70 a new event, cdecl (id, engine, player, side, other player, his side, x).
  *   0x801c70 sets a widget's text, thiscall (widget, text): the call at 0x6d8a78 in show_event_text 0x6d7b00 has the finished line.
  *   engine +0x4792 the fixture: +0x1c and +0x20 the clubs (name at +4), +0x40 and +0x41 not 0 for a first team
@@ -212,11 +210,6 @@ RT_WRAP(006bd930, match_record_tick)
 {
     if (live && ours(cpu.ecx)) note_tick();
     o_006bd930();
-}
-
-void match_record_shootout(uint32_t e)
-{
-    if (live && ours(e)) note_tick();
 }
 
 static int8_t who(uint32_t player, uint32_t side)
