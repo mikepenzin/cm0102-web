@@ -88,6 +88,43 @@ try {
   await said('script reached continue');
   check('no button before the match', !(await p.locator('#matchview-open').isVisible()));
   await said('script reached match');
+  // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
+  await p.evaluate(() => {
+    const W = window.__watch = { early: 0, times: [], cuts: 0, goals: 0, linked: 0, told: 0, hidden: [], late: [] };
+    let was = 0, read = 0, open = null;
+    (function look(now) {
+      const V = window.__matchView, P = V?.picture, N = V?.notes;
+      if (was) W.times.push(Math.round(now - was));
+      was = now;
+      if (P && N) {
+        const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), w = v.getUint32(0xb74c4c, true) + 0xba95e + v.getInt32(top + 0x54, true) * 0x18c;
+        // Each line of the game is to be under the pitch, whole and with its letters, before the next one comes.
+        const seen = () => {
+          if (!V.shown) return true;                           // the usual screen: the game's own bar
+          let text = '';
+          for (let e = w + 0x80; e < w + 0xc0 && v.getUint8(e); e++) text += String.fromCharCode(v.getUint8(e));
+          const c = document.getElementById('matchview-line'), r = c.getBoundingClientRect();
+          if (!V.line?.endsWith(`,${text}`) || r.width < 50 || document.getElementById('matchview-pitch').getBoundingClientRect().bottom > r.top + 0.5) return false;
+          const px = c.getContext('2d').getImageData(0, Math.floor(c.height / 2), c.width, 1).data;
+          let other = 0;
+          for (let k = 4 * Math.floor(c.width * 0.02); k < px.length * 0.98; k += 4) if (Math.abs(px[k] - px[k - 4]) + Math.abs(px[k + 1] - px[k - 3]) + Math.abs(px[k + 2] - px[k - 2]) > 90) other++;
+          return other > 5;
+        };
+        if (open && seen()) { W.told++; W.late.push(Math.round(now - open.now)); open = null; }
+        for (; read < N.lines; read++) {
+          if (open) W.hidden.push(open.read);
+          open = { read, now };
+          if (seen()) { W.told++; W.late.push(0); open = null; }
+          const l = N.line(read);
+          if (l.event) W.linked++;
+          if (l.event && N.event(l.event - 1).id === 8191) W.goals++;
+        }
+        if (P.goals > W.goals) W.early++;
+        W.cuts = P.cuts;
+      }
+      requestAnimationFrame(look);
+    })(0);
+  });
   const shot = async (n) => { if (shots) await p.screenshot({ path: join(shots, `${n}.png`) }); };
   if (off) {
     await wait(1500);
@@ -122,36 +159,27 @@ try {
     await browser.close(); server.close();
     process.exit(0);
   }
-  // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
-  await p.evaluate(() => {
-    const W = window.__watch = { early: 0, times: [], cuts: 0, goals: 0, linked: 0, told: 0, hidden: [] };
-    let was = 0, read = 0;
-    (function look(now) {
-      const V = window.__matchView, P = V?.picture, N = V?.notes;
-      if (was) W.times.push(Math.round(now - was));
-      was = now;
-      if (V?.shown && P && N) {
-        const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), w = v.getUint32(0xb74c4c, true) + 0xba95e + v.getInt32(top + 0x54, true) * 0x18c;
-        for (; read < N.lines; read++) {
-          // The bar of the game is on, has a text, and the pitch ends above it.
-          const l = N.line(read), c = document.getElementById('canvas').getBoundingClientRect(), y = c.top + v.getInt32(w + 0x14, true) * c.height / ((Module._rt_web_picture() & 0xffff) || 800);
-          if (v.getUint32(w + 0x0c, true) & 1 && v.getUint8(w + 0x80) && document.getElementById('matchview').getBoundingClientRect().bottom <= y + 0.5) W.told++; else W.hidden.push(read);
-          if (l.event) W.linked++;
-          if (l.event && N.event(l.event - 1).id === 8191) W.goals++;
-        }
-        if (P.goals > W.goals) W.early++;
-        W.cuts = P.cuts;
-      }
-      requestAnimationFrame(look);
-    })(0);
-  });
   if (!off && !flag('--no-press')) {
+    // On the screen itself: a line's bar under the pitch is the copy, with its letters; Last 5 Mins and the referee's line are as on the usual screen.
+    await p.waitForFunction(() => window.__matchView.line, null, { timeout: 120000, polling: 'raf' });
+    const pitch = await p.screenshot(), line = await p.evaluate(() => { const c = document.getElementById('matchview-line'), r = c.getBoundingClientRect(); return { r: [r.left, r.top, r.width, r.height], c: [...c.getContext('2d').getImageData(Math.floor(c.width * 0.015), Math.floor(c.height / 2), 1, 1).data] }; });
+    await shot('0-line');
     await p.click('#matchview-open');
     check('a press goes to the usual screen', !(await p.locator('#matchview').isVisible()));
+    const usual = await p.screenshot();
     await shot('0-usual');
-    const bar = () => p.evaluate(() => { const v = new DataView(wasmMemory.buffer); return v.getInt32(v.getUint32(0xb74c4c, true) + 0xba95e + v.getInt32(v.getUint32(0xb74c32, true) + 0x54, true) * 0x18c + 0x14, true); }), own = await bar();
+    const screen = await p.evaluate(async ([a, b, line]) => {
+      const read = async (s) => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob()), c = new OffscreenCanvas(i.width, i.height), g = c.getContext('2d'); g.drawImage(i, 0, 0); return { g, d: i.width / innerWidth }; };
+      const A = await read(a), B = await read(b), px = (I, x, y, w, h) => I.g.getImageData(Math.round(x * I.d), Math.round(y * I.d), Math.round(w * I.d), Math.round(h * I.d)).data;
+      const [x, y, w, h] = line.r, c = document.getElementById('canvas').getBoundingClientRect(), k = c.width / 1280, q = c.height / 800, end = px(A, x + w * 0.015, y + h / 2, 1.1, 1.1);
+      const mid = px(A, x + w * 0.1, y + h / 2, w * 0.8, 1.1), letters = [...mid].filter((n, i) => i % 4 === 0 && i > 3 && Math.abs(n - mid[i - 4]) + Math.abs(mid[i + 1] - mid[i - 3]) + Math.abs(mid[i + 2] - mid[i - 2]) > 90).length;
+      // The words "Last 5 Mins" and the referee's name.
+      const same = [[250, 562, 150, 28], [190, 630, 300, 28]].map(([X, Y, W, H]) => { const m = px(A, c.left + X * k, c.top + Y * q, W * k, H * q), n = px(B, c.left + X * k, c.top + Y * q, W * k, H * q); let s = 0; for (let i = 0; i < m.length; i++) s += Math.abs(m[i] - n[i]); return Math.round(s / m.length * 10) / 10; });
+      return { bar: Math.abs(end[0] - line.c[0]) + Math.abs(end[1] - line.c[1]) + Math.abs(end[2] - line.c[2]), letters, same };
+    }, [pitch.toString('base64'), usual.toString('base64'), line]);
+    check('on the screen: the line with its letters under the pitch, Last 5 Mins and the referee uncovered', screen.bar < 30 && screen.letters > 5 && screen.same.every((n) => n < 4), JSON.stringify(screen));
     await p.click('#matchview-open');
-    check('a press goes back to the pitch, and the commentary bar moves under it', await p.locator('#matchview').isVisible() && await bar() > own, `${own} to ${await bar()}`);
+    check('a press goes back to the pitch', await p.locator('#matchview').isVisible());
   }
   // --press, --focus: with the option off, a press of another button of the page (Help), or the keyboard's focus going there and back: what
   // they do to a save is not the view's.
@@ -170,12 +198,12 @@ try {
   if (!off) {
     const r = await p.evaluate(() => {
       const W = window.__watch, N = window.__matchView.notes, P = window.__matchView.picture, l = [...P.delays].sort((a, b) => a - b), at = (q) => Number(l[Math.floor((l.length - 1) * q)].toFixed(2));
-      return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, hidden: W.hidden, goals: W.goals, goalsShown: P.goals, lines: N.lines, ticks: N.ticks, events: N.events,
+      return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, wait: W.late.sort((a, b) => a - b).at(-1), hidden: W.hidden, goals: W.goals, goalsShown: P.goals, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).filter((x) => x.name).map((x) => `${x.number} ${x.name}`) };
     });
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
-    check('every line of the game is on its bar, in view under the pitch', r.told === r.lines, `${r.told} of ${r.lines}`);
+    check('every line of the game is on its bar, in view under the pitch', r.told >= r.lines - 1 && r.hidden.length === 0, `${r.told} of ${r.lines}`);
     check('nearly every line is known by its event', r.linked > r.lines * 0.9, `${r.linked} of ${r.lines} known, the picture came to ${r.reached}`);
     check('every goal of the match is shown on the pitch', r.goals > 0 && r.goalsShown === r.goals, `${r.goalsShown} of ${r.goals}`);
     check('never a goal before its line', r.early === 0);

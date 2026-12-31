@@ -1,7 +1,7 @@
 // The match from above (features.js `match-view`): in the middle of the match screen's Match Overview, a pitch with both sides as numbered
 // discs in their clubs' colours, and the ball, drawn from what the match engine keeps (matchnotes.js reads it, matchplay.js makes the
 // movement). All round it stays the game's own: the score, the tabs, Last 5 Mins, the side bar, and the commentary, whose bar the game
-// draws just under the pitch while that is up. With the option Match from above on (Settings, Patches) a match opens so at kick-off; the
+// draws under the pitch: the page puts a copy of its picture in the free place just below. With the option Match from above on (Settings, Patches) a match opens so at kick-off; the
 // button goes to the usual middle and back. Until the engine has noted something of the match on the screen there is no pitch and no button:
 // before kick-off, after a Quick Result, from a penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With
 // the option off there is none either, and the engine takes no notes. Design: web/README.md, "The match from above".
@@ -15,7 +15,7 @@ const TOP = 0xb74c32, MATCH_SCREEN = 0x718e90, OVERVIEW = 1;
 // The widgets of the picture (submenu.js has the addresses): flags +0x0c (1 shown, 2 to click), the place +0x10 x1, y1, x2, y2 and again
 // +0x28 x1, x2, y1, y2 (set_widget_rect 0x800890 writes both, 0x567ae0 and 0x567ac0), colours in 5-6-5 bits +0x72 and +0x78, text +0x80.
 const DISPLAY = 0xb74c4c, WIDGETS = 0xba95e, WIDGET = 0x18c, COUNT = 0x12e9a0;
-const COLUMN = 0.13;                                       // the part of the panel beside the pitch, each side: who scored, and the button
+const HEAD = 26;                                           // the row over the pitch, in the picture's pixels: who scored, and the button
 const SIDE_BAR = 0.1125;                                   // the side bar's part of the picture's width (widescreen)
 const INK = '#0b0d10', GRASS = [26, 51, 40];
 // Whether a menu of the game is open (the Commentary Speed one opens over the pitch): submenu.js has the address.
@@ -46,13 +46,12 @@ export function widgets(v) {
 
 // What of the Match Overview is where, in the picture's pixels: line, the commentary's bar; the middle between the upper tabs and Last 5
 // Mins, as wide as the dark panel; row, the first row of it (First Half); clubs, the two names of the score bar. null: not that tab.
-// home: where the game put the commentary's bar, when the view has moved it.
-export function overview(v, home = null) {
+export function overview(v) {
   const top = v.getUint32(TOP, true);
   if (!top || v.getInt32(top + 0x14 + 16, true) !== OVERVIEW) return null;
   const all = widgets(v), k = v.getInt32(top + 0x14 + 64, true), line = all.find((w) => w.i === k);
   if (!line) return null;
-  const y1 = home?.at === line.at ? home.y1 : line.y1, high = line.y2 - line.y1, y2 = y1 + high;
+  const { y1, y2 } = line, high = y2 - y1;
   // The upper tabs: the first row of three or more to click (who scored can be clicked too, below).
   const click = all.filter((w) => w.flags & 2 && w.x1 >= line.x1 - 120 && w.y2 < y1), roof = Math.min(...click.filter((w) => click.filter((o) => o.y1 === w.y1).length > 2).map((w) => w.y1));
   const tabs = click.filter((w) => w.y1 === roof), edge = Math.max(...tabs.map((w) => w.y2)), rest = all.filter((w) => w !== line && !tabs.includes(w) && w.x1 >= line.x1 - 120);
@@ -61,7 +60,7 @@ export function overview(v, home = null) {
   const clubs = rest.filter((w) => !(w.flags & 2) && w.y2 < roof && w.x2 - w.x1 > (line.x2 - line.x1) * 0.4).sort((a, b) => a.x1 - b.x1);
   if (!tabs.length || !Number.isFinite(under) || !row || clubs.length < 2) return null;
   const words = rest.filter((w) => w.text.trim() && w.y1 > row.y2 && w.y2 < under), first = Math.min(...words.map((w) => w.y1));        // the date's line, then who scored
-  return { line, y1, high, x1: row.x1, x2: row.x2, top: edge + 4, bottom: under - 4, row, clubs: [clubs[0], clubs[clubs.length - 1]], words: words.filter((w) => w.y1 > first) };
+  return { line, high, x1: row.x1, x2: row.x2, top: edge + 4, bottom: under - 4, row, clubs: [clubs[0], clubs[clubs.length - 1]], words: words.filter((w) => w.y1 > first) };
 }
 
 const rgb = (c) => [(c >> 11) * 255 / 31, (c >> 5 & 63) * 255 / 63, (c & 31) * 255 / 31].map(Math.round), css = (c) => `rgb(${c.join()})`;
@@ -82,9 +81,9 @@ export function kits(clubs) {
 
 // module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion.
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
-  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), scorers = [$('#matchview-home'), $('#matchview-away')];
+  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), scorers = [$('#matchview-home'), $('#matchview-away')], strip = $('#matchview-line');
   const g = pitch.getContext('2d');
-  let wanted = true, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', home = null, kit = null;
+  let wanted = true, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null;
   const view = () => new DataView(globalThis.wasmMemory.buffer);
 
   const words = () => { button.textContent = shown ? t('Match screen') : t('Match from above'); button.setAttribute('aria-pressed', String(shown)); box.setAttribute('aria-label', t('Match from above')); place = ''; };
@@ -98,31 +97,59 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     return true;
   }
 
-  // The commentary's bar: under the pitch, or where the game put it. The two writes are those of the game's own set_widget_rect.
-  function bar(v, o, y) {
-    if (o.line.y1 === y) return;
-    for (const [a, b] of [[0x14, 0x1c], [0x30, 0x34]]) { v.setInt32(o.line.at + a, y, true); v.setInt32(o.line.at + b, y + o.high, true); }
+  // The commentary's bar as the game has drawn it, copied from the game's picture to under the pitch (nothing of the engine is written). A WebGL
+  // canvas keeps its picture only until the browser has shown it, so the copy is made right after the game drew, before anything else runs;
+  // and only when the line is another one or flashes. It counts when its ends have the bar's colour: else there is no line, or not drawn yet.
+  const ink = strip.getContext('2d', { willReadFrequently: true });
+  let due = false, had = '', at = 0, gl = null, listening = false;
+  function copy() {
+    due = false;
+    if (!listening || !onMatchScreen(module())) return;
+    const v = view(), top = v.getUint32(TOP, true), k = v.getInt32(top + 0x14 + 64, true), w = v.getUint32(DISPLAY, true) + WIDGETS + k * WIDGET, now = performance.now();
+    if (v.getInt32(top + 0x14 + 16, true) !== OVERVIEW || k < 0 || k >= 1200) { clear(); return; }
+    const n = (o) => v.getInt32(w + o, true), flags = n(0x0c), back = v.getUint16(w + 0x72, true), fore = v.getUint16(w + 0x78, true), flash = (flags & 0x1000) !== 0;
+    let text = '';
+    for (let e = w + 0x80; e < w + 0xc0 && v.getUint8(e); e++) text += String.fromCharCode(v.getUint8(e));
+    if (!(flags & 1) || !text.trim()) { clear(); return; }
+    const sign = [k, flags, back, fore, n(0x10), n(0x14), canvas.width, text].join();
+    if (sign === had && (!flash || now - at < 50)) return;
+    const src = document.getElementById('canvas-2d') ?? canvas, size = module()?._rt_web_picture?.() ?? 0, z = src.width / (size >>> 16 || 1280), q = src.height / (size & 0xffff || 800);
+    const [x, y, W, H] = [n(0x10) * z, n(0x14) * q, (n(0x18) - n(0x10)) * z, (n(0x1c) - n(0x14)) * q].map(Math.round);
+    if (W < 8 || H < 8) return;
+    if (strip.width !== W || strip.height !== H) { strip.width = W; strip.height = H; }
+    ink.drawImage(src, x, y, W, H, 0, 0, W, H);
+    const ends = [[0.015, 0.3], [0.985, 0.3], [0.015, 0.7], [0.985, 0.7]].map(([a, b]) => ink.getImageData(Math.floor(W * a), Math.floor(H * b), 1, 1).data);
+    const bar = [rgb(back), rgb(fore)].some((c) => ends.every((d) => d[3] === 255 && Math.abs(d[0] - c[0]) + Math.abs(d[1] - c[1]) + Math.abs(d[2] - c[2]) < 18));
+    if (bar) { had = sign; at = now; strip.hidden = false; } else if (sign !== had) clear();
   }
-  function where(v) {
-    const top = v.getUint32(TOP, true), o = overview(v, home);
-    if (!o) return null;
-    if (home?.at !== o.line.at || home.top !== top || (o.line.y1 !== home.y1 && o.line.y1 !== home.ours)) { home = { at: o.line.at, top, y1: o.line.y1, ours: o.bottom - o.high }; return overview(v, home); }
-    return o;
+  function clear() { had = ''; strip.hidden = true; }
+  const drew = () => { if (!due) { due = true; queueMicrotask(copy); } };
+  function listen(yes) {
+    if (listening === yes) return;
+    listening = yes;
+    if (!yes) { if (gl) { delete gl.drawArrays; delete gl.drawElements; gl = null; } clear(); return; }
+    gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    // The context's own functions, with a word to the copy after each: until the pitch is off again.
+    if (gl) for (const f of ['drawArrays', 'drawElements']) { const own = gl[f]; gl[f] = function (...a) { drew(); return own.apply(this, a); }; }
   }
 
-  // The pitch over the middle of the panel, down to the commentary's bar. The button is at the right end of the panel's first row; where
-  // that row is too low for a finger, at the foot of the side bar.
+  // The pitch over the middle of the panel, down to the place of the commentary's copy, a row over it. The button is at that row's right end;
+  // where it is too low or a finger presses it, at the foot of the side bar.
   function lay(o) {
     const c = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect(), size = module()?._rt_web_picture?.() ?? 0, W = size >>> 16 || 1280, H = size & 0xffff || 800, k = c.width / W, q = c.height / H;
     const key = [c.left, c.top, c.width, c.height, s.left, s.top, o?.x1, o?.top, o?.bottom, o?.high].map((n) => Math.round(n ?? -1)).join();
     if (key === place) return;
     place = key;
-    const left = c.left - s.left, top = c.top - s.top, side = c.width * SIDE_BAR;
-    const room = o ? (o.row.y2 - o.top) * q : 0, foot = room < 30;
-    if (o) Object.assign(box.style, { left: `${left + o.x1 * k}px`, top: `${top + o.top * q}px`, width: `${(o.x2 - o.x1) * k}px`, height: `${(o.bottom - o.high - 4 - o.top) * q}px`, fontSize: `${Math.max(8, Math.min(15, 15 * k))}px` });
+    const left = c.left - s.left, top = c.top - s.top, side = c.width * SIDE_BAR, head = HEAD * q, foot = head < 22 || matchMedia('(pointer: coarse)').matches;
+    const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
+    if (o) {
+      style(box, { left: left + o.x1 * k, top: top + o.top * q, width: (o.x2 - o.x1) * k, height: (o.bottom - o.high - 4 - o.top) * q, fontSize: Math.max(9, Math.min(14, 14 * k)), gridTemplateRows: `${Math.max(13, head)}px 1fr` });
+      style(strip, { left: (o.line.x1 - o.x1) * k, top: (o.bottom - o.high - o.top) * q, width: (o.line.x2 - o.line.x1) * k, height: o.high * q });
+      style(scorers[1], { paddingRight: foot ? 6 : 14 + button.offsetWidth });
+    }
     button.classList.toggle('foot', foot);
-    if (foot) Object.assign(button.style, { left: `${left + 4}px`, width: `${side - 8}px`, right: '', top: '', height: '', fontSize: `${Math.max(8, Math.min(12, side * 0.17))}px`, bottom: `${Math.max(0, s.height - top - c.height) + 4}px` });
-    else Object.assign(button.style, { left: `${left + (o.x2 - (o.x2 - o.x1) * COLUMN) * k + 4}px`, width: `${(o.x2 - o.x1) * COLUMN * k - 8}px`, top: `${top + o.top * q + 4}px`, height: `${room - 6}px`, bottom: '', fontSize: `${Math.max(10, Math.min(14, 14 * k))}px` });
+    if (foot) style(button, { left: left + 4, width: side - 8, right: '', top: '', height: '', fontSize: Math.max(8, Math.min(12, side * 0.17)), bottom: Math.max(0, s.height - top - c.height) + 4 });
+    else if (o) style(button, { left: '', width: '', right: s.width - left - o.x2 * k + 3, top: top + o.top * q + 1, height: head - 2, bottom: '', fontSize: Math.max(11, Math.min(13, 13 * k)) });
   }
 
   // Which match the screen shows: its entry, and the game's date (visitend.js TODAY), for an entry's memory can be used again.
@@ -138,11 +165,11 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (now && match !== which()) { match = which(); wanted = true; kicks = false; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
     kicks ||= now && notes.ticks > 0 && shootOut();
-    const v = now ? view() : null, o = now && notes.ticks > 0 && !kicks ? where(v) : null, some = Boolean(o);
+    const v = now ? view() : null, o = now && notes.ticks > 0 && !kicks ? overview(v) : null, some = Boolean(o);
     if (some !== there) { there = some; button.hidden = !some; }
     if (there) { lay(o); kit = kits(o.clubs); who(o); }
     const show = there && wanted;
-    if (o) bar(v, o, show ? home.ours : home.y1);
+    listen(now && !kicks);
     if (show === shown) return;
     shown = show;
     box.hidden = !shown;
@@ -168,6 +195,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const v = view(), under = menuOpen(v) ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
     if (!onMatchScreen(module()) || v.getInt32(v.getUint32(TOP, true) + 0x14 + 16, true) !== OVERVIEW) { look(); if (!shown) return; }       // another tab, at once
+    if (!gl) copy();                                         // a 2D canvas keeps its picture
     picture.frame(dt);
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
@@ -180,7 +208,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function who(o) {
     const mid = (o.x1 + o.x2) / 2, rows = [new Map(), new Map()];
     for (const w of o.words) { const m = rows[(w.x1 + w.x2) / 2 < mid ? 0 : 1]; m.set(w.y1, [...(m.get(w.y1) ?? []), w].sort((a, b) => a.x1 - b.x1)); }
-    rows.forEach((m, i) => { const text = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r.map((w) => w.text.trim()).join(' ')).join('\n'); if (scorers[i].textContent !== text) scorers[i].textContent = text; });
+    rows.forEach((m, i) => { const text = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([, r]) => r.map((w) => w.text.trim()).join(' ')).join(', '); if (scorers[i].textContent !== text) scorers[i].textContent = text; });
   }
 
   function size() {
@@ -258,5 +286,5 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     g.lineWidth = 3.5; g.strokeStyle = INK; g.strokeText(m.info.name, best.x, best.y); g.fillStyle = '#fff'; g.fillText(m.info.name, best.x, best.y);
   }
 
-  return { refresh: look, get picture() { return picture; }, get notes() { return notes; }, get shown() { return shown; } };
+  return { refresh: look, get picture() { return picture; }, get notes() { return notes; }, get shown() { return shown; }, get line() { return strip.hidden ? null : had; } };
 }
