@@ -235,6 +235,18 @@ Chrome with less than about 4 GB of free disk refuses a download of 12 MB or mor
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
+**The picture when WebGL fails (`drawing.js`, 30 December 2026).** SDL asks the canvas for WebGL first and draws in 2D when its WebGL renderer
+fails. A canvas gives only the first kind of context, so the 2D one was null and the game stopped at the start (an iPhone:
+"SDL2.ctx.createImageData"). The 2D picture then goes on a second canvas (`#canvas-2d`) over the first, which keeps the keys and touches; without
+one either, the page says so in a plain sentence. Do not ask the canvas for 2D early: that takes WebGL from everybody. Check: `end-check.mjs`.
+
+**A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
+through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
+program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
+
+**Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
+whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,
@@ -1431,8 +1443,8 @@ main site a feature is in one of three states:
   about a minute (each server reads the store every 60 seconds), and an open page at its next `/api/me`.
 - **The preview** shares the store, hides nothing (a feature not released is there as early access, for the preview's own audience) and
   changes nothing: its Early access tab only shows the days, says so, and links to the main site's.
-- **A Library database** has its own single day: the library form's "Club Legends only until", 14 days ahead by default, empty
-  for everyone at once. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
+- **A Library database** has its own single day: the library form's "Club Legends only until", empty by default:
+  everyone at once. A community database is never locked (the owner, 30 December 2026); a day is only for a season of our own. Until that day `/api/library` lists it with `early` and, for a player below Club Legend,
   `locked`; its zip and its download link answer 403 with the day. Its picture stays public.
 - **Going back** to a build from before the two days (`cloud-deploy.sh --back`): it reads `features.json` alone. The features it does not know it
   does not have, so nothing that waits comes out, nor on a page newer than the server: an open tab, the browser's kept copy, or a deploy with one machine still old (early.js `withNoDays`: what the server does not
@@ -3622,7 +3634,11 @@ them and sends clicks. In the browser the network under it is new:
 - **A restored game waits for its managers** (`managerstatus.js`; docs/research/2026-12-30-host-reload.md; a player's report of 30
   December 2026). The original opens Manager Status after a restore: every manager is Not Playing, the side bar has only Restart
   Game and Exit Game, and Finish is grey until all are taken back. While the hosted game waits there, Host a game says so above
-  its steps, and a message over the game says it once the window is closed. The page reads the state from the engine's memory.
+  its steps, with how many managers are missing, and a message over the game says it once the window is closed; after a minute
+  there, once more with the number (31 December 2026: a host whose friends had all connected and clicked nothing), or the first
+  message again while the host's own manager is the missing one. Each message goes once its moment has passed (`ui.js` dropToast). A friend's page
+  says to click their own name, and at the password box to click the box first: its field takes no typing until then, unlike the
+  host's (`friendScreen`: the host's screen is in the friend's Display). The page reads the state from the engine's memory.
   No key of its own: it is part of `online-play`.
 - **My games** (features.js `online-my-games`, Club Legends first; `onlineui.js` drawMine, `online.js` myGames;
   docs/specs/2026-12-16-online-my-games.md; a player asked how to play again after the first session): the careers this

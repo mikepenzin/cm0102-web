@@ -48,7 +48,7 @@ export function card({ emblem, title, lead, paras = [], box = null, after = [], 
 // withSteps: the Scout's perk also says where to find it (the welcome and the winner's email; the sign-up one is for
 // players who are not members yet).
 const perksOf = (t, withSteps = false) => [
-  { title: t('Early access'), text: t('New seasons, databases and features before everyone else.') },
+  { title: t('Early access'), text: t('New seasons and features before everyone else.') },
   { title: t('Cloud Saves'), text: t('Your saved games on every device, backed up after each save.') },
   { title: t('The full Scout'), text: t('Search every player of your career by attributes, age and potential, with every match shown.')
     + (withSteps ? ` ${t('Sign in with the Google account that shows your membership under Account. Then go to Saved games → ⋯ next to your save → Edit in Squad Hub → Scout.')}` : '') },
@@ -116,7 +116,7 @@ export function reminderMail(t, { until, keepUntil, surely = true, own = null, c
   const box = own === 'squad'
     ? { title: t('After {date}', { date: until }),
       text: t('You go back to your {level} level, and your cloud saves stay with it.', { level: 'Squad Player' }),
-      sub: t('Early access to new seasons, databases and features ends with the prize.') }
+      sub: t('Early access to new seasons and features ends with the prize.') }
     : { title: t('After {date}', { date: until }),
       text: surely ? t('Your cloud saves stay in the cloud until {date}; then they are deleted for good.', { date: keepUntil })
         : t('Your cloud saves stay in the cloud until {date}; after that they may be deleted for good.', { date: keepUntil }),

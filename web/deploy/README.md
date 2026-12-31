@@ -464,7 +464,7 @@ but "not seen" has Membership waiting until they sign in with Google using that 
 
 The levels: `CM_LEVELS` lists the Buy Me a Coffee level names lowest first (Supporter, Squad Player, Club Legend by
 default); it replaces `BMC_CLOUD_LEVELS`, which still works alone (`fly logs` says so; `fly secrets unset
-BMC_CLOUD_LEVELS` once `CM_LEVELS` is set). Club Legends get new features and Library databases early: the admin page's
+BMC_CLOUD_LEVELS` once `CM_LEVELS` is set). Club Legends get new features early, and a season of our own when the library form gives it a day: the admin page's
 **Early access** tab, where the owner releases each feature to them and then to everyone, and the library form's day
 (`web/README.md`, "Levels and early access"). A new feature is hidden from every player until it is released there.
 
