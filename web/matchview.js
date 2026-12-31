@@ -8,7 +8,7 @@
 // notes. Nothing of the game's own picture is changed. Design: web/README.md, "The 2D match".
 import { MatchNotes } from './matchnotes.js';
 import { MatchPicture, LENGTH, WIDTH } from './matchplay.js';
-import { MatchFigures, matchRecord } from './matchstats.js';
+import { MatchFigures, matchRecord, kept } from './matchstats.js';
 
 // The screen that player slot 0 sees: the first word of the top screen is the function that builds it (managerstatus.js TOP).
 // 0x718e90 build_match_screen. Its values are at +0x14, 8 bytes each (PARAM_GET 0x7ff010): 0 the entry of the match, 2 which tab is open
@@ -57,7 +57,9 @@ export function overview(v) {
   const roof = Math.min(...rows.filter((w) => w.y2 < line.y1).map((w) => w.y1)), floor = Math.min(...rows.filter((w) => w.y1 >= line.y2).map((w) => w.y1)), tabs = rows.filter((w) => w.y1 === roof);
   const bar = wide.filter((w) => !(w.flags & 2) && w.y2 < roof).sort((a, b) => a.x1 - b.x1), clubs = bar.filter((w) => w.x2 - w.x1 > (line.x2 - line.x1) * 0.3), goals = bar.filter((w) => /^\d+$/.test(w.text.trim())).map((w) => w.text.trim());
   if (!Number.isFinite(roof) || !Number.isFinite(floor) || clubs.length < 2) return null;
-  return { line, like, x1: Math.min(...tabs.map((w) => w.x1)), x2: Math.max(...tabs.map((w) => w.x2)), top: tabs[0].y2 + 6, bottom: floor - 6, clubs: [clubs[0], clubs[clubs.length - 1]], goals, minute: at(3)?.text.trim() ?? '' };
+  // Last 5 Mins as the game's own bar has it now (after the last whistle the record goes a step further than the bar): its two parts are the third and the fourth widget after value 0x21.
+  const [h, a] = [3, 4].map((n) => { const w = all.find((o) => o.i === value(0x21) + n); return w ? w.x2 - w.x1 : 0; }), home = Math.round(100 * h / (h + a)), five = h + a > 0 ? [home, 100 - home] : null;
+  return { line, like, x1: Math.min(...tabs.map((w) => w.x1)), x2: Math.max(...tabs.map((w) => w.x2)), top: tabs[0].y2 + 6, bottom: floor - 6, clubs: [clubs[0], clubs[clubs.length - 1]], goals, minute: at(3)?.text.trim() ?? '', five };
 }
 
 const rgb = (c) => [(c >> 11) * 255 / 31, (c >> 5 & 63) * 255 / 63, (c & 31) * 255 / 31].map(Math.round), css = (c) => `rgb(${c.join()})`;
@@ -90,7 +92,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '';
+  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '';
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -140,8 +142,10 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const left = c.left - s.left, top = c.top - s.top, b = o.like, high = Math.max(44, (b.y2 - b.y1 + 1) * q), w = (o.x2 - o.x1) * k, h = (o.bottom - o.top) * q;
     style(box, full ? { left: 0, top: 0, width: s.width, height: s.height } : { left: left + o.x1 * k, top: top + o.top * q, width: w, height: h });
     const H = full ? s.height : h, W = full ? s.width : w, foot = Math.max(27, Math.min(full ? 44 : 62, H * (full ? 0.1 : 0.122)));
+    const tall = full && H > W;              // upright: the pitch over the whole width, below it the line, the score and the events
+    box.classList.toggle('tall', tall);
     box.classList.toggle('full', full); box.classList.toggle('narrow', !full && w < 420); box.classList.toggle('small', !full && (w < 760 || h < 340));
-    style(box, { gridTemplateRows: `minmax(0, 1fr) ${foot}px`, fontSize: Math.max(9, Math.min(13, full ? H / 30 : h / 26)), gridTemplateColumns: full ? `minmax(0, 1fr) ${Math.min(W * 0.72, (H - foot - 4) * 1.6)}px` : w < 420 ? 'minmax(0, 1fr)' : 'minmax(0, 0.69fr) minmax(0, 0.31fr)' });
+    style(box, { gridTemplateRows: tall ? `${W / 1.5}px ${foot}px minmax(0, 1fr)` : `minmax(0, 1fr) ${foot}px`, fontSize: Math.max(9, Math.min(13, tall ? W / 28 : full ? H / 30 : h / 26)), gridTemplateColumns: tall ? 'minmax(0, 1fr)' : full ? `minmax(0, 1fr) ${Math.min(W * 0.72, (H - foot - 4) * 1.6)}px` : w < 420 ? 'minmax(0, 1fr)' : 'minmax(0, 0.69fr) minmax(0, 0.31fr)' });
     style(button, { left: left + b.x1 * k, width: (b.x2 - b.x1 + 1) * k, height: high, top: top + c.height - high - b.x1 * k, fontSize: Math.max(9, 13 * k) });
     button.style.setProperty('--off', css(rgb(b.ink)));
   }
@@ -163,7 +167,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const v = now ? view() : null, o = now && notes.ticks > 0 && !kicks ? overview(v) : null, some = Boolean(o);
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || !wanted || stopped(v) || menuOpen(v))) full = false;
-    if (there) { kit = kits(o.clubs); lay(o); board(o); }
+    if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
     if (now) figures.read(matchRecord(v, entry(v)));
     const show = there && wanted;
     if (show !== shown) {
@@ -231,33 +235,33 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   // The figures at the right. Drawn when something of them, the place or the language is another.
   function figure() {
-    const r = figures?.record, r0 = side.getBoundingClientRect(), key = [figures?.sign, figures?.shots.length, r0.width, r0.height, full, kit?.map((k) => k.disc)].join();
+    const r = figures?.record, r0 = side.getBoundingClientRect(), key = [figures?.sign, r?.five ? five : null, figures?.shots.length, r0.width, r0.height, full, kit?.map((k) => k.disc)].join();
     if (!r || key === drawn || !r0.width) return;
     drawn = key;
-    for (const [id, two, unit] of [['five', r.five, '%'], ['tries', r.shots, '']]) {
+    for (const [id, two, unit] of [['five', r.five ? five ?? r.five : null, '%'], ['tries', r.shots, '']]) {
       const el = $(`#matchview-${id}`), [a, b] = two ?? [0, 0], [home, both, away] = el.lastElementChild.children;
       el.style.visibility = two ? '' : 'hidden';
       set(home, `${a}${unit}`); set(away, `${b}${unit}`);
       [...both.children].forEach((s, i) => style(s, { width: `${a + b ? 100 * two[i] / (a + b) : 50}%`, background: kit[i].disc, opacity: a + b ? '1' : '0.25' }));
     }
     events();
-    if (!full) { attacks(...size(charts[0])); shots(...size(charts[1])); }
+    if (!full || box.classList.contains('tall')) { attacks(...size(charts[0])); shots(...size(charts[1])); }
   }
 
-  // As many as there is room for: the newest first; a goal stays when others have to go.
+  // As many as there is room for (matchstats.js kept), the newest first, and then how many more there are. A long name is cut short, never what stands after it.
   function events() {
-    const all = figures.events, row = (e) => {
-      const li = document.createElement('li'), c = document.createElement('i'), m = document.createElement('b'), n = document.createElement('span');
+    const rows = (list, more) => list.map((e) => {
+      const li = document.createElement('li'), c = document.createElement('i'), m = document.createElement('b'), n = document.createElement('span'), w = document.createElement('em');
       m.textContent = e.minute ? `${e.minute}'` : ''; c.style.background = kit[e.side].disc;
-      n.textContent = `${man(e.id).name}${WORDS[e.what] ?? ''}${e.what === 'sub' && e.off !== null ? ` / ${man(e.off).name}` : ''}`;
-      li.append(m, c); li.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 16 16" aria-hidden="true">${MARKS[e.what]}</svg>`); li.append(n);
+      n.textContent = `${man(e.id).name}${e.what === 'sub' && e.off !== null && man(e.off).name ? ` / ${man(e.off).name}` : ''}`; w.textContent = WORDS[e.what] ?? '';
       li.dataset.what = e.what;
+      li.append(m, c); li.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 16 16" aria-hidden="true">${MARKS[e.what]}</svg>`); li.append(n, w);
       return li;
-    };
-    const rows = all.map(row);
-    list.replaceChildren(...rows);
-    const goal = (li) => ['goal', 'own', 'penalty'].includes(li.dataset.what);
-    while (list.scrollHeight > list.clientHeight + 1 && rows.length > 1) { let i = rows.length - 1; while (i > 0 && goal(rows[i])) i--; rows.splice(i || rows.length - 1, 1)[0].remove(); }
+    }).concat(more ? [Object.assign(document.createElement('li'), { className: 'more', textContent: t('+ {n} more', { n: more }) })] : []);
+    const all = figures.events.filter((e) => man(e.id).name);
+    list.replaceChildren(...rows(all.slice(0, 1), 0));
+    const one = list.firstElementChild?.getBoundingClientRect().height, few = kept(all, one ? Math.max(1, Math.floor((list.clientHeight + 1) / one)) : all.length);
+    list.replaceChildren(...rows(few.rows, few.more));
   }
 
   function size(c) {

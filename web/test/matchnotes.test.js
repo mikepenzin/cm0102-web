@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
 import { MatchPicture } from '../matchplay.js';
-import { MatchFigures, matchRecord } from '../matchstats.js';
+import { MatchFigures, matchRecord, kept } from '../matchstats.js';
 import { kits } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
@@ -98,4 +98,13 @@ test('the figures come from the game\'s record: shots counted there, cards, subs
   man(24, 0x2d, 1); man(24, 0x34, 70); [1, 4, 5, 70].forEach((x, i) => b(0x5f + i, x)); b(0x63, -1); man(7, 0x30, 60); man(12, 0x32, 60); v.setInt16(R + 0x4d, 70, true); read();
   assert.deepEqual(what(), ['71,red,24,1,', '61,sub,12,0,7', '31,yellow,24,1,', '30,own,23,0,', '12,goal,9,0,']);
   b(0x53, 1); assert.equal(matchRecord(v, 64).five, null, 'no possession in a shoot-out, as on the game\'s screen');
+});
+
+test('where the events are too many for the place, goals and red cards stay, yellow cards go first, and the rest is counted', () => {
+  const list = (s) => [...s].map((c, i) => ({ minute: 90 - i, what: { g: 'goal', r: 'red', m: 'missed', s: 'sub', h: 'hurt', y: 'yellow', o: 'own', p: 'penalty' }[c] })), what = (s, room) => { const k = kept(list(s), room); return [k.rows.map((e) => e.what[0]).join(''), k.more]; };
+  assert.deepEqual(what('ygsr', 4), ['ygsr', 0]);
+  assert.deepEqual(what('yysgyhrsgmy', 6), ['sgrgm', 6]);
+  assert.deepEqual(what('yyyyr', 2), ['r', 4]);
+  assert.deepEqual(what('gggggg', 3), ['gg', 4]);
+  assert.deepEqual(kept([], 0), { rows: [], more: 0 });
 });

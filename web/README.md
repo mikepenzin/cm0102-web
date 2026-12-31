@@ -2984,13 +2984,15 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *Where*: everything between the upper and the lower tabs. The score bar, both rows of tabs, the side bar and the stadium bar stay uncovered.
   `overview()` finds the places from the game's widgets, so it holds in every picture size. The other tabs have no pitch. At the left the pitch in nearly its
   real shape, under it the commentary, at the right the figures. On a small picture (a phone held sideways) the figures go without the shot map; under
-  420 px of width (a phone upright) there are none.
+  420 px of width (a phone upright) there are none, but large they stand below the pitch.
 - *The commentary*: `speak()` reads the game's own commentary widget each frame, its words, its colours (the attacking club's) and, at a goal, its flashing, which
   is the game swapping the two colours. The line before stands small below it. Nothing is written into the engine.
 - *The figures* (`matchstats.js`): shots, Last 5 mins, goals, cards and substitutions come from the game's record of the match, the one Match Stats and Player Ratings are drawn
   from; the game fills it after the last line of a moment, so they are never ahead. Attacks by minute (ticks with the ball at a man in the last third, home up, away
   down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. A yellow card's minute is the one
   at which the record first has it; the record keeps none.
+  Last 5 mins is what the game's own bar has (after the last whistle the record goes a step further than the bar). Where the events are too many for the place, `kept()`
+  leaves the weightiest, goals first and yellow cards last, and the last row says how many more there are.
 - *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
   goes to the usual middle and back (first half or second, date, competition, referee, attendance and weather are there); the next match opens from above again.
 - *Large*: a tap (or click) on the pitch makes it as large as the page beside the page's own buttons, with the clubs, goals, minute and events at the left; one more, a menu or a question

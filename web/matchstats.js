@@ -29,6 +29,15 @@ export function matchRecord(v, entry) {
   return { at: r, minute: v.getInt16(r + 0x4d, true), end: v.getInt16(r + 0x4f, true), shots: both(0x127), target: both(0x128), five: v.getInt32(r + 0x53, true) ? null : five[0] && five[1] ? five : [50, 50], men, incidents };
 }
 
+// Which of the match's events stay where there is room for so many rows, in their order: the goals first, then red cards, missed penalties, substitutions, injuries,
+// and yellow cards last; of one kind the newest. The last row is then for how many are left out.
+const RANK = { goal: 0, own: 0, penalty: 0, red: 1, missed: 2, sub: 3, hurt: 4, yellow: 5 };
+export function kept(events, room) {
+  if (events.length <= room) return { rows: events, more: 0 };
+  const stay = new Set(events.map((e, i) => [e, i]).sort((a, b) => RANK[a[0].what] - RANK[b[0].what] || a[1] - b[1]).slice(0, Math.max(1, room - 1)).map(([e]) => e));
+  return { rows: events.filter((e) => stay.has(e)), more: events.length - stay.size };
+}
+
 export class MatchFigures {
   constructor(notes) { this.notes = notes; this.restart(); }
 
