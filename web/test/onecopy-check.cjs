@@ -32,7 +32,7 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
   let ok = true, server = null, front = null, ctx = null, mounted = false;
   const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); ok &&= Boolean(cond); };
   let all = 0, total = 0;                                // the files the page asks for (files.json)
-  let sent = [];
+  let sent = [], visits = 0;
   const open = new Set();
   const serve = async () => {
     server = spawn(process.execPath, [path.join(ROOT, 'web/server.mjs')], { stdio: ['ignore', 'pipe', 'inherit'],
@@ -52,28 +52,55 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     const dir = ['Default/Cache', 'cache2', 'cache', 'WebKitCache'].map((d) => path.join(disk, profile, d)).find((d) => fs.existsSync(d));
     return dir ? Math.round(Number(execFileSync('du', ['-sb', dir]).toString().split('\t')[0]) / MB) : null;
   };
+  // Ends this check's own browser on that profile (it did not close): the processes that have the profile's folder in their command line.
+  const end = (profile) => {
+    const dir = path.join(disk, profile);
+    for (const pid of fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n) && Number(n) !== process.pid)) {
+      try { if (fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').some((a) => a === dir || a === `--user-data-dir=${dir}`)) process.kill(Number(pid), 'SIGKILL'); } catch { /* gone */ }
+    }
+  };
+  // Every wait for the browser has a limit and a name. Three runs in Firefox stood still until the job's 25 minutes were over and said nothing (30 and
+  // 31 December 2026): a call of the page and the browser's close wait for ever, and an error before a close is only told after it.
+  const within = (what, p, ms = 60000) => {
+    let timer;
+    return Promise.race([p, new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what}: no answer in ${ms / 1000} s`)), ms); })]).finally(() => clearTimeout(timer));
+  };
   const visit = async (profile, { copy = false, control = false, seed = false } = {}) => {
     sent = [];
-    ctx = await playwright[WHICH].launchPersistentContext(path.join(disk, profile), { viewport: { width: 1100, height: 760 } });
-    const p = ctx.pages()[0] ?? await ctx.newPage(), errors = [];
-    p.on('pageerror', (e) => errors.push(e.message));
-    await p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'commit' });
-    await p.waitForFunction(() => window.__fake || document.getElementById('go'), null, { timeout: 60000 })
-      .catch(async (e) => { console.log(`     no start: ${JSON.stringify(await p.evaluate(() => ({ state: document.readyState, words: document.getElementById('overlay')?.textContent.slice(0, 80), log: document.getElementById('log')?.textContent.slice(-600) })).catch(String))}; asked of the server and not answered: ${[...open].join(' ')}`); throw e; });
-    if (await p.locator('#go').count()) await p.click('#go');
-    await p.waitForFunction(() => window.__fake, null, { timeout: 180000 });
-    if (copy) for (let i = 0; i < 90 && !await p.evaluate(async () => Boolean(await (await caches.open('cm0102-shell')).match('/__copy/current'))); i++) await p.waitForTimeout(500);
-    // As a player of the page before has it: a file in the HTTP cache too, here gone from the page's own.
-    if (seed) await p.evaluate(async () => {
-      const c = await caches.open('cm0102-game-files'), q = (await c.keys()).find((x) => /second_names\.dat/.test(x.url));
-      await (await fetch(q.url)).arrayBuffer(); await c.delete(q);
-    });
-    if (control) await p.evaluate(async () => { await (await fetch('/game/Data/second_names.dat?control')).arrayBuffer(); });
-    await p.waitForTimeout(2000);
-    const kept = await p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).map((q) => decodeURIComponent(new URL(q.url).pathname)));
-    await ctx.close(); ctx = null;
-    const times = {}; for (const f of sent) times[f] = (times[f] ?? 0) + 1;
-    return { sent: sent.length, twice: Object.keys(times).filter((f) => times[f] > 1), large: sent.filter((f) => BIG.includes(f)), kept: kept.length, piece: kept.filter((f) => !f.startsWith('/game/')), http: httpCache(profile), errors };
+    const name = `the visit ${++visits} (${profile}${copy ? ', copy' : ''}${control ? ', control' : ''}${seed ? ', seed' : ''})`, from = Date.now(), done = [];
+    const step = async (what, p, ms) => { const r = await within(what, p, ms).catch((e) => { throw e.message.startsWith(what) ? e : new Error(`${what}: ${e.message}`); }); done.push(`${what} ${((Date.now() - from) / 1000).toFixed(1)} s`); return r; };
+    let p = null;
+    try {
+      ctx = await step('the browser opens', playwright[WHICH].launchPersistentContext(path.join(disk, profile), { viewport: { width: 1100, height: 760 } }));
+      p = ctx.pages()[0] ?? await step('a page', ctx.newPage()); const errors = [];
+      p.on('pageerror', (e) => errors.push(e.message));
+      await step('the address', p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'commit' }));
+      await step('the start', p.waitForFunction(() => window.__fake || document.getElementById('go'), null, { timeout: 60000 }), 65000);
+      if (await step('is there a button', p.locator('#go').count())) await step('the button', p.click('#go'));
+      await step('the game', p.waitForFunction(() => window.__fake, null, { timeout: 120000 }), 125000);
+      if (copy) await step('the copy of the page', (async () => { for (let i = 0; i < 90 && !await p.evaluate(async () => Boolean(await (await caches.open('cm0102-shell')).match('/__copy/current'))); i++) await p.waitForTimeout(500); })(), 90000);
+      // As a player of the page before has it: a file in the HTTP cache too, here gone from the page's own.
+      if (seed) {
+        const url = await step('seed: the list of the cache', p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).find((x) => /second_names\.dat/.test(x.url)).url));
+        await step('seed: the fetch', p.evaluate(async (u) => { window.__seed = await fetch(u); }, url));
+        await step('seed: its body', p.evaluate(async () => { await window.__seed.arrayBuffer(); }));
+        await step('seed: the delete', p.evaluate(async (u) => { await (await caches.open('cm0102-game-files')).delete(u); }, url));
+      }
+      if (control) await step('the plain download', p.evaluate(async () => { await (await fetch('/game/Data/second_names.dat?control')).arrayBuffer(); }));
+      await p.waitForTimeout(2000);
+      const kept = await step('what is kept', p.evaluate(async () => (await (await caches.open('cm0102-game-files')).keys()).map((q) => decodeURIComponent(new URL(q.url).pathname))));
+      await step('the close', ctx.close()); ctx = null;
+      const times = {}; for (const f of sent) times[f] = (times[f] ?? 0) + 1;
+      return { sent: sent.length, twice: Object.keys(times).filter((f) => times[f] > 1), large: sent.filter((f) => BIG.includes(f)), kept: kept.length, keptLarge: BIG.filter((f) => kept.includes(`/game/${f}`)), piece: kept.filter((f) => !f.startsWith('/game/')), http: httpCache(profile), errors };
+    } catch (e) {
+      // Told here, before any close: the step, those before it, what the server still owes, and what the page was doing.
+      const page = p && await within('the page', p.evaluate(() => ({ state: document.readyState, words: document.getElementById('overlay')?.textContent.slice(0, 80), log: document.getElementById('log')?.textContent.slice(-600) })), 5000).catch((x) => x.message);
+      console.log(`     ${name} stopped: ${e.message.split('\n')[0]}; done before: ${done.join(', ') || 'nothing'}; asked of the server and not answered: ${[...open].join(', ') || 'nothing'}; the page: ${JSON.stringify(page)}`);
+      const c = ctx; ctx = null;
+      if (c) await within('the close', c.close(), 10000).catch(() => {});
+      end(profile);
+      throw e;
+    }
   };
   const leave = (gb) => {                                // the disk with this much free
     const fill = path.join(disk, 'fill'); fs.rmSync(fill, { force: true });
@@ -107,17 +134,21 @@ const BIG = ['Data/language.ldb', 'Data/staff.dat'];
     front.closeAllConnections?.(); await new Promise((r) => front.close(r));
     const gone = await visit('room').catch((e) => ({ errors: [e.message.slice(0, 200)] }));
     if (WHICH === 'chromium') check('the server gone: the game starts from the browser', gone.kept === all && !gone.errors.length, gone); else console.log(`     the server gone (not checked in ${WHICH}): ${JSON.stringify(gone).slice(0, 200)}`);
-    await ctx?.close().catch(() => {}); ctx = null;
     fs.rmSync(path.join(disk, 'room'), { recursive: true, force: true });
     await new Promise((r) => front.listen(PORT, '127.0.0.1', r));
     if (WHICH === 'chromium') {
+      // Not at the edge: 1 to 3.8 GB refuse both large files, 4.2 GB keeps staff.dat (31 December 2026). One run kept it at 3 all the same, cause
+      // not known: so the line has the free space before and after, and what was kept.
       leave(3);
-      const a = await visit('low'), b = await visit('low');
-      check('3 GB free: the page keeps all but the two large files, each file is sent once', a.sent === all && !a.twice.length && a.kept === all - 2 && !a.errors.length, a);
+      const free = () => { const d = fs.statfsSync(disk); return Number((d.bavail * d.bsize / GB).toFixed(2)); }, room = [free()];
+      const a = await visit('low'); room.push(free());
+      const b = await visit('low');
+      check('3 GB free: the page keeps all but the two large files, each file is sent once', a.sent === all && !a.twice.length && a.kept === all - 2 && !a.errors.length, { ...a, free: room });
       check('the next visit: at most the large ones, once each, and none that the HTTP cache still has', b.sent === b.large.length && b.sent < 2 && !b.errors.length, b);
     }
+  } catch (e) {
+    check('the check ran to its end', false, e.message.split('\n')[0]);
   } finally {
-    await ctx?.close().catch(() => {});
     front?.close(); server?.kill();
     if (mounted) { for (let i = 0; i < 5; i++) { try { root('umount', disk); break; } catch { await new Promise((r) => setTimeout(r, 1000)); } } }
     fs.rmSync(tmp, { recursive: true, force: true });
