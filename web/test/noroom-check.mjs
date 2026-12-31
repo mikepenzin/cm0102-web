@@ -126,6 +126,7 @@ try {
   check('no room for another device\'s version of a save that is here: the message says that the one here is not in the cloud, and not to delete it', (await said()).some((x) => ONLY.test(x)) && !(await said()).some((x) => /safe in the cloud/.test(x)), [await said(), (await log()).slice(-900)]);
   await p.click('#saves-open');
   check('Saved games has one line for it, not two, and none that says to keep the page open', /^1 save is not in the cloud$/.test((await p.textContent('#saves-room .msg > span')).trim()) && !(await p.isVisible('#saves-behind')) && !/keep this page open/.test(await p.getAttribute('#cloud-status', 'title') ?? ''), await p.textContent('#saves-notices'));
+  check('nor does the row say that it goes to the cloud by itself', !/goes there by itself/.test(await p.evaluate(() => document.getElementById('saves-list').outerHTML)) && /do not delete it/.test(await p.evaluate(() => document.getElementById('saves-list').outerHTML)));
   if (SHOTS) await p.screenshot({ path: join(resolve(SHOTS), 'noroom-here.png') });
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();

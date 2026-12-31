@@ -71,6 +71,9 @@ test('markInfo: a mark of the Cloud column that does not say it all has its mean
   assert.match(markInfo('here', { auto: false }).key, /was removed from the cloud/);
   assert.match(markInfo('goes').key, /later version.*next start/);
   assert.match(markInfo('waiting').key, /not in the cloud yet/);
+  const noRoom = markInfo('waiting', { noRoom: 'A.sav' });      // it does not go by itself then (review C635)
+  assert.match(noRoom.key, /did not fit in this browser.*do not delete it/);
+  assert.deepEqual(noRoom.vars, { name: 'A.sav' });
   assert.match(markInfo('later').key, /10 minutes/);
   for (const clear of ['cloud', 'up', 'big']) assert.equal(markInfo(clear), null);
 });

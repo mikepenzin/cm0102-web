@@ -714,12 +714,13 @@ export function savesInfo({ cloud, kept, safari, refused, tip, autos, autosHere,
   ].filter(Boolean);
 }
 // What a mark of the Cloud column means, where it does not say it itself, or null. auto: a file of the game's Auto Save, never sent.
-export function markInfo(mark, { auto = false } = {}) {
+// noRoom: its name, when another device's version of it found no room here (account.js roomHere): it does not go up by itself then.
+export function markInfo(mark, { auto = false, noRoom = null } = {}) {
   switch (mark) {
     case 'here': return auto ? { key: 'The files of the game\'s Auto Save stay only in this browser.' }
       : { key: 'This save was removed from the cloud. It goes there again after you save it in the game.' };
     case 'goes': return { key: 'A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.' };
-    case 'waiting': return { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
+    case 'waiting': return noRoom ? { key: 'The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.', vars: { name: noRoom } } : { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
     case 'later': return { key: 'A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.' };
     default: return null;
   }
@@ -832,7 +833,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     box.hidden = !p;
     if (p) { box.firstChild.textContent = `${p} `; box.querySelector('button').onclick = openPromo; }
     const markTag = (st, f) => {
-      const means = markInfo(st, { auto: madeByAuto(FS, f) && (c.stays?.(f) ?? true) });
+      const means = markInfo(st, { auto: madeByAuto(FS, f) && (c.stays?.(f) ?? true), noRoom: c.roomHere?.().includes(f.name) ? f.name : null });
       return means ? infoTag(`mark ${f.name}`, tx({ key: 'What “{mark}” means', vars: { mark: tx(CLOUD[st]) } }), [tx(means)]) : '';
     };
     const state = (f) => {

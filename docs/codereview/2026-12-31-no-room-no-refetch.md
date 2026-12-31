@@ -28,7 +28,7 @@ The three places the author asked about:
 
 ### Fix agent answer
 
-Taken. `roomHere` (account.js) names the saves that wait and are here too (`both`, `copy`). Each gets its own sentence: the other device's version did not fit, the one here is not in the cloud, do not delete it, download it. In Saved games there is one line for it ("1 save is not in the cloud", with Try again and that sentence), and the line and the bar's hint that say to keep the page open leave it out. Ten languages. While testing it I found that the message was once a visit for all saves, so that an earlier one about another save hid this one: now it is once a visit for each. Red first: `noroom.test.js` (roomHere), `noroom-check.mjs` on the page.
+Taken. `roomHere` (account.js) names the saves that wait and are here too (`both`, `copy`). Each gets its own sentence: the other device's version did not fit, the one here is not in the cloud, do not delete it, download it. In Saved games there is one line for it ("1 save is not in the cloud", with Try again and that sentence), and the line and the bar's hint that say to keep the page open leave it out. The ⓘ beside its "Not yet" said "It goes there by itself while the page is open": it now has the same sentence. Ten languages. While testing it I found that the message was once a visit for all saves, so that an earlier one about another save hid this one: now it is once a visit for each. Red first: `noroom.test.js` (roomHere), `noroom-check.mjs` on the page.
 
 ## C636: any failure of the storage, twice, is told as no room, and is not tried again in the visit
 
