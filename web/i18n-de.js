@@ -2753,4 +2753,8 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} Spielstand passte beim letzten Mal nicht in diesen Browser. In der Cloud ist er sicher, und während du spielst, wird es noch einmal versucht.","other":"{n} Spielstände passten beim letzten Mal nicht in diesen Browser. In der Cloud sind sie sicher, und während du spielst, wird es noch einmal versucht."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} von deinem anderen Gerät passte nicht in diesen Browser. Der Spielstand hier ist nicht in der Cloud: Lösche ihn nicht, und lade ihn zur Sicherheit herunter. Gib Speicherplatz auf dem Datenträger frei und klicke dann unter Spielstände auf Erneut versuchen.",
   "{n} save is not in the cloud": {"one":"{n} Spielstand ist nicht in der Cloud","other":"{n} Spielstände sind nicht in der Cloud"},
+  "The match from above": "Das Spiel von oben",
+  "Match from above": "Von oben",
+  "Match screen": "Spielbildschirm",
+  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Sieh dein Spiel auf einem Spielfeld, mit beiden Mannschaften als nummerierten Spielern. Der Knopf ist auf dem Spielbildschirm.",
 };

@@ -16,6 +16,7 @@
  * those steps take numbers from the human match, so its result depends on the speed. Since item 155
  * they take numbers from a second stream (match_numbers.c), and the speed, Faster and Fastest too, does not change it. */
 #include "win.h"
+#include "match_record.h"
 
 #include <string.h>
 
@@ -85,6 +86,7 @@ RT_WRAP(005fcff0, speed_get)
 /* The commentary step, thiscall (human game record). */
 RT_WRAP(006b55c0, commentary_step)
 {
+    match_record_step(rt_arg(0));       /* the page's match view: only reads */
     uint32_t record = injury_pause_before();
     win_game_work();                    /* a match runs: no idle sleep (user32.c, #58) */
     uint8_t speed = match ? g_mem[match + MATCH_SPEED] : 0;

@@ -1558,6 +1558,9 @@ place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check run
   club's training facilities out of 20, off and on, with the real engine.
 - **By hand** too: `test/submenu-check.mjs` (a browser build of the engine and the game files; `--asyncify`): on a phone held sideways, a tap
   on an item with a submenu opens it, in the side bar, the search, a player's Action and the tactics; the mouse as in the original. Two minutes.
+- **By hand** too: `test/matchview-check.mjs` (a browser build of the engine, the game files and `start.sav`): a match is played to full time
+  under the match from above; the button on the match screen alone, no goal before the game's, and with `--save` and `--off` the two saves
+  to compare. `--slow 4` and `--phone` for the frame times. About five minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1632,6 +1635,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `match-view` | The match screen: the button Match from above at the foot of the game's side bar opens a pitch over the screen; Help's touch table says where it is | by hand | `test/matchview-check.mjs` ("a press opens the pitch", "never a goal before the game had it") |
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; a restored game that waits for its managers, and Play on a network career: `test/managerstatus.test.js`, `test/online-check.mjs` ("a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works", "Play on a network career: asks, and says where Host again is; No opens nothing"); the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
@@ -2972,6 +2976,22 @@ right-button drag easily), but the browser reports the left button with Control,
 click: on the game, the page turns it into the right button from the press to the release (`mountMacRightButton`,
 `touch.js`). The game reads no Control with a click, so nothing is lost. With a mouse the right-button drag worked
 already (a run of the real engine in Chromium: the dashed target while held, the run after the release).
+
+**The match from above** (`matchview.js`; features.js `match-view`): on the game's match screen the button Match from above lies at the foot
+of the game's side bar and opens a pitch over the rest of the screen; the same button, now Match screen, leads back. The side bar stays
+the game's: Kick Off, Tactics, Commentary Speed. When the game opens a menu there or another screen comes, the pitch steps aside. The game's own screen goes on
+under it, unchanged.
+
+- *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
+  `src/recomp_rt/win/match_record.c` (its head has the addresses) copies the ticks, the events and the shown lines to a buffer of its own while the
+  page asks (`rt_web_match_record`); it only reads the game, so a match is the same with it and without. `matchnotes.js` reads the buffer.
+- *What is ours*: the movement between the parts (`matchplay.js`). Each man must be in his part at each tick, the ball with the man the
+  event names; between them the paths change speed as little as they can and nobody stands on another. It is a picture of the match, not a record of steps.
+- *Never before the line*: an event is drawn when its line is on the match screen, or when a newer tick says that it had none. Score,
+  minute and line under the pitch come when the picture reaches them, so they can be some seconds behind the side bar's.
+- *Pace*: the game goes through quiet minutes far faster than men can run, so the picture shows what leads to each line and cuts to the next.
+- Every player is a round disc with the shirt number of the game's own match record, home blue, away orange, keepers dark with a ring; the man on the ball has
+  a white ring and his name. With less motion asked of the device, still pictures: one at each line.
 
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,

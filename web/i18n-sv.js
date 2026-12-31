@@ -2753,4 +2753,8 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} sparat spel fick inte plats i den här webbläsaren förra gången. Det ligger tryggt i molnet och provas igen medan du spelar.","other":"{n} sparade spel fick inte plats i den här webbläsaren förra gången. De ligger tryggt i molnet och provas igen medan du spelar."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} från din andra enhet fick inte plats i den här webbläsaren. Sparfilen här finns inte i molnet: radera den inte, och ladda ner den för säkerhets skull. Frigör utrymme på disken och tryck sedan på Försök igen i Sparade spel.",
   "{n} save is not in the cloud": {"one":"{n} sparat spel är inte i molnet","other":"{n} sparade spel är inte i molnet"},
+  "The match from above": "Matchen ovanifrån",
+  "Match from above": "Ovanifrån",
+  "Match screen": "Matchskärm",
+  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Se din match på en plan, med båda lagen som numrerade spelare. Knappen finns på matchskärmen.",
 };

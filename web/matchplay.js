@@ -1,0 +1,380 @@
+// The movement of the match view (matchview.js): smooth players and a ball from what the match engine keeps, a few ticks at a
+// time. The engine knows each player's and the ball's part of the pitch (9 x 12 parts) once a tick, 11 ticks a minute, and who
+// touches the ball. All of that is kept to: at each tick each player is in his part, at his touch he is at the ball. The way
+// between is ours. What is drawn already never changes; what comes is only what the game has told (MatchPlay.event).
+//
+// Metres, x along the pitch (0..105, the home side attacks to 105), y across (0..68). Times are the picture's own seconds.
+export const LENGTH = 105, WIDTH = 68;
+const CX = LENGTH / 12, CY = WIDTH / 9, DT = 0.2, ROOM = 2048, APART = 2.9, FAST = 8.2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot;
+const middle = (c) => [(c[1] + 0.5) * CX, (c[0] + 0.5) * CY];
+const box = (c) => [c[1] * CX + 0.35, (c[1] + 1) * CX - 0.35, c[0] * CY + 0.35, (c[0] + 1) * CY - 0.35];
+const spot = (x, y) => [x, x, y, y];
+
+// What an event of the engine is (its id less 8000, the lines of the original's events file), as a letter:
+// g, m a pass along the ground, c a chipped one, k a long ball or clearance, h a header, x, X a low and a high cross, s a shot, b a shot off
+// a leg, T, C, F, K, P the taker of a throw-in, corner, free kick, goal kick, penalty, p he gets the ball, r he runs with it, t a tackle won,
+// v a save, G a goal, W, w, o, O past or over the goal (just, well), B the post or the bar, 1, 2, 3 out for a throw-in, corner, goal kick, 0, 4 a restart.
+const KINDS = {
+  r: '0 2 8-13 15 17-19 401-403 534 538-546 557 562-563 572-574 577-579 581-582 584 640 670', p: '3-4 6-7 16 29 32 467 510-511 527 548 558 583 651-652 667-668',
+  t: '34 528 599', g: '39-44 46 50 225 282-309 366-372 522 524 526 590-591 636 676', h: '45 47 49 373-376 461 519 635 661', k: '48 338-365 500 535 549',
+  x: '51 389-400', X: '377-388', c: '226-281', m: '310-337 592-594', 0: '52 495', 1: '54', 2: '53', 3: '55', 4: '56-58 430 432 674', T: '59-60', F: '61', K: '62', P: '63', C: '64',
+  s: '66-67 70-126 565-566 585-588 596', b: '68', w: '127 131 486', O: '128-130 132-133 485', W: '134', o: '135', B: '136-139 483-484', v: '162 164 463-464 482 513', G: '191',
+};
+const KIND = new Map();
+for (const [k, list] of Object.entries(KINDS)) for (const part of list.split(' ')) { const [a, b = a] = part.split('-').map(Number); for (let i = a; i <= b; i++) KIND.set(i, k); }
+export const kindOf = (id) => KIND.get(id - 8000) ?? '-';
+
+// The ball's speed by kind, metres a second, and how high it goes, as a part of the way.
+const SPEED = { g: 17, m: 20, c: 16, h: 13, k: 19, x: 21, X: 17, s: 27, T: 13, C: 18, F: 19, K: 20, P: 25, l: 12, b: 16, v: 14, B: 16, 0: 14 };
+const HIGH = { c: 0.16, h: 0.1, k: 0.16, X: 0.17, C: 0.17, K: 0.2, T: 0.12, F: 0.1, s: 0.03, v: 0.08, B: 0.1, b: 0.05 };
+
+export class MatchPlay {
+  // players: [{ id: side * 20 + place, keeper }]; a player who comes on is added by his first tick.
+  constructor() {
+    this.players = new Map();
+    this.now = 0;                                       // what is drawn: nothing before it changes
+    this.restart();
+  }
+
+  // A cut: the picture goes on from another moment. No path leads there.
+  restart() {
+    this.base = 0; this.end = 0; this.time = 0; this.now = 0; this.count = 0;
+    this.touches = []; this.ticks = [];
+    for (const P of this.players.values()) { P.pins = []; P.filled = -1; P.on = false; P.off = -1; }
+  }
+
+  player(id) {
+    let P = this.players.get(id);
+    if (!P) { P = { id, X: new Float32Array(ROOM), Y: new Float32Array(ROOM), A: new Float32Array(ROOM), pins: [], filled: -1, on: false, role: null }; this.players.set(id, P); }
+    return P;
+  }
+
+  // The first node that may still change: the curve drawn now runs through the two nodes after it (at).
+  get free() { return Math.floor(this.now / DT) + 3; }
+
+  random() { const v = Math.sin(++this.count * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); }
+
+  // The seconds of play that are known and not drawn yet.
+  get ahead() { return this.time - this.now; }
+
+  last(P) { return P.pins[P.pins.length - 1]; }
+
+  // The first moment he can be in that box: from where he is drawn, or from his last pin.
+  reach(P, b, speed) {
+    const q = this.last(P);
+    if (!q) return 0;
+    let from = q.b, t = q.t;
+    if (t < this.now + 0.6) { t = this.now + 0.6; const [x, y] = this.at(P, t); from = spot(x, y); }
+    const dx = Math.max(0, from[0] - b[1], b[0] - from[1]), dy = Math.max(0, from[2] - b[3], b[2] - from[3]);
+    return t + (hyp(dx, dy) + (dx || dy ? 1.6 : 0)) / speed;
+  }
+
+  // P is in box b at time t. hard: a touch or a tick (it always holds); wish: where in the box.
+  pin(P, t, b, w, wish) {
+    const n = Math.max(Math.round(t / DT), this.free), old = P.pins.find((q) => q.n === n);
+    if (old && old.w > w) return;
+    const q = { n, t: n * DT, b, w, x: clamp(wish[0], b[0], b[1]), y: clamp(wish[1], b[2], b[3]) };
+    if (old) Object.assign(old, q);
+    else { let i = P.pins.length; while (i && P.pins[i - 1].n > n) i--; P.pins.splice(i, 0, q); }
+    if (P.filled >= 0) this.hold(P, Math.min(n, this.free) - 1);
+    const from = P.filled;
+    if (from < 0) { for (let i = this.first(n); i <= n; i++) this.put(P, i, q.x, q.y); P.filled = n; } else if (n > from) {
+      const x = P.X[from - this.base], y = P.Y[from - this.base];
+      for (let i = from + 1; i <= n; i++) { const u = (i - from) / (n - from); this.put(P, i, x + (q.x - x) * u, y + (q.y - y) * u); }
+      P.filled = n;
+    }
+    this.end = Math.max(this.end, n);
+  }
+
+  // He stays where his path ends, up to node n.
+  hold(P, n) { while (P.filled < n) { const i = P.filled++ - this.base; this.put(P, P.filled, P.X[i], P.Y[i]); } }
+
+  first(n) { return Math.max(this.base, Math.min(n, Math.floor(this.now / DT))); }
+  put(P, n, x, y) { const i = n - this.base; if (i >= 0 && i < ROOM) { P.X[i] = x; P.Y[i] = y; } }
+
+  // One tick: { stop, holder, ball: [x, y] or null, cells: Map(id -> [x, y]), keepers: Set(id) }, x 0..8, y 0..11.
+  tick(K) {
+    this.make();
+    const cut = !this.ticks.length;
+    let t = cut ? 1 : Math.max(this.lastTick + 0.8, this.time, this.now + 0.4);
+    const taker = {};
+    if (K.stop && K.holder >= 0 && K.ball) {                                                 // a set piece: the taker at its spot
+      const c = middle(K.ball), top = K.ball[0] < 4.5, left = K.ball[1] < 6;
+      const s = K.stop === 8 ? [LENGTH / 2, WIDTH / 2] : K.stop === 2 ? [c[0], top ? 0.3 : WIDTH - 0.3] : K.stop === 3 ? [left ? 0.5 : LENGTH - 0.5, top ? 0.5 : WIDTH - 0.5]
+        : K.stop === 4 ? [left ? 5 : LENGTH - 5, 34 + (this.random() - 0.5) * 5] : null;
+      if (s) taker[K.holder] = s;
+      if (!cut) t = Math.max(t, this.time + 0.6);
+    }
+    // The middle of each side, for where a man stands within it.
+    const sum = [[0, 0, 0], [0, 0, 0]];
+    for (const [id, c] of K.cells) if (!K.keepers.has(id)) { const m = middle(c), s = sum[id < 20 ? 0 : 1]; s[0] += m[0]; s[1] += m[1]; s[2]++; }
+    const centre = sum.map((s) => [s[0] / (s[2] || 1), s[1] / (s[2] || 1)]);
+    for (const [id, c] of K.cells) if (!cut) { const P = this.players.get(id); if (P?.on) t = Math.max(t, this.reach(P, taker[id] ? spot(...taker[id]) : box(c), 7.4)); }
+    for (const [id, P] of this.players) if (P.on && !K.cells.has(id)) { P.on = false; P.off = t; }
+    this.ball = K.ball ? middle(K.ball) : this.ball ?? [LENGTH / 2, WIDTH / 2];
+    for (const [id, c] of K.cells) {
+      const P = this.player(id), s = id < 20 ? 0 : 1, m = middle(c), b = taker[id] ? spot(...taker[id]) : box(c), keeper = K.keepers.has(id);
+      const off = [m[0] - centre[s][0], m[1] - centre[s][1]];
+      P.role = P.role ? [P.role[0] * 0.93 + off[0] * 0.07, P.role[1] * 0.93 + off[1] * 0.07] : off;
+      if (!P.on) { P.on = true; P.since = cut ? -1 : t; P.filled = -1; P.pins = []; P.off = Infinity; }
+      const q = this.last(P), here = q ? [clamp(q.x, b[0] + 1, b[1] - 1), clamp(q.y, b[2] + 1, b[3] - 1)] : m;
+      const home = keeper ? [s ? LENGTH - 4.2 : 4.2, 34 + (this.ball[1] - 34) * 0.12] : [centre[s][0] + P.role[0], centre[s][1] + P.role[1]];
+      // He moves no more than he must: from where he stands to the nearest place of his part, a little towards his place in the side.
+      const k = keeper || !q ? 1 : 0.35, wide = b[1] - b[0] > 2;
+      const wish = wide ? [here[0] + (clamp(home[0], b[0] + 1, b[1] - 1) - here[0]) * k, here[1] + (clamp(home[1], b[2] + 1, b[3] - 1) - here[1]) * k] : [b[0], b[2]];
+      this.pin(P, t, b, taker[id] ? 3 : 1, wish);
+    }
+    this.lastTick = t; this.time = Math.max(this.time, t); this.now_ = K; this.taker = taker;
+    this.ticks.push({ t, K }); if (this.ticks.length > 40) this.ticks.shift();
+    const a = this.tail(), h = K.holder;
+    if (h >= 0 && K.cells.has(h)) {
+      if (!a || K.stop || a.who !== h || !K.ball || a.cell?.[0] !== K.ball[0] || a.cell?.[1] !== K.ball[1]) this.touch({ k: 'r', who: h, cell: K.ball, p: taker[h] ?? this.ball, b: taker[h] ? spot(...taker[h]) : box(K.cells.get(h)), set: taker[h], min: t });
+    } else if (K.ball && (!a || a.cell?.[0] !== K.ball[0] || a.cell?.[1] !== K.ball[1])) {
+      this.touch({ k: 'l', who: -1, cell: K.ball, p: [this.ball[0] + (this.random() - 0.5) * 4, this.ball[1] + (this.random() - 0.5) * 4], min: t });
+    }
+    this.settle(cut ? 40 : 10);
+    if (cut) for (const P of this.players.values()) if (P.on) for (let i = 0; i < 3; i++) { P.X[i] = P.X[3]; P.Y[i] = P.Y[3]; }       // the first nodes: no man on another
+    return t;
+  }
+
+  // The seconds the men need from here to that tick's places: many after a goal or a long stop. The picture is cut there.
+  need(K) {
+    let t = 0;
+    for (const [id, c] of K.cells) { const P = this.players.get(id); if (P?.on) t = Math.max(t, this.reach(P, box(c), 7.4)); }
+    return t - Math.max(this.time, this.now);
+  }
+
+  tail() { return this.touches[this.touches.length - 1]; }
+
+  // A touch of the ball, or a place it gets to. The way from the touch before is worked out here: how long he keeps it and how long it flies.
+  touch(o) {
+    const a = this.tail();
+    let t = Math.max(this.time, o.min ?? 0, a ? this.now + 0.05 : 0);
+    if (a) {
+      const same = a.who >= 0 && a.who === o.who, d = hyp(a.p[0] - o.p[0], a.p[1] - o.p[1]), fly = SPEED[a.k] ? a.k : 'l';
+      const f = same ? (d < 1 ? 0.2 : d / 6.8) : Math.max(a.k === 's' ? 0.5 : 0.34, (d < 5 ? 5 : d) / SPEED[fly] + 0.08);
+      const keep = Math.max(a.told ? 0.3 : 0.1, this.now + 0.05 - a.t);                       // the ball leaves no earlier than what is drawn
+      t = Math.max(a.t + keep + f, o.who >= 0 && this.players.get(o.who)?.on ? this.reach(this.players.get(o.who), o.b, FAST) : 0, t);
+      a.freed ??= this.now; a.f = f; a.same = same; a.fly = same ? '' : fly;
+      let rest = 0;
+      if (!same && (o.set || o.who < 0) && t - f - a.t > keep + 0.2) rest = t - f - a.t - keep;    // the ball is there first and waits
+      a.w = t - f - a.t - rest;
+      const P = a.who >= 0 ? this.players.get(a.who) : null;
+      if (P?.on && a.b && a.w > 0.15 && a.t + a.w > this.now + 0.6) this.pin(P, a.t + a.w, a.b, 2, this.at(P, a.t + a.w));
+    }
+    Object.assign(o, { t, w: 0, f: 0, fly: '', same: false, n: ++this.made });
+    this.touches.push(o);
+    if (this.touches.length > 200) this.touches.splice(0, 100);
+    if (o.who >= 0) { const P = this.player(o.who); if (P.on) { const c = o.b, q = this.last(P); this.pin(P, t, c, 3, c[1] - c[0] < 2 ? [c[0], c[2]] : [q.x, q.y]); } }
+    this.time = t;
+    return o;
+  }
+  made = 0;
+
+  // An event the game has told, or that needs no telling (a newer tick is there): { id, who, other, ball: [x, y] or null, told }. Returns its touch.
+  event(e) {
+    const k = kindOf(e.id), z = this.tail(), told = Boolean(e.told);
+    if (!z) return null;
+    if (k === '-' || k === '0' || k === '4') { if (told) z.told = true; return told ? z : null; }
+    const cell = e.ball ?? z.cell, m = middle(cell), left = m[0] < LENGTH / 2, g = left ? 0 : LENGTH, out = left ? 1 : -1;
+    if (k === 'r' && !told && z.who === e.who && z.cell?.[0] === cell[0] && z.cell?.[1] === cell[1]) return null;
+    const up = this.random() < 0.5 ? -1 : 1, r = this.random(), base = { k, cell, told, id: e.id };
+    const aim = { G: [g - out * 1.6, 34 + up * (1 + 2 * r)], W: [g - out * 2.5, 34 + up * 5], w: [g - out * 3.5, 34 + up * (9 + 4 * r)], o: [g - out * 3.5, 34 + up * 2], O: [g - out * 4.5, 34 + up * 6], B: [g, 34 + up * 3.6] }[k];
+    if (aim) return this.touch({ ...base, who: -1, by: e.who, p: aim });
+    if (k === '1') return this.touch({ ...base, who: -1, p: [clamp(m[0], 2, LENGTH - 2), cell[0] < 4.5 ? -0.8 : WIDTH + 0.8] });
+    if (k === '2' || k === '3') return this.touch({ ...base, who: -1, p: [g - out, 34 + up * (6 + 8 * r)] });
+    if (e.who < 0 || !this.players.get(e.who)?.on) return null;
+    const at = k === 'P' ? [left ? 11 : LENGTH - 11, 34] : 'TCFK'.includes(k) ? this.taker[e.who] : null;
+    const o = this.touch({ ...base, who: e.who, to: e.other, p: at ?? m, b: at ? spot(...at) : box(cell), set: at });
+    this.settle(6);
+    return o;
+  }
+
+  // The paths not drawn yet, a little calmer each time: least change of speed, no two men in one place, no one faster than he can run.
+  settle(times) {
+    const from = Math.max(this.base + 1, this.free), to = this.end, men = [...this.players.values()].filter((P) => P.on || P.off > this.now);
+    if (to < from) return;
+    for (const P of men) if (P.on) this.hold(P, to);
+    const most = FAST * DT, B = this.base;
+    for (let k = 0; k < times; k++) {
+      for (const P of men) {
+        const f = Math.max(from, Math.round((P.since ?? 0) / DT) + 1) - B, l = P.filled - B;
+        for (const Z of [P.X, P.Y]) for (let i = f; i <= l; i++) {
+          if (i === l) { Z[i] = Z[i] * 0.6 + Z[i - 1] * 0.4; continue; }
+          const line = (Z[i - 1] + Z[i + 1]) / 2;                                          // the straight way, and the way without a jerk
+          Z[i] = i > f && i < l - 1 ? line * 0.4 + (4 * (Z[i - 1] + Z[i + 1]) - Z[i - 2] - Z[i + 2]) / 6 * 0.6 : line;
+        }
+        for (const q of P.pins) { const i = q.n - B; if (i < f || i > l) continue; const pull = q.w > 1 ? 0 : 0.08; P.X[i] = clamp(P.X[i] + (q.x - P.X[i]) * pull, q.b[0], q.b[1]); P.Y[i] = clamp(P.Y[i] + (q.y - P.Y[i]) * pull, q.b[2], q.b[3]); }
+      }
+      this.part(men, from, to);
+      for (const P of men) for (let pass = 0; pass < 2; pass++) this.slow(P, Math.max(from, Math.round((P.since ?? 0) / DT) + 1) - B, P.filled - B, most);
+    }
+    this.part(men, from, to);
+  }
+
+  slow(P, f, l, most) {
+    for (let i = f; i <= l; i++) { const dx = P.X[i] - P.X[i - 1], dy = P.Y[i] - P.Y[i - 1], d = hyp(dx, dy); if (d > most) { const k = (d - most) / d; if (i > f) { P.X[i] -= dx * k / 2; P.Y[i] -= dy * k / 2; P.X[i - 1] += dx * k / 2; P.Y[i - 1] += dy * k / 2; } else { P.X[i] -= dx * k; P.Y[i] -= dy * k; } } }
+  }
+
+  part(men, from, to) {
+    const B = this.base;
+    for (let a = 0; a < men.length; a++) for (let b = a + 1; b < men.length; b++) {
+      const P = men[a], Q = men[b], l = Math.min(to, P.filled, Q.filled) - B;
+      for (let i = Math.max(from, Math.round(Math.max(P.since ?? 0, Q.since ?? 0) / DT)) - B; i <= l; i++) {
+        let dx = P.X[i] - Q.X[i];
+        if (dx > APART || dx < -APART) continue;
+        let dy = P.Y[i] - Q.Y[i];
+        if (dy > APART || dy < -APART) continue;
+        let d = hyp(dx, dy);
+        if (d >= APART) continue;
+        if (d < 0.05) { dx = a & 1 ? 0.6 : -0.6; dy = 0.8; d = 1; }
+        const f = (APART - Math.min(d, APART)) / 2 / d + (d === 1 ? 0.8 : 0);
+        P.X[i] += dx * f; P.Y[i] += dy * f; Q.X[i] -= dx * f; Q.Y[i] -= dy * f;
+      }
+    }
+  }
+
+  // The picture goes on to time t (never back). The nodes long drawn are let go.
+  go(t) {
+    const dt = Math.max(0, t - this.now);
+    this.now += dt;
+    if (dt) this.turn(dt);
+    const n = Math.floor(this.now / DT);
+    if (n - this.base > ROOM / 2) this.make();
+  }
+
+  make() {
+    const keep = Math.floor(this.now / DT) - 20, by = keep - this.base;
+    if (this.end - this.base < ROOM - 300 || by <= 0) return;
+    for (const P of this.players.values()) { for (const Z of [P.X, P.Y]) Z.copyWithin(0, by); P.pins = P.pins.filter((q, i) => q.n >= keep || i === P.pins.length - 1); }
+    this.base = keep;
+  }
+
+  // Where he is at time t: a smooth curve through the nodes.
+  at(P, t) {
+    const l = P.filled - this.base, u = clamp(t / DT - this.base, 0, Math.max(0, l - 0.001)), i = Math.floor(u), f = u - i, g = f * f, h = g * f;
+    const one = (Z) => { const b = Z[i], c = i < l ? Z[i + 1] : b, a = i ? Z[i - 1] : b, d = i + 2 <= l ? Z[i + 2] : c; return (2 * h - 3 * g + 1) * b + (h - 2 * g + f) * (c - a) / 2 + (3 * g - 2 * h) * c + (h - g) * (d - b) / 2; };
+    return [one(P.X), one(P.Y)];
+  }
+
+  // The way each man looks turns a little each moment: where he runs to, or the goal he plays to when he stands.
+  turn(dt) {
+    const k = 1 - Math.exp(-dt / 0.16);
+    for (const P of this.players.values()) {
+      if (!P.on || P.filled < 0) continue;
+      const [x, y] = this.at(P, this.now), [x2, y2] = this.at(P, this.now + 0.25), dx = x2 - x, dy = y2 - y, v = hyp(dx, dy), w = clamp(v / 0.9, 0, 1), dir = P.id < 20 ? 1 : -1;
+      P.fx = (P.fx ?? dir) + ((v ? dx / v * w : 0) + dir * (1 - w) - (P.fx ?? dir)) * k; P.fy = (P.fy ?? 0) + ((v ? dy / v * w : 0) - (P.fy ?? 0)) * k;
+    }
+  }
+
+  // Where the ball lies at his feet: ahead of him, so that it does not cover his number.
+  foot(o, t) {
+    const P = o.who >= 0 ? this.players.get(o.who) : null;
+    if (!P || P.filled < 0 || (o.set && o.freed === undefined)) return o.p;                  // a set piece: it lies at its spot till it is played
+    const [x, y] = this.at(P, t), d = Math.max(0.5, hyp(P.fx ?? 1, P.fy ?? 0)), f = [x + (P.fx ?? 1) / d * 2, y + (P.fy ?? 0) / d * 2], k = o.set ? clamp((t - Math.max(o.t + o.w, o.freed)) / 0.4, 0, 1) : clamp((t - o.t) / 0.25, 0, 1);
+    const p = o.set ? o.p : f;
+    return [p[0] + (f[0] - p[0]) * k, p[1] + (f[1] - p[1]) * k];
+  }
+
+  // The ball at time t: { x, y, z, who (-1 on its way), touch }.
+  ballAt(t) {
+    const T = this.touches;
+    let i = T.length - 1;
+    while (i > 0 && T[i].t > t) i--;
+    const a = T[i], b = T[i + 1];
+    if (!a) return null;
+    if (!b || t <= a.t + a.w || a.same) { const [x, y] = b?.set && a.same ? b.p : this.foot(a, t); return { x, y, z: 0, who: a.who, touch: a }; }
+    const from = a.t + a.w, u = clamp((t - from) / a.f, 0, 1), s = a.left ??= this.foot(a, from), e = b.set ? b.p : this.foot({ ...b, t: b.t - 1 }, b.t), d = hyp(e[0] - s[0], e[1] - s[1]);
+    const along = 'gmsxlP'.includes(a.fly) ? u * (1.25 - 0.25 * u) : u, bend = 'XC'.includes(a.fly) ? Math.sin(u * Math.PI) * 0.08 : 0;
+    const z = 4 * (HIGH[a.fly] ?? 0) * d * u * (1 - u) + ('oO'.includes(b.k) ? u * 3.4 : b.k === 'B' ? u * 1.5 : 0);
+    return { x: s[0] + (e[0] - s[0]) * along - (e[1] - s[1]) * bend, y: s[1] + (e[1] - s[1]) * along + (e[0] - s[0]) * bend, z, who: -1, touch: a };
+  }
+}
+
+// Which moments are drawn, and how fast. The match runs on its own: many ticks pass in a second while it has nothing to say, and it
+// waits at each line. So the picture plays what leads to each line and skips quiet play with a cut, and it stays behind the
+// game: an event is drawn once its line is on the match screen, or once the match is a tick further.
+//
+// notes: { match, ticks, events, lines, tick(i), event(i), line(i) } as matchnotes.js reads them; i counts from the start of the match.
+const LATE = 4.5, FASTEST = 1.5, LEAD = 2, KEPT = 240, FADE = 0.16;
+export class MatchPicture {
+  constructor(notes) { this.notes = notes; this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
+
+  reset() {
+    const n = this.notes;
+    this.match = n.match; this.next = Math.max(0, n.ticks - 1); this.nextEvent = n.ticks ? n.tick(this.next).firstEvent : 0;
+    this.told = this.nextEvent; this.seen = n.lines; this.waiting = []; this.captions = []; this.caption = null; this.score = null;
+    this.rate = 1; this.leaving = 0; this.cutAt = 0; this.shade = 0; this.cuts = 0; this.scores = []; this.clocks = []; this.clock = 0; this.play.restart();
+  }
+
+  // The match went on: what of it may be drawn now.
+  read() {
+    const n = this.notes;
+    if (n.match !== this.match || n.ticks < this.next) this.reset();
+    this.told = Math.max(this.told, this.nextEvent);
+    for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
+      const l = n.line(this.seen);
+      if (l.event) this.told = Math.max(this.told, l.event);
+      this.waiting.push({ event: (l.event || this.told) - 1, text: l.text, at: this.wall });
+    }
+    if (this.waiting.length > 40) this.waiting.splice(0, this.waiting.length - 40);
+  }
+
+  // How long the oldest line of the match screen waits for the picture, in seconds.
+  get behind() { const w = this.waiting.find((l) => l.event >= this.nextEvent); return w ? this.wall - w.at : 0; }
+
+  // The tick to come to next: that of the first line the picture has not come to. When it comes too late to it: of the newest
+  // line, or of a goal or shot on the way there, so that none is skipped.
+  key() {
+    const n = this.notes, tick = (l) => n.event(l.event).tick - 1, all = this.waiting.filter((l) => l.event >= this.nextEvent && l.event >= n.events - 500), first = all[0];
+    if (!first) return { tick: -1 };
+    const late = this.wall - first.at + (this.play.ahead + Math.max(0, tick(first) - this.next) * 1.5) / FASTEST > LATE;
+    return { late, tick: tick(late ? all.find((l) => 'GsP'.includes(kindOf(n.event(l.event).id))) ?? all[all.length - 1] : first) };
+  }
+
+  start(tick) { this.next = tick; this.nextEvent = this.notes.tick(tick).firstEvent; this.play.restart(); this.captions = []; this.scores = []; this.clocks = []; this.cutAt = 0; }
+
+  feed() {
+    const n = this.notes, P = this.play, { tick: key, late } = this.key();
+    if (this.next < n.ticks - KEPT) { this.start(n.ticks - 3); this.cuts++; return; }
+    // Too far behind the line on the match screen: go on from just before it.
+    if (late && key - LEAD > this.next) { this.leaving = FADE; this.to = key - LEAD; return; }
+    if (this.cutAt) { if (P.now >= this.cutAt) { this.leaving = FADE; this.to = this.next; } return; }
+    for (let turns = 0; turns < 12 && (P.ahead < 2.4 || (key >= 0 && this.next <= key) || this.told > this.nextEvent); turns++) {
+      const e = this.nextEvent < n.events ? n.event(this.nextEvent) : null;
+      if (e && e.tick <= this.next) {
+        if (this.nextEvent >= this.told && e.tick >= n.ticks) break;                         // its line is not on the screen yet
+        const lines = this.waiting.filter((l) => l.event === this.nextEvent), o = P.event({ ...e, told: lines.length > 0 });
+        for (const l of lines) this.captions.push({ t: o ? o.t : P.time, text: l.text, kind: kindOf(e.id) });
+        this.waiting = this.waiting.filter((l) => l.event > this.nextEvent);
+        if (kindOf(e.id) === 'G') this.scores.push({ t: o ? o.t : P.time, goals: e.goals, by: e.who });
+        this.nextEvent++;
+      } else if (this.next < n.ticks) {
+        const K = n.tick(this.next);
+        if (P.ticks.length && P.need(K) > 3.4) { this.cutAt = P.time + (this.captions.length ? 0.9 : 0.4); break; }
+        this.next++;
+        const t = P.tick(K);
+        this.nextEvent = Math.max(this.nextEvent, K.firstEvent);
+        this.scores.push({ t, goals: K.goals }); this.clocks.push({ t, clock: K.clock });
+      } else break;
+    }
+  }
+
+  frame(dt) {
+    this.wall += dt;
+    this.read();
+    if (!this.notes.ticks) return;
+    const P = this.play;
+    if (this.leaving) { this.leaving -= dt; this.shade = Math.min(1, this.shade + dt / FADE); if (this.leaving <= 0) { this.leaving = 0; this.start(this.to); this.cuts++; this.rate = 1; } } else this.shade = Math.max(0, this.shade - dt / 0.3);
+    if (!this.leaving) this.feed();
+    const line = this.captions[this.captions.length - 1], far = line ? line.t - P.now : 0;
+    const want = this.cutAt ? 1 : far > 0.05 ? clamp(far / 1.2, 0.9, FASTEST) : P.ahead > 1.6 ? 1.2 : clamp(P.ahead / 1.3, 0.15, 1);
+    this.rate += (want - this.rate) * Math.min(1, dt * 6);
+    P.go(P.now + dt * this.rate);
+    if (P.end * 0.2 > P.now) P.settle(3);
+    while (this.captions.length && this.captions[0].t <= P.now) this.caption = this.captions.shift();
+    while (this.scores.length && this.scores[0].t <= P.now) this.score = this.scores.shift().goals;
+    while (this.clocks.length && this.clocks[0].t <= P.now) this.clock = this.clocks.shift().clock;
+  }
+}

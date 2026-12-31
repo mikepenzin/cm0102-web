@@ -314,6 +314,17 @@
   @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } }
   .tour-target { outline: 2px solid var(--accent) !important; outline-offset: 2px; position: relative; z-index: 7; }
   @media (max-width: 520px) { .consent-card { right: 12px; max-width: none; } }
+  /* The match from above (matchview.js): over the game's picture beside its side bar, and its button at the foot of that bar. */
+  #matchview { position: absolute; z-index: 2; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+  #matchview[hidden], #matchview-open[hidden] { display: none; }
+  #matchview header { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 5px 10px 3px; font-size: clamp(13px, 2.4vh, 20px); line-height: 1.2; }
+  #matchview header b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #matchview header .home { text-align: right; color: #5ab4ff; } #matchview header .away { color: #ffa63d; }
+  #matchview-score { font-weight: 700; font-variant-numeric: tabular-nums; } #matchview-minute { position: absolute; right: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #matchview-pitch { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+  #matchview-line { margin: 0; padding: 3px 10px 6px; min-height: 1.3em; text-align: center; font-size: clamp(13px, 2.3vh, 19px); line-height: 1.3; }
+  #matchview-line.goal { color: var(--accent); font-weight: 700; }
+  #matchview-open { position: absolute; z-index: 3; min-height: 44px; padding: 4px 2px; font-size: 11px; line-height: 1.15; white-space: normal; }
   /* The draw's card (drawui.js): in the other corner from the statistics' question. */
   .draw-card { left: auto; right: 12px; }
   @media (max-width: 520px) { #poll-card { left: 12px; } }
@@ -1382,6 +1393,13 @@
   <div id="stage">
     <canvas id="canvas" tabindex="0" width="1280" height="800" aria-label="The game" data-t-attr="aria-label"></canvas>
     <div id="fx" aria-hidden="true"></div>
+    <button id="matchview-open" data-gate="match-view" aria-pressed="false" hidden></button>
+    <div id="matchview-locked" class="consent-card" data-gate="match-view" hidden></div>
+    <section id="matchview" data-gate="match-view" hidden>
+      <header><b class="home" id="matchview-home" data-text></b><span id="matchview-score"></span><b class="away" id="matchview-away" data-text></b><span id="matchview-minute"></span></header>
+      <canvas id="matchview-pitch" aria-hidden="true"></canvas>
+      <p id="matchview-line" aria-live="polite" data-text></p>
+    </section>
     <button id="type-chip" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7 14h10"/></svg><span data-t>Tap to type</span></button>
     <div id="busy" aria-hidden="true"><i class="spin"></i><span data-t>Working…</span></div>
@@ -1711,6 +1729,7 @@
       <tr><td data-t>A tap with two fingers</td><td data-t>A click of the right button</td></tr>
       <tr><td data-t>Drag with two fingers</td><td data-t>The mouse wheel: lists scroll with your fingers</td></tr>
       <tr id="help-pinch" data-gate="pinch-zoom"><td data-t>Pinch with two fingers</td><td><span id="help-pinch-text" data-t>Zooms the game in and out; keep both fingers down and move them to look around. Pinch in all the way for the whole screen.</span><span id="help-pinch-badge"></span><span id="help-pinch-locked" hidden></span></td></tr>
+      <tr id="help-match" data-gate="match-view"><td data-t>The match from above</td><td><span data-t>Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.</span> <span id="help-match-locked" hidden></span></td></tr>
       <tr><td data-t>Tap a text box, or Tap to type</td><td data-t>The keyboard opens; it closes when the text is entered</td></tr>
       <tr><td data-t>› in full screen</td><td data-t>Folds the page's buttons into a tab at the right edge, so they cover none of the game; tap the tab to open them. When the screen is wider than the game they sit beside it.</td></tr>
     </table>

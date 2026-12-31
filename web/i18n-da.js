@@ -2753,4 +2753,8 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} gemt spil var der ikke plads til i denne browser sidste gang. Det ligger sikkert i skyen og prøves igen, mens du spiller.","other":"{n} gemte spil var der ikke plads til i denne browser sidste gang. De ligger sikkert i skyen og prøves igen, mens du spiller."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "Der var ikke plads i denne browser til {name} fra din anden enhed. Det gemte spil her er ikke i skyen: slet det ikke, og hent det for en sikkerheds skyld. Frigør plads på disken, og tryk så på Prøv igen i Gemte spil.",
   "{n} save is not in the cloud": {"one":"{n} gemt spil er ikke i skyen","other":"{n} gemte spil er ikke i skyen"},
+  "The match from above": "Kampen oppefra",
+  "Match from above": "Oppefra",
+  "Match screen": "Kampskærm",
+  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Se din kamp på en bane, med begge hold som nummererede spillere. Knappen er på kampskærmen.",
 };

@@ -2753,4 +2753,8 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} lagret spill fikk ikke plass i denne nettleseren sist. Det ligger trygt i skyen og prøves igjen mens du spiller.","other":"{n} lagrede spill fikk ikke plass i denne nettleseren sist. De ligger trygt i skyen og prøves igjen mens du spiller."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} fra den andre enheten din fikk ikke plass i denne nettleseren. Lagringen her er ikke i skyen: ikke slett den, og last den ned for sikkerhets skyld. Frigjør plass på disken, og trykk så på Prøv igjen i Lagrede spill.",
   "{n} save is not in the cloud": {"one":"{n} lagret spill er ikke i skyen","other":"{n} lagrede spill er ikke i skyen"},
+  "The match from above": "Kampen ovenfra",
+  "Match from above": "Ovenfra",
+  "Match screen": "Kampskjerm",
+  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Se kampen din på en bane, med begge lag som nummererte spillere. Knappen er på kampskjermen.",
 };

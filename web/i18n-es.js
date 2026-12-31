@@ -2753,4 +2753,8 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} partida no cabía en este navegador la última vez. Está a salvo en la nube y se vuelve a intentar mientras juegas.","many":"{n} partidas no cabían en este navegador la última vez. Están a salvo en la nube y se vuelve a intentar mientras juegas.","other":"{n} partidas no cabían en este navegador la última vez. Están a salvo en la nube y se vuelve a intentar mientras juegas."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} de tu otro dispositivo no cabe en este navegador. La partida de aquí no está en la nube: no la borres, y descárgala para estar seguro. Libera espacio en el disco y pulsa Reintentar en Mis partidas.",
   "{n} save is not in the cloud": {"one":"{n} partida no está en la nube","many":"{n} partidas no están en la nube","other":"{n} partidas no están en la nube"},
+  "The match from above": "El partido desde arriba",
+  "Match from above": "Ver desde arriba",
+  "Match screen": "Pantalla del partido",
+  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Mira tu partido en un campo, con los dos equipos como jugadores numerados. El botón está en la pantalla del partido.",
 };
