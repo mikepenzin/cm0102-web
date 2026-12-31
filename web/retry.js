@@ -7,6 +7,11 @@ export function retryable(e) {
   return e instanceof TypeError || e.again === true || e.name === 'NetworkError';
 }
 
+// Whether something between the browser and the server may have stopped the file, not only a dropped connection: an antivirus
+// program or a work or school network that lets no program files through (Edge and Chrome on Windows, 28 December 2026:
+// HTTP 403, which the server sends for a game file only on the preview, to who may not play there, and "network error" on the .exe only). e.path: the file's.
+export const stoppedOnTheWay = (e) => { const said = String(e?.message ?? ''); return /: HTTP 403$/.test(said) || (/\.(exe|dll)$/i.test(e?.path ?? '') && !/: HTTP \d+$/.test(said)); };
+
 // A lazy game file's Blob when the game opens it (loader.js, install). Safari's cache storage can fail a read with
 // "Internal error" after the browser closed its storage: the open then failed, and the game stopped on its own error for
 // the file it could not read ("match_events..cpp 3268", events_<lang>.cfg; two reports of an iPhone, 2 December 2026).
@@ -29,7 +34,13 @@ export async function gameFileBlob(io, url, path, size = null, { fresh = false, 
     const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`the cache took more than ${limitMs / 1000} s`)), limitMs); });
     return Promise.race([p, late]).finally(() => clearTimeout(timer));
   };
-  const fromCache = (cache) => capped((async () => { const r = await cache?.match(url); return r ? r.blob() : null; })());
+  // null too for a copy cut short: the start knows only that the cache lists the file (loader.js inCache).
+  const fromCache = (cache) => capped((async () => {
+    const r = await cache?.match(url), b = r ? await r.blob() : null;
+    if (!b || size === null || b.size === size) return b;
+    io.log(`page: the browser's cache has ${b.size} of ${size} bytes of the game file ${path}: it comes from the server`);
+    return null;
+  })());
   if (!fresh) try {
     const b = await fromCache(io.cache());
     if (b) return b;

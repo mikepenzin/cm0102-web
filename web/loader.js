@@ -40,7 +40,8 @@ import { mountGameColours } from './gamecolours.js';
 import { mountSettings } from './settings.js';
 import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
-import { gameFileBlob, retryable } from './retry.js';
+import { gameFileBlob, retryable, stoppedOnTheWay } from './retry.js';
+import { twoCanvases } from './drawing.js';
 import { fetchGame, fetchModes } from './onecopy.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
@@ -105,6 +106,8 @@ const isMsg = (m) => Boolean(m) && typeof m === 'object' && typeof m.key === 'st
 const varsOf = (vars, f) => (vars ? Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, isMsg(v) ? f(v) : v])) : vars);
 const english = (m) => (isMsg(m) ? fillIn(m.key, varsOf(m.vars, english)) : String(m));
 const shown = (m) => (typeof m === 'function' ? m() : isMsg(m) ? t(m.key, varsOf(m.vars, shown)) : String(m));
+// drawing.js: the browser gave no canvas for the game's picture, not even a second one.
+const NO_PICTURE = { key: 'This browser gave the game nothing to draw its picture on. Close other tabs or restart the browser, then start again. Your saves are not touched.' };
 const errorMsg = (e) => (isMsg(e) ? { key: e.key, vars: e.vars } : String(e?.message ?? e));
 const CONNECTIONS = 6;
 // WebKit (Safari, every browser of an iPhone or iPad): two connections, for the tab's memory (download, webkitCuts).
@@ -784,6 +787,7 @@ guardKeys();
 mountInfo();
 guardLeave(() => (running || storing || keeper.atRisk().length) && !leaving);
 const canvas = $('canvas');
+twoCanvases(canvas, { log });
 const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), canvas, chip: $('type-chip'), isTouch: TOUCH });
 // The Right click button (touch devices): the next tap on the game is a click of the right button. A long press does
 // the same, but a finger that wanders turns it into a drag, and on the tactics board a drag moves the player.
@@ -1573,10 +1577,20 @@ async function openCache(name = CACHE) {
 }
 
 // The bytes of the listed files that are in the cache already.
+// Which files the page's cache has, by their addresses. Not cache.match: WebKit loads the file's whole body for its answer (DOMCache.cpp,
+// queryCache with ShouldRetrieveResponses::Yes; keys has No), and a look for all files was 468 MB in the tab, twice in the
+// first seconds of each start (an iPad's twelve stops there, 30 December 2026). A cache that gives no list is asked as before. A file that is
+// listed but cannot be read, or was cut short, comes from the server when the game opens it (retry.js gameFileBlob).
+async function inCache(cache) {
+  if (!cache) return () => false;
+  const urls = await cache.keys().then((l) => new Set(l.map((r) => r.url)), () => null);
+  return urls ? (f) => urls.has(new URL(fileUrl(f), location.href).href) : async (f) => Boolean(await cache.match(fileUrl(f)));
+}
 async function cachedBytes(cache, files) {
   if (!cache) return 0;
   let n = 0;
-  for (const f of files) if (await cache.match(fileUrl(f))) n += f.size;
+  const here = await inCache(cache);
+  for (const f of files) if (await here(f)) n += f.size;
   return n;
 }
 
@@ -1602,8 +1616,9 @@ const isLazy = (v) => Boolean(v?.lazy);
 
 // The programs of the game folder that the game in the browser never opens: the editor, the picture tools and the GDI
 // build (the runtime looks only for cm0102.exe, src/recomp_rt/win/main.c). A network that blocks .exe downloads (Chrome
-// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them.
-const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Editor\/.+)$/i.test(path);
+// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them. Nor with
+// Cpuinf32.dll (28 December 2026): the runtime loads no library but KERNEL32 (src/recomp_rt/win/kernel32.c, LoadLibraryA).
+const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Data\/cpuinf32\.dll|Editor\/.+)$/i.test(path);
 
 // conns: the connections at once. alone(f): a file fetched with no other at the same time (WebKit: language.ldb, 204 MB,
 // whose copy for the cache the browser may hold in memory while the page reads the other). onFile(f, 'start' | 'done'):
@@ -1612,10 +1627,11 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   const out = new Map();
   // Without a second copy in the browser's HTTP cache, where the page's cache is going to keep the file (onecopy.js): asked at the first
   // file that is not here.
-  let modes = null;
+  let modes = null, looked = null;
+  const here = async (f) => (await (looked ??= inCache(cache)))(f);
   const modeOf = async (f) => (await (modes ??= (async () => {
     const missing = [];
-    for (const x of files) if (!(await cache?.match(fileUrl(x)))) missing.push(x);
+    for (const x of files) if (!await here(x)) missing.push(x);
     return fetchModes(cache, missing);
   })().catch(() => () => 'default')))(f);
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
@@ -1644,8 +1660,8 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   async function oneFile(f) {
     {
       const url = fileUrl(f);
-      const kept = cache ? await cache.match(url) : undefined;
       const leave = lazy && cache && f.size > LAZY_MIN;     // stays in the cache: not read now
+      const kept = leave ? await here(f) : await cache?.match(url);
       let buf, refused = false;
       if (kept && leave) { onBytes(f.size, true, f); buf = lazyFile(f); }
       else if (kept) buf = await readAll(kept, f, true);
@@ -1728,7 +1744,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
       try {
         await oneFile(f);
       } catch (e) {
-        if (!unusedFile(f.path) || signal?.aborted) throw e;
+        if (!unusedFile(f.path) || signal?.aborted) { if (e && typeof e === 'object') e.path ??= f.path; throw e; }
         log(`page: ${f.path} did not come (${e.message}); the game does not use it, so the start goes on without it`);
         onBytes(f.size, true, f);
       }
@@ -1768,9 +1784,7 @@ const lazyIo = {
 async function bringIn(files) {
   for (const [path, data] of files) {
     if (!isLazy(data)) continue;
-    const r = await gameCache?.match(data.url);
-    if (!r) throw Object.assign(new Error(`the browser's cache no longer has the game file ${path}`), { key: 'the browser\'s cache no longer has the game file {path}', vars: { path } });
-    files.set(path, new Uint8Array(await r.arrayBuffer()));
+    files.set(path, new Uint8Array(await (await gameFileBlob(lazyIo, data.url, path, data.size)).arrayBuffer()));
   }
 }
 
@@ -2710,7 +2724,6 @@ function runEngine(files, info) {
   // The browser refused the engine's memory: the page waits and makes the engine again (vault.js makeEngine) before it
   // says so. How this page came (a reload keeps the tab's process, and with it what the page before left) is in the log.
   const waiting = (n) => {
-    if (n === 1) log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}`);
     status(() => t('Waiting for the browser to free memory…'));
   };
   const plainInstantiate = (imports, receive) => makeEngine(wasmUrl, imports, { log, waiting }).then((r) => receive(r.instance)).catch(engineFailed);
@@ -3132,14 +3145,14 @@ function runEngine(files, info) {
               log(memoryNowLine({ module: window.Module ?? null }));     // Firefox: was memory high? (the log keeps only the last lines)
             }
             logStack(e);
-            fail({ key: 'The game stopped' }, e === undefined || e === null
+            fail({ key: 'The game stopped' }, e?.noPicture ? NO_PICTURE : e === undefined || e === null
               ? { key: 'the engine ended without an error message. Send to the developer: the log says what it did last.' } : String(e));
           });
         }
         player.resume();                                 // a Play that restarted the game: the save it asked for
         openShortcut(player).catch((err) => log(`page: the shortcut: ${err?.message ?? err}`));
       } catch (e) {
-        if (e?.name !== 'ExitStatus' && e?.name !== 'EngineLetGo') { running = false; logStack(e); fail({ key: 'The game stopped' }, String(e)); }
+        if (e?.name !== 'ExitStatus' && e?.name !== 'EngineLetGo') { running = false; logStack(e); fail({ key: 'The game stopped' }, e?.noPicture ? NO_PICTURE : String(e)); }
       }
     },
     onExit: (code) => {
@@ -3624,6 +3637,8 @@ async function start() {
   log(`page: the tab's memory in a sudden stop's report: ${tabMemoryHow()}`);   // breadcrumb.js tabMemory
   if (editorAlone) log(editorAlone.leagues ? `page: Add leagues on its own${leaguesCut ? `: the page was closed while ${leaguesCut.countries.join(', ')} went to ${leaguesCut.save}` : ''}: the game does not start in this visit`
     : `page: the editor on its own, for the data set ${editorAlone.set}: the game does not start in this visit`);
+  // In the tail of the visit's mark too, so a sudden stop's report has it: after a reload WebKit may still hold the engine of the page before.
+  log(`page: this page came by ${performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'an unknown way'}, load ${tabLoads || '?'} of the page in this tab`);
   log(`page: engine ${info.chosen.base} (${info.chosen.suspend ?? 'unknown'} build, version ${info.chosen.version})${info.chosen.forced ? `; chosen with ?engine=${info.chosen.forced}` : info.chosen.firefox ? '; Firefox gets the Asyncify build (its JSPI ended games with no error)' : hasJspi() ? '' : '; this browser has no JSPI'}`);
   if (forcedEngine() && !info.chosen.forced) log(`page: ?engine=${forcedEngine()} asked for, but this server or browser cannot run that build: the normal engine runs`);
   if (info.missing.length) {
@@ -3853,6 +3868,7 @@ async function start() {
       }
       // Not a dropped connection when the browser had no memory for the file: fail() says what to do then.
       fail({ key: 'A game file did not load' }, OUT_OF_MEMORY.test(String(e?.message ?? e)) ? { key: '{error}.', vars: { error: errorMsg(e) } }
+        : stoppedOnTheWay(e) ? { key: '{error}. The connection may have dropped, or an antivirus program or a work or school network stopped this file. Try another network, or allow this site there. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } }
         : { key: '{error}. The connection may have dropped. The game files that arrived stay in this browser: Start again goes on with the rest.', vars: { error: errorMsg(e) } });
       return;
     }

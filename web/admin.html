@@ -1648,7 +1648,7 @@ function renderLibrary() {
       ${editing ? '' : '<input type="file" id="lib-file" accept=".zip,application/zip" aria-label="The zip">'}
       <input id="lib-name" placeholder="Name, as players see it" maxlength="60" aria-label="Name">
       <label class="small muted" style="display:flex;gap:6px;align-items:center">Season <select id="lib-season">${seasons.join('')}</select></label>
-      <label class="small muted" style="display:flex;gap:6px;align-items:center" title="Club Legends get it first; empty: everyone at once">Club Legends only until <input type="date" id="lib-early" class="early-day"></label>
+      <label class="small muted" style="display:flex;gap:6px;align-items:center" title="Empty: everyone at once, as every community database. A day only for a season of our own: Club Legends get it first">Club Legends only until <input type="date" id="lib-early" class="early-day"></label>
       <div class="wide"><input id="lib-note" placeholder="A note: who made it, what it holds" maxlength="500" aria-label="Note">
         <button id="lib-add" class="primary">${editing ? 'Save changes' : 'Add to the library'}</button>${editing ? '<button id="lib-cancel">Cancel</button>' : ''}</div>
     </div>
@@ -1663,7 +1663,7 @@ function renderLibrary() {
     </tbody></table>` : '<p class="empty">Nothing in the library yet.</p>'}</div>`;
   const say = (t, bad = false) => { $('lib-msg').textContent = t; $('lib-msg').className = `small ${bad ? 'bad' : 'muted'}`; };
   if (editing) { $('lib-name').value = editing.name; $('lib-season').value = String(editing.season); $('lib-note').value = editing.note; $('lib-early').value = editing.early ?? ''; }
-  else $('lib-early').value = addDaysUTC(todayUTC(), 14);
+  // A new database starts empty: a community's is every player's at once (the owner, 30 December 2026); a day is for a season of our own.
   if (!editing) $('lib-file').onchange = () => { const f = $('lib-file').files[0]; if (f && !$('lib-name').value) $('lib-name').value = f.name.replace(/\.zip$/i, '').slice(0, 60); };
   if ($('lib-cancel')) $('lib-cancel').onclick = () => { editing = null; renderLibrary(); };
   // The title cards of the databases added before the pictures (library.mjs, POST /api/admin/library/cards).
@@ -1905,7 +1905,6 @@ $('view-members').addEventListener('click', (e) => {
 // ---- Early access (admin-early.js, served beside this page): the features' two days, and each library database's one. A day
 // opens at 00:00 UTC; Open now writes today for a database. ----
 const todayUTC = () => new Date().toISOString().slice(0, 10);
-const addDaysUTC = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 const earlyPart = import('/admin-early.js').then((m) => m.mountEarly({ el: $('view-early'), count: $('n-early'),
   send: async (url, method, body) => {
     try {

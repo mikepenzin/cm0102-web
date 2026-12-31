@@ -508,7 +508,7 @@ test('panel thumbnails, WebP and default early date', async (t) => {
     write,
   );
   const d = await f.call('databases');
-  assert.match(d.defaultEarly, /^20/);
+  assert.equal(d.defaultEarly, null);
   f.opts.store.getBuffer = async function (original, k) {
     return k.startsWith('backgrounds/') || k.startsWith('library/') ? Buffer.from('image') : original(k);
   }.bind(null, f.opts.store.getBuffer);
@@ -1536,8 +1536,8 @@ test('G11 row assertions: draw eligibility, history, prize use, paying winners a
   assert.equal(d.payingWinners, 1);
   // C107 status: the switches and the next draw day.
   assert.deepEqual([d.paused, d.mailOn, d.drawOn, d.month], [false, true, '2026-05-01', '2026-04']);
-  // C126 default UTC opening: 14 days after today, in UTC.
-  assert.equal((await call('databases')).defaultEarly, '2026-04-13');
+  // A new database has no day: everyone has it at once.
+  assert.equal((await call('databases')).defaultEarly, null);
 });
 test('C217 the address limit counts each client address, and a signed-in admin has a budget of its own', async (t) => {
   const f = await fixture(t);

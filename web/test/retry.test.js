@@ -1,7 +1,7 @@
 // Tests of retry.js: which errors of a game file's download are a dropped connection, so the file is asked for again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameFileBlob, retryable } from '../retry.js';
+import { gameFileBlob, retryable, stoppedOnTheWay } from '../retry.js';
 
 test('a dropped connection is asked for again: fetch\'s TypeError, a short body, a server error', () => {
   assert.equal(retryable(new TypeError('Failed to fetch')), true);
@@ -122,4 +122,18 @@ test('limitMs: a cache whose match and open again both never answer: the server\
   io.reopen = () => { io.reopens++; return new Promise(() => {}); };
   assert.equal(await (await within(gameFileBlob(io, '/game/a?v=1', 'Data/language.ldb', null, { limitMs: 50 }), 2000)).text(), 'server');
   assert.deepEqual([io.reopens, io.gets], [1, 1]);
+});
+
+test('a program file or an HTTP 403: a filter on the way may have stopped it, not a dropped connection', () => {
+  for (const e of [new Error('Data/staff.dat: HTTP 403'), Object.assign(new TypeError('network error'), { path: 'cm0102.exe' })]) assert.equal(stoppedOnTheWay(e), true);
+  for (const e of [new Error('Data/staff.dat: HTTP 502'), Object.assign(new Error('Data/A.DLL: HTTP 502'), { path: 'Data/A.DLL' }), Object.assign(new TypeError('network error'), { path: 'Data/staff.dat' }), new Error('exe'), null]) assert.equal(stoppedOnTheWay(e), false);
+});
+
+test('a copy cut short in the cache is not the file: it comes from the server and replaces the copy', async () => {
+  const put = [], log = [], cache = { match: async () => new Response(new Uint8Array(3)), put: async (u, r) => put.push([u, (await r.blob()).size]) };
+  const b = await gameFileBlob({ cache: () => cache, reopen: async () => cache, get: async () => new Response(new Uint8Array(10)), log: (t) => log.push(t) }, '/game/x.dat?v=1', 'x.dat', 10);
+  assert.equal(b.size, 10);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(put, [['/game/x.dat?v=1', 10]]);
+  assert.match(log.join(), /3 of 10 bytes/);
 });

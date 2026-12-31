@@ -1,4 +1,3 @@
-import { addDays, todayUTC, EARLY_DAYS } from './early.mjs';
 import { SITTING_OUT_DAYS } from './draw.mjs';
 import { z } from 'zod';
 import { Readable } from 'node:stream';
@@ -354,7 +353,7 @@ export function reads(register, api, cloud, now) {
   );
   register('databases', 'List database metadata, missing cards, ZIP limits and availability.', {}, async () => ({
     ...(await api('library')),
-    defaultEarly: addDays(todayUTC(now()), EARLY_DAYS),
+    defaultEarly: null,         // everyone at once; a day is only for a season of our own
   }));
   register('backgrounds', 'List background sets, publication and picture metadata.', {}, () => api('backgrounds'));
   register('early', 'Each feature: state (hidden: not released, legends, open), its UTC day for Club Legends and for everyone (null: none yet).', {}, async () => {
