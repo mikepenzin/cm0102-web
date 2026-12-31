@@ -250,12 +250,12 @@ def with_set_keep(env):
 
 # The options this site added to the game (web/settings.js, the Patches tab): each is in early access first, and the
 # page locks it in the engine for a player it is not open to yet (web_options.c, RECOMP_TEST_OPTION_LOCK).
-PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,any_club_finances,manager_attributes,hidden_attributes,"
+PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,no_club_best,any_club_finances,manager_attributes,hidden_attributes,"
                  "all_jobs_together,chairman_attributes,board_allows_any_fee,history_appearances,pause_minor_injury,"
                  "squad_size_limit,contract_back,quick_result_button,substitutes,european_squad_30,"
                  "bigger_national_squads,basque_clubs_any_player,no_foreign_limits_in,loans_end_any_time,"
                  "restricted_tactics,manager_potential_200,marking_limit,compare_without_asking,attribute_display,"
-                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,"
+                 "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,keep_notes,"
                  "auto_save_own_file,"
                  "any_squad_status,facilities_number")
 SAME_SAVE_RUNS = [
@@ -268,13 +268,13 @@ SAME_SAVE_RUNS = [
              "match_columns": "off", "condition_colours": "off", "save_backups": "off", "remember_window": "off",
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off", "any_club_finances": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
-             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off",
+             "squad_numbers_99": "off", "attribute_scheme": "green", "uncapped_attributes": "off", "school_wonderkids": "off", "no_club_best": "off",
              "any_club_finances": "off", "manager_attributes": "off", "hidden_attributes": "off",
              "all_jobs_together": "off", "chairman_attributes": "off", "board_allows_any_fee": "off",
              "history_appearances": "split", "contract_back": "off",
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
-             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "auto_save_own_file": "off",
+             "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "keep_notes": "off", "auto_save_own_file": "off",
              "any_squad_status": "off", "facilities_number": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
@@ -303,6 +303,9 @@ SAME_SAVE_RUNS = [
     # School: wonderkids only (school_search.c): acts only on the search code School, which these runs never type.
     ("school-on", {"faster_days": "off", "school_wonderkids": "on"}),
     ("school-off", {"faster_days": "off", "school_wonderkids": "off"}),
+    # No Club: good players (school_search.c): the same for the code No Club.
+    ("no-club-on", {"faster_days": "off", "no_club_best": "on"}),
+    ("no-club-off", {"faster_days": "off", "no_club_best": "off"}),
     # Any club's finances (club_finances.c) and your manager's attributes (manager_attributes.c): only the club
     # screen's views and the staff profile change, screens these runs never open (tests/smoke/patch_options_run.py).
     ("finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -356,6 +359,10 @@ SAME_SAVE_RUNS = [
     # an asking price far above his value, which these runs never meet (price_complaints_run.py).
     ("price-complaints-on", {"faster_days": "off", "no_price_complaints": "on"}),
     ("price-complaints-off", {"faster_days": "off", "no_price_complaints": "off"}),
+    # Keep notes (keep_notes.c): only a note on a player who joins the human's club, which these runs never have
+    # (tests/smoke/keep_notes_run.py).
+    ("keep-notes-on", {"faster_days": "off", "keep_notes": "on"}),
+    ("keep-notes-off", {"faster_days": "off", "keep_notes": "off"}),
     # The Auto Save's own file (auto_save.c): these runs have Auto Save off, as a new game.cfg; auto_save_run.py has it on.
     ("auto-save-file-on", {"faster_days": "off", "auto_save_own_file": "on"}),
     ("auto-save-file-off", {"faster_days": "off", "auto_save_own_file": "off"}),
@@ -405,6 +412,9 @@ SAME_SAVE_RUNS = [
     # Substitutes (rule option, season_kind_subs.c): off is each competition's own count. On, its matches name and use
     # more, so it changes the game: tests/smoke/patch_rules_run.py substitutes.
     ("substitutes-off", {"faster_days": "off", "substitutes": "off"}),
+    # Restricted tactics (rule option, restricted_tactics.c): off is the original's. With positions_only the matches are
+    # other matches: tests/smoke/patch_rules_run.py positions.
+    ("restricted-tactics-off", {"faster_days": "off", "restricted_tactics": "off"}),
     ("squad-limit-off", {"faster_days": "off", "squad_size_limit": "off"}),
     ("squad-limit-75", {"faster_days": "off", "squad_size_limit": "75"}),
     # The rules of the game in play (features.js 'rules-this-game'): open (a Club Legend) and locked, no click. The
@@ -556,6 +566,8 @@ MATCH_RUNS = [
     ("uncap-off", {"uncapped_attributes": "off"}),
     ("school-on", {"school_wonderkids": "on"}),
     ("school-off", {"school_wonderkids": "off"}),
+    ("no-club-on", {"no_club_best": "on"}),
+    ("no-club-off", {"no_club_best": "off"}),
     ("finances-on", {"any_club_finances": "on"}),
     ("finances-off", {"any_club_finances": "off"}),
     ("manager-attr-on", {"manager_attributes": "on"}),
@@ -591,6 +603,8 @@ MATCH_RUNS = [
     ("middle-scores-off", {"middle_scores": "off"}),
     ("price-complaints-on", {"no_price_complaints": "on"}),
     ("price-complaints-off", {"no_price_complaints": "off"}),
+    ("keep-notes-on", {"keep_notes": "on"}),
+    ("keep-notes-off", {"keep_notes": "off"}),
     ("auto-save-file-on", {"auto_save_own_file": "on"}),
     ("auto-save-file-off", {"auto_save_own_file": "off"}),
     ("squad-status-on", {"any_squad_status": "on"}),
@@ -608,6 +622,9 @@ MATCH_RUNS = [
     ("files-off", {"_env": {"RECOMP_FOLDER_CACHE": "0", "RECOMP_KEEP_FILES": "0"}}),
     ("locks", {"_env": {"RECOMP_TEST_OPTION_LOCK": PATCH_OPTIONS}}),
     ("substitutes-off", {"substitutes": "off"}),
+    # A saved game keeps its own rule (off), whatever the option of the next new game says.
+    ("restricted-tactics-positions", {"restricted_tactics": "positions_only"}),
+    ("restricted-tactics-off", {"restricted_tactics": "off"}),
     ("squad-limit-off", {"squad_size_limit": "off"}),
     ("squad-limit-75", {"squad_size_limit": "75"}),
     ("rules-this-game-on", {"_env": {"RECOMP_TEST_RULES_THIS_GAME": "1"}}),

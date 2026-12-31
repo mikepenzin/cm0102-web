@@ -4,7 +4,8 @@ A player remembered typing "school" in the player search of his laptop game to s
 search codes of its own: the strings "contract", "big club", "skive", "awol", "Sedgeford", "Retiring", "Retired",
 "School" and "Recurring" sit together at 0xa7dee0..0xa7df30, and the player search of Find compares the typed text
 with them. "School" (0xa7df24) is compared case-sensitively (0x805546..0x805576): lowercase "school" is a plain name
-search (it matches clubs such as Korean high schools). On a match the search walks every person (0x6e bytes each,
+search (it matches clubs such as Korean high schools; since 28 December 2026 it is the code when no name has it,
+[2026-12-28-search-codes.md](2026-12-28-search-codes.md)). On a match the search walks every person (0x6e bytes each,
 count [0xae2364], 0x80559a..0x8055cb) and lists one whose type byte +0x5f fits (0x80559a..0x8055ad) and whose age
 byte +0x18 is under 18 (0x8055af, jge 0x8055c0 at 0x8055b2). On the test career prematch.sav (2025/26 database):
 25 pages of players. No potential is involved; Tapani's "Highlight Players In Search" patch (Nick's CM0102 Patcher,

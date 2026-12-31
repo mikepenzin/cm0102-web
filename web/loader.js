@@ -3008,7 +3008,8 @@ function runEngine(files, info) {
         setTimeout(() => { tourWanted = true; tryTour(); }, 1500);
       }
       // Play (play.js): a save's Play button; with a game in play, through Restart Game's path.
-      const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running });
+      const player = mountPlay({ module: () => window.Module, log, toast, restart: () => window.Module.rtRestart(), isRunning: () => running,
+        networkNote: (name) => onlineUi?.networkNote(name) ?? '' });
       const savesPanel = mountSavesPanel({ FS, sync, log, report: () => report, cloud: () => cloud, promo: () => (cloud ? null : account.promo()),
         openPromo: () => { $('saves').close(); account.open(); }, edit: (name) => editor.openSave(name), play: player,
         whole: folderWhole, review, t, tn, onLanguage, where: () => notKeptLine() ?? noStorageLine(),

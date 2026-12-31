@@ -1485,6 +1485,44 @@ RT_IMPORT(GetMessageA)
  * stops the replay before the poll, because the poll acts on the screen with the flag set (lists, entries). */
 #define CLIENT_LOOP_POLL 0x7fdf1cu
 static uint32_t replay_press;               /* the press that the client loop's poll ran once more */
+#ifdef __EMSCRIPTEN__
+/* A second press of a + or a - while the client loop waits for the host's answer (a guest's report of 28 December 2026:
+ * "double clicking at certain points"). The loop sends a widget only when it differs from the last one (cmp di,
+ * [esp+0x10] at 0x7fdf2c), and only a poll with no widget clears that one (0x7fe1e8). After a click it does not poll
+ * until the host's answer (the Display's flag +0x12f551, tested at 0x7fdef1), but it runs the pump. So a press that came
+ * in that time was the first thing the next poll saw, the same widget as the last one, and the loop dropped it: of six
+ * presses of a contract's + at 200 ms each, three counted through a link of 150 ms. At the host, and in a single-player
+ * game, all six do. So a new press of a +, a - or a page arrow (in the icon font the arrow to the next page is + and the
+ * one to the previous page *, review C629) clears the loop's last widget (the poll below).
+ * Not of any other button: Continue Game and Waiting For Players are one widget (5) on two screens, and a double click
+ * counted twice takes Continue Game back. That no new host screen (opcode 0) came does not tell them apart: the host
+ * also sends an opcode 9 unasked, when another manager presses Continue Game (review C628). */
+#define CLIENT_LOOP_LAST 0x10u              /* from esp after the poll: the loop's last widget, a word */
+static int plus_minus_or_arrow(uint32_t display, uint32_t widget)
+{
+    const uint8_t *text = g_mem + display + 0xba95eu + widget * 0x18cu + 0x80u;    /* Guio::get_fields 0x5ee52b */
+    return (text[0] == '+' || text[0] == '-' || text[0] == '*') && !text[1];
+}
+/* No mouse press is read in the middle of an answer. The host changes a widget with small packets (opcode 8) and ends with an
+ * opcode 9, often two of them. The loop takes one packet each pass and polls after each when the ready flag is set. The
+ * second 9 sets that flag again after the next click went out, so a third quick press was read between the 8s of the next
+ * answer: there the - of a contract's wage has for a moment the action 2 (Cancel) in place of 5, and the guest landed on
+ * "Withdraw Contract Offer" (docs/research/2026-12-28-guest-second-press.md). So while the last packet is an 8 and the
+ * button flag 0xb67a34 is set, the poll does not run and gives the loop its last widget, which it then does not send and
+ * keeps (0x7fdf2c). The press waits for the next poll. All 4,054 answers logged with an 8 ended in a 9; the limit is for
+ * one that does not. With no press the poll runs: it must take a typed letter (0xb67a24) before the 9 draws the screen
+ * and clears it (0x567494, 0x55f332; review C630). */
+#define CLIENT_LOOP_PACKET 0xb77c4eu        /* the packet the loop got last (ScreenManager +0x37fe, read at 0x7fde5f) */
+#define UPDATE_LONGEST 500u                 /* ms */
+static int in_the_middle_of_an_answer(void)
+{
+    static uint64_t since;
+    uint32_t packet = rd32(g_mem, CLIENT_LOOP_PACKET);
+    if (!packet || g_mem[packet] != 8) { since = 0; return 0; }
+    if (!since) since = SDL_GetTicks64();
+    return SDL_GetTicks64() - since < UPDATE_LONGEST;
+}
+#endif
 /* The poll of the screen loop ScreenManager::monitor 0x7fc7e0 (call at 0x7fcc14): the game waits for input there,
  * as when the original handles a click and its Auto Save. A host's quit saves there (net_session.c). */
 #define SCREEN_LOOP_POLL 0x7fcc19u
@@ -1705,12 +1743,22 @@ RT_WRAP(0055f620, input_poll)
     keys_display = cpu.ecx;
     uint32_t poll_ret = rd32(g_mem, cpu.esp), poll_display = cpu.ecx;
     if (poll_ret == SCREEN_LOOP_POLL && net_session_screen_idle()) win_quit_now();
+#ifdef __EMSCRIPTEN__
+    int middle = poll_ret == CLIENT_LOOP_POLL && in_the_middle_of_an_answer();
+    if (middle && rd32(g_mem, 0xb67a34u)) {
+        rt_ret_stdcall(rd16(g_mem, cpu.esp + 4 + CLIENT_LOOP_LAST), 0);
+        return;
+    }
+#endif
     waits_poll();
     squad_numbers_test_poll();
     squad_size_poll();             /* the squad size limit: the first page back once its screen is left */
     int replay = poll_ret == CLIENT_LOOP_POLL && click_press == press_count && replay_press != press_count &&
                  !(buttons & 1) && !rd32(g_mem, 0xb67a34u) && mouse_x == press_x && mouse_y == press_y &&
                  nc_resets_in() == click_resets;
+#ifdef __EMSCRIPTEN__
+    if (middle) replay = 0;        /* it would set the button flag */
+#endif
     if (replay) {
         replay_press = press_count;
         wr32(g_mem, 0xb67a34u, 1);
@@ -1734,6 +1782,10 @@ RT_WRAP(0055f620, input_poll)
     uint64_t resets = nc_resets_in();
     if (poll_ret == CLIENT_LOOP_POLL && press_count == click_press &&
         (widget == click_widget || resets != click_resets)) { cpu.eax |= 0xffffu; return; }
+#ifdef __EMSCRIPTEN__
+    if (poll_ret == CLIENT_LOOP_POLL && press_count != click_press && plus_minus_or_arrow(poll_display, widget))
+        wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
+#endif
     click_press = press_count, click_widget = widget, click_resets = resets;
     uint32_t top = rd32(g_mem, 0xb74450u + 0x7d4u + 0x0eu);   /* the screen node on top (waits.c) */
     if (press_count != last_press || widget != last_widget) {

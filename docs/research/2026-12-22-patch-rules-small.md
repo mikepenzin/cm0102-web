@@ -21,7 +21,7 @@ Read in the disassembly of `cm0102.exe` 3.9.68. The ideas are in [the patcher's 
 
 ## Restricted tactics (`restricted_tactics`, id 53)
 
-`restricted_tactics.c`, `tools/recomp/restricted_tactics.py`. `tactics_screen_build` 0x899ea0 draws no Load (0x89a6a7), no Load Preset (0x89a6b3, 0x89a83f) and no saved tactics in the list (0x89abd9), and With Ball and Without Ball as text that cannot be clicked, on the original's own path for a tactic without them (0x89c6e2, 0x89c780). A tactic that was loaded before keeps its positions: a game has the rule from its start, so there is none.
+`restricted_tactics.c`, `tools/recomp/restricted_tactics.py`. `tactics_screen_build` 0x899ea0 draws no Load (0x89a6a7), no Load Preset (0x89a6b3, 0x89a83f) and no saved tactics in the list (0x89abd9), and With Ball and Without Ball as text that cannot be clicked, on the original's own path for a tactic without them (0x89c6e2, 0x89c780). A tactic that was loaded before keeps its positions: a game has the rule from its start, so there is none. Its third value, `positions_only` (28 December 2026), takes With Ball and Without Ball from everybody and leaves Load: [its own note](2026-12-28-tactics-positions.md).
 
 ## Your manager's potential is 200 (`manager_potential_200`, id 54)
 

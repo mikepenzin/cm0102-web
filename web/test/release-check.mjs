@@ -90,7 +90,7 @@ async function each(label, surfaces, dev, before = async () => {}) {
     await before(p);
     for (const surface of surfaces) {
       for (const key of KEYS.filter((k) => PLACES[k]?.[0] === surface)) {
-        const [, sel, option] = PLACES[key];
+        const [, sel, option, lock] = PLACES[key];
         try {
           await shut(p);
           await as(me({ hidden: [key] }));
@@ -98,7 +98,7 @@ async function each(label, surfaces, dev, before = async () => {}) {
           // Host a game and Pause on injury stay as names without these keys: the PC game's friends, the two levels everyone has.
           const none = await wait(async () => !await seen(p, sel)), left = await traces(p, ['online-play', 'pause-injury-levels'].includes(key) ? '' : titleOf(key));
           check(`${key}: not released, nothing of it shows (${surface})`, none && left.length === 0, none ? left.join(' | ') : `${sel} shows`);
-          if (option) check(`${key}: not released, the engine keeps ${option} at its default and out of its own box`, await lockOf(p, option) === 1);
+          if (option) check(`${key}: not released, the engine keeps ${option} at its default and out of its own box`, await lockOf(p, option) === lock);
           await as(me());
           if (['menu', 'player', 'planner', 'host', 'patches'].includes(surface)) { await shut(p); await SURFACES[surface](p); }
           check(`${key}: released, it shows (${surface})`, await wait(() => seen(p, sel)), sel);
