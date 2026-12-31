@@ -2756,5 +2756,6 @@ export default {
   "The match from above": "Matchen ovanifrån",
   "Match from above": "Ovanifrån",
   "Match screen": "Matchskärm",
-  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Se din match på en plan, med båda lagen som numrerade spelare. Knappen finns på matchskärmen.",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se dina matcher på en plan, med båda lagen som numrerade spelare. Slå på det i Inställningar.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Dina matcher öppnas på en plan med numrerade spelare. En knapp på matchskärmen växlar till den vanliga skärmen och tillbaka.",
 };

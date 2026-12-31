@@ -34,7 +34,6 @@ export const PLACES = {
   'my-reports': ['help', '#help-myreports'], 'install-app': ['help', '#help-install'], 'year-story': ['help', '#help-yearcard-row'], 'poll-online-worlds': ['help', '#help-poll-row'],
   'online-open-games': ['host', '#online-tab-games'], 'online-my-games': ['host', '#online-tab-mine'], 'online-plain-pc': ['host', '#online-plain'],
   'online-pc-address': ['host', '#online-pc-line'], 'online-reload-pause': ['host', '#online-reload-line'], 'online-play': ['host', '#online-host-steps'],
-  'match-view': ['help', '#help-match'],
   'pinch-zoom': ['phone-options', '#pinch-option'], 'browser-tip': ['phone', '#browser-tip'], 'online-phone-host': ['phone-online', '#settings-online-body .online-experimental'],
   'year-invite': ['start', '#overlay .year-invite'], 'stop-save': ['stopped', '#stop-save'],
 };
@@ -42,6 +41,7 @@ export const PLACES = {
 // third choice has a key of its own. The last: the engine's lock while the key alone waits (settings.js applyLocks).
 const THIRD = ['pause-injury-levels', 'tactics-positions-only'];
 for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${THIRD.includes(key) ? ' option:nth-child(3)' : ''}`, id, key === 'tactics-positions-only' ? 2 : 1];
+PLACES['match-view'].length = 2;                         // the page's own option: no lock of the engine
 
 // ---- The player's files, and the start. ----
 export const FILES = {

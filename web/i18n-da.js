@@ -2756,5 +2756,6 @@ export default {
   "The match from above": "Kampen oppefra",
   "Match from above": "Oppefra",
   "Match screen": "Kampskærm",
-  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Se din kamp på en bane, med begge hold som nummererede spillere. Knappen er på kampskærmen.",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se dine kampe på en bane, med begge hold som nummererede spillere. Slå det til i Indstillinger.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Dine kampe åbner på en bane med nummererede spillere. En knap på kampskærmen skifter til den sædvanlige skærm og tilbage.",
 };

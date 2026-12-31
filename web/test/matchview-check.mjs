@@ -1,10 +1,10 @@
-// The match from above (matchview.js) with the real engine: start.sav is loaded, the game goes on to the match of 24.7.01, its
-// button on the match screen opens the pitch, and the match is played to full time under it. Checks: the button shows on the match
+// The match from above (matchview.js) with the real engine: start.sav is loaded, the game goes on to the match of 24.7.01, with the option
+// Match from above on it opens on the pitch, and the match is played to full time under it. Checks: the button shows on the match
 // screen alone; the picture never comes before the game's line and never shows a goal the game did not have; the shirt numbers are those
 // of the game's own match record; the match screen is there again with the same button; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--mouse] [--notes] [--focus] [--help] [--key]] [--slow n] [--phone] [--speed 'Very Fast']
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--slow n] [--phone] [--speed 'Very Fast']
 //
 // By hand (it needs the game files, start.sav and an engine build): about four minutes. --slow n: the page's processor n times slower.
 import { createRequire } from 'node:module';
@@ -34,7 +34,7 @@ process.env.CM_WEB_SKIP_VERIFY = '1';
 const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, asyncifyDir: `${build}-asyncify`, log: () => {}, manifestPath: join(ROOT, 'tools', 'clean_files', 'manifest.tsv') });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
-const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend' }, early: { hidden: [], legend: true, features: {} }, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
+const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend', options: { match_view: off ? 'off' : 'on' } }, early: { hidden: [], legend: true, features: {} }, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 const problems = [], browser = await chromium.launch();
 try {
   const ctx = await browser.newContext(flag('--phone') ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
@@ -84,8 +84,13 @@ try {
   await said('script reached continue');
   check('no button before the match', !(await p.locator('#matchview-open').isVisible()));
   await said('script reached match');
-  await p.waitForSelector('#matchview-open:visible', { timeout: 20000 });
-  check('the match screen has the button', true);
+  if (off) {
+    await wait(1500);
+    check('the option off: no button on the match screen, no pitch, no notes', !(await p.locator('#matchview-open').isVisible()) && !(await p.locator('#matchview').isVisible()) && await p.evaluate(() => !window.__matchView.notes));
+  } else {
+    await p.waitForSelector('#matchview:visible', { timeout: 20000 });
+    check('the option on: the match opens on the pitch, with the button', await p.locator('#matchview-open').isVisible());
+  }
   if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
   const shot = async (n) => { if (shots) await p.screenshot({ path: join(shots, `${n}.png`) }); };
   await shot('0-screen');
@@ -105,18 +110,17 @@ try {
       requestAnimationFrame(look);
     })(0);
   });
-  if (!off) {
+  if (!off && !flag('--no-press')) {
     await p.click('#matchview-open');
-    check('a press opens the pitch', await p.locator('#matchview').isVisible());
+    check('a press goes to the usual screen', !(await p.locator('#matchview').isVisible()));
+    await shot('0-usual');
+    await p.click('#matchview-open');
+    check('a press goes back to the pitch', await p.locator('#matchview').isVisible());
   }
-  // What of a run with the view could reach the save (with --off): the mouse on its way to the button, the notes alone, or
-  // the keyboard's focus going to a button of the page and back,
-  // or a press of another button of the page (Help).
-  if (flag('--mouse')) { const b = await p.locator('#matchview-open').boundingBox(); await p.locator('#matchview-open').evaluate((e) => { e.style.pointerEvents = 'none'; }); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
-  if (flag('--notes')) await p.evaluate(() => window.Module._rt_web_match_record(1));
+  // --press, --focus: with the option off, a press of another button of the page (Help), or the keyboard's focus going there and back: what
+  // they do to a save is not the view's.
   if (flag('--focus')) await p.evaluate(async () => { document.getElementById('help-open').focus(); await new Promise((r) => setTimeout(r, 80)); document.getElementById('canvas').focus({ preventScroll: true }); });
-  if (flag('--help')) { await p.click('#help-open'); await wait(400); await p.keyboard.press('Escape'); await wait(200); await p.evaluate(() => document.getElementById('canvas').focus()); }
-  if (flag('--key')) { await p.locator('#matchview-open').evaluate((e) => e.click()); check('the pitch is open', await p.locator('#matchview').isVisible()); }
+  if (flag('--press')) { await p.click('#help-open'); await wait(400); await p.keyboard.press('Escape'); await wait(200); await p.evaluate(() => document.getElementById('canvas').focus()); }
   await wait(1500);
   await shot('1-before');
   await said('script reached label:Re-start', 900000).catch(() => check('half time came', false));

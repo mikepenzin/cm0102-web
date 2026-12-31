@@ -2756,5 +2756,6 @@ export default {
   "The match from above": "De wedstrijd van bovenaf",
   "Match from above": "Van bovenaf",
   "Match screen": "Wedstrijdscherm",
-  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Bekijk je wedstrijd op een veld, met beide teams als genummerde spelers. De knop staat op het wedstrijdscherm.",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Bekijk je wedstrijden op een veld, met beide teams als genummerde spelers. Zet het aan in Instellingen.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Je wedstrijden openen op een veld met genummerde spelers. Een knop op het wedstrijdscherm gaat naar het gewone scherm en terug.",
 };

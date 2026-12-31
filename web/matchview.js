@@ -1,7 +1,8 @@
 // The match from above (features.js `match-view`): over the match screen, a pitch with both sides as numbered discs and the ball, drawn
 // from what the match engine keeps (matchnotes.js reads it, matchplay.js makes the movement). The game goes on under it as ever and
-// its side bar stays free: Kick Off, the tactics and the commentary speed are the game's own buttons. The one way in is the
-// button on the match screen's side bar; the same button leads back. Design: web/README.md, "The match from above".
+// its side bar stays free: Kick Off, the tactics and the commentary speed are the game's own buttons. With the option
+// Match from above on (Settings, Patches) a match opens so; the button at the foot of the side bar goes to the usual screen and back.
+// With it off there is no button and the engine takes no notes. Design: web/README.md, "The match from above".
 import { MatchNotes } from './matchnotes.js';
 import { MatchPicture, LENGTH, WIDTH } from './matchplay.js';
 
@@ -22,13 +23,12 @@ export function onMatchScreen(module, memory = globalThis.wasmMemory) {
   } catch { return false; }
 }
 
-// module(): the engine; stage: the element the game's canvas lies in; access(): loader.js featureAccess; calm(): the player wants less motion.
-export function mountMatchView({ help = null, module, stage, canvas, access, t, onLanguage = () => {}, signIn = () => {}, joining = () => {}, log = () => {},
-  calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
-  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), locked = $('#matchview-locked');
+// module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion.
+export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
+  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch');
   const clubs = [$('#matchview-home'), $('#matchview-away')], score = $('#matchview-score'), minute = $('#matchview-minute'), line = $('#matchview-line');
   const g = pitch.getContext('2d');
-  let wanted = false, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
+  let wanted = true, day = null, shown = false, there = false, notes = null, picture = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], drawnLine = null, place = '';
 
   const words = () => { button.textContent = shown ? t('Match screen') : t('Match from above'); button.setAttribute('aria-pressed', String(shown)); box.setAttribute('aria-label', t('Match from above')); };
 
@@ -51,30 +51,29 @@ export function mountMatchView({ help = null, module, stage, canvas, access, t, 
     Object.assign(button.style, { left: `${left + 4}px`, width: `${bar - 8}px`, bottom: `${Math.max(0, s.height - top - c.height) + 4}px` });
   }
 
+  // The game's date (visitend.js TODAY): on another day it is another match, which opens from above again.
+  const today = () => new DataView(globalThis.wasmMemory.buffer).getUint32(0xae2c90, true);
+
   function look() {
-    const a = access();
-    if (help) { help.hidden = a.state !== 'locked'; const h = help.hidden ? '' : a.locked ?? ''; if (help.kept !== h) help.innerHTML = help.kept = h; }
-    const now = !a.hidden && onMatchScreen(module()) && typeof module()?._rt_web_match_record === 'function';
-    if (now !== there) { there = now; button.hidden = !now; locked.hidden = true; }
-    const show = there && wanted && a.state !== 'locked';
+    const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
+    if (!active && notes) record(false);
+    if (now && !notes && !record(true)) return;
+    if (now && day !== today()) { day = today(); wanted = true; }
+    if (now !== there) { there = now; button.hidden = !now; }
     if (there) lay();
+    const show = there && wanted;
     if (show === shown) return;
     shown = show;
-    if (show && !notes && !record(true)) { shown = wanted = false; }
     box.hidden = !shown;
     words();
     if (shown) { was = 0; frame ||= requestAnimationFrame(tick); }
   }
 
   button.addEventListener('click', () => {
-    const a = access();
-    if (a.state === 'locked') { locked.innerHTML = a.locked ?? ''; locked.hidden = !locked.hidden; return; }
     wanted = !wanted;
-    if (!wanted) record(false);
     look();
     canvas.focus({ preventScroll: true });                   // the keys stay the game's
   });
-  locked.addEventListener('click', (e) => { if (e.target.closest('[data-early-signin]')) signIn(); else if (e.target.closest('.early-join')) joining(); });
   onLanguage(words);
   words();
   setInterval(look, 300);

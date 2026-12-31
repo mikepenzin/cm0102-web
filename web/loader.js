@@ -1048,7 +1048,7 @@ function restartForPictures() {
 }
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onPageKey, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
-  onOption: (name, value) => optionStore.chosen(name, value), onBackgrounds: () => backgrounds.show() });
+  kept: () => optionStore.current(), onOption: (name, value) => { optionStore.chosen(name, value); window.__matchView?.refresh(); }, onBackgrounds: () => backgrounds.show() });
 let onlineUi = null;                                  // the Online panel (onlineui.js), once the server names a lobby
 account.onAccountChange(() => { optionStore.signedIn(); settings.refresh(); });
 // Help's row of the pinch (index.html #help-pinch) and its option in Settings, Options (#pinch-option, a touch screen
@@ -1067,7 +1067,7 @@ function drawPinchHelp() {
   $('pinch-option-locked').innerHTML = a.locked;
   if (locked || !pinchOn()) touch.resetZoom();
 }
-for (const [id, close] of [['help-pinch-locked', () => $('help').close()], ['help-match-locked', () => $('help').close()], ['pinch-option-locked', () => $('account').close()]]) {
+for (const [id, close] of [['help-pinch-locked', () => $('help').close()], ['pinch-option-locked', () => $('account').close()]]) {
   $(id).addEventListener('click', (e) => {
     if (e.target.closest('[data-early-signin]')) { close(); account.open(); }
     else if (e.target.closest('.early-join')) account.waitForLegend();
@@ -1559,7 +1559,7 @@ const whatsNew = mountWhatsNew({ account, log, onPageKey, replay: () => replay, 
     log(`page: what's new: Show me ${where}`);
     ({ 'squad-hub': () => $('editor-open').click(), saves: () => $('saves-open').click(), careers: () => { $('saves-open').click(); showSavesTab('careers'); }, options: () => settings.open('options'),
       patches: () => settings.open('patches'), colours: () => settings.openColours(), backgrounds: () => settings.open('backgrounds'),
-      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => helpAt('help-pinch'), match: () => helpAt('help-match'), 'my-reports': () => helpAt('help-myreports'), install: () => helpAt('help-install'), yearcard: openYearCard })[where]?.();
+      online: () => onlineUi?.open('play'), 'online-games': () => onlineUi?.open('games'), 'online-mine': () => onlineUi?.open('mine'), pinch: () => helpAt('help-pinch'), 'my-reports': () => helpAt('help-myreports'), install: () => helpAt('help-install'), yearcard: openYearCard })[where]?.();
   } });
 // "Your 2026 in CM" (yearcard.js, Christmas 2026): from Help while it is on (christmas.js cardOn, the page's clock), from
 // the note of 24 December in What's new, and from the invite before the game. It reads the saves: the game's user
@@ -3070,11 +3070,10 @@ function runEngine(files, info) {
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
-      // The match from above (matchview.js): its button shows on the match screen alone. Early access 'match-view'.
+      // The match from above (matchview.js): with the option Match from above on (Settings, Patches; early access 'match-view').
       if (!editorAlone) {
-        const matchView = mountMatchView({ help: $('help-match-locked'), module: () => window.Module, stage: $('stage'), canvas, access: () => featureAccess(MATCH_VIEW_KEY), t, onLanguage, log,
-          signIn: () => account.open(), joining: () => account.waitForLegend() });
-        window.__matchView = matchView;                      // for test/matchview-check.mjs
+        const matchView = mountMatchView({ module: () => window.Module, stage: $('stage'), canvas, on: () => gameHas(MATCH_VIEW_KEY, 'match_view', 'on'), t, onLanguage, log });
+        window.__matchView = matchView;                      // the option's change (settings, above) and test/matchview-check.mjs
         account.onAccountChange(() => matchView.refresh());
       }
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings

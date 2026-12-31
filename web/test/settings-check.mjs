@@ -137,6 +137,14 @@ try {
   check('a change goes to the engine', JSON.stringify(await p.evaluate(() => window.__optionCalls)) === JSON.stringify([['uncapped_attributes', 'on']]),
     JSON.stringify(await p.evaluate(() => window.__optionCalls)));
   check('and the row says when it applies', /Applies when the game next waits for you/.test(await p.textContent('#settings-patches')));
+  // Match from above (matchview.js): the page's own option, not the engine's.
+  const above = '#settings-patches select[data-option="match_view"]', kept = () => p.evaluate(() => JSON.parse(localStorage.getItem('cm0102-game-options') ?? '{}').match_view), was = await p.$eval(above, (s) => s.value);
+  const calls = await p.evaluate(() => window.__optionCalls.length);
+  await p.selectOption(above, 'on');
+  const onNow = [await p.$eval(above, (s) => s.value), await kept()];
+  await p.selectOption(above, 'off');
+  check('Match from above: off at first, on and off again at once, kept, and nothing goes to the engine', was === 'off' && onNow.join() === 'on,on' && await p.$eval(above, (s) => s.value) === 'off' && await kept() === 'off'
+    && await p.evaluate(() => window.__optionCalls.length) === calls && await p.evaluate(() => !window.__optionLocks.some(([n]) => n === 'match_view')), `${was}; ${onNow}; ${await kept()}`);
   await shot(p, 'game-options');
   await p.click('#account-close');
   await p.click('#settings-open');

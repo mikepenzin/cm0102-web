@@ -2756,5 +2756,6 @@ export default {
   "The match from above": "El partido desde arriba",
   "Match from above": "Ver desde arriba",
   "Match screen": "Pantalla del partido",
-  "Watch your match on a pitch, with both sides as numbered players. The button is on the match screen.": "Mira tu partido en un campo, con los dos equipos como jugadores numerados. El botón está en la pantalla del partido.",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Mira tus partidos en un campo, con los dos equipos como jugadores numerados. Actívalo en Ajustes.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Tus partidos se abren en un campo con jugadores numerados. Un botón en la pantalla del partido lleva a la pantalla de siempre y vuelve.",
 };
