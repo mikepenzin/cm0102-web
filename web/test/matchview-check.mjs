@@ -4,7 +4,7 @@
 // of the game's own match record; the match screen is there again with the same button; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--mouse] [--notes] [--key]] [--slow n] [--phone] [--speed 'Very Fast']
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--mouse] [--notes] [--focus] [--help] [--key]] [--slow n] [--phone] [--speed 'Very Fast']
 //
 // By hand (it needs the game files, start.sav and an engine build): about four minutes. --slow n: the page's processor n times slower.
 import { createRequire } from 'node:module';
@@ -109,9 +109,13 @@ try {
     await p.click('#matchview-open');
     check('a press opens the pitch', await p.locator('#matchview').isVisible());
   }
-  // What of a run with the view could reach the save (with --off): the mouse on its way to the button, or the notes alone.
+  // What of a run with the view could reach the save (with --off): the mouse on its way to the button, the notes alone, or
+  // the keyboard's focus going to a button of the page and back,
+  // or a press of another button of the page (Help).
   if (flag('--mouse')) { const b = await p.locator('#matchview-open').boundingBox(); await p.locator('#matchview-open').evaluate((e) => { e.style.pointerEvents = 'none'; }); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
   if (flag('--notes')) await p.evaluate(() => window.Module._rt_web_match_record(1));
+  if (flag('--focus')) await p.evaluate(async () => { document.getElementById('help-open').focus(); await new Promise((r) => setTimeout(r, 80)); document.getElementById('canvas').focus({ preventScroll: true }); });
+  if (flag('--help')) { await p.click('#help-open'); await wait(400); await p.keyboard.press('Escape'); await wait(200); await p.evaluate(() => document.getElementById('canvas').focus()); }
   if (flag('--key')) { await p.locator('#matchview-open').evaluate((e) => e.click()); check('the pitch is open', await p.locator('#matchview').isVisible()); }
   await wait(1500);
   await shot('1-before');
