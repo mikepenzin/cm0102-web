@@ -3849,6 +3849,7 @@ them and sends clicks. In the browser the network under it is new:
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
   `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
+  `tests/online/browser_friend_password.mjs`: a friend's password box takes the typing at once (docs/research/2026-12-31-friend-field-focus.md).
 
 ## How it works
 
