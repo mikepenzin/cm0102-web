@@ -2,7 +2,7 @@
  * every game, the base game too (Q23, Q24, Q27). The test switch RECOMP_ORIGINAL_FAULTS turns them off: "keep" all
  * of them, "keep:" with a list of groups some of them ("keep:money,age"). The groups are managers, money, age,
  * olympics, ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, squad_moves, squad_loans,
- * club_keys, callup_counts, stale_terms, injury_levels and apply_b_team. */
+ * club_keys, callup_counts, stale_terms, injury_levels, apply_b_team and record_counts. */
 #include "win.h"
 #include "inflation.h"
 #include "season.h"
@@ -21,7 +21,8 @@
 #define NATION_COUNT 0xae2350u
 
 enum { MANAGERS, MONEY, AGE, OLYMPICS, IRE_SUPER, NSL, HOLIDAY, CALLUPS, WC_POTS, CONFED, CLUB_REGULARS, MATCH_NUMBERS,
-       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, STALE_TERMS, INJURY_LEVELS, APPLY_B_TEAM, GROUPS };
+       SQUAD_MOVES, SQUAD_LOANS, CLUB_KEYS, CALLUP_COUNTS, STALE_TERMS, INJURY_LEVELS, APPLY_B_TEAM,
+       RECORD_COUNTS, GROUPS };
 
 static int fixes_on_group(int group)
 {
@@ -31,7 +32,7 @@ static int fixes_on_group(int group)
                                                    "holiday", "callups", "wc_pots", "confed", "club_regulars",
                                                    "match_numbers", "squad_moves", "squad_loans", "club_keys",
                                                    "callup_counts", "stale_terms", "injury_levels",
-                                                   "apply_b_team"};
+                                                   "apply_b_team", "record_counts"};
         const char *v = getenv("RECOMP_ORIGINAL_FAULTS");
         if (v && strcmp(v, "keep") && strncmp(v, "keep:", 5))
             fprintf(stderr, "recomp: RECOMP_ORIGINAL_FAULTS=%s is not keep or keep:<groups>: every fix acts\n", v);
@@ -45,7 +46,7 @@ static int fixes_on_group(int group)
                         "recomp: RECOMP_ORIGINAL_FAULTS: unknown group %.*s (managers, money, age, olympics, "
                         "ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, "
                         "squad_moves, squad_loans, club_keys, callup_counts, stale_terms, injury_levels, "
-                        "apply_b_team)\n",
+                        "apply_b_team, record_counts)\n",
                         (int)n, p);
         }
         for (int g = 0; g < GROUPS; g++) {
@@ -70,6 +71,24 @@ int rt_injury_levels(void) { return fixes_on_group(INJURY_LEVELS); }
 int rt_apply_own_vacancy(uint32_t club)
 {
     return fixes_on_group(APPLY_B_TEAM) && club && !rd32(g_mem, club + 0xcfu);
+}
+
+/* Group record_counts (F213, original_faults.py): the byte of a goalscoring or assists record, 0xff for none. The
+ * original reads it as signed, so a record of 128 to 254 loses to any total. */
+uint32_t rt_record_count(uint32_t byte)
+{
+    byte &= 0xffu;
+    if (!fixes_on_group(RECORD_COUNTS)) return (uint32_t)(int32_t)(int8_t)byte;
+    return byte == 0xffu ? 0xffffffffu : byte;
+}
+
+/* The same group: a player's goals or assists of a season and those of a match, a byte each. The sum stops at 254; the
+ * original's starts again from 0, and 255 as a record is "none". */
+uint32_t rt_record_add(uint32_t count, uint32_t more)
+{
+    uint32_t sum = (count & 0xffu) + (more & 0xffu);
+    if (!fixes_on_group(RECORD_COUNTS)) return sum & 0xffu;
+    return sum > 254u ? 254u : sum;
 }
 
 /* Group stale_terms (original_faults.py). TRANSFER_MANAGER::handle_player_accepted_terms 0x8c2180 (thiscall on
