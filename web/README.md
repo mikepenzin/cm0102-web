@@ -2054,8 +2054,8 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 **Data sets in Saved games.** The Saved games dialog lists the data sets under the saves (`setspanel.js`,
 `datasets.js`), as it lists the saves:
 
-- **Use** chooses one for the next new game, in a season (2001/02 to 2025/26; a copy of the game's data is 2001/02). It
-  does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
+- **Use** chooses one for the next new game, in a season (2001/02 to 2026/27, the engine's `seasons_db.h`; a copy of the
+  game's data is 2001/02). It does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
   call sets the options, and Start New Game moves the game date to the season (the page calls between two frames,
   where the runtime must not run the game's code). The button at the top left of the game's first screen shows the
   choice the next time that screen opens. An engine built before that call: the page writes `database` and `season`

@@ -9,7 +9,7 @@ import { isOtherDeviceName, isStored, otherDeviceName, readView, storedFirst } f
 import { downDirect, request, upDirect } from './direct.js';
 import { t } from './i18n.js';
 
-export const FIRST_SEASON = 2001, LAST_SEASON = 2025;          // the seasons the game has (seasons_db.h)
+export const FIRST_SEASON = 2001, LAST_SEASON = 2026;          // the seasons the game has (seasons_db.h; datasets.test.js holds them to it)
 const META = '.web.json';                                       // the page's note in a folder: { season, library }
 // The other Data files a data set may bring (an Update Team zip has its own player_setup.cfg, euro.cfg, weather.cfg
 // and tactics): the game reads a Data file from the data set's folder when the folder has it (files.c data_dir_swap),

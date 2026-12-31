@@ -223,7 +223,7 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
     zip ??= await read(await fetch(`/api/library/${e.id}`, { cache: 'no-store' }));
     const [set] = await dataSetsInZip(zip, e.name);
     const name = uniqueName(set.name === e.name ? set.name : e.name, listDataSets(FS, root).map((s) => s.name));
-    writeDataSet(FS, root, name, set.files, { season: Math.min(e.season, LAST_SEASON) });   // 2026/27: the game's last season
+    writeDataSet(FS, root, name, set.files, { season: Math.min(e.season, LAST_SEASON) });   // a season the game does not have yet: its last one
     markFromLibrary(FS, root, name, e.id);
     sync();
     changed();
