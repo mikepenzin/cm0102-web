@@ -33,13 +33,13 @@
 // Hosting from a phone (features.js online-phone-host, Club Legends first, marked Experimental; phonehost.js): a phone
 // hosts only where that key is on for the player too; everyone else on a phone sees its locked line in place of Host a
 // game. While a phone hosts, the tab says to keep the page open, and, with no screen wake lock, to set Auto-Lock to Never.
-import { language, onLanguage, t } from './i18n.js';
+import { language, onLanguage, t, tn } from './i18n.js';
 import { badgeHtml, earlyDate, earlyState, isHidden, isUnreleased, lockedHtml } from './early.js';
 import { KEY as PHONE_KEY, createPhoneHost } from './phonehost.js';
 import { KEY as RELOAD_KEY, RESUME_MS, createReloadPause, restoreNetworkGame } from './reloadpause.js';
 import { openModal } from './modal.js';
 import { browserStorage } from './online.js';
-import { managersToTakeBack } from './managerstatus.js';
+import { managersToTakeBack, friendScreen } from './managerstatus.js';
 import { newestAuto, ownerOfAuto } from './saves.js';
 import { waitingHtml } from './ui.js';
 
@@ -290,20 +290,47 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
 
   // A restored game waits at the game's Manager Status, where Finish is grey with no word why (managerstatus.js): what to do.
   // toldManagers: the hosting (online.js session) that had the message: once each, for the game's password box is another screen.
-  let toTakeBack = 0, toldManagers = null;
+  // stillWaits: when it is said once more, with how many are missing (a player's report of 31 December 2026: every friend connected, none
+  // had clicked their name). friendSaw: a friend's screen (friendScreen); friendTold: what this page said to the friend, once each.
+  const STILL_WAITS_MS = 60000;
+  let toTakeBack = 0, toldManagers = null, stillWaits = 0, friendSaw = '';
+  const friendTold = new Set();
+  const missingText = () => tn(toTakeBack, { one: '{n} manager is still to take back.', other: '{n} managers are still to take back.' });
   const managersHtml = () => `<div class="online-box" id="online-managers" role="status"${toTakeBack ? '' : ' hidden'}><b>${esc(t('Your game waits for its managers'))}</b>
+      <p class="small" id="online-managers-missing">${esc(missingText())}</p>
       <ol class="small"><li>${esc(t('Close this window. In the game, click your own name, and type your manager password if the game asks for it.'))}</li>
-        <li>${esc(t('Your friends open your invite link and do the same with their names.'))}</li>
+        <li>${esc(t('Your friends open your invite link. Connecting is not enough: each friend clicks their own name in their own game.'))}</li>
         <li>${esc(t('Finish works once every row says Playing.'))}</li></ol>
       <p class="small">${esc(t('A friend cannot come? Click their name yourself. If their manager has a password, you need it.'))}</p></div>`;
   function managersTick() {
     const info = hosted();
     toTakeBack = info ? managersToTakeBack(engine()) : 0;
     if ($('online-managers')) $('online-managers').hidden = !toTakeBack;
-    if (!toTakeBack || toldManagers === info.session || document.querySelector('dialog[open]')) return;
-    toldManagers = info.session;
+    if ($('online-managers-missing') && $('online-managers-missing').textContent !== missingText()) $('online-managers-missing').textContent = missingText();
+    if (!info) friendTick();
+    if (!toTakeBack || document.querySelector('dialog[open]')) return;
+    if (toldManagers === info.session) {
+      if (!stillWaits || Date.now() < stillWaits) return;
+      stillWaits = 0;
+      log(`page: online: Manager Status still waits for ${toTakeBack} of its managers`);
+      toast(tn(toTakeBack, { one: 'Finish waits for {n} more manager. Connecting is not enough: each friend clicks their own name in their own game.',
+        other: 'Finish waits for {n} more managers. Connecting is not enough: each friend clicks their own name in their own game.' }), { ms: 12000 });
+      return;
+    }
+    toldManagers = info.session, stillWaits = Date.now() + STILL_WAITS_MS;
     log(`page: online: the game waits at Manager Status for ${toTakeBack} of its managers`);
     toast(t('Click your name to take your team back. Finish works once every row says Playing.'), { ms: 9000 });
+  }
+
+  // A friend who joined a game that waits at Manager Status: click your own name; then the password box, whose field takes no typing
+  // until it is clicked.
+  function friendTick() {
+    friendSaw = online.joinedCode?.() ? friendScreen(globalThis.wasmMemory, friendSaw) : '';
+    if (!friendSaw || friendTold.has(friendSaw) || document.querySelector('dialog[open]')) return;
+    friendTold.add(friendSaw);
+    log(`page: online: a friend at the host's ${friendSaw === 'managers' ? 'Manager Status' : 'password box'}`);
+    toast(friendSaw === 'managers' ? t('Click your own name in the list to take your team back.')
+      : t('Click the dark box, type your manager password and press Enter. Then click Ok.'), { ms: 12000 });
   }
 
   // Play on a network career (play.js): it opens for one player, unhosted. Known: the save's name of the online save, or a career of

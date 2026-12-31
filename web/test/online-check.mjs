@@ -767,6 +767,11 @@ try {
     if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers.png') });
     check('a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works',
       /click your own name, and type your manager password/.test(waits.box) && /Your friends open your invite link/.test(waits.box) && /Finish works once every row says Playing/.test(waits.box), waits.box);
+    check('the same: how many managers are still to take back, and that connecting is not enough',
+      /2 managers are still to take back/.test(waits.box) && /Connecting is not enough: each friend clicks their own name in their own game/.test(waits.box), waits.box);
+    await p.evaluate(() => window.__notPlaying(1));
+    await p.waitForTimeout(1500);
+    check('one took theirs back: the number follows', /1 manager is still to take back/.test((await look()).box), (await look()).box);
     await p.evaluate(() => { document.getElementById('online').close(); window.__saw = []; new MutationObserver(() => { const x = document.querySelector('#toasts .toast')?.textContent; if (x && window.__saw.at(-1) !== x) window.__saw.push(x); }).observe(document.getElementById('toasts'), { childList: true }); });
     await p.waitForFunction(() => window.__saw.some((x) => /^Click your name/.test(x)), null, { timeout: 20000 }).catch(() => {});
     if (SHOTS) await p.screenshot({ path: resolve(SHOTS, 'online-managers-message.png') });
@@ -777,11 +782,31 @@ try {
     await p.waitForTimeout(2500);
     const saw = await p.evaluate(() => window.__saw);
     check('the same, the window closed: a message over the game says it, once', saw.filter((x) => x === 'Click your name to take your team back. Finish works once every row says Playing.').length === 1, saw.join(' | '));
+    // A minute at that screen (the page's clock goes on by hand): once more, with how many are missing.
+    await p.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 61000; });
+    await p.waitForFunction(() => window.__saw.some((x) => /^Finish waits for 1 more manager\. Connecting is not enough/.test(x)), null, { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(3000);
+    const again = await p.evaluate(() => window.__saw.filter((x) => /^Finish waits for/.test(x)));
+    check('a minute later Finish still waits: the message says for how many, once', again.length === 1, again.join(' | '));
     await p.click('#online-open');
     await p.evaluate(() => window.__notPlaying(0));
     await p.waitForTimeout(1500);
     const gone = await look();
     check('every manager is back: the words go', gone.open && !gone.box, JSON.stringify(gone));
+    // A friend: this page has joined, and its engine shows the host's Manager Status, then the password box (managerstatus.js friendScreen).
+    await p.evaluate(() => {
+      document.getElementById('online').close(); window.__saw = [];
+      const o = window.Module.cmOnline, v = new DataView(window.wasmMemory.buffer), top = 0xb0a000, d = 0x100000, at = (i) => d + i * 396;
+      window.__hosted = o.hostInfo; o.hostInfo = () => ({ state: 0 }); window.__joined = o.joinedCode; o.joinedCode = () => 'C2PN7GHT';
+      v.setUint32(0xb74c32, top, true); v.setUint32(top, 0x81f8d0, true); v.setUint32(0xb74c4c, d, true); v.setInt16(d + 0x12e9a0, 28, true);
+      [...'Server IP Address : 10.66.66.1'].forEach((c, k) => v.setUint8(at(9) + 0xba9de + k, c.charCodeAt(0))); v.setUint32(at(17) + 0xba966, 0x18, true);
+      window.__box = () => { v.setInt16(d + 0x12e9a0, 12, true); v.setUint32(at(9) + 0xba966, 0x22, true); v.setUint32(at(10) + 0xba966, 0x23, true); };
+    });
+    const said = (re) => p.waitForFunction((x) => window.__saw.some((s) => new RegExp(x).test(s)), re, { timeout: 25000 }).then(() => true, () => false);
+    check('a friend at Manager Status: the page says to click their own name', await said('^Click your own name in the list to take your team back'), await p.evaluate(() => window.__saw.join(' | ')));
+    await p.evaluate(() => window.__box());
+    check('a friend at the password box: click the box first, Enter, then Ok', await said('^Click the dark box, type your manager password and press Enter'), await p.evaluate(() => window.__saw.join(' | ')));
+    await p.evaluate(() => { const o = window.Module.cmOnline; o.joinedCode = window.__joined; o.hostInfo = window.__hosted; });
     // Play in Saved games.
     await p.evaluate(() => { document.getElementById('online').close(); window.__inGame = false; window.__played = []; const F = window.Module.FS;
       for (const n of ['Cup 02 (online).sav', 'Mine alone.sav']) F.writeFile(`/user/${n}`, new Uint8Array(2000).fill(1)); });

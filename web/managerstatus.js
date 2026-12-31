@@ -28,3 +28,27 @@ export function managersToTakeBack(module, memory = globalThis.wasmMemory) {
     return off + away;
   } catch { return 0; }
 }
+
+// A friend who joined has no managers of its own to read: its engine shows the screen the host sends. Its own top screen stays the game
+// list 0x81f8d0 (run_network_client runs inside it, 0x81fe16); the host's widgets are in its Display: how many at +0x12e9a0 (0x55f9d0),
+// each 396 bytes (0x55f9e1), the command at +0xba966, the text at +0xba9de. On Manager Status widget 9 is the server's address (the tab's
+// own, net_web.c ADAPTER; the words before it are the game's language) and a row that can be taken has the command 0x18 (0x8203cf,
+// 0x820495). The password box: the field 0x22 and Cancel 0x23 (0x822f77, 0x823002). A command is only its screen's own, so the box counts
+// only after Manager Status (was: the answer before). The field is not active on a friend's screen until it is clicked (played, 31
+// December 2026; the host's is).
+const DISPLAY = 0xb74c4c, GAME_LIST = 0x81f8d0, WIDGETS = 0x12e9a0, WIDGET = 396, COMMAND = 0xba966, TEXT = 0xba9de, ADDRESS = '10.66.66.1';
+
+// 'managers': Manager Status with a manager to take; 'password': its password box; '' for all else.
+export function friendScreen(memory = globalThis.wasmMemory, was = '') {
+  try {
+    const v = new DataView(memory.buffer), u32 = (a) => v.getUint32(a, true), top = u32(TOP), display = u32(DISPLAY);
+    if (!top || !display || u32(top) !== GAME_LIST) return '';
+    const n = v.getInt16(display + WIDGETS, true), command = (i) => u32(display + i * WIDGET + COMMAND);
+    if (n < 11 || n > 1200) return '';
+    if (was && n <= 13 && command(9) === 0x22 && command(10) === 0x23) return 'password';
+    const text = String.fromCharCode(...new Uint8Array(memory.buffer, display + 9 * WIDGET + TEXT, 80)).split('\0')[0];
+    if (!text.endsWith(ADDRESS)) return '';
+    for (let i = 10; i < n; i++) if (command(i) === 0x18) return 'managers';
+    return '';
+  } catch { return ''; }
+}

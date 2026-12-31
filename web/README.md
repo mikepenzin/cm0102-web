@@ -3622,7 +3622,10 @@ them and sends clicks. In the browser the network under it is new:
 - **A restored game waits for its managers** (`managerstatus.js`; docs/research/2026-12-30-host-reload.md; a player's report of 30
   December 2026). The original opens Manager Status after a restore: every manager is Not Playing, the side bar has only Restart
   Game and Exit Game, and Finish is grey until all are taken back. While the hosted game waits there, Host a game says so above
-  its steps, and a message over the game says it once the window is closed. The page reads the state from the engine's memory.
+  its steps, with how many managers are missing, and a message over the game says it once the window is closed; after a minute
+  there, once more with the number (31 December 2026: a host whose friends had all connected and clicked nothing). A friend's page
+  says to click their own name, and at the password box to click the box first: its field takes no typing until then, unlike the
+  host's (`friendScreen`: the host's screen is in the friend's Display). The page reads the state from the engine's memory.
   No key of its own: it is part of `online-play`.
 - **My games** (features.js `online-my-games`, Club Legends first; `onlineui.js` drawMine, `online.js` myGames;
   docs/specs/2026-12-16-online-my-games.md; a player asked how to play again after the first session): the careers this
