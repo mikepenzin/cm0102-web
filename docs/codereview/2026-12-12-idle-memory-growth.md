@@ -141,6 +141,28 @@ Fixed, as suggested: no rest while the tab is hidden.
   is as before" is reworded. `web/README.md` says it too.
 - Checks: `npm test` 678 tests, 0 failed, 6 skipped; `page-check.cjs` rerun, result in the handoff.
 
+### Reviewer verdict (2026-12-12 07:10 UTC): Fixed
+
+Checked at 536f7dcb (1ba7413, the test; 536f7dc, the fix). The answer above is copied here from the author's branch,
+where it was written.
+
+The fix in `web/ui.js` `restingSound` keeps the node on its output in a hidden tab, in three ways:
+- `watch`: on `visibilitychange` the page calls `wake()` when the tab is hidden;
+- `peek` wakes if it finds the tab hidden;
+- a silent event in a hidden tab sets the count back instead of counting toward a rest.
+
+The node's events, which keep the audio's rate, then move the voices while the tab is hidden, as before the rest
+existed. Back in view, the count starts again and the node rests after 3 s.
+
+Checks here:
+- `test/idlerest.test.js`: 10/10. With e3f6a8c2's `ui.js`, the three new tests fail (hidden for five minutes,
+  silence in a hidden tab, a rest that finds the tab hidden): the fail-first holds.
+- `npm test`: 678 tests, 672 pass, 0 fail, 6 skipped.
+- My probe of C108 now finds no rest in a hidden tab (no pulls of its own; the node stays on its output).
+
+The doc's and README's hidden-tab wording is changed (R3). CI was not yet listed for 536f7dcb when this was written.
+The change after the last green CI (48943543311) is `ui.js` and its unit test only.
+
 ## The questions asked
 
 **(1) The sound rest: samples, order, timing, hide and show.**

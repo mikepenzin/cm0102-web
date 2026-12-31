@@ -227,6 +227,14 @@ put into a `new Blob`. A part whose file is gone from the disk: the start names 
 it is (the first part of every save, the others for a second at most; the game's open looks at all of a save's), and a part cut short
 never reads as fewer bytes (`check`, `stream`). An uploaded save is stored in parts there too; one that an older page stored whole is still cut.
 
+**One copy of the game files on the disk (`onecopy.js`, 27 December 2026).** The page keeps the game files in its own cache, and the browser's
+HTTP cache kept each a second time, about 470 MB. A file that the page's cache is going to keep is now downloaded with `cache: 'no-store'`,
+after a look for the second copy that a player of before still has (review C603). A player who starts with this version has none: when Chrome deletes the
+site's storage on a full disk, all 484 MB come again.
+Chrome with less than about 4 GB of free disk refuses a download of 12 MB or more there, and then the second copy is what saves the next visit's
+download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
+`test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
+
 **The game files out of memory (`loader.js` LAZY_MIN, `vault.js` gameFile).** The page once read all 467 MB of game
 files into the engine's in-memory file system at every start, though the game reads 18 MB of them on the way to its
 first screen: the tab's JS heap was 497 MB at that screen, and an iPhone gives a tab about 2 GB. With a JSPI engine,
@@ -1526,6 +1534,8 @@ place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check run
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
 - **By hand** too: `test/squad-facilities-check.mjs` (the same needs, and node): the squad status of a computer club's player and a
   club's training facilities out of 20, off and on, with the real engine.
+- **By hand** too: `test/submenu-check.mjs` (a browser build of the engine and the game files; `--asyncify`): on a phone held sideways, a tap
+  on an item with a submenu opens it, in the side bar, the search, a player's Action and the tactics; the mouse as in the original. Two minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1575,6 +1585,7 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `clear-future-line` | Settings, Patches row; the game: the Future line that names a team mate has no darker band | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases future` (start.sav) |
 | `more-offer-amounts` | Settings, Patches row; the game: the amounts of a bid go up to 175 million, and the Asking Price list has them too | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/patch_options_run.py --cases amounts` (start.sav) |
 | `keep-notes` | Settings, Patches row (group Transfers); the game: a note on a player is still on his Contract tab after he joined your club | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/keep_notes_run.py` ("on: his note is there, with no reason now") |
+| `no-bids-on-loan` | Settings, Patches row (group Transfers); the game: Approach To Buy for a player on loan says that he is on loan and makes no bid | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/no_bids_on_loan_run.py` ("buy on: the game says he is on loan, and there is no bid", "world on: none does"; start.sav) |
 | `no-price-complaints` | Settings, Patches row (group Transfers); the game: an unsettled player's Transfer tab no longer says that the club's valuation of him is unrealistic | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/price_complaints_run.py` ("squad on: nobody is upset about it", "screen: his Transfer tab has the line about the valuation off, and not on"; start.sav) |
 | `any-squad-status` | Settings, Patches row (group Squads); the game: the Contract tab of a computer club's player has the row Squad Status | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: the row Squad Status shows for each status", start.sav); `test/squad-facilities-check.mjs` ("on: the row Squad Status says what the save has", the real engine in the page) |
 | `facilities-number` | Settings, Patches row (group Squads); the game: a club's General Info has its training facilities out of 20 after the words | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_facilities_run.py` ("on: each club has its number after the words", start.sav); `test/squad-facilities-check.mjs` ("on: the club has its number", the real engine in the page) |
@@ -2248,7 +2259,9 @@ band in six leagues, three seeds each).
   - Sudden stops in three groups (`stopgroups.mjs`; 26 December 2026; why: `docs/research/2026-12-25-sudden-stops-causes.md` on
     `claude/sudden-stops-causes`). Over the Errors tab's list, for the automatic reports that the list keeps (the newest 200, of every state): **Crashes**: the game's
     own error box (an error, memory, an error of the page once a game ran), and sudden stops with a browser's crash report near their time, told as "very likely the same
-    one" (a match: one of several can be chance). **Not clear**: gone on screen, in a browser that sends crash reports and sent none; in one that never does (Safari, Firefox, every browser of an iPhone or iPad); and
+    one" (a match: one of several can be chance). **Not clear**: gone on screen, in a browser that sends crash reports and sent none; in one that never does (Safari, Firefox, every browser of an iPhone or iPad); from a page that
+    could not read its last note (its report has the line "page: the last note was not read: none there | too slow | failed (<the error's name>) | of an earlier visit | not kept to the end", always the report's last, `unread` in the list; the last two: that visit could not write its own, `noteGap`;
+    the stops that an Android player sent in December 2026 could each have been Chrome swiped away, and nothing in them said that the note was missing); and
     those from a page without the last note (`createLastNote`), which counts normal closes too. Its report has neither the page's version nor
     the line "page: the last note says: …" (`noted` in the list; the main site's corrected line sends that and no version, review C581), which is how the server knows it. The version is that of the page that reports, so a close on such a page that the
     player's first visit after an update finds is in "Gone while on screen" (review C375). Also not clear: a tab that ended in the background while a cloud save was
@@ -2572,6 +2585,9 @@ price, docs/research/2026-12-23-asking-price.md; it changes the game's decisions
 holds for every manager),
 Keep notes when a player joins (`keep-notes`, in the group Transfers: the original deletes a manager's note on a player that
 day, docs/research/2026-12-30-manager-notes.md; in an online game the host's setting holds for every manager),
+No bids for players on loan (`no-bids-on-loan`, in the group Transfers: while a player is out on loan no club may bid for him,
+docs/research/2026-12-30-no-bids-on-loan.md; it changes the game's decisions, can be switched at any time, and in an online game
+the host's setting holds for everybody),
 Board allows any fee (`board-allows-any-fee`, on its own group Transfers: the first
 option that changes the game's decisions, docs/research/2026-12-05-board-veto.md), Contract back (`contract-back`, in the group Transfers: change the
 contract offered to a player you are buying before he answers, docs/specs/2026-12-18-contract-back.md), Squad size limit (`squad-size-limit`, in the
@@ -2885,7 +2901,7 @@ the people of the last 30 days by their browser's language (Statistics and the a
 
 | Do | The game gets |
 |---|---|
-| Tap | A click |
+| Tap | A click; on an item of a menu that has a submenu (the small arrow), the submenu opens |
 | Drag | The button held and moved: scroll bars, the tactics board |
 | Right click (the button in the bar), then a tap or a drag | The right button for that touch: a tap is a right click, a drag a right-button drag |
 | Long press (a ring fills under the finger), then lift or drag | The right button, down when the ring fills and up when the finger lifts: a right click, or a right-button drag |
@@ -2906,6 +2922,18 @@ message carries none). The page sent a drag's press and the finger's moves toget
 the finger had got to, two or three rows on. A drag that then starts and ends on the same player is a click on him, and
 his page opens: a player on an iPhone could not make a substitution that way (21 November 2026). Now a press made by the page stands alone for
 80 ms (`CLICK_MS`): the moves and a lift that come in that time wait and go after it.
+
+**A tap on an item with a submenu** (`submenu.js`; a player's report of 30 December 2026: Search, Assign Scout on a phone). While a menu
+is open (Display mode 1, `0x560c30`) the game opens a submenu when the pointer has rested on its item for 300 ms (`0x560f56..0x560fab`),
+and any press of the left button closes the whole menu, on such an item too (`0x560fe2..0x56102d`; the item has no action, so nothing is
+chosen). A finger has no hover: every tap there closed the menu, since the page has touch, and only a held finger opened the submenu. Now
+`touch.js` asks at the lift of a tap whether such an item is under the finger, read from the engine's memory as `managerstatus.js` does,
+and sends no press there: the pointer has rested on it since the finger landed, so the game opens the submenu itself, 300 ms after that,
+at every depth and to either side; a second tap there leaves it open. Any other tap is the click it was, at the same moment. The place is
+worked out as SDL does (`pointerAt`), for on a phone one CSS pixel is two of the picture's. A mouse, on a touch device too, is not
+touched: resting opens, a click on such an item closes, as in the original. The page alone does it, so both engines have it; so has the
+guest of a network game, whose menus are in its own Display, and the host gets no click for such a tap.
+
 The Right click button (`touch.js`, armRight) has no timing: tap it, then tap the player, and that one tap is the
 right click; the button turns green while it waits and is off again after it. The long press shows a ring that fills
 under the finger and, on Android, the phone buzzes when it becomes the right click. Both opened a player's

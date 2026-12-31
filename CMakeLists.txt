@@ -293,10 +293,18 @@ if(NOT WIN32)
     add_executable(season_name_rows_test tests/recomp/test_season_name_rows.c)
     target_include_directories(season_name_rows_test PRIVATE src/recomp_rt src/recomp_rt/win)
     add_test(NAME season_name_rows COMMAND season_name_rows_test)
+    # The merged files of the club records and the memory that the merge takes (26 December 2026).
+    if(NOT WIN32 AND NOT APPLE)
+        add_executable(season_records_merge_test tests/recomp/test_season_records_merge.c)
+        target_include_directories(season_records_merge_test PRIVATE src/recomp_rt src/recomp_rt/win)
+        add_test(NAME season_records_merge COMMAND season_records_merge_test)
+    endif()
     # Item 153 (0.6.2): the same-save runs that hold for the base game only (smoke_run.py, BASE_GAME_RUNS).
     add_test(NAME same_save_base_game COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/base_game_runs_check.py")
     # The list addresses of national_teams.dat that the run options-tabs may differ in (smoke_run.py, OPTIONS_ROWS).
     add_test(NAME same_save_squad_lists COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/squad_lists_check.py")
+    # What a failed check leaves in the temporary folder (smoke_run.py, LAST_FAILED; review C633).
+    add_test(NAME same_save_last_failed COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/last_failed_check.py")
     add_test(NAME same_save_rules_pair_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/smoke/rules_pair_table_check.py")
     add_test(NAME seasons_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_db_table.py" --check)
     # The real players list (0.8.0 slice 31): the committed list alone, no private data.

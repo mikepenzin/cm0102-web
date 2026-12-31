@@ -245,6 +245,7 @@ uint32_t rt_squad_screen_strips(uint32_t club, uint32_t list)
     for (int number = 1; number <= HIGH_TOP; number++) {
         int index = (number - 1) % LOW_TOP;
         uint32_t holder = screen_holder(club, list, number);
+        if (!holder) holder = squad_size_number_holder(club, list, number);     /* on the other page (F208) */
         strip_button(number <= LOW_TOP ? upper : lower, index % STRIP_COLUMNS, index / STRIP_COLUMNS, number, club, holder);
         if (log_rows && holder && number > LOW_TOP)
             fprintf(stderr, "recomp: squad numbers screen: number %d has staff %u\n", number, rd32(g_mem, holder));

@@ -56,3 +56,15 @@ Taken. Native's push and pull_request paths now add "docs/research/function-map/
 after the negation, so a change of those pages alone runs the native tests again (encode_rules.py reads
 data-map/shared.md, make_round_names.py the function-map *.cpp.md pages); a research note alone still does not. The
 comment names both readers. No test first: a path filter of a workflow has no local test; the YAML parses.
+
+### Reviewer verdict (2026-12-06 18:18 UTC): Fixed
+
+Commit checked: 7ecf3aa.
+- native.yml now lists `"docs/research/function-map/**"` and `"docs/research/data-map/**"` after
+  `"!docs/research/**/*.md"`, in both push and pull_request. Under GitHub's ordered patterns, the later positive
+  patterns put back the .md pages that `season_encode_rules` (data-map/shared.md) and `season_round_names_table`
+  (function-map/*.cpp.md) read. A research note at the top level of docs/research still triggers nothing.
+- The YAML parses (python yaml), and the two path lists are identical.
+- The header comment names both readers.
+
+Correction (2026-12-06 18:18 UTC) to the verdict above: the commit checked is 58a41e7909ce32df0e0e1671591f8f6b04b97153, the head of claude/ci-minutes when it was fetched; 7ecf3aa, the SHA given to the reviewer, names no commit. The native.yml and the answer checked are those of 58a41e7. The verdict stands: Fixed.

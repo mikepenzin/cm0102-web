@@ -10,12 +10,14 @@
 //                     are not reported
 //            silent   gone on screen, in a browser that sends no crash reports
 //            noword   gone on screen, in one that sends them, and none came near that time
+//            unread   from a page with the last note that could not read it, as its report says (unread, stats.mjs): normal closes may
+//                     be among them, as in old
 //            old      from a page that counts normal closes too: one without the last note (lastvisit.js createLastNote). It
 //                     is known by a report with neither the page's version nor its word of the last note (noted, stats.mjs; review C581). The version is that of the page that reports: a close on such a page that a
 //                     newer one finds (each player's first visit after an update) is silent or noword (review C375)
 //   start             the game did not start: the connection, a file, or a browser that cannot run it. No stop of a game (review C374)
 // Normal closes are in none: the page sends nothing of them.
-export const STOP_ROWS = { error: 'crash', memory: 'crash', page: 'crash', chrome: 'crash', noword: 'unclear', silent: 'unclear', away: 'unclear', old: 'unclear', start: 'start' };
+export const STOP_ROWS = { error: 'crash', memory: 'crash', page: 'crash', chrome: 'crash', noword: 'unclear', silent: 'unclear', away: 'unclear', unread: 'unclear', old: 'unclear', start: 'start' };
 const MANY = 5;                                      // a player with so many stops of a row is named beside the number ("2 players had 54")
 const BY_KIND = { box: 'error', crash: 'error', badcall: 'error', memory: 'memory', device: 'start' };
 const RAN = /^(?:The game stopped|A game file could not be read)\b/;      // loader.js fail(): the titles of a page error once a game runs
@@ -29,6 +31,7 @@ export function stopOf(r) {
   if (r.cause?.kind !== 'stop') return BY_KIND[r.cause?.kind] ?? null;
   if (r.chrome) return 'chrome';
   if (/\(in the background\)$/.test(r.message ?? '')) return 'away';
+  if (r.unread) return 'unread';
   if (!r.release && !r.noted) return 'old';
   return silent(r.browser) ? 'silent' : 'noword';
 }

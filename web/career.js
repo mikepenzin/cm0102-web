@@ -414,11 +414,16 @@ export class Career {
   }
 
   // The competitions (names) whose finals of the club in a season's years are not all placed for sure, each by a final of
-  // its own: a trophy that trophies() does not give the season may be missing for that.
-  unplaced(club, season) {
+  // its own: a trophy that trophies() does not give the season may be missing for that. cups: what the career's story asks
+  // (story.js): without the leagues, which have no final and whose titles trophies() places by the year, and a final of
+  // two matches (the last two of its run against one club) is placed whoever won the second. The year ledger asks without it.
+  unplaced(club, season, { cups = false } = {}) {
+    const leagues = new Set(cups ? [season.comp, ...this.leagueYears(club).map((x) => x.comp)] : []);
+    const pair = (m) => { const before = this.runs(club, m.comp).find((r) => r.at(-1) === m)?.at(-2); return before?.home === m.away && before.away === m.home; };
     const out = new Set(), taken = new Set(), years = [Math.floor(season.from / 1000), Math.floor((season.to - 1) / 1000)];
     for (const row of this.titleRows((r) => (r.first === club || r.second === club) && years.includes(r.year))) {
-      const { comp } = row, final = this.finalOf(row, club), run = final?.match, sure = final?.sure;
+      const { comp } = row, final = this.finalOf(row, club), run = final?.match, sure = final?.sure || (cups && final?.only && pair(run));
+      if (leagues.has(comp)) continue;
       if (!run && row.year === this._firstYear) continue;        // the database's: nobody's season is short of it
       if (!sure || taken.has(run)) out.add(this.compName(comp));
       taken.add(run);

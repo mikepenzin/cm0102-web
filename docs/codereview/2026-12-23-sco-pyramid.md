@@ -2,7 +2,9 @@
 
 Date: 23 December 2026 (UTC).
 
-**Verdict: not yet. Two findings to fix first: a look at the Away table throws the wrong club out (C285), and the live site's engine stops Scotland's seasons on a save of this branch (C286). The rest holds.**
+**Verdict on 0d420669 (23 December 2026): ready. It is 4cc7a948, which was read and run, with the answers added. C285 and C286 are Fixed, nothing is open. Whether a person's club may drop out on the main site is still the owner's question.**
+
+**First verdict (e4331f5f): not yet. Two findings to fix first: a look at the Away table throws the wrong club out (C285), and the live site's engine stops Scotland's seasons on a save of this branch (C286). The rest holds.**
 
 The branch is at dd6cb676 now (main merged, and a line in the notes about a new job). The play-off's code there is the same, so both findings stand.
 
@@ -54,6 +56,15 @@ run with one manager: East Stirlingshire (the person's) drawn, lost, went out.
 The older play-offs in main have the same fault where they wait for the division above. Shown in main's program and fixed on
 its own branch, `claude/table-view-order` (d623c53b, fault F143).
 
+### Reviewer verdict (23 December 2026): Fixed (02697747, read and run at 4cc7a948)
+
+The 10th comes from its row's status at the draw and from the play-off's own list after it. Run on the save of the finding (13 May 2015, 10th East Stirlingshire, Away Record open, where Stirling Albion is last):
+- East Stirlingshire wins: it stays, and no club goes out. This is the case that sent Stirling Albion out;
+- the same with a loss made by the test switch: East Stirlingshire goes out, Whitburn comes in;
+- a save of April with the Away Record opened before the draw: East Stirlingshire is drawn, loses and goes out.
+
+The older play-offs, on the live site today, find the upper club by its status, but the clubs of the lower league by their place in the table. While they wait for the league above, a look at the Home or Away table can change who plays. The author showed it in main's program and fixes it on claude/table-view-order; it is not this branch's.
+
 ## C286: the live site's engine stops Scotland on a save of this branch
 
 - Where: `season_sco_pyramid_rules` sets the stage count (+0x2c) to 2 at the season's start, and the save holds it. main's `season_playoffs.c` builds League Two's play-off with League One only at a count of 1.
@@ -76,11 +87,21 @@ In the game: a save of April 2015 from this branch, opened in main's program (75
 and played, the season changed, 2015/16 begun in League Two. The same save in this branch goes on with the pyramid play-off in both
 seasons.
 
+### Reviewer verdict (23 December 2026): Fixed (02697747, read and run at 4cc7a948)
+
+A new game of this head, with the live engine beside it:
+- its save of April in the live engine: the play-off with League One is drawn on day 128 and ends, and 2015/16 begins on time. That save back in this engine plays on;
+- its save from after the final, with the beaten 10th marked as going down, in the live engine: the season changes, League Two has 10 clubs, the 10th stays;
+- its save of August in the live engine: plays on;
+- the same April save in this engine: play-off, change of clubs, 2015/16.
+
 ## Small points (no answer needed)
 
 - Under Stage, League Two shows "Playoff Semi Final" twice, one for each play-off, with nothing to tell them apart. A name of its own for the pyramid's would help.
 - `RECOMP_TEST_SCO_PYRAMID=human` swaps two rows, and the same sort can put them back: in three of three runs with one manager the draw named Albion Rovers and the club that went out was East Stirlingshire. So a run with it proves less than it seems to. With C285's fix this goes away.
 - The news of the season change is in English only, as all of `season_change_news`.
+
+- The author's two unit tests pass on 4cc7a948.
 
 ## What can a player no longer see or do after it?
 

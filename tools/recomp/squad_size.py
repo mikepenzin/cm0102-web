@@ -218,3 +218,76 @@ PATCHES.update({
 # stops at 127, above any limit. The flags of inc are not read: the add at 0x8cd7bb and 0x8cd7e0 sets them again.
 for a in (0x8CD7B9, 0x8CD7DE):
     put(a, "inc bl", "if ((ebx & 0xffu) != 0x7fu) ebx = (ebx & 0xffffff00u) | ((ebx + 1u) & 0xffu);")
+
+# ---- Lists of database_collect_club_squad 0x541f90 that a player sees (F202) ----
+# club_screen_collect_squad_stats 0x487840 (every figure of the club screen's Finances & Info, View: Stats) takes 100
+# words at [esp + 0x48] (0x4878d2, with 1 for the wide list) and reads the first 50 (0x487932). The players of the extra
+# slots go into the 100 words before the loop, which then reads 75. The club is [esp + 0x1e8]. Its counts are signed
+# bytes (0x48798e, 0x4879a1, 0x487b4c..0x487ba1): at most 75.
+PATCHES[0x487932] = (0x32, "rt_squad_list_all(R32(esp + 0x1e8u), esp + 0x48u)")
+# PLAYER_SEARCH::add_own_squad 0x7b0e40 (the manager's own players in the results of a player search) has room for 50
+# words at [esp + 0x68] and reads them by a byte index: its reads from 50 on come from the extra slots. ebp is the club.
+put(0x7B0EE4, "mov esi, dword ptr [esp + edx*4 + 0x68]", "esi = rt_squad_listed(ebp, esp + 0x68u, edx);")
+PATCHES[0x7B110B] = (0x32, "rt_squad_slots(ebp)")
+
+# ---- What else read the 50 only and a player notices (F203 to F206) ----
+# F203. club_screen_draw_next_match_tab 0x45ccf0, the missing players of both clubs (0x45eb31..0x45f2d1): the club in esi,
+# the slot's index at [esp + 0x1c], its address at [esp + 0x7c]. Six passes (one per reason, [esp + 0x48]) go over the
+# slots, and a player who is listed is marked in a byte per slot at [esp + index + 0xfc]; other words follow the 50 bytes,
+# so the marks of the extra slots are kept outside the frame (rt_squad_mark). They are cleared with the 50 at each club.
+put(0x45EB2F, "stosw word ptr es:[edi], ax", "W16(edi, eax); edi += 2; rt_squad_marks_clear();")
+put(0x45EB59, "mov cl, byte ptr [esp + eax + 0xfc]", "ecx = (ecx & 0xffffff00u) | R8(rt_squad_mark(esp + 0xfcu, eax));")
+put(0x45F2B2, "mov byte ptr [esp + eax + 0xfc], 1", "W8(rt_squad_mark(esp + 0xfcu, eax), 1u);")
+put(0x45F2D1, "jl 0x45eb43",
+    "if (cc_l(F)) goto L_45eb43; "
+    "if (eax == 50u) { uint32_t s_ = rt_squad_more(edx); if (s_) { W32(esp + 0x7cu, s_); goto L_45eb43; } } "
+    "else if (eax < 75u) goto L_45eb43;")
+
+# ---- The European squad and the squad numbers (F204, F208) ----
+# F204. SQUAD_MANAGER 0x85b020, the news of a European registration: it counts the registered players of the list of
+# 0x541f90 at [esp + 0xf0] (0x85b070..0x85b090), 50 words; the club is in edi. Those of the extra slots count too.
+put(0x85B090, "jne 0x85b075", "if (!cc_e(F)) goto L_85b075; "
+                              "ebx = (ebx & 0xffffff00u) | ((ebx + rt_squad_registered(edi, esp + 0xf0u)) & 0xffu);")
+
+# F205. The foreign players of the club at a signing and at an offer: JAPAN_RULES::can_sign_player 0x666d40 and
+# can_make_offer 0x666e20 (more than five are refused), PORTUGAL_RULES::can_sign_player 0x7d3ef0 and can_make_offer
+# 0x7d4040 (more than 4, 5 or 6 by division). Each goes over the 50 slots by a byte index. The last one, of the selling
+# club (0x7d42ea), tests the player who leaves (edi) once for every filled slot, a slip of the original that is kept: it
+# has no use for who stands in a slot.
+for a, text, reg, club, idx in (
+        (0x666D91, "mov eax, dword ptr [edi + eax*4 + 0xd7]", "eax", "edi", "eax"),
+        (0x666F3A, "mov eax, dword ptr [eax + edx*4 + 0xd7]", "eax", "eax", "edx"),
+        (0x666FF3, "mov eax, dword ptr [eax + edx*4 + 0xd7]", "eax", "eax", "edx"),
+        (0x7D3F8E, "mov esi, dword ptr [edi + edx*4 + 0xd7]", "esi", "edi", "edx"),
+        (0x7D41DF, "mov esi, dword ptr [edi + ecx*4 + 0xd7]", "esi", "edi", "ecx")):
+    put(a, text, f"{reg} = R32(rt_squad_slot({club}, {idx}));")
+PATCHES.update({
+    0x666DCB: (0x32, "rt_squad_slots(edi)"),
+    0x666F75: (0x32, "rt_squad_slots(R32(esp + 0x10u))"),
+    0x66702A: (0x32, "rt_squad_slots(R32(esp + 0x14u))"),
+    0x7D3FDB: (0x32, "rt_squad_slots(edi)"),
+    0x7D4230: (0x32, "rt_squad_slots(edi)"),
+})
+
+# F206. TRANSFER_MANAGER::cancel_club_offers 0x8c4950 (the manager leaves the club): it ends the open offers for the
+# players of the list of 0x541f90, 50 words at [esp + 0x2c], with its pointer at [esp + 0x20] and its count at
+# [esp + 0x28] (0x8c4bf0..0x8c4ddb); the club is at [esp + 0x104]. After the 50 it goes on over the extra slots.
+put(0x8C4DDB, "jne 0x8c4bf0",
+    "if (!cc_e(F)) goto L_8c4bf0; "
+    "if (ecx == esp + 0xf4u) { uint32_t s_ = rt_squad_more(R32(esp + 0x104u) + 0x19fu); "
+    "if (s_) { W32(esp + 0x20u, s_); W32(esp + 0x28u, 25u); goto L_8c4bf0; } }")
+
+# F208. The input 0x47a9e0 of the squad numbers and the European squad screen: what its buttons do goes over the club's
+# 50 slots (Submit, 0x47aca2 and 0x47adfb) or the list on the screen (Clear, Auto, Cancel). After or before the original's
+# own loop, the same for the club's other players (squad_size.c). The club is at [esp + 0x10].
+_CLUB = "R32(esp + 0x10u)"
+# Submit: the numbers, the European squad
+put(0x47ACFB, "add esp, 4", f"esp += 4; SYNC(); rt_squad_numbers({_CLUB}, 1u); RT_AFTER_CALL();")
+put(0x47AE3F, "add esp, 4", f"esp += 4; rt_squad_euro({_CLUB}, 1u);")
+# Auto of the European squad: before its choice, and the counts after it
+put(0x47B19F, "mov eax, dword ptr [esp + 0x24]", f"rt_squad_euro({_CLUB}, 2u); eax = R32(esp + 0x24u);")
+put(0x47B230, "mov eax, 0xfffffff5", f"SYNC(); rt_squad_euro_count({_CLUB}); RT_AFTER_CALL(); eax = 0xfffffff5u;")
+# Clear: the numbers, the European squad; Cancel of the European squad
+put(0x47B2CA, "mov eax, 0xfffffff5", f"SYNC(); rt_squad_numbers({_CLUB}, 0u); RT_AFTER_CALL(); eax = 0xfffffff5u;")
+put(0x47B32A, "mov eax, 0xfffffff5", f"rt_squad_euro({_CLUB}, 0u); eax = 0xfffffff5u;")
+put(0x47BC9C, "mov esi, 0x32", f"rt_squad_euro({_CLUB}, 0u); esi = 0x32u;")

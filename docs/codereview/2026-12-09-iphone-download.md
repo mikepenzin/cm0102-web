@@ -45,3 +45,14 @@ after the download of the game files (the box above), no longer before it.
 
 Checks after the fix: npm test 559 pass; page-check all ok (the new case passes); vault-check, whatsnew-check,
 tour-check ok.
+
+### Reviewer verdict (2026-12-09 15:29 UTC): Fixed
+
+Checked at 376249be:
+- Both instantiate paths end in `engineFailed`. In `vault.instantiate` the last `.catch(failed)` comes after the streamed try and the byte try (web/vault.js:627-630). In `plainInstantiate` it is the same last `.catch(engineFailed)`. Both the JSPI path and the Asyncify path pass `failed: engineFailed`.
+- `engineFailed` logs "page: the engine does not compile here: …" and calls `fail()` with "The engine did not load" and "This browser cannot compile the engine: {error}". Both texts were already in the tables (I18N_STRICT=1 i18n-check all ok). `fail()` takes the visit mark off, so the next visit reports no sudden stop.
+- page-check at 376249be: 161 ok, 0 FAIL, including "an iPhone with an engine that does not compile: the error box after the download …" (box: "The engine did not load / This browser cannot compile the engine: WebAssembly.in…").
+- Fail-first: with 57fa0c2b's vault.js and loader.js the same case FAILs with "Starting the engine / The first start can take a minute.".
+- npm test: 559 pass, 0 fail.
+- A note, no finding: `.catch(failed)` follows `.then(go)`, so an error thrown inside `receive` would also come here and be shown as "cannot compile". Emscripten's `callMain` handles the game's own exceptions (`handleException`), so in practice only a failed compile or instantiate reaches it. A thrown `receive` was already retried once (instantiated again) before this change.
+- Still for the owner (the author's "Needs the owner"): on an iPhone or iPad, a browser that cannot compile the engine is now told after the download, not before it.

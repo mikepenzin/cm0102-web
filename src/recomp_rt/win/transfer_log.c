@@ -3,7 +3,8 @@
  * RECOMP_TRANSFER_LOG=1 logs, and changes no game state: each reply to an offer for a human club and its result
  * (TRANSFER_MANAGER::ai_respond_to_bid 0x8c8090, accept_transfer_bid 0x8c0080, reject_transfer_offer 0x8bf680,
  * accept_loan_offer 0x8c0660, reject_loan_offer 0x8bfa30) and each completed move (finalise_transfer 0x8c9390), all
- * thiscall on [0xde1f54]. The offer: +8 buying club id, +0xc player id, +0x1b fee, +0x1f 1 for a loan, +0x2c state.
+ * thiscall on [0xde1f54]; and each new offer for a player who is out on loan, or by a human's club (add_transfer_offer
+ * 0x8be300; tests/smoke/no_bids_on_loan_run.py). The offer: +8 buying club id, +0xc player id, +0x1b fee, +0x1f 1 for a loan, +0x2c state.
  * The player: staff +0x52 the asking price (set_player_squad_status 0x8ce1e9). His main contract
  * (CONTRACT_MANAGER::get_contract 0x4cf5a0): +4 club id, +0x4e bit 0 transfer listed
  * (shortlist_manager_remove_from_transfer_list 0x844280), a release clause in force by
@@ -91,6 +92,12 @@ static uint32_t human_record(uint32_t club)
     return rd32(g_mem, h) + (uint32_t)idx * 0xa6efu;
 }
 
+/* Has the person a loan contract (0x4cf6d0: staff state +4)? */
+static int on_loan(uint32_t id)
+{
+    return id < rd32(g_mem, STAFF_COUNT) && (int32_t)rd32(g_mem, rd32(g_mem, 0xae2d0c) + id * 79u + 4u) >= 0;
+}
+
 /* One line for the offer at offer; only offers for a human club, but every completed move. */
 static void line(const char *what, uint32_t offer, uint32_t ret)
 {
@@ -101,6 +108,8 @@ static void line(const char *what, uint32_t offer, uint32_t ret)
     if (rt_unwinding) return;
     uint32_t seller = c ? rd32(g_mem, CLUBS) + rd32(g_mem, c + 4) * 0x245u : 0;
     uint32_t hr = human_record(seller);
+    if (!hr && on_loan(pid) && human_record(buyer))
+        fprintf(stderr, "recomp: transfer log: %s: a human's offer for player %u, on loan\n", what, pid);
     if (!hr && strcmp(what, "final") != 0) return;
     int clause = c ? has_clause(c) : 0;
     if (rt_unwinding) return;
@@ -182,6 +191,22 @@ RT_WRAP(008c0660, transfer_log_loan_accept)
 RT_WRAP(008bfa30, transfer_log_loan_reject)
 {
     if (slot_line("loan-reject")) o_008bfa30();
+}
+
+void o_008be300(void);
+
+/* A new offer (add_transfer_offer, the offer first). */
+RT_WRAP(008be300, transfer_log_offer)
+{
+    uint32_t offer = rt_arg(0);
+    if (log_on() && readable(offer) && rd32(g_mem, offer + 0xc) < rd32(g_mem, STAFF_COUNT)) {
+        uint32_t pid = rd32(g_mem, offer + 0xc), buyer = rd32(g_mem, CLUBS) + rd32(g_mem, offer + 8) * 0x245u;
+        int loaned = on_loan(pid), human = human_record(buyer) != 0;
+        if (loaned || human)
+            fprintf(stderr, "recomp: transfer log: new offer for player %u, on loan %d, by %.25s, human %d: fee %d, loan %d, by contract %d\n",
+                    pid, loaned, win_str(buyer + 4), human, (int32_t)rd32(g_mem, offer + 0x1b), g_mem[offer + 0x1f], g_mem[offer + 0x2f]);
+    }
+    o_008be300();
 }
 
 void o_008c9390(void);

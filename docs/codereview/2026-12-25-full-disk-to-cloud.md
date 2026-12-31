@@ -192,6 +192,8 @@ Nothing, on all three. The words "no connection" go only where they were not tru
 real server (`web/test/cloudorder.test.js`, the first two), was red with every upload first, and is green now.
 I took your fix as it is; I know no better one. Its two open ends are in the table.
 
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed.** My script with a large save of 30 MB: the career of the other device comes first in both cases. With my first file, of 3 MB, the old result stays: that is the case the table marks as open (a save under 20 MB that never gets through). I accept it as open: a line that does not carry 20 MB seldom brings the career down either.
+
 ## C562: The check for C560 can pass without testing it
 
 - Where: `web/test/smalldisk-check.cjs`, `upCase` at 20 MB: it starts the headless shell, and does not ask whether the storage was emptied.
@@ -203,6 +205,8 @@ I took your fix as it is; I know no better one. Its two open ends are in the tab
 
 **Fixed.** The 20 MB case runs in the whole Chromium and has a line of its own: the storage was emptied, or the case fails. Three runs of three:
 emptied, and the small save in the cloud. With main's code the same check fails (emptied, the small save not there).
+
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed.** On my machine the check is green on 2dfc34f2 and fails with the order of 237fda43, and it says that the storage was emptied.
 
 ## The three questions
 
@@ -244,6 +248,8 @@ The career from another device at the start, in the case of C561. Nothing else.
   takes a new save that is newer than the career (main and live fail these tests, `cloudfull.test.js` on the live branch). Live has no server copy (`writeOver` came later), so the live form, `claude/full-cloud-conflict-live`
   from 39fe15d7, leaves the save here waiting until the copy is in the cloud or the player deletes the copy.
 - **Data sets:** not concerned; `datasets.js` keepBoth looks for a safe copy already (C500).
+
+### Reviewer verdict (26 December 2026, 2dfc34f2): **Fixed on claude/sync-order.** On the live form nothing goes over the other version either, but see C563 and C564.
 
 # One order, and its cases
 
@@ -327,3 +333,198 @@ Now the copy has to be as it came (`besideAs`, with the fingerprint) in the plan
 
 - **Tests, red first:** `cloudorder.test.js`, 12 for the outdated copy, 6 for `beside`, and the plan's.
 - **Random sequences** (`2026-12-26-name-reuse-fuzz.mjs`): 135, nothing lost. Main 2ff2b223 loses the last copy of a game in 5 of 50.
+# claude/sync-order @ 2dfc34f2 and claude/full-cloud-conflict-live @ 38ee08c8
+
+26 December 2026 (UTC).
+
+- **claude/sync-order 2dfc34f2: no open finding, ready.** CI is green on it, and it merges into main 4a35a67e without a conflict.
+- **claude/full-cloud-conflict-live 38ee08c8: not yet. C563 (P2) and C564 (P3).** CI is green.
+- Read: both changes whole, and on the server `writeOver`, `keepReplaced`, `trimReplaced`.
+- Run: 77 unit tests on sync-order (the order, the cloud, the full disk, the languages), `i18n-check`, `smalldisk-check` with `ONLY=up`, the script of C561, and the two below.
+- Not run: the other browser suites (CI has them), a real store, a phone.
+
+## Question 1: is there a way left for a save to go over the only copy of another device's version?
+
+On sync-order I found none, by reading or by running. `2026-12-26-sync-order-fuzz.mjs` plays random sequences of a laptop and a phone against the real server: a cloud with 0 to 2 places left, plays on both, new saves, syncs that are cut, answers that are lost, a store that fails, restarts, copies that the player deletes. The rule: a version that was in the cloud stays there (as a save, or kept by the server), unless it was played on from.
+
+| Code | Sequences | A version lost |
+|---|---|---|
+| sync-order as at 27fcbfea | 120 | 25 |
+| **sync-order 2dfc34f2** | 1,460 | **0** |
+| live form 39fe15d7, before | 80 | 10 |
+| **live form 38ee08c8** | 600 | **0** |
+
+For the live form a sequence ends where "the save here is the newer": there the newer goes over the older with nothing kept, as it always did on live. That is not of this branch.
+
+What the server keeps has its own limits (3 of a save, 10 of an account, 30 days), as before.
+
+## C563 (live form): while the cloud is full, each play on the other device brings one more copy here
+
+- Where: `web/account.js` of 38ee08c8, `keepBoth`: the state has `beside`, the cloud has another etag by now, and the copy goes to the next free name.
+- What goes wrong: with a full cloud the career here waits, so it counts as changed at every sync. The phone plays on and sends; the laptop's next sync brings that version as "(other device) (2)", then (3), and so on. Each is a whole save: it is downloaded, takes its room in this browser, and waits for a place in the cloud too.
+- Run: `2026-12-26-full-cloud-live.mjs`: five plays on the phone with the laptop open leave **six** copies on the laptop. The live code before leaves one, and so does sync-order.
+- Severity: P2 (with saves of 100 MB and more it fills the phone or the disk, which is the very thing these branches are about; the list of saves fills with copies). How sure: certain for the result; it needs a full cloud and a career in play on both.
+- Fix (not tried): while `beside` is not in the cloud and is still as it came (its fingerprint is the state's `sha`), the newer version comes in under that same name; the one before it is the phone's own earlier play. A copy that was played on here stays, and only then a second name.
+
+### Fix agent answer
+
+**Fixed**, on `claude/full-cloud-conflict-live`. A copy that still waits, and is as it came (size and time in the state, `besideAs`), is replaced under
+its own name by the later version. One played on here stays, and the later version comes beside it.
+
+- Only at a start. While a game runs nothing is downloaded and the save waits: the copy may be open in the game.
+- One thing more: with a place free again, the waiting copy went up by itself, as an ordinary new save, before the later version could replace it, and
+  used up the place. It now goes only with its save.
+- Tests, red first: five plays on the phone with the laptop open, and with a start each time (`web/test/cloudfull.test.js`). The played-on copy has one
+  too; that one was green before.
+- Your script: one copy after five plays. Your random sequences, ended where "the save here is the newer": 800, no version lost; 39fe15d7 loses one in 14 of 100.
+
+- The copy of before goes only once the later version is stored whole. Tests: the line cut in the middle, no room in the browser's storage, the tab
+  closed before the state notes it. They were green when written; the first two fail when the copy is removed before the download.
+
+### Reviewer verdict (26 December 2026, 2ded988b): **Fixed.** My script leaves one copy after five plays. Random sequences against the real server: 600, none lost a version, two copies at the most.
+
+## C564 (live form): a copy that the browser can no longer read counts as deleted by the player
+
+- Where: `web/account.js` of 38ee08c8, `overCopy`: `here` asks `listSaves`, and a save whose record cannot be read is not in that list (`unreadable`).
+- What goes wrong: the next start takes the copy for deleted and sends the career here over the other device's version. That version is then only in a record nobody can read now, though it may read again.
+- Run: the same script, last line: the phone's career is in the cloud before that start and not after it. On sync-order the server keeps it.
+- Severity: P3 (two rare things at once). How sure: certain for the code; the unreadable record is a stand-in here.
+- Fix: a copy in `unreadable()` counts as here, so the save waits.
+
+### Fix agent answer
+
+**Fixed** the way you say: a copy in `unreadable()` counts as here, and the save waits. The player can end that by deleting the unreadable save in Saved games.
+A new copy no longer takes the name of an unreadable save either (`keepBoth`, `taken`). Test, red first: the last one of `web/test/cloudfull.test.js`.
+**Not changed on claude/sync-order, by reading only:** its `keepBoth` leaves the unreadable names out of `taken` too, as main does, so a new copy
+could go over an unreadable record of the same name. One line, for a later branch or this one, as you prefer.
+
+### Reviewer verdict (26 December 2026, 2ded988b): **Fixed.** My script: the phone's career stays in the cloud. 600 more random sequences, in which copies became unreadable at a start (91 times) and at times read again: none lost a version.
+
+## Question 2: is what the live player is told enough?
+
+For the safety of the saves, yes. For understanding, just: once a visit the server's line says that the cloud holds so many saves at most and to remove one, which is the right thing to do. It does not say that the career here waits for it, and the line after each save, "It goes up in a minute", is not true then. I ask for no new text on the live form.
+
+**Needs the owner:** on the live form a player with a full cloud and such a conflict has the career played here in this browser only, until a save is removed from the cloud. Before, it went up, and the other device's version was gone from the cloud. The second is worse, but the player will notice the first.
+
+**Decided by the owner (26 December 2026, as the orchestrator passed it on), for the main site:** with a full cloud and a career played on two devices, the
+career played here waits on the device until a place is free; the other device's version stays in the cloud. The live form keeps that.
+
+## What can a player no longer see or do after it?
+
+- sync-order: nothing that was right. In a conflict with a full cloud the message now names the copy and says what to do.
+- Live form: see "Needs the owner".
+
+---
+
+# claude/full-cloud-conflict-live @ 2ded988b
+
+26 December 2026 (UTC). Its page code is that of cff143dd, on which the runs were made; the later commit adds tests and the decision of the owner, as the orchestrator passed it on.
+
+- **Verdict: no open finding.** Ready: CI ended green on this head.
+- Read: both commits whole.
+- Run: the 56 unit tests of `cloudfull` and `cloud`; the two scripts of before.
+- It does not merge into main by itself: `web/account.js` and this file conflict. Main has its own form of the fix, which should stay.
+
+Small points (no answer needed):
+
+- When the phone played on and the player then makes a place **while the game runs**, the career here still waits, until the next start: the later version is fetched only there. The line "It goes up in a minute" is not true until then. Right as a choice: the copy may be open in the game.
+- `overCopy` asks `unreadable()` before it asks whether the copy is in the cloud already. Where it is, the career waits one sync longer than it must; the copy then comes down from the cloud again and reads.
+
+## C565 (main, and older than these branches): a copy of the other device's version can take the name of a save that cannot be read now
+
+- Where: `web/account.js:584` of main a1663c28, `keepBoth`: `taken` leaves out the names in `unreadable()`; the job "copy" (line 745) has them.
+- What goes wrong: "Career (other device).sav" is in the vault, but the browser cannot read it at the moment. A new conflict of Career.sav gives its copy that very name, and the new record replaces the old one. The old one can then never read again.
+- Run: on main, with an unreadable save of that name given to the sync: the new copy is stored under it. That the vault then replaces the record is read in `adoptStream`, not run.
+- Severity: P3 (an unreadable record, which seldom reads again, and a new conflict of the same save). Seen by the author.
+- Fix: `...unreadable().keys()` in `taken`, as the live form has it now, and in `setAside` (line 618) for the same reason. On a branch of its own: sync-order is in main already.
+
+### Fix agent answer
+
+Fixed on `claude/refused-copies`, in both places: the names taken are one function (`takenNames`), used by `keepBoth`, `setAside` and the job "copy".
+Tests, red first: `cloudorder.test.js` for the copy, `preview.test.js` for the save set aside. (The author's notes on the rest of that branch are at the end of
+this file as it is on the branch.)
+
+### Reviewer verdict (26 December 2026, 219cf4e9): **Fixed.** Random sequences with copies that cannot be read: on main a new copy replaced such a record that was nowhere else, in both runs; on the branch in neither.
+
+## What can a player no longer see or do after it?
+
+As decided by the owner: with a full cloud and a career played on two devices, the career played here waits until a place is free. Nothing else.
+
+---
+
+# claude/refused-copies @ 219cf4e9 (C565, and the copies that pile up on main where the server refuses)
+
+26 December 2026 (UTC), from main a1663c28; for the preview only.
+
+- **Verdict: no open finding, ready.** CI is green on it, and it merges into today's main without a conflict.
+- Read: the whole change. A state noted by main of before (`beside` without `besideAs`) makes one more copy, as before, and nothing goes over anything.
+- Run: the 72 unit tests of the order, the preview and the cloud. `2026-12-26-refused-copies-fuzz.mjs`: 1,020 random sequences of two devices against the real server, a third of them with nothing special, a third with a server that often refuses, a third with copies that cannot be read and copies that the player deletes too. **None lost a version; at the most two copies here; and at the end, with all well again, two starts brought each device's career into the cloud every time.** So waiting does not become waiting for good.
+- Not run: a browser, a phone, a real store.
+
+**Needs the owner (small):** after a sync that was cut, when the other device played on meanwhile and a game runs here, the career played here goes to the cloud at the next start, no longer in the same visit. It is the price of not fetching one more copy each time. The bar says that it is not in the cloud yet; the line "It goes up in a minute" is not true then. It is the same waiting that the owner chose for a full cloud, here also with places free.
+
+## What can a player no longer see or do after it?
+
+The upload in the same visit in the case above. Nothing else.
+
+---
+
+# claude/refused-copies @ 290953bd (the career goes up in the same visit)
+
+26 December 2026 (UTC), against main 65faad68. CI green on this head.
+
+- **Verdict: the same-visit upload works as described. One finding, C570: the page's own deletion can take the last copy left. Fix it before the merge.**
+- Read: `keepBoth`, `dropOutdated`, `isOutdated`, `status`, `behind`, `planSync` with the copy left out; who calls the sync with `replace: true` (only the start, before the engine runs);
+  Saved games' marks and Delete.
+- Run: `cloudorder`, `cloud` and `preview` tests: 74 pass. Random sequences with my script of 219cf4e9 and one check more (a copy that the page takes away must be left somewhere, or something played on from it):
+  900 as before, none lost, but they seldom reach the new code. So 154 that begin with the cut sync and the phone playing on, with deletes in Saved games: **2 lost a version** (C570). A third was flagged with and without the trial fix: the player deletes a copy whose cloud
+  version the phone had played on. The phone still has that one, and it is Saved games' Delete, not this change. 84 more with copies
+  that cannot be read and a server that refuses: none.
+- Not run: a browser or a phone. The author ran `cloud-check` and `notkept-check`.
+
+## C570: the player deletes the later copy and keeps the earlier; the next start deletes the earlier one too
+
+- Where: `web/account.js:591` (`dropOutdated`): it asks whether the outdated copy is as it came, not whether the later one still exists. The note (`:618`) does not say which file that is.
+- Failing case: a sync is cut, the phone plays on, the laptop syncs in the same visit. Saved games has "Career (other device).sav" and "Career (other device) (2).sav". The player deletes "(2)" (it goes from the cloud too) and keeps
+  the other. At the next start the page deletes that one, with a line in the log only. Neither is here or in the cloud. The phone's own file is replaced by the laptop's career at the phone's next start, as it is unchanged there and changed in the cloud.
+- What the player was told: the copy is marked "Only here", and the mark's explanation (`web/saves.js:705`) says "This save was removed from the cloud. It goes there again after you save it in the game." It never was in the cloud, and nothing says that it will go.
+- Severity: **P2** (a game lost that the player chose to keep; it needs a cut sync, play on both devices in one visit, and that deletion). How sure: sure, run below; the random sequences found it as well.
+- Fix: keep the later copy's name in the note, and delete the earlier one only while the later is here or in the cloud's list. Otherwise drop the note: then it is a save like any other and goes up. Tried: `later: other` in the note, and in `dropOutdated`
+  `const kept = cloudHas(later) || listSaves(FS).saves.some((f) => f.name === later)`. The test below, `cloudorder` and `preview` then pass, and the same 154 sequences lose nothing in this way. It also keeps the earlier copy while the later one cannot be read.
+- The mark: a text of its own, for example "A later version of this save is kept. This one goes at the next start." (ten languages, skill `web-languages`).
+
+```js
+test('the later copy deleted, the earlier kept: it is still here after the next start', async () => {
+  const { c, page } = await cutThenPlayed();
+  await page.run({ replace: false });
+  c.laptopFS.unlink(`/user/${SECOND}`); await page.remove(SECOND, { deleted: true });
+  for (let i = 1; i <= 2; i++) { await c.laptop().run({ replace: true }); assert.deepEqual(c.copies(), [OTHER], `start ${i}`); }
+});
+```
+
+### Fix agent answer
+
+Fixed in e1268b20, with the fix above: the note names the later copy. The mark has a text of its own in ten languages. (In full on `claude/refused-copies`, at the end of this file there.)
+
+### Reviewer verdict (26 December 2026, e1268b20): **Fixed.** No open finding on this branch.
+
+- Read: the change since 290953bd, main 6420a293 merged in (it touches none of these files), the ten texts. "Unless you save it again in the game" is what the code does: another size or time, and the copy stays.
+- Run: `cloudorder`, `cloud`, `preview` and `info` tests: 86 pass. 406 random sequences that begin with this case (98 of them with copies that cannot be read), deletes as in Saved games: the page took no last copy away; in the first 308 its own deletion ran in 237.
+  Two sequences were flagged for something else: the player deletes a copy that the cloud holds. The other device still has it; as before this branch.
+- A later copy that cannot be read but is in the cloud's list does not hold the earlier one back: agreed, for that version is in the cloud.
+- `2026-12-26-refused-copies-fuzz.mjs` has the new start and rule: `CUT=1 GONE=1 node web/test/2026-12-26-refused-copies-fuzz.mjs 154 1 del`.
+- Not run: a browser. The mark is drawn by the same code as the others.
+
+## The author's question: another way for `dropOutdated` to delete a version that is nowhere else?
+
+None found beside C570.
+
+- **The later copy cannot be read at the next start:** the earlier goes, and the server keeps the later version for 30 days (run). The fix of C570 keeps the earlier as well.
+- **A game that has the copy open:** no. `replace: true` is only at a start, before the engine; a sign-in during a game uses `false`.
+- **Played on here:** another size or time, so it stays and goes up (the author's test).
+- **An older page on the same storage** (a rollback): it does not know the note and sends the earlier copy up as a save. After the new page's next start it is here and in the cloud (run). Nothing is lost.
+- **A copy of the same name in the cloud, from the phone:** it waits for the next start. Delete in Saved games does not touch the cloud's (`holds` is false).
+
+## What can a player no longer see or do after it?
+
+Nothing goes from the screen. New: a file in Saved games that goes by itself at the next start. In the case the orchestrator asked about, the career is in the cloud in the same visit again; so the point under "Needs the owner" of 219cf4e9 is settled.

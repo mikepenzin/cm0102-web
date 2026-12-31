@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The groups (F192) and the first two rounds of the knockout (F194) of a World Cup of 48 teams play on the right days.
+"""The groups (F192) and the knockout (F194, F196) of a World Cup of 48 teams play on the right days.
 
 Usage:
     python3 tests/seasons/world_cup_days_run.py <cm0102_recomp> <game folder> [--years 2025] [--rules on,off] [--more 0]
@@ -16,6 +16,9 @@ was played. Rules, for every World Cup of 12 groups:
     - 2026: every round on the real days (REAL); later: the same days, moved together so that each keeps its weekday
     - the round of 32 on the days of the 16 real matches (ROUND_32), moved with the groups: each tie on the day of its place in the
       bracket, and no nation with fewer days of rest before it, or between it and the round of 16, than in 2026
+    - the matches after them on the days of 2026 too, 9 to 19 July (LATER), moved with the groups, the match for third place on
+      18 July and the final on 19 July (F197)
+    - the awards of the World Cup are given once, after the final (judged where the log has the lines of season intl)
     - every knockout match has a ground, and two matches of one day never the same (not judged in the log of a program without grounds)
     - from the draw of the groups on the Schedule tab has the days on which each stage and round plays, and no other (not judged in the log of a
       program without its lines)
@@ -24,8 +27,8 @@ was played. Rules, for every World Cup of 12 groups:
 A save of an older program from 2 April of the year on has the groups drawn, and they keep their old days: FAIL is right there. The same
 for one from the end of the groups on, which has its round of 32: the log has no groups then, and only the Schedule tab is judged. Until its round of 16 is
 made (6 July) the tab lacks 8 July, a day to which the older program moves half of that round: FAIL is right there too.
-A start in 2023 with changing rules off fails too, for another reason: a Copa America is played in the summer of 2026, and the nations
-that are in both have matches moved.
+With changing rules off a save of a program before F195 can hold a Copa America and an OFC Nations Cup in the summer of a World Cup:
+matches of the nations in both are moved, and FAIL is right there too.
 --judge reads the logs of an earlier run in --keep and plays nothing. A season takes about 3 minutes.
 """
 import collections
@@ -58,6 +61,7 @@ REAL = {
     "L": ((17, 17), (23, 23), (27, 27)),
 }
 MATCH = re.compile(r"screen sweep: finals (\d+) stage (-?\d+) day (\d+)(?: ground (-?\d+))?(?: code (\d+))?: (.*) v (.*)$", re.M)
+AWARDS = re.compile(r"season intl: world_cup (\d+) awards on day (\d+), (\d+) of 2 given$", re.M)
 TAB = re.compile(r"screen sweep: finals tab on day (-?\d+) of (\d+):(.*)$", re.M)
 DRAWN = 100             # 10 or 11 April: the groups are drawn on 2 April and have their matches
 KNOCKOUT = 11
@@ -73,13 +77,19 @@ ROUND_16 = {
     89: (34, 74, 77), 90: (34, 73, 75), 91: (35, 76, 78), 92: (35, 79, 80),
     93: (36, 83, 84), 94: (36, 81, 82), 95: (37, 86, 88), 96: (37, 85, 87),
 }
+# The matches after them: the day, the matches the two sides come from (103: the losers, 104: the winners).
+LATER = {
+    97: (39, 89, 90), 98: (40, 93, 94), 99: (41, 91, 92), 100: (41, 95, 96),
+    101: (44, 97, 98), 102: (45, 99, 100), 103: (48, 101, 102), 104: (49, 101, 102),
+}
+ROUND_CODE = {103: 0x8c, 104: 0x96}     # the third place and the final (F197)
 
 
 def date(year, day):
     return datetime.date(year, 1, 1) + datetime.timedelta(day)
 
 
-def judge_round_32(year, stages, late, shift):
+def judge_round_32(year, stages, late, shift, codes):
     """The round of 32 on its real days, moved with the groups, and the days of rest on both sides of it."""
     start = datetime.date(year, 5, 31) + datetime.timedelta(shift)
     group = {n: chr(ord("A") + s + 1) for s, ms in stages.items() for m in ms for n in m[1:]}
@@ -127,6 +137,18 @@ def judge_round_32(year, stages, late, shift):
             rest, real = (on - got[0][of[n]][0]).days, ROUND_16[number][0] - ROUND_32[of[n]][0]
             if rest < real:
                 bad.append(f"World Cup {year}: {n} has {rest} days before the round of 16, in real life {real}")
+    sides = {number: set(tie[1:]) for tie, number in got[1]}
+    left = sorted(m for r, ms in rounds.items() if r > 2 for m in ms)
+    for number, (day, one, two) in LATER.items():
+        tie = next((m for m in left if codes[m] in (0, ROUND_CODE.get(number, codes[m])) and any(m[a] in sides.get(one, ()) and m[b] in sides.get(two, ()) for a, b in ((1, 2), (2, 1)))), None)
+        if not tie:
+            bad.append(f"World Cup {year}: match {number} was not played")
+            continue
+        left.remove(tie)
+        sides[number] = set(tie[1:])
+        want = start + datetime.timedelta(day)
+        if tie[0] != want:
+            bad.append(f"World Cup {year}: match {number} on {tie[0].day}.{tie[0].month}, in place of {want.day}.{want.month}")
     return bad
 
 
@@ -150,14 +172,17 @@ def judge_tab(log, year, played, begun=False):
 
 def judge(log):
     """The faults, and the finals looked at."""
+    awards = [(int(y), int(d), int(n)) for y, d, n in AWARDS.findall(log)]
     groups, late, seen, bad = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(list), [], []
+    codes = {}
     grounds = collections.defaultdict(lambda: collections.defaultdict(list))   # none in the log of an older program
-    for year, stage, day, ground, _, home, away in MATCH.findall(log):
+    for year, stage, day, ground, code, home, away in MATCH.findall(log):
         year, stage, on = int(year), int(stage), date(int(year), int(day))
         if stage < KNOCKOUT:
             groups[year][stage].append((on, home, away))
         else:
             late[year].append((on, home, away))
+            codes[on, home, away] = int(code or 0)
             grounds[year][on].append(ground)
     for year, stages in sorted(groups.items()):
         if len(stages) != 12:
@@ -193,7 +218,11 @@ def judge(log):
         if ko and ko[0] <= last:
             bad.append(f"World Cup {year}: a knockout match on {ko[0]}, the groups end on {last}")
         if len(moved) == 1 and len(ko) == 32:
-            bad += judge_round_32(year, stages, late[year], moved.pop())
+            bad += judge_round_32(year, stages, late[year], moved.pop(), codes)
+        given = [(date(y, d), n) for y, d, n in awards if y == year]
+        if "season intl:" in log and (len(given) != 1 or given[0][1] != 2 or not ko or given[0][0] <= ko[-1]):
+            text = ", ".join(f"{n} of 2 on {d}" for d, n in given) or "none"
+            bad.append(f"World Cup {year}: the awards: {text}, the final on {ko[-1] if ko else '-'}")
         for on, at in sorted(grounds[year].items()):
             if "-1" in at or (at[0] and len(set(at)) < len(at)):
                 bad.append(f"World Cup {year}: {len(at)} knockout matches on {on}, at the grounds {', '.join(at)} (-1: none)")
@@ -216,6 +245,7 @@ def main(argv):
     runs = [(int(y), r) for y in arg("--years", "2025").split(",") for r in arg("--rules", "on,off").split(",")]
     more, old = int(arg("--more", "0")), arg("--old", "")
     qualifier_tabs_run.SWEEP["RECOMP_SCREEN_SWEEP"] = "finals"
+    qualifier_tabs_run.SWEEP["RECOMP_SEASON_INTL_LOG"] = "1"      # the line of the awards
     qualifier_tabs_run.SAVED = int(arg("--saved", "200"))
 
     def one(run):

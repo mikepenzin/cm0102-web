@@ -5,7 +5,12 @@
  * teams must stay its last 2 x nations rows (0x53b3d0, 0x53b900). So the new clubs go into the files that the load
  * reads: club.dat gets them after its clubs, and every reference to a national team moves by their number. The
  * load, the id pass 0x5315a0, the key ids 0x601a40, the squad trim 0x541e60, the extra staff 0x527240 and both trims
- * then treat them as clubs of the files. Record layouts: include/database.h. All work is in host memory. */
+ * then treat them as clubs of the files. Record layouts: include/database.h. All work is in host memory.
+ *
+ * Memory (26 December 2026): the browser never gives the memory of a load back, so no file is copied. The two large
+ * files (staff.dat, staff_history.dat: 45 of 57 MB) are read a block at a time, and what changes in them is a list
+ * of numbers and their places (Patch). A merged file is a list of parts (Part): stretches of the file on disk, rows
+ * in memory and the added rows. The load reads it through season_records_read. */
 #include "win.h"
 #include "squad_size.h"
 #include "season.h"
@@ -39,6 +44,7 @@
 #define EMPTY_YEAR 1900
 #define REAL_CONTRACT_FROM 2009
 #define CONTRACT_YEARS 6
+#define SCAN_BYTES 65536u           /* the block of a large file that is in memory at a time */
 
 /* Table ids of index.dat (+0x33) and their record sizes (include/database.h). The staff table is 0x6e bytes in
  * format 2 and 0x9d in format 1 (the 3.9.68 data). */
@@ -178,11 +184,18 @@ int season_records_init(const char *game_dir)
 
 /* --- A database in host memory --- */
 
+/* A number that the merge changes in a file which is not in memory: its place in the file, the new value. */
+typedef struct { uint32_t at, value; } Patch;
+
 typedef struct {
     char name[64];                  /* the file name as the folder holds it */
-    uint8_t *data;
+    uint8_t *data;                  /* the whole file, once row() asked for one of its rows; else NULL */
+    FILE *file;                     /* open while its blocks are read */
+    size_t file_at;                 /* the position of file */
     size_t size;
     int changed;
+    Patch *patch;                   /* by place, for a file that is not in data */
+    uint32_t patches, patch_cap;
 } DbFile;
 
 typedef struct {
@@ -199,6 +212,7 @@ typedef struct {
     int nfiles;
     DbEntry e[T_IDS];               /* by table id; table -1 when absent */
     int staff_size;                 /* 0x6e or 0x9d */
+    const char *lost;               /* the name of a file that could not be read to its end, else NULL */
     /* Rows added after the rows of each table. */
     uint8_t *add[T_IDS];
     uint32_t add_n[T_IDS], add_cap[T_IDS];
@@ -210,7 +224,8 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(
 static int get16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
 static void put16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 
-static uint8_t *read_all(const char *dir, const char *name, size_t *size, char *found, size_t room)
+/* Opens the file of a folder whose name is `name` in any case. */
+static FILE *open_any_case(const char *dir, const char *name, size_t *size, char *found, size_t room)
 {
     char path[1300];
     HostDir *d = host_opendir(dir);
@@ -227,22 +242,74 @@ static uint8_t *read_all(const char *dir, const char *name, size_t *size, char *
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
-    uint8_t *buf = n >= 0 ? malloc((size_t)n + 1) : NULL;
-    if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); buf = NULL; }
+    if (n < 0) { fclose(f); return NULL; }
+    *size = (size_t)n;
+    return f;
+}
+
+static uint8_t *read_all(const char *dir, const char *name, size_t *size, char *found, size_t room)
+{
+    FILE *f = open_any_case(dir, name, size, found, room);
+    if (!f) return NULL;
+    uint8_t *buf = malloc(*size + 1);
+    if (buf && fread(buf, 1, *size, f) != *size) { free(buf); buf = NULL; }
     fclose(f);
-    *size = buf ? (size_t)n : 0;
     return buf;
+}
+
+/* Bytes of a file of the folder as it is on disk. Returns the bytes read. */
+static size_t file_bytes(Db *db, int f, size_t at, uint8_t *dst, size_t n)
+{
+    DbFile *d = &db->files[f];
+    if (!d->file) {
+        char path[1300];
+        snprintf(path, sizeof path, "%s/%s", db->dir, d->name);
+        d->file = host_fopen(path, "rb");
+        if (!d->file) return 0;
+        d->file_at = 0;
+    }
+    if (d->file_at != at && fseek(d->file, (long)at, SEEK_SET)) return 0;
+    size_t got = fread(dst, 1, n, d->file);
+    d->file_at = at + got;
+    return got;
+}
+
+/* Puts the changed numbers of the bytes [at, at + n) of the file into buf. */
+static void put_patches(const DbFile *d, size_t at, uint8_t *buf, size_t n)
+{
+    uint32_t lo = 0, hi = d->patches;
+    while (lo < hi) {
+        uint32_t mid = (lo + hi) / 2;
+        if ((size_t)d->patch[mid].at + 4 <= at) lo = mid + 1;
+        else hi = mid;
+    }
+    for (; lo < d->patches && d->patch[lo].at < at + n; lo++)
+        for (int k = 0; k < 4; k++) {
+            size_t p = (size_t)d->patch[lo].at + (size_t)k;
+            if (p >= at && p < at + n) buf[p - at] = (uint8_t)(d->patch[lo].value >> 8 * k);
+        }
+}
+
+static void file_drop(DbFile *d)
+{
+    if (d->file) fclose(d->file);
+    free(d->data);
+    free(d->patch);
+    d->file = NULL;
+    d->data = NULL;
+    d->patch = NULL;
+    d->patches = d->patch_cap = 0;
 }
 
 static void db_free(Db *db)
 {
     free(db->index);
-    for (int i = 0; i < db->nfiles; i++) free(db->files[i].data);
+    for (int i = 0; i < db->nfiles; i++) file_drop(&db->files[i]);
     for (int t = 0; t < T_IDS; t++) free(db->add[t]);
     memset(db, 0, sizeof *db);
 }
 
-/* Reads index.dat and every file it names. 0 with a log line when a table runs past its file. */
+/* Reads index.dat and the sizes of the files it names. 0 with a log line when a table runs past its file. */
 static int db_read(Db *db, const char *dir, char *log, size_t room)
 {
     memset(db, 0, sizeof *db);
@@ -263,8 +330,9 @@ static int db_read(Db *db, const char *dir, char *log, size_t room)
         if (fi < 0) {
             if (db->nfiles == MAX_FILES) { snprintf(log, room, "too many files"); return 0; }
             DbFile *f = &db->files[db->nfiles];
-            f->data = read_all(dir, fname, &f->size, found, sizeof found);
-            if (!f->data) { snprintf(log, room, "no %s", fname); return 0; }
+            FILE *there = open_any_case(dir, fname, &f->size, found, sizeof found);
+            if (!there) { snprintf(log, room, "no %s", fname); return 0; }
+            fclose(there);
             snprintf(f->name, sizeof f->name, "%s", found);
             fi = db->nfiles++;
         }
@@ -295,10 +363,73 @@ static int db_read(Db *db, const char *dir, char *log, size_t room)
 
 static int rsize(const Db *db, int t) { return t == T_STAFF ? db->staff_size : rec_size[t]; }
 static int count(const Db *db, int t) { return db->e[t].table < 0 ? 0 : db->e[t].count; }
+/* A read that failed: the rows are empty (every reference -1), and the merge gives up at its end (Db.lost). */
+static void lost(Db *db, int f, uint8_t *p, size_t n)
+{
+    memset(p, 0xff, n);
+    db->lost = db->files[f].name;
+}
+
+/* The whole file of table t in memory, for its rows in any order. Not for the staff and their history (Scan). */
+static uint8_t *whole(Db *db, int f)
+{
+    DbFile *d = &db->files[f];
+    if (d->data) return d->data;
+    uint8_t *p = malloc(d->size + 1);
+    if (!p) rt_fatal("club records: no memory");
+    if (file_bytes(db, f, 0, p, d->size) != d->size) lost(db, f, p, d->size);
+    put_patches(d, 0, p, d->size);
+    file_drop(d);
+    return d->data = p;
+}
 static uint8_t *row(Db *db, int t, int i)
 {
-    return db->files[db->e[t].file].data + db->e[t].off + (size_t)i * (size_t)rsize(db, t);
+    return whole(db, db->e[t].file) + db->e[t].off + (size_t)i * (size_t)rsize(db, t);
 }
+
+/* The rows of a large table one after another, a block of its file in memory at a time. A row stays until the next
+ * scan_row. Its bytes are those on disk: a number that the merge changed shows its old value. */
+typedef struct { Db *db; int t, from, n; uint8_t *buf; } Scan;
+
+static const uint8_t *scan_row(Scan *s, int i)
+{
+    Db *db = s->db;
+    const DbEntry *e = &db->e[s->t];
+    if (db->files[e->file].data) return row(db, s->t, i);
+    size_t rs = (size_t)rsize(db, s->t);
+    if (!s->buf && !(s->buf = malloc(SCAN_BYTES))) rt_fatal("club records: no memory");
+    if (i < s->from || i >= s->from + s->n) {
+        int n = (int)(SCAN_BYTES / rs);
+        s->from = i;
+        s->n = n < e->count - i ? n : e->count - i;
+        size_t want = (size_t)s->n * rs;
+        if (file_bytes(db, e->file, (size_t)e->off + (size_t)i * rs, s->buf, want) != want)
+            lost(db, e->file, s->buf, want);
+    }
+    return s->buf + (size_t)(i - s->from) * rs;
+}
+static void scan_end(Scan *s) { free(s->buf); s->buf = NULL; s->n = 0; }
+
+/* Writes the number at byte `at` of row i of table t: into the file in memory, else as a patch of the file. */
+static void set_number(Db *db, int t, int i, int at, uint32_t v)
+{
+    DbFile *d = &db->files[db->e[t].file];
+    if (d->data) { put32(row(db, t, i) + at, v); return; }
+    if (d->patches == d->patch_cap) {
+        uint32_t cap = d->patch_cap ? d->patch_cap * 2 : 1024;
+        Patch *p = realloc(d->patch, cap * sizeof *p);
+        if (!p) rt_fatal("club records: no memory");
+        d->patch = p;
+        d->patch_cap = cap;
+    }
+    d->patch[d->patches++] = (Patch){(uint32_t)db->e[t].off + (uint32_t)i * (uint32_t)rsize(db, t) + (uint32_t)at, v};
+}
+static int cmp_patch(const void *a, const void *b)
+{
+    uint32_t x = ((const Patch *)a)->at, y = ((const Patch *)b)->at;
+    return (x > y) - (x < y);
+}
+
 static void touch(Db *db, int t) { db->files[db->e[t].file].changed = 1; }
 
 /* A new row of table t (zeroed), after the rows of the file and the rows added before. */
@@ -450,14 +581,16 @@ static Db merged;
 static int merged_ok;
 static MergeResult result;
 static int result_season;
-static uint8_t *out_data[MAX_FILES];
-static size_t out_size[MAX_FILES];
+/* A merged file is its parts, one after another: len bytes of mem, or of the file on disk from the byte `from` with its
+ * patches. The files stand in the order of merged.files, then index.dat. */
+typedef struct { const uint8_t *mem; size_t from, len; } Part;
+typedef struct { Part part[2 * T_IDS + 1]; int parts; size_t size; } OutFile;
+static OutFile out_file[MAX_FILES + 1];
 static uint8_t *out_index;
-static size_t out_index_size;
 
 void season_records_free(void)
 {
-    for (int i = 0; i < MAX_FILES; i++) { free(out_data[i]); out_data[i] = NULL; out_size[i] = 0; }
+    memset(out_file, 0, sizeof out_file);
     free(out_index);
     out_index = NULL;
     db_free(&merged);
@@ -468,35 +601,42 @@ void season_records_free(void)
  * pass resolves and that 0x5267c0 moves (table users doc, sections 1 and 3). */
 static void shift_national(Db *db, int c, int nat, int k)
 {
-#define MOVE(p) do { int32_t v_ = gets32(p); if (v_ >= c && v_ < c + nat) put32((p), (uint32_t)(v_ + k)); } while (0)
+    Scan s = {db, T_STAFF, 0, 0, NULL}, p = {db, T_PREFS, 0, 0, NULL}, h = {db, T_HISTORY, 0, 0, NULL};
+#define MOVE(t_, i_, r_, at_) do { int32_t v_ = gets32((r_) + (at_)); \
+        if (v_ >= c && v_ < c + nat) set_number(db, (t_), (i_), (at_), (uint32_t)(v_ + k)); } while (0)
     for (int t = T_CLUB; t <= T_NAT_CLUB; t++) {
         for (int i = 0; i < count(db, t); i++) {
-            uint8_t *r = row(db, t, i);
-            if (t == T_NAT_CLUB) MOVE(r);
-            MOVE(r + 0xb3);
-            MOVE(r + 0xb7);
-            MOVE(r + 0xbb);
+            const uint8_t *r = row(db, t, i);
+            if (t == T_NAT_CLUB) MOVE(t, i, r, 0);
+            MOVE(t, i, r, 0xb3);
+            MOVE(t, i, r, 0xb7);
+            MOVE(t, i, r, 0xbb);
         }
         touch(db, t);
     }
     for (int i = 0; i < count(db, T_STAFF); i++) {
-        uint8_t *r = row(db, T_STAFF, i);
-        MOVE(r + 0x24);
-        MOVE(r + 0x39);
+        const uint8_t *r = scan_row(&s, i);
+        MOVE(T_STAFF, i, r, 0x24);
+        MOVE(T_STAFF, i, r, 0x39);
         if (db->staff_size == STAFF_FILE_SIZE)
-            for (int j = 0; j < 6; j++) MOVE(r + 0x61 + 4 * j);     /* the preference clubs of the file row */
+            for (int j = 0; j < 6; j++) MOVE(T_STAFF, i, r, 0x61 + 4 * j);     /* the preference clubs of the file row */
     }
     touch(db, T_STAFF);
     for (int i = 0; i < count(db, T_PREFS); i++)
-        for (int j = 0; j < 6; j++) MOVE(row(db, T_PREFS, i) + 4 + 4 * j);
+        for (int j = 0; j < 6; j++) MOVE(T_PREFS, i, scan_row(&p, i), 4 + 4 * j);
     if (count(db, T_PREFS)) touch(db, T_PREFS);
-    for (int i = 0; i < count(db, T_HISTORY); i++) MOVE(row(db, T_HISTORY, i) + 0x0a);
+    for (int i = 0; i < count(db, T_HISTORY); i++) MOVE(T_HISTORY, i, scan_row(&h, i), 0x0a);
     if (count(db, T_HISTORY)) touch(db, T_HISTORY);
     for (int t = T_COMP_HISTORY; t <= T_NATION_HISTORY; t++) {
         for (int i = 0; i < count(db, t); i++)
-            for (int j = 0; j < 4; j++) MOVE(row(db, t, i) + 0x0a + 4 * j);
+            for (int j = 0; j < 4; j++) MOVE(t, i, row(db, t, i), 0x0a + 4 * j);
         if (count(db, t)) touch(db, t);
     }
+    scan_end(&s);
+    scan_end(&p);
+    scan_end(&h);
+    for (int f = 0; f < db->nfiles; f++)
+        if (db->files[f].patches) qsort(db->files[f].patch, db->files[f].patches, sizeof(Patch), cmp_patch);
 #undef MOVE
 }
 
@@ -543,16 +683,69 @@ static int cmp_u64(const void *a, const void *b)
     return (x > y) - (x < y);
 }
 
+/* What the new clubs need of a source database's large files, read once: the players of their source clubs in the
+ * order of the staff rows, each with the player row, and the career rows of those people in the order of the file. */
+typedef struct { int row; uint8_t staff[STAFF_SIZE], player[0x46]; } SourceStaff;
+typedef struct { SourceStaff *staff; int nstaff; uint8_t *career; int ncareer; } SourceSquads;
+
+static void *more(void *p, int n, size_t size)      /* room for one more after n entries (a power of two) */
+{
+    if (n & (n - 1)) return p;
+    p = realloc(p, (n ? 2 * (size_t)n : 1) * size);
+    if (!p) rt_fatal("club records: no memory");
+    return p;
+}
+
+static int cmp_i32(const void *a, const void *b)
+{
+    int32_t x = *(const int32_t *)a, y = *(const int32_t *)b;
+    return (x > y) - (x < y);
+}
+
+static void read_squads(Db *src, const int *clubs, int nclubs, SourceSquads *q)
+{
+    memset(q, 0, sizeof *q);
+    Scan s = {src, T_STAFF, 0, 0, NULL}, h = {src, T_HISTORY, 0, 0, NULL}, p = {src, T_PLAYER, 0, 0, NULL};
+    for (int i = 0; i < count(src, T_STAFF); i++) {
+        const uint8_t *r = scan_row(&s, i);
+        int player = gets32(r + 0x61), club = gets32(r + 0x39), wanted = 0;
+        for (int k = 0; k < nclubs; k++) wanted |= clubs[k] == club;
+        if (!wanted || player < 0 || player >= count(src, T_PLAYER)) continue;
+        q->staff = more(q->staff, q->nstaff, sizeof *q->staff);
+        SourceStaff *e = &q->staff[q->nstaff++];
+        e->row = i;
+        memcpy(e->staff, r, STAFF_SIZE);
+    }
+    scan_end(&s);
+    int32_t *ids = malloc(((size_t)q->nstaff + 1) * sizeof *ids);
+    if (!ids) rt_fatal("club records: no memory");
+    for (int i = 0; i < q->nstaff; i++) {
+        memcpy(q->staff[i].player, scan_row(&p, gets32(q->staff[i].staff + 0x61)), 0x46);
+        ids[i] = gets32(q->staff[i].staff);
+    }
+    scan_end(&p);
+    qsort(ids, (size_t)q->nstaff, sizeof *ids, cmp_i32);
+    for (int i = 0; i < count(src, T_HISTORY); i++) {
+        const uint8_t *r = scan_row(&h, i);
+        int32_t id = gets32(r + 4);
+        if (!bsearch(&id, ids, (size_t)q->nstaff, sizeof *ids, cmp_i32)) continue;
+        q->career = more(q->career, q->ncareer, 0x11);
+        memcpy(q->career + (size_t)q->ncareer++ * 0x11, r, 0x11);
+    }
+    scan_end(&h);
+    free(ids);
+}
+
 /* The squad of one new club: the players of the source club, less the people whom the start database holds. */
-static void add_squad(Db *t, uint8_t *club, int club_id, Db *src, int src_club, const SeasonShiftPlan *ps,
+static void add_squad(Db *t, uint8_t *club, int club_id, Db *src, const SourceSquads *q, int src_club,
+                      const SeasonShiftPlan *ps,
                       const SeasonShiftPlan *pt, const uint64_t *people, size_t npeople, const uint64_t *people2,
                       NameHash names[3], int season, MergeResult *res)
 {
     int slot = 0;
-    for (int i = 0; i < count(src, T_STAFF) && slot < SQUAD; i++) {
-        const uint8_t *s = row(src, T_STAFF, i);
-        int player = gets32(s + 0x61);
-        if (gets32(s + 0x39) != src_club || player < 0 || player >= count(src, T_PLAYER)) continue;
+    for (int e = 0; e < q->nstaff && slot < SQUAD; e++) {
+        const uint8_t *s = q->staff[e].staff;
+        if (gets32(s + 0x39) != src_club) continue;
         /* The nation by name. */
         int nat[2] = {-1, -1};
         for (int k = 0; k < 2; k++) {
@@ -626,17 +819,17 @@ static void add_squad(Db *t, uint8_t *club, int club_id, Db *src, int src_club, 
             put32(pr, (uint32_t)staff_id);
         }
         uint8_t *pl = add_row(t, T_PLAYER);
-        memcpy(pl, row(src, T_PLAYER, player), 0x46);
+        memcpy(pl, q->staff[e].player, 0x46);
         put32(pl, (uint32_t)player_id);
         put32(club + 0xd7 + 4 * slot++, (uint32_t)staff_id);
         res->players++;
         /* The careers before the start season, the clubs by name and nation. */
         int staff_src = gets32(s);
-        for (int h = 0; h < count(src, T_HISTORY); h++) {
-            const uint8_t *hr = row(src, T_HISTORY, h);
+        for (int h = 0; h < q->ncareer; h++) {
+            const uint8_t *hr = q->career + (size_t)h * 0x11;
             if (gets32(hr + 4) != staff_src) continue;
             int y = get16(hr + 8);
-            int real = y > EMPTY_YEAR ? y + (season_dates_career_kept(ps->row, (uint32_t)i) ? ps->kept : ps->careers) : y;
+            int real = y > EMPTY_YEAR ? y + (season_dates_career_kept(ps->row, (uint32_t)q->staff[e].row) ? ps->kept : ps->careers) : y;
             if (real >= season) continue;
             int cl = gets32(hr + 0x0a), to = -1;
             if (cl == src_club) to = club_id;
@@ -677,16 +870,23 @@ static int median(int *v, int n)
     return v[(n - 1) / 2];
 }
 
-/* Writes each changed file again: its tables in the order of their offsets, each with its added rows, then any
- * bytes that followed the last table. */
+static void add_part(OutFile *o, const uint8_t *mem, size_t from, size_t len)
+{
+    if (!len) return;
+    o->part[o->parts++] = (Part){mem, from, len};
+    o->size += len;
+}
+
+/* Lists the parts of each changed file: its tables in the order of their offsets, each with its added rows, then any
+ * bytes that followed the last table. A file that does not change leaves the memory. */
 static int rebuild(Db *db, char *log, size_t room)
 {
     out_index = malloc(db->index_size);
     if (!out_index) return 0;
     memcpy(out_index, db->index, db->index_size);
-    out_index_size = db->index_size;
+    add_part(&out_file[db->nfiles], out_index, 0, db->index_size);
     for (int f = 0; f < db->nfiles; f++) {
-        if (!db->files[f].changed) continue;
+        if (!db->files[f].changed) { file_drop(&db->files[f]); continue; }
         int order[T_IDS], n = 0;
         for (int t = 0; t < T_IDS; t++)
             if (db->e[t].table >= 0 && db->e[t].file == f) order[n++] = t;
@@ -695,37 +895,39 @@ static int rebuild(Db *db, char *log, size_t room)
                 int x = order[j]; order[j] = order[j - 1]; order[j - 1] = x;
             }
         /* The tables must cover the file from 0 to its end, one after the other. */
-        size_t at = 0, total = 0;
+        size_t at = 0;
         for (int i = 0; i < n; i++) {
             DbEntry *e = &db->e[order[i]];
             if ((size_t)e->off != at) { snprintf(log, room, "%s has bytes outside its tables", db->files[f].name); return 0; }
             at += (size_t)e->count * (size_t)rsize(db, order[i]);
-            total += ((size_t)e->count + db->add_n[order[i]]) * (size_t)rsize(db, order[i]);
         }
         size_t tail = db->files[f].size - at;    /* bytes after the last table stay after it (September 2010 ODB:
                                                     164 bytes after the preferences of staff.dat) */
-        total += tail;
-        uint8_t *out = malloc(total ? total : 1);
-        if (!out) return 0;
-        size_t put = 0;
+        const uint8_t *data = db->files[f].data;
+        OutFile *o = &out_file[f];
         for (int i = 0; i < n; i++) {
             int t = order[i];
             DbEntry *e = &db->e[t];
             size_t rs = (size_t)rsize(db, t), old = (size_t)e->count * rs;
-            memcpy(out + put, db->files[f].data + e->off, old);
-            memcpy(out + put + old, db->add[t], db->add_n[t] * rs);
             put32(out_index + e->pos + 0x37, (uint32_t)(e->count + (int)db->add_n[t]));
-            put32(out_index + e->pos + 0x3b, (uint32_t)put);
-            put += old + db->add_n[t] * rs;
+            put32(out_index + e->pos + 0x3b, (uint32_t)o->size);
+            add_part(o, data ? data + e->off : NULL, (size_t)e->off, old);
+            add_part(o, db->add[t], 0, db->add_n[t] * rs);
         }
-        memcpy(out + put, db->files[f].data + at, tail);
-        out_data[f] = out;
-        out_size[f] = total;
+        add_part(o, data ? data + at : NULL, at, tail);
     }
     return 1;
 }
 
-typedef struct { char name[64]; Db db; SeasonShiftPlan plan; int ok; } Source;
+typedef struct { char name[64]; Db db; SeasonShiftPlan plan; int ok; SourceSquads squads; } Source;
+
+static void source_free(Source *s)
+{
+    db_free(&s->db);
+    free(s->squads.staff);
+    free(s->squads.career);
+    memset(&s->squads, 0, sizeof s->squads);
+}
 
 int season_records_merge(const char *dir, int season, SeasonRecordsFind find_source, char *log, size_t room)
 {
@@ -794,20 +996,24 @@ int season_records_merge(const char *dir, int season, SeasonRecordsFind find_sou
         will += !skip[r];
     }
     if (will) shift_national(t, c, nat, will);
-    NameHash names[3];
-    for (int k = 0; k < 3; k++) hash_names(t, T_FIRST + k, &names[k]);
+    int squads = 0;                         /* a season whose new clubs have no source reads no names and no people */
+    for (int r = 0; r < n; r++) squads |= !skip[r] && *rows[result.row_of[r]].source && rows[result.row_of[r]].source_club >= 0;
+    NameHash names[3] = {{0}};
+    for (int k = 0; squads && k < 3; k++) hash_names(t, T_FIRST + k, &names[k]);
     /* The people of the start database, by names and real date of birth. */
-    size_t npeople = (size_t)count(t, T_STAFF);
+    size_t npeople = squads ? (size_t)count(t, T_STAFF) : 0;
     uint64_t *people = malloc((npeople + 1) * sizeof *people);
     if (!people) rt_fatal("club records: no memory");
     uint64_t *people2 = malloc((npeople + 1) * sizeof *people2);
     if (!people2) rt_fatal("club records: no memory");
+    Scan staff = {t, T_STAFF, 0, 0, NULL};
     for (size_t i = 0; i < npeople; i++) {
-        const uint8_t *s = row(t, T_STAFF, (int)i);
+        const uint8_t *s = scan_row(&staff, (int)i);
         people[i] = person_key(t, s, pt.birth);
         int y = get16(s + 0x12) > EMPTY_YEAR ? get16(s + 0x12) + pt.birth : 0;
         people2[i] = person_key2(t, s, gets32(s + 0x1a), y);
     }
+    scan_end(&staff);
     qsort(people, npeople, sizeof *people, cmp_u64);
     qsort(people2, npeople, sizeof *people2, cmp_u64);
 
@@ -922,22 +1128,40 @@ int season_records_merge(const char *dir, int season, SeasonRecordsFind find_sou
             if (find_source && find_source(rr->source, sf, sizeof sf) && db_read(&src[s].db, sf, sl, sizeof sl)) {
                 const SeasonKnownDb *known = seasons_db_known(rr->source);
                 src[s].ok = src[s].db.staff_size == STAFF_SIZE && known;
-                if (src[s].ok) season_dates_plan(sf, known->season, &src[s].plan);
+                if (src[s].ok) {
+                    season_dates_plan(sf, known->season, &src[s].plan);
+                    int clubs[MAX_ROWS], nclubs = 0;
+                    for (int j = r; j < n; j++)
+                        if (!skip[j] && !strcmp(rows[result.row_of[j]].source, rr->source))
+                            clubs[nclubs++] = rows[result.row_of[j]].source_club;
+                    read_squads(&src[s].db, clubs, nclubs, &src[s].squads);
+                    static const int small[] = {T_CLUB, T_NATION, T_FIRST, T_SECOND, T_COMMON};      /* what add_squad reads */
+                    for (int j = 0; j < 5; j++) if (count(&src[s].db, small[j])) row(&src[s].db, small[j], 0);
+                    if (src[s].db.lost) {
+                        fprintf(stderr, "recomp: club records: %s of the squad database %s cannot be read: %s gets no squad from it\n",
+                                src[s].db.lost, rr->source, rr->name);
+                        src[s].ok = 0;
+                    }
+                }
             } else
                 fprintf(stderr, "recomp: club records: the squad database %s is not here: %s gets no squad from it\n",
                         rr->source, rr->name);
         }
         if (s >= 0 && src[s].ok && rr->source_club < count(&src[s].db, T_CLUB))
-            add_squad(t, t->add[T_CLUB] + (size_t)(k - 1) * CLUB_SIZE, club_id, &src[s].db, rr->source_club,
-                      &src[s].plan, &pt, people, npeople, people2, names, season, &result);
+            add_squad(t, t->add[T_CLUB] + (size_t)(k - 1) * CLUB_SIZE, club_id, &src[s].db, &src[s].squads,
+                      rr->source_club, &src[s].plan, &pt, people, npeople, people2, names, season, &result);
+        int later = 0;                      /* a source leaves the memory with its last club */
+        for (int j = r + 1; j < n; j++) later |= !skip[j] && !strcmp(rows[result.row_of[j]].source, rr->source);
+        if (s >= 0 && !later) source_free(&src[s]);
     }
-    for (int i = 0; i < nsrc; i++) db_free(&src[i].db);
+    for (int i = 0; i < nsrc; i++) source_free(&src[i]);
     free(src);
     free(people);
     free(people2);
     for (int j = 0; j < 3; j++) free(names[j].slot);
     result.added = k;
     if (k != will) rt_fatal("club records: %d clubs made, %d planned", k, will);
+    if (t->lost) { snprintf(log, room, "%s cannot be read", t->lost); season_records_free(); return -1; }
     if (!k) { db_free(t); return 0; }
     if (!rebuild(t, log, room)) { season_records_free(); return -1; }
     merged_ok = 1;
@@ -947,20 +1171,33 @@ int season_records_merge(const char *dir, int season, SeasonRecordsFind find_sou
     return k;
 }
 
-int season_records_merged(int i, const char **name, const uint8_t **data, size_t *size)
+int season_records_merged(int i, const char **name, size_t *size)
 {
-    if (i < 0 || !merged_ok) return 0;
-    if (i == merged.nfiles) {
-        *name = "index.dat";
-        *data = out_index;
-        *size = out_index_size;
-        return 1;
-    }
-    if (i > merged.nfiles) return 0;
-    *name = merged.files[i].name;
-    *data = out_data[i];
-    *size = out_size[i];
+    if (i < 0 || !merged_ok || i > merged.nfiles) return 0;
+    *name = i == merged.nfiles ? "index.dat" : merged.files[i].name;
+    *size = out_file[i].size;
     return 1;
+}
+
+size_t season_records_read(int i, size_t at, uint8_t *dst, size_t n)
+{
+    if (!merged_ok || i < 0 || i > merged.nfiles) return 0;
+    const OutFile *o = &out_file[i];
+    size_t done = 0, begin = 0;             /* begin: where the part stands in the merged file */
+    for (int k = 0; k < o->parts && done < n; begin += o->part[k++].len) {
+        const Part *p = &o->part[k];
+        size_t skip = at + done - begin;
+        if (skip >= p->len) continue;
+        size_t take = p->len - skip < n - done ? p->len - skip : n - done;
+        if (p->mem) memcpy(dst + done, p->mem + skip, take);
+        else {
+            size_t got = file_bytes(&merged, i, p->from + skip, dst + done, take);
+            put_patches(&merged.files[i], p->from + skip, dst + done, got);
+            if (got < take) return done + got;      /* a failed read of the file on disk */
+        }
+        done += take;
+    }
+    return done;
 }
 
 /* --- The game --- */
@@ -1022,19 +1259,20 @@ void season_records_before_load(const char *dir, int start_year)
     if (!k) return;
     fprintf(stderr, "recomp: club records of %d: %s\n", start_year, log);
     const char *dump = getenv("RECOMP_RECORDS_DUMP");    /* test switch: a folder for the merged files */
-    for (int i = 0;; i++) {
-        const char *name;
-        const uint8_t *data;
-        size_t size;
-        if (!season_records_merged(i, &name, &data, &size)) break;
-        if (!data) continue;
+    const char *name;
+    size_t size;
+    for (int i = 0; season_records_merged(i, &name, &size); i++) {
+        if (!size) continue;                /* the file does not change */
         char path[1300];
         snprintf(path, sizeof path, "%s/%s", merged.dir, name);
-        win_memory_file(path, data, size);
+        win_memory_file(path, size, i);
         if (dump && *dump) {
             snprintf(path, sizeof path, "%s/%s", dump, name);
             FILE *f = host_fopen(path, "wb");
-            if (f) { fwrite(data, 1, size, f); fclose(f); }
+            uint8_t part[4096];
+            size_t got;
+            for (size_t at = 0; f && (got = season_records_read(i, at, part, sizeof part)); at += got) fwrite(part, 1, got, f);
+            if (f) fclose(f);
         }
     }
     loaded_records = k;
@@ -1047,7 +1285,7 @@ void season_records_after_load(void)
 {
     in_data_load = 0;
     win_memory_files_clear();
-    for (int i = 0; i < MAX_FILES; i++) { free(out_data[i]); out_data[i] = NULL; out_size[i] = 0; }
+    memset(out_file, 0, sizeof out_file);
     free(out_index);
     out_index = NULL;
     db_free(&merged);

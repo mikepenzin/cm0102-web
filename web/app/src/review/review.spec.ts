@@ -23,7 +23,7 @@ async function screen({ career = {} as Partial<Career>, part = {} as Partial<Rev
   const all: Career = {
     managers: () => [{ id: 1, name: 'Ann', club: 1, clubName: 'Leeds' }, { id: 2, name: 'Ben', club: 1, clubName: 'Leeds' }, { id: 3, name: 'New', club: 4, clubName: 'Bury' }],
     managerAt: (place) => place + 1, seasons: (id) => of[id] ?? [], trophies: () => [],
-    readPeople: async () => {}, reviewOf: (s) => ({ ...reviewed(s), full: true, unplaced: [] }) as never,
+    readPeople: async () => {}, reviewOf: (s) => ({ ...reviewed(s), full: true }) as never, unplaced: () => [],
     review: (...a) => { asked.push(a); const s = (of[a[0]] ?? []).find((x) => !x.running && x.year === a[1] && (x.half ?? 0) === a[3]) as Season | undefined; if (!s) throw new Error('gone'); return reviewed(s); },
     ...career,
   };

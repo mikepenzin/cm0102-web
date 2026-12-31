@@ -365,6 +365,21 @@ Small points (no answer needed):
 - Verdict f: "no slice of a file stored whole" would, taken by the word, read an upload of 237 MB whole into memory. The Blob's own `stream()` or a store in parts are ways without that; whoever builds it should have the memory of a load measured too.
 - Section 10, row 2: "the page's word … has shown the kill there". The word can show that a tab ended while a save was read, not that Chromium ended it.
 
+## Light pass: claude/stop-experiments @ 147fe528 (what is new since 92304f74)
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready.** No finding. Documents and one measuring script; no browser run.
+
+Read: the whole difference between 92304f74 (in main) and 147fe528, four files. Looked up against their sources:
+
+- **What is live.** `deploy/main` is f8cb11ff and holds 3d9540e8, the fixed count; between 2ded988b and f8cb11ff `vault.js`, `yearbook.js`, `saves.js` and `review.js` did not change. `main` and `deploy/preview` are both 1d4b30b3, which holds the fix ccab2b2e. I did not fetch the live site's files again.
+- **The other session's numbers,** against its document at ce3502c0: 27 real saves stored, no tab ended in 96 quiet and 59 busy starts; 0 of 52 runs with the fix; 562 and 548 MB, 261 MB; 7.2 against 10.4 s. All as written there.
+- **The sums:** 59 starts at one in 115 show nothing six times in ten; none in 59 is under one in 20; 3 kills in 350 is once in 40 to once in 570; the week's 25.7 to 42.5 MB. All right.
+- **The lines of the fix's code** at ccab2b2e (`vault.js`, `partsfile.js`, `saves.js`): the ones I looked up are where the text says.
+
+It says no more than was shown: the start's fault is "not common" in the real page and not "safe", and the ground for the live site is now the lab's runs and a fix that is ready, not the week's crash reports. Point 9 for the owner gives both sides.
+
+Small point (no answer needed): that `vault_start.mjs` no longer cuts off the storing of large saves was read, not run.
+
 ## What can a player no longer see or do after it?
 
 Nothing: documents and measuring scripts only.

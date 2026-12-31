@@ -1,7 +1,11 @@
 # The main site's next version: what changes, what is needed, the way back
 
-26 December 2026. Live: `2cc642fa` (the branch deploy/main). Read and tried: main at `9df26e4e`, with claude/release-days on top. Nothing here is live, and
-the owner decides. From the code and git; what was tried and what was only read is said in parts 3 and 4.
+**It went live on 30 December 2026 at 06:33 UTC:** `8f822c3a3dddb591011092450724462fbda6a9e7`, with `cloud-deploy.sh --promote`. Before it the main site ran
+`9e845b71f9e2263fd8da40456f21fb53449e5223`, since 27 December 19:18 UTC. **That is the version to go back to**, `--back 9e845b71`: the branch deploy/back holds its note, and
+the dry run after the deploy was ok. The rest of this page was written before the day; where it says "live", "today" or "main", it means the versions of then.
+
+26 December 2026. Live then: `2cc642fa` (the branch deploy/main). Read and tried: main at `9df26e4e`, with claude/release-days on top. Nothing here was live yet, and
+the owner decided. From the code and git; what was tried and what was only read is said in parts 3 and 4.
 
 **The day (the owner, 26 December): Wednesday 30 December 2026, in the morning (UTC+2).** The final version is on the preview by the evening of 28 December. The first features go to
 players after the middle of January.
@@ -13,7 +17,7 @@ players after the middle of January.
 2. **Days planned on the preview are the exception:** they count from the main site's first minute. The steps before the deploy are in part 3, A.
 3. For everyone at once: 15 options of the game's own box also on the Settings page, safer saves with two devices, and the game's rules nearer to real life (part 1).
 4. The privacy texts have the owner's yes (part 2).
-5. The way back works, and going back to `2cc642fa` lost nothing in the trial (part 4). Testers need one step before it (part 4, How to go back).
+5. The way back works, and going back from `8f822c3a` to `9e845b71` lost nothing in the trial of 30 December (part 4). Testers need one step before it (part 4, How to go back).
 6. What to look at in the first hours, and when to go back: part 6.
 
 ## 1. What changes for a player
@@ -256,13 +260,16 @@ means that two machines can still, rarely, write over each other's direct upload
 - Early access days that others wait for, from the live site: online play and four more on 28 December, `online-phone-host` on the 29th, three on the 30th,
   `online-pc-address` on the 31st, `user-files`, `contract-back` and `quick-result-button` on 1 January. The deploy does not move them.
 - **No What's new entry with a later id than `2026-12-24b` before the big version** (claude/live-next-texts): who saw such a one would never get this version's note.
-- **After it: `cloud-deploy.sh --back 2cc642fa --dry-run` at once** (part 4; the commit looked up on the day), so that the way back is known.
+- **After it: `cloud-deploy.sh --back 9e845b71 --dry-run` at once** (part 4), so that the way back is known. Done on 30 December, ok.
 
 ## 4. The way back
 
 **Tried again on 26 December: main, then back on `2cc642fa`, then main again: every line passed (34).** The saves, data sets, tactics, changes made in Squad Hub, the early access
 days and the kept versions are there, byte for byte. After a full disk the cloud keeps the newest save and the newest data set too, for the live version has those fixes now. So the losses of
 `ba81dd92` in the table below no longer count; the table is of 24 December, for the versions it names.
+
+**And on 30 December with the version that went live: `8f822c3a`, then back on `9e845b71`, then `8f822c3a` again: every line passed (34).** Run by the reviewer with the same script
+(Chromium; the engine, the store and the sign-in were stand-ins; `docs/codereview/2026-12-30-readiness-after-the-day.md`).
 
 ### What was tried
 
@@ -328,26 +335,34 @@ The whole account: `docs/investigations/two-engines-one-career.md` (claude/two-e
 - Safari, iPhones, Android and Firefox.
 - The real store and its conditions, and a real mail.
 
+### Known points, accepted for 30 December
+
+- **A returning player's browser has both engines for a while:** about 50 MB more (59 with the Asyncify engine) from the first start of the new version until a game has run, then the old one goes. The live version lets it go soon after
+  the start. It matters only for a browser that promised nothing on a disk just above 2 GB free, where Chromium deletes a site's storage. A fresh install takes about 5 MB more (1,048 and 1,052 MB in all). Accepted by the
+  orchestrator, 27 December (`docs/research/2026-12-27-one-copy-on-disk.md`, part 4, with a way to let it go earlier).
+- **Open fault, live too: a connection that goes between the page and its scripts leaves the bare page**, with the words of `index.html` and no error, though the browser may have a whole copy: the worker gives a page from the server no
+  file of the copy before the page has said its release (`web/sw.js` file). Loading the page again helps. It may be what one red page check showed on 26 December; not proved.
+
 ### How to go back
 
-**First, the testers.** `2cc642fa` does not know the tester's role: about an hour after the way back it would write a tester with no Cloud Saves of their own the goodbye email, and delete, with no email and no backup, the year ledger
+**First, the testers.** `9e845b71` does not know the tester's role: about an hour after the way back it would write a tester with no Cloud Saves of their own the goodbye email, and delete, with no email and no backup, the year ledger
 of one who has nothing else in the cloud. Before `--back`: Admin, People, the filter **Testers**; on each line with **Give Club Legend**, press it. Only a signed-in admin can. So the owner presses it **on the same day as Make tester**,
 and an emergency then needs nothing. If Admin does not open: go back, then the same within the first hour, by the testers' emails. All of it: `web/deploy/README.md`, "Testers and going back".
 
-Then two commands (`web/deploy/README.md`, Going back). **Always name the commit that was live before the big version**, straight after `--back`: `2cc642fa` as of 26 December. Look it up on the day with the
-first line, for a small fix may go live before. Without a commit, `--back` goes to what ran before the last deploy: after a small fix on top of the big version that is the big version itself (review C386).
+Then two commands (`web/deploy/README.md`, Going back). **Always name the commit that was live before the big version**, straight after `--back`: `9e845b71`.
+Without a commit, `--back` goes to what ran before the last deploy: after a small fix on top of the big version that is the big version itself (review C386).
 
 ```bash
-git fetch origin && git rev-parse --short origin/deploy/main     # BEFORE the big version goes live: the commit to go back to
-web/deploy/cloud-deploy.sh --back 2cc642fa --dry-run
-web/deploy/cloud-deploy.sh --back 2cc642fa
+git fetch origin deploy/back
+web/deploy/cloud-deploy.sh --back 9e845b71 --dry-run
+web/deploy/cloud-deploy.sh --back 9e845b71
 ```
 
 - Each main deploy first notes what the site runs, so nobody has to look for an image. Nothing is built.
 - **Tried:** the note and the dry run with the real app and the real registry, read only; the whole `--back` with a stand-in for `fly`, up to the site check and
   the branches. **Not tried:** the real `fly deploy --image` on the main app (`--promote` has used the same command there).
 - `cloud-deploy.sh --from <an older commit>` is no way back: the engine guard refuses it once main's engine is live ("is not an ancestor").
-- **By hand, if `--back` does not work:** `web/deploy/way-back.sh read 2cc642fa` (the same commit) prints that version's image digest and its two commits. The two steps (the branches
+- **By hand, if `--back` does not work:** `web/deploy/way-back.sh read 9e845b71` (the same commit) prints that version's image digest and its two commits. The two steps (the branches
   first, then the image, review C508) both **need the owner's yes**: the first is a forced push, the second changes the main site.
 
   ```bash
@@ -357,7 +372,7 @@ web/deploy/cloud-deploy.sh --back 2cc642fa
 
   The second runs in a folder with the app's own `fly.toml` (`fly config save -a cm0102-web`).
 
-**The order on the day:** the preview with the commit that goes live, the steps of part 3, A, the deploy or `--promote`, and `--back 2cc642fa --dry-run` at once after it. The live version's
+**The order on the day:** the preview with the commit that goes live, the steps of part 3, A, the deploy or `--promote`, and `--back 9e845b71 --dry-run` at once after it. The live version's
 own fixes are all in main already.
 
 **Who says so:** `--back` changes the main site, and it moves deploy/main and deploy/engine backwards, which is a forced push of these two branches. So it runs on the owner's word.
@@ -385,14 +400,14 @@ The levels are a proposal; **the owner confirms or changes them before the day.*
 - **Everything else can wait for a fix**: a wrong text, a new screen that does not open, one browser with a fault. The older version is not needed for that.
 - **Where you look**: Admin, Overview, the panel Versions. Compare "Error reports per 100 visits" of the newest line with the last line, the week before. Up to twice as many is
   no reason to worry: players try new things, and the new version may report more. On a phone the table moves sideways.
-- **You said yes on 26 December:** in these three cases only, the orchestrator goes back by itself (`cloud-deploy.sh --back 2cc642fa`, the commit looked up on the day) when you do not answer within 30 minutes. In every other case it waits for you.
+- **You said yes on 26 December:** in these three cases only, the orchestrator goes back by itself (`cloud-deploy.sh --back 9e845b71`, the version before it) when you do not answer within 30 minutes. In every other case it waits for you.
 
 ### For the orchestrator, in this order
 
 | When | Look at | Good | Not good |
 |---|---|---|---|
 | **At once** | The script's own check of the site; then open the page yourself, start the game, open Saved games and Squad Hub's Clubs, sign in | All open | One does not, twice, in a fresh private window too: **go back** |
-| | `cloud-deploy.sh --back 2cc642fa --dry-run` | It names that version | Find out why now, not when it is needed |
+| | `cloud-deploy.sh --back 9e845b71 --dry-run` | It names that version | Find out why now, not when it is needed |
 | **After 15 minutes** | Admin, Overview: "To look at", reports sent by players | None about saves | Read each about a save **first** (below) |
 | | Admin, Error reports, Causes: the ones with no state, newest first | Causes known from before | A new one from three or more people: read its log |
 | **After 1 hour**, then 3, 6 and 24 | Overview, Versions: the newest line | See the levels | See the levels |
@@ -432,6 +447,6 @@ an hour apart (Admin has no visits by hour).
 ### If you go back
 
 1. The word of the owner; in the three cases above their yes of 26 December holds after 30 minutes without an answer. 2. A picture of Overview, and the logs of the cause. 3. The testers (part 4, How to go back): each has Club Legend as a gift or by a membership; the orchestrator
-alone cannot give it, and does not wait for it. 4. `cloud-deploy.sh --back 2cc642fa` (never without the commit, part 4), then the checks of "At once" again.
+alone cannot give it, and does not wait for it. 4. `cloud-deploy.sh --back 9e845b71` (never without the commit, part 4), then the checks of "At once" again.
 5. Tell the players only if they saw something break. 6. The older version does not have the features that wait, so none comes out. When it goes live again the releases stand as
 they were (`early/release.json`): change the days on the admin page if the time away was long. Who saw the What's new note already does not get it again.

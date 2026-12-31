@@ -25,6 +25,7 @@ lines and the last line ("… check: all ok").
 | info-check.mjs `[folder] [code]` | ~1 min | info.js (the ⓘ), what Saved games explains behind it (saves.js savesInfo, savesRisk, markInfo); in a folder: its pictures, in a language |
 | lowdisk-check.cjs | ~7 min | notkept.js keepAsk and gonesaves.js against Chromium's own clean-up on a low disk (root or sudo; mounts its own; not in CI). Only the whole Chromium (`channel: 'chromium'`) keeps its promise; the headless shell does not |
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
+| onecopy-check.cjs | ~1 min | onecopy.js, the download in loader.js (Linux, root or sudo: a disk of its own) |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |
@@ -54,6 +55,7 @@ lines and the last line ("… check: all ok").
 | poll-check.mjs `[folder]` | ~1 min | the site's polls (polls.js, poll.js, polls.mjs, admin-polls.js, web/app/src/poll); build first: `node web/build-app.mjs --check` |
 | phonehost-check.mjs | ~2 min | hosting from a phone (phonehost.js, onlineui.js, online.js wake): an emulated iPhone and Android phone away for a minute (`PHONE_AWAY_MS` shortens it) |
 | invitecard-check.mjs | ~1 min | the host's invite card (onlineui.js: the card, Copy link, Share, Invite in the bar), on a laptop and an iPhone 15 |
+| submenu-check.mjs `<build-web> <game> [folder] [--asyncify]` | ~2 min | a finger on the game's menus (touch.js, submenu.js) with the real engine; needs an engine build and the game files, not in CI |
 | app-check.mjs | ~30 s | the Angular screens (appscreens.js, web/app), the keys of a dialog (keyboard.js), the screens' background copy (loader.js, sw.js); build first: `node web/build-app.mjs --check` |
 | install-check.mjs | ~30 s | Install the game (install.js, web/app/src/install), the browser tip's button, the icon's shortcuts and the manifest; build first: `node web/build-app.mjs --check` |
 | oldbrowsers-check.mjs `<folder>` | ~30 s | every Angular screen in Chrome 109 and Firefox 115 (a new screen: its case there); once before: `--install <folder>`, 400 MB |

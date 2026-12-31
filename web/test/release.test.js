@@ -22,8 +22,22 @@ function setUp() {
   copyFileSync(join(dirname(SCRIPT), 'server-settings.sh'), join(repo, 'web', 'deploy', 'server-settings.sh'));
   writeFileSync(join(repo, 'web', 'deploy', 'server-settings.txt'), 'preview CM_ASYNCIFY_READS=all\nmain CM_ASYNCIFY_READS=memory\n');
   copyFileSync(join(dirname(SCRIPT), 'on-github.sh'), join(repo, 'web', 'deploy', 'on-github.sh'));
-  // The stage step: makes the folder fly deploy runs in.
-  writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), "import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(new URL('./stage', import.meta.url), { recursive: true }); writeFileSync(new URL('./stage-args', import.meta.url), process.argv.slice(2).join(' '));\n");
+  // The stage step: makes the folder fly deploy runs in, with the commit as the real stage writes it. --source is the real
+  // one's question. DIRTY_BUILD, MOVED_BUILD: a file changed, or a commit made, while the release ran.
+  writeFileSync(join(repo, 'web', 'deploy', 'stage.mjs'), `import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { commitOf, sourceProblem } from ${JSON.stringify(join(dirname(SCRIPT), 'stage.mjs'))};
+const root = ${JSON.stringify(repo)}, at = (n) => new URL(n, import.meta.url);
+if (process.argv[2] === '--source') { const why = sourceProblem(root); if (why) { console.error(why); process.exit(1); } process.exit(0); }
+if (process.env.DIRTY_BUILD) writeFileSync(root + '/README', 'changed by the build');
+if (process.env.MOVED_BUILD) execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'meanwhile'], { cwd: root });
+mkdirSync(at('./stage/web'), { recursive: true });
+rmSync(at('./stage/web/commit.txt'), { force: true });
+const commit = commitOf(root);
+if (commit) writeFileSync(at('./stage/web/commit.txt'), commit + '\\n');
+writeFileSync(at('./stage-args'), process.argv.slice(2).join(' '));
+`);
+  writeFileSync(join(repo, '.gitignore'), 'web/deploy/stage\nweb/deploy/stage-args\nbuild-web*\n');
   writeFileSync(join(repo, 'web', 'build-app.mjs'), "if (process.env.OLD_NODE) { console.error('build-app: this is Node.js 20'); process.exit(1); }\n");
   writeFileSync(join(repo, 'README'), 'one\n');
   git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'one'); git(repo, 'push', '-q', 'origin', 'main');
@@ -140,7 +154,6 @@ test('release.sh: gives the main site its settings of the commit, and a bad line
   const r = setUp();
   try {
     const file = join(r.repo, 'web', 'deploy', 'server-settings.txt'), args = () => readFileSync(join(r.tmp, 'fly.args'), 'utf8').trim().split('\n').at(-1);
-    writeFileSync(file, 'main CM_ASYNCIFY_READS=all\n');            // in the folder only
     const first = r.run(['--', '--wg=false']);
     assert.equal(first.status, 0, first.stderr);
     assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --wg=false');
@@ -168,4 +181,57 @@ test('release.sh: a commit that is not pushed is refused, on any pushed branch i
     assert.equal(yes.status, 0, yes.stderr);
     assert.deepEqual(r.deployed(), [r.git(r.repo, 'rev-parse', 'HEAD')]);
   } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+// /source names the commit that is served, so what is served must be that commit (the owner's outside reviewer, 27 December 2026).
+test('release.sh: a changed file that is not committed stops it before the engines, whatever the options; nothing deployed or recorded', () => {
+  const r = setUp();
+  const engineBranch = () => r.git(r.repo, 'ls-remote', 'origin', 'refs/heads/deploy/engine');
+  const recorded = () => existsSync(join(r.repo, '.git', 'cm0102-last-deploy'));
+  const stopped = (run, why, words) => {
+    assert.notEqual(run.status, 0, why);
+    assert.match(run.stderr, words, why);
+    assert.deepEqual(r.deployed(), [], why);
+    assert.equal(recorded(), false, why);
+    assert.equal(engineBranch(), '', why);
+  };
+  try {
+    writeFileSync(join(r.repo, 'README'), 'not committed\n');           // git pull accepts it
+    for (const args of [[], ['--force'], ['--jspi-only'], ['--no-app']]) {
+      stopped(r.runBuild(args), `changed file, ${args}`, /README[\s\S]*Commit them/);
+      stopped(r.run(args), `changed file, --no-build ${args}`, /README[\s\S]*Commit them/);
+    }
+    r.git(r.repo, 'add', 'README');
+    stopped(r.runBuild(), 'staged for a commit, not committed', /README/);
+    r.git(r.repo, 'reset', '-q', '--hard');
+    // A new file that nobody added: the commit may include it or import it, and could not be built without it (review C391).
+    for (const [dir, name] of [['src/recomp_rt/win', 'season_x.h'], ['web/app/src', 'screen.ts'], ['docs/research/rules-0.6.0', 'x-clubs.tsv']]) {
+      mkdirSync(join(r.repo, dir), { recursive: true });
+      writeFileSync(join(r.repo, dir, name), 'x\n');
+      stopped(r.runBuild(), name, new RegExp(`\\?\\? ${dir}/${name}`));
+      rmSync(join(r.repo, dir, name));
+    }
+    assert.deepEqual(r.cmakeLines(), [], 'before the engines');
+    const clean = r.runBuild();
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.equal(r.deployed().length, 1, 'clean: deployed');
+    assert.equal(recorded(), true);
+    assert.match(engineBranch(), new RegExp(r.git(r.repo, 'rev-parse', 'HEAD')));
+  } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+});
+
+test('release.sh: a file changed or a commit made while it ran stops it after the stage, an earlier commit.txt there or not', () => {
+  for (const env of [{ DIRTY_BUILD: '1' }, { MOVED_BUILD: '1' }]) {
+    const r = setUp();
+    try {
+      const head = r.git(r.repo, 'rev-parse', 'HEAD');
+      mkdirSync(join(r.repo, 'web/deploy/stage/web'), { recursive: true });
+      writeFileSync(join(r.repo, 'web/deploy/stage/web/commit.txt'), `${head}\n`);
+      const run = r.run([], env);
+      assert.notEqual(run.status, 0);
+      assert.match(run.stderr, /while this ran/);
+      assert.deepEqual(r.deployed(), []);
+      assert.equal(existsSync(join(r.repo, '.git', 'cm0102-last-deploy')), false);
+    } finally { rmSync(r.tmp, { recursive: true, force: true }); }
+  }
 });

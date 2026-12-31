@@ -546,6 +546,10 @@ _Avoid_: valuation patch, happy players
 Option `keep_notes`: a manager's note on a player stays when the manager's club buys him. The original deletes it on the day he joins. On loan the note stays either way. Off by default. The page's row is "Keep notes when a player joins".
 _Avoid_: save notes, note backup
 
+**No bids for players on loan**:
+Option `no_bids_on_loan`: while a player is out on loan, no club can bid for him, yours and the computer's alike, and the club that has him neither. The original has no such rule. A free transfer at the end of his contract stays possible, and so do bids and deals from before the loan. Off by default; it can be switched at any time and is not kept in the save. The row is "No loan bids" in the desktop's Options box.
+_Avoid_: loan protection (the name in patches for other versions of the game), loan lock
+
 **Any squad status**:
 Option `any_squad_status`: the Contract tab of a profile shows the squad status of a computer club's player too, in the original's words ("This player is used in a squad rotation system"). The original shows the row for the players of your own club only. It is what the club decided when it last assessed its squad; a player of a club that was never assessed shows none. Off by default. The page's row is "Squad status of every player".
 _Avoid_: player importance, hidden status

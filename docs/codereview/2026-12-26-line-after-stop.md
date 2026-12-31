@@ -2,7 +2,7 @@
 
 26 December 2026 (UTC). Reviewer 2.
 
-**Verdict at 3fbf3b21 (claude/preview-next 1d4b30b3 merged in): the page is ready;** CI's workflows Web (51964578435) and Vault are green on it. C582, C583 and C584 are fixed. Its own check can still fail on a busy machine, by its time limits (the last verdict below); the author is on that.
+**Verdict at 6f805a5c: ready.** claude/preview-next 1d4b30b3 and main e7389016 are merged in. CI's workflow Web is green on it (51976382549; the first run, 51974276466, failed in one line of another check, below). C582, C583 and C584 are fixed.
 
 Read: the whole diff against main 2ff2b223, and what it calls in `loader.js`, `cards.js`, `keyboard.js`, `lastvisit.js`, `play.js`, `vault.js`, `saves.js`.
 Run on 096f084c (1e937354 differs only by the locked line, read): `stopsave-check.mjs` all ok; below, what I added. CI's workflow Web is green on 096f084c; I did not look at it on 1e937354.
@@ -126,6 +126,13 @@ new wait said yes in all 12. In the 13th the card never came, and both said no, 
   The check now waits until the note of this visit is in the browser's storage.
 - That experiment ran beside a leftover run of mine, so the machine was busier than four at once makes it.
 
+### Reviewer verdict (26 December 2026, 6f805a5c): **Fixed.**
+
+Read: the difference to e7389016 (main, and in it 3fbf3b21, read before): one file of the checks and this file; no file of the page changed since 3fbf3b21. `comes` counts its looks in the page, so a check that stands still uses up none of them, and a card that never comes still fails after the same 4 or 6 s. `crash` waits for the last note of this very visit, with "here" or "away" as the case needs, and fails by its own limit if the note never comes.
+Run: the whole check 12 times, four at once, on a container slower than before (about three minutes a round). 10 were all ok. In the other 2 a page did not load within Playwright's 20 s (`page.goto`, three times), before the check had asked anything; none of the lines on the card or its focus failed in any run. That is the machine, and no answer is needed.
+
+The red run of CI, looked up: only `lastclose-check.mjs` failed, in "the whole browser killed 15 s after it went to the background: the page is not hidden". This branch changes neither that check nor `lastvisit.js`, and the second run on the same head is green. Whoever next works on that check can take the same way of waiting there.
+
 ## Small points (no answer needed)
 
 - While the card is open, a card with `data-now` (the move of the saves) waits behind it, as behind the other cards. This one stays until it is closed or a game is in play.
@@ -140,3 +147,11 @@ Fix agent: the normal quit (`Browser.close`, the game on screen) is a case of `l
 ## What can a player no longer see or do after it?
 
 Nothing is removed. New: after a stop, the card is in the corner of the start screen until it is closed or a game is in play, and it takes the keys once (C583).
+
+## claude/line-after-stop @ 0ecc3b83, on main 6f805a5c: the wait of `lastclose-check.mjs`
+
+26 December 2026 (UTC). Reviewer 2. **Verdict: ready.** No finding. One file of the checks; CI's workflow Web is green (51980685185).
+
+Read: the whole difference. `turned` looks in the page, 50 times, every 100 ms, and its answer is waited for; `hide` still ends the case when the page is not hidden. The two cases that come back from the background now fail when the page did not come back, where they went on before: the check asks more than it did, and nothing less.
+Run: the whole check 8 times, four at once: all ok, 26 lines each.
+That a pause of the check's process made the red run 51974276466 is likely, as the author says, and not shown.

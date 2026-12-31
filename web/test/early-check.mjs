@@ -668,13 +668,16 @@ try {
         for (const [k, c, b, w] of [['app:tab', 1100, 50, 52], ['app:app', 190, 11, 6], ['system:Android', 300, 40, 41], ['system:Windows', 990, 21, 17], ['mb:0', 200, 10, 2], ['mb:50', 700, 30, 20], ['mb:200', 90, 9, 24], ['leagues:1', 500, 20, 9], ['leagues:16', 80, 9, 21],
           ['season:2001', 700, 30, 18], ['season:2014', 9, 1, 3], ['set:3.9.60', 800, 30, 20], ['set:own', 60, 5, 9], ['set:Season 2025/26, a long name of a set in the library', 210, 9, 12], ['work:50', 700, 20, 15], ['work:200', 40, 6, 19], ['cache:0', 900, 40, 25], ['cache:30', 90, 8, 18]]) Object.assign(ends, { [`${k}|closed`]: c, [`${k}|background`]: b, [`${k}|screen`]: w });
         j.days = j.days.map((d, i) => (i === j.days.length - 1 ? { ...d, ends } : d));
-        return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 160, people: 34 } }, rows: [
+        j.reports = j.reports.map((x, i) => (i < 2 ? { ...x, stop: 'unread', unread: 'too slow', ...(i ? { chrome: 'oom' } : { chrome: undefined }) } : x));
+        return r.fulfill({ json: { ...j, stops: { since: '2026-12-19T15:54:00.000Z', of: 200, visits: 1412, groups: { crash: { n: 24, people: 17 }, unclear: { n: 172, people: 35 } }, rows: [
           { key: 'error', group: 'crash', n: 11, people: 9 }, { key: 'memory', group: 'crash', n: 4, people: 3 }, { key: 'page', group: 'crash', n: 2, people: 2 }, { key: 'chrome', group: 'crash', n: 7, people: 7, reasons: { none: 4, oom: 3 } },
-          { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'unclear', n: 2, people: 2 }, { key: 'start', group: 'start', n: 14, people: 11 }] } } }); });
+          { key: 'noword', group: 'unclear', n: 61, people: 9, many: { people: 2, n: 54 } }, { key: 'silent', group: 'unclear', n: 6, people: 4 }, { key: 'unread', group: 'unclear', n: 12, people: 1 }, { key: 'old', group: 'unclear', n: 91, people: 25, many: { people: 3, n: 48 } }, { key: 'away', group: 'unclear', n: 2, people: 2 }, { key: 'start', group: 'start', n: 14, people: 11 }] } } }); });
       await p.goto(`${BASE}/admin#errors`);
       await p.waitForSelector('#stops [data-stop="noword"]');
       const heavy = (await p.textContent('#stops [data-stop="noword"]')).replace(/\s+/g, ' ');
       check('Errors, the groups: many stops of a few players are told together', /9 players; 2 players had 54 stops\./.test(heavy), heavy);
+      const unread = (await p.textContent('#stops [data-stop="unread"]')).replace(/\s+/g, ' ');
+      check('Errors, the groups: the stops whose page could not read its last note are told apart', /^12The page had no last note of how it ended1 player\. .*do not read these as crashes/.test(unread.replace(/ (?=The page)/, '')), unread);
       const start = (await p.textContent('#stops-start')).replace(/\s+/g, ' ');
       check('Errors, the groups: a start that failed is in none, and is told', /Not in the groups: The game did not start, 14 × \(11 players\)/.test(start), start);
       await p.click('#ends-panel summary');
@@ -688,6 +691,9 @@ try {
       await p.setViewportSize({ width: 390, height: 844 });
       check('Errors, the groups: they fit on a computer and on a phone', wide && await fits());
       await shot(p, 'errors-groups-phone');
+      await p.click('#stops [data-stop="unread"]');
+      const lines = await p.$$eval('#reports [data-unread]', (l) => l.map((x) => x.textContent)), listedNow = await p.locator('#reports tr.rep').count();
+      check('Errors, the list: a stop says that the last note was not read, but not beside a crash of Chrome', listedNow === 2 && lines.length === 1 && /ended: too slow\. This may be a normal close/.test(lines[0]), `${listedNow} ${lines}`);
       await m.close();
     }
     // The causes: a crash in Chrome's words and in Firefox's, at one address, is one cause; its state, with the version of the

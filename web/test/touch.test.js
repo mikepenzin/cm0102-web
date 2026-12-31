@@ -13,7 +13,7 @@ globalThis.navigator ??= {};
 
 const { mountTouch } = await import('../touch.js');
 
-function setup() {
+function setup({ opensSubmenu } = {}) {
   const sent = [], props = {}, buttons = [];
   const canvas = {
     dispatchEvent: (e) => { sent.push(e.type); if (e.type === 'mousedown') buttons.push(e.button); },
@@ -21,7 +21,7 @@ function setup() {
     style: { setProperty: (k, v) => { props[k] = v; } },
     classList: { add() {}, remove() {} },
   };
-  mountTouch({ canvas, stage: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, zoom: () => true });
+  mountTouch({ canvas, stage: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, zoom: () => true, opensSubmenu });
   const T = (id, x, y) => ({ identifier: id, clientX: x, clientY: y, target: canvas });
   const fire = (type, touches, changed, target = canvas) => handlers[type]({ type, target, touches, changedTouches: changed,
     preventDefault() {}, stopImmediatePropagation() {} });
@@ -146,4 +146,30 @@ test('two fingers on the game and a resting thumb: the pinch and the two-finger 
   r.fire('touchend', [thumb, c], [d]);
   r.fire('touchend', [thumb], [c]);
   assert.deepEqual(r.buttons, [2]);
+});
+
+test('a tap on an item of a menu that has a submenu: the pointer rests there and no button is pressed', () => {
+  const asked = [], { T, fire, sent } = setup({ opensSubmenu: (x, y) => { asked.push([x, y]); return true; } });
+  fire('touchstart', [T(1, 300, 200)], [T(1, 300, 200)]);
+  fire('touchend', [], [T(1, 300, 200)]);
+  assert.deepEqual(asked, [[300, 200]], 'asked once, at the lift');
+  assert.ok(sent.length && sent.every((t) => t === 'mousemove'), sent.join());
+});
+
+test('a tap on any other item is the click it was, sent at the lift with no wait', () => {
+  const { T, fire, sent } = setup({ opensSubmenu: () => false });
+  fire('touchstart', [T(1, 300, 200)], [T(1, 300, 200)]);
+  fire('touchend', [], [T(1, 300, 200)]);
+  assert.deepEqual(sent, ['mousemove', 'mousemove', 'mousedown']);
+});
+
+test('a long press and a two-finger tap on such an item are the right button, as before', async () => {
+  const { T, fire, buttons } = setup({ opensSubmenu: () => true });
+  fire('touchstart', [T(1, 300, 200)], [T(1, 300, 200)]);
+  await new Promise((r) => setTimeout(r, 500));
+  fire('touchend', [], [T(1, 300, 200)]);
+  const two = [T(2, 300, 200), T(3, 340, 200)];
+  fire('touchstart', two, two);
+  fire('touchend', [], two);
+  assert.deepEqual(buttons, [2, 2]);
 });

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { setLanguage } from '../i18n.js';
 import { highlightsOf, storyOf } from '../story.js';
-import { WIDTH } from '../storyblocks.js';
+import { WIDTH, wonOf } from '../storyblocks.js';
 import { layPicture, SMALLEST, TALLEST } from '../storypicture.js';
 import { lettersOf, readFont } from '../storypdf.js';
 import * as art from '../trophyart.js';
@@ -71,7 +71,33 @@ test('without the trophies’ drawings, with half seasons and with cups that are
   assert.deepEqual(faults(layPicture(story(halves), kit), halves), []);
   const p = layPicture(story(unknown), kit);
   assert.deepEqual(faults(p, unknown), []);
-  assert.ok(!said(p).includes('×10') && !/\d+ cups/.test(said(p)), 'no count of cups while one season’s are not known');
+  assert.ok(said(p).includes('×10') && !/\d+ cups/.test(said(p)), 'each cup says how often the seasons below show it; the headline says no sum of cups while one season’s are not known');
+});
+
+test('every trophy of the cabinet has its number, and it is how often the seasons below show it, known or not', () => {
+  for (const [what, list] of [['ten', TEN], ['eight', EIGHT], ['twenty', many(20)]]) for (const known of [true, false]) {
+    const s = story(list.map((x, i) => (i ? x : { ...x, known }))), won = wonOf(s, art), p = layPicture(s, kit), rows = kinds(p, 'season');
+    assert.equal(p.left, 0);
+    for (const x of won) {
+      assert.equal(x.count, `×${x.n}`, `${what}: ${x.name}`);
+      const inRows = p.ops.filter((op) => op[0] === 'trophy' && op[1] === art.trophyOf(x, false) && rows.some((r) => op[3] >= r.y && op[3] < r.y + r.h && op[2] >= r.x && op[2] < r.x + r.w)).length;
+      const alike = won.filter((y) => !y.league && art.trophyOf(y, false) === art.trophyOf(x, false)).reduce((n, y) => n + y.n, 0);
+      if (!x.league) assert.equal(inRows, alike, `${what}: ${x.name} in the rows`);
+    }
+    assert.equal(texts(p).filter((op) => /^×\d+$/.test(op[3])).length, won.length, `${what}: a number each`);
+  }
+});
+
+test('cups not all known: one quiet line under the cabinet, and only where cups are counted; it fits in ten languages', async () => {
+  const LINE = "Not every season's cups are known", first = (list) => list.map((s, i) => (i ? s : { ...s, known: false })), leagues = TEN.map((s) => ({ ...s, won: s.won.filter((x) => x.league) }));
+  assert.ok(said(layPicture(story(first(TEN)), kit)).includes(LINE));
+  for (const list of [TEN, first(leagues), first(BARE)]) assert.ok(!said(layPicture(story(list), kit)).includes(LINE));
+  try {
+    for (const code of ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv']) {
+      await setLanguage(code, { keep: false });
+      for (const list of [TEN, EIGHT, many(20), full(40), many(80)].map(first)) for (const k of [kit, { ...kit, art: null }]) assert.deepEqual(faults(layPicture(story(list), k), list), [], `${code}, ${list.length}`);
+    }
+  } finally { await setLanguage('en', { keep: false }); }
 });
 
 test('the years, and a club’s own name and years, are whole; a season not shown is said', () => {

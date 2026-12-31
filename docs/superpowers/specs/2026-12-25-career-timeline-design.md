@@ -69,6 +69,10 @@ Made in the browser at the press; nothing goes to our server and there is no lin
   with the league; two columns; two columns under a smaller cabinet, with a highlight less if need be. Else that, with the seasons that won most, one of each club before a
   second of any while there is room, the last season always, and the line "and N more seasons". Ten seasons with seven trophies each
   fit in one column, about thirty at one club in two. A season in two halves (Argentina) is one season in every count; in two columns its rows say 1/2 and 2/2.
+- **How often, and seasons not known.** Every trophy of the cabinet has its ×n, cups as leagues (a player's wish, 30 December 2026): how often the career's seasons
+  show it, as on the Careers screen. While some season's cups are not all known (in a save: a final that no match of the save places; in the diary: results not read,
+  read before the season was over, or to be read again) and the cabinet counts cups, a line under it says "Not every season's cups are known", and the headline has the league titles alone. A league title or a second
+  place is no cup to place: until that day it made its season "not known", so nearly every career that won something had cups without a number.
 - **Letters.** Inter Regular and Bold (SIL Open Font License, `web/fonts/LICENSE-Inter.txt`), fetched at the first press only.
 - **Share PDF** and **Share picture** are there only where the browser's own share sheet takes such files. When making the file took too long and the
   browser wants another press, the page says so and the next press shares the file already made.

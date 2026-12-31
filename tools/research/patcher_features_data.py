@@ -396,6 +396,9 @@ Saturn rule undone).
          how="""
 **Built** (22 December 2026): rule option `loans_end_any_time`. [How it works](../../../research/2026-12-22-patch-rules-small.md).
 
+Loan protection, the rule that `RemoveLoanProtection` takes out of a Saturn exe, is not in 3.9.68. **Built the other way
+round** (30 December 2026): option `no_bids_on_loan`, code of our own. [How it works](../../../research/2026-12-30-no-bids-on-loan.md).
+
 Loan rules are in each nation's TRANSFER_RULES (docs/research/2026-10-16-sweep-rulebooks.md). The Bosman Edition
 also has its own loan code (loan_release.c). A setting per rule, chosen at Start new game, or rules table columns.
 """,

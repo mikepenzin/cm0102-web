@@ -98,6 +98,7 @@
 #include "fixture_search_day.h"
 #include "duty_log.h"
 #include "season_nat_qual.h"
+#include "season_nl.h"
 #include "season_ned_playoff.h"
 #include "season_uefa_days.h"
 #include "season_arg_cal.h"
@@ -583,6 +584,41 @@ static int ground_day(uint32_t manager, uint32_t fix, int year, int day, int by,
     return 0;
 }
 
+/* F191, F193: a leg of a tie of two nations that meets another match of a side goes to the nearest free day. From 2025 on a nation can
+ * have a March tie of the UEFA Nations League and two matches of a qualifying group in one window. Both have priority 10, so add_fixture
+ * moves the tie, which is made last (0x5aa939, 0x5aa96e). 0x5ab510 takes a day by its weekday, not by its distance: every Wednesday and
+ * Tuesday of its range first, then the weekends, then the other days (the table at 0x5ab593..0x5ab5c5, the loops at 0x5ab8ad to
+ * 0x5aba4a). In March 2031 the second legs of 25 March went to Tuesday 1 April, past the free Thursday 27 March. The two rounds of the
+ * Gold Cup's qualifying beside the World Cup's (March 2033) the same way. "Free" is the original's own check (free_day): no match of a
+ * side on the day before, the day and the day after. With no free day the move of 0x5ab510 stays. */
+static int near_leg(uint32_t manager, uint32_t fix, int year, int day, int second)
+{
+    uint32_t rec = rd32(g_mem, fix + FIX_COMP);
+    if (!readable(rec) || (rec != season_nl_record() && !season_nat_qual_record(rec))) return 0;
+    int first = -1;                                             /* the first leg may have gone past the second one's own day */
+    if (second && !(day + 14 < days_in(year) && other_leg(fix, year, day + 14, 0, &first))) first = -1;
+    if (rt_unwinding) return 0;
+    int to_year = (int16_t)rd16(g_mem, fix + FIX_YEAR), to_day = (int16_t)rd16(g_mem, fix + FIX_DAY);
+    uint8_t slice = g_mem[fix + FIX_SLICE];
+    int by, bd, neutral, kind = next_round_day(rec, fix, &by, &bd, &neutral);
+    if (rt_unwinding) return 0;
+    for (int k = 0; k < NEAR_TRIES; k++) {
+        int d = day + near_leg_day(second, k);
+        if (d < 1 || d + 1 >= days_in(year) || d <= first || (kind && kind != CUP_LAST_ROUND && !before(year, d, by, bd))) continue;
+        if (before(year, d, (int16_t)rd16(g_mem, TODAY + 2u), (int16_t)rd16(g_mem, TODAY) + 2)) continue;      /* 0x5ab92d */
+        int ok = free_day(manager, fix, year, d);
+        if (rt_unwinding) return 0;
+        if (!ok) continue;
+        fprintf(stderr, "recomp: fixtures: a leg of %.40s goes from day %d of %d to day %d, the nearest free one (the clash move gave day %d "
+                        "of %d)\n", win_str(rec + 4), day, year, d, to_day, to_year);
+        return 1;
+    }
+    wr16(g_mem, fix + FIX_YEAR, (uint16_t)to_year);
+    wr16(g_mem, fix + FIX_DAY, (uint16_t)to_day);
+    g_mem[fix + FIX_SLICE] = slice;
+    return 0;
+}
+
 RT_WRAP(005ab510, fixture_new_date)
 {
     uint32_t fix = rt_arg(0), manager = cpu.ecx, ret = rd32(g_mem, cpu.esp);
@@ -610,6 +646,9 @@ RT_WRAP(005ab510, fixture_new_date)
     o_005ab510();
     if (rt_unwinding) return;
     uint32_t rec = rd32(g_mem, fix + FIX_COMP);
+    int own_leg = leg_variant(fix), beside = (own_leg == 3 || own_leg == 4) && (ret == 0x005aa973u || ret == 0x005aaa2au) &&
+                                             near_leg(manager, fix, year, day, own_leg == 4);
+    if (rt_unwinding) return;
     int last = update_day(rec);
     int new_year = (int16_t)rd16(g_mem, fix + FIX_YEAR), new_day = (int16_t)rd16(g_mem, fix + FIX_DAY);
     /* The weaker match that add_fixture moves after a kept same-day move (0x5aaa25): one of its clubs is a club
@@ -621,6 +660,7 @@ RT_WRAP(005ab510, fixture_new_date)
     if (test_mode())
         fprintf(stderr, "recomp: fixtures: test: a %s move of %.40s from day %d of %d to day %d of %d (update "
                         "day %d)\n", SITES[site].what, win_str(rec + 4), day, year, new_day, new_year, last);
+    if (beside) return;
     if (test_mode() == 2 && new_year == year && new_day > day) last = new_day;
     int last_year = day < last ? year : year + 1;
     /* A cup tie stays before its next round's match day (jap-cup-stall). */

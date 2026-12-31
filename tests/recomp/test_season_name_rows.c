@@ -54,7 +54,7 @@ int season_start_year(void) { return 2006; }
 const SeasonKnownDb *seasons_db_identify(const char *f) { (void)f; return NULL; }
 const SeasonKnownDb *seasons_db_known(const char *n) { (void)n; return NULL; }
 SeasonsPrepareStatus seasons_db_prepare(int y, SeasonsPrepare *r) { (void)y; (void)r; return (SeasonsPrepareStatus)0; }
-void win_memory_file(const char *p, const uint8_t *d, size_t s) { (void)p; (void)d; (void)s; }
+void win_memory_file(const char *p, size_t s, int id) { (void)p; (void)s; (void)id; }
 void win_memory_files_clear(void) {}
 void o_005267c0(void) {}
 void o_006db500(void) {}

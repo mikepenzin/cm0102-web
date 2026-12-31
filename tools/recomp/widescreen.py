@@ -357,6 +357,11 @@ from price_complaints import INSNS as PRICE_COMPLAINT_INSNS  # noqa: E402
 
 assert not set(PRICE_COMPLAINT_INSNS) & (set(INSNS) | set(PATCHES))
 INSNS.update(PRICE_COMPLAINT_INSNS)
+# The dialog that refuses a bid knows a player on loan with the option no_bids_on_loan (loan_bids.py).
+from loan_bids import INSNS as LOAN_BID_INSNS  # noqa: E402
+
+assert not set(LOAN_BID_INSNS) & (set(INSNS) | set(PATCHES))
+INSNS.update(LOAN_BID_INSNS)
 # The squad status of a computer club's player with the option any_squad_status (any_squad_status.py).
 from any_squad_status import INSNS as SQUAD_STATUS_INSNS  # noqa: E402
 

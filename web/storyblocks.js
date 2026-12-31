@@ -60,16 +60,18 @@ export function head(kit, story, all) {
   return b;
 }
 
-// Every trophy that a season below shows: its name, and how often it was won (not said of a cup while some season's cups are not known).
+// Every trophy that a season below shows: its name, and how often they show it: always, as the Careers screen does (what a season has that is not known
+// is in neither, and cabinet() says so).
 export function wonOf(story, art) {
   const won = new Map();
   for (const s of story.stops) for (const x of s.gap ? [] : s.won) { const k = `${x.id}|${x.league}`, had = won.get(k); if (had) { had.n++; had.name = x.name; } else won.set(k, { ...x, n: 1 }); }
   const rank = (x) => (art ? art.trophyOf(x, x.league).rank : x.league ? 0 : 1);
-  return [...won.values()].sort((a, b) => rank(a) - rank(b) || b.n - a.n).map((x) => ({ ...x, count: x.league || story.sure ? `×${countText(x.n)}` : '' }));
+  return [...won.values()].sort((a, b) => rank(a) - rank(b) || b.n - a.n).map((x) => ({ ...x, count: `×${countText(x.n)}` }));
 }
+// sure: every season's cups are known; if not, and cups are counted here, a line says so.
 // small: always as the list, which leaves more room for what is under it. columns, room: the list's; shelves: its rows at most, the rest is counted.
-export function cabinet(kit, won, { small = false, columns = 2, room = ROOM, shelves = 8 } = {}) {
-  const b = block(), { art } = kit;
+export function cabinet(kit, won, { sure = true, small = false, columns = 2, room = ROOM, shelves = 8 } = {}) {
+  const b = block(), { art } = kit, noted = !sure && won.some((x) => !x.league);
   if (!won.length) return b;
   // In rows of large ones with the name under each, while there are few and no name is broken; else two columns, the name beside.
   const across = [0, 1, 2, 3, 4, 3, 3, 4, 4][won.length], wide = ROOM / (across || 1), whole = (x, size, max) => kit.letters(x.name).split(' ').every((word) => kit.measure(word, size, true) <= max);
@@ -78,16 +80,17 @@ export function cabinet(kit, won, { small = false, columns = 2, room = ROOM, she
     for (let i = 0; i < won.length; i += across) {
       const row = won.slice(i, i + across), names = row.map((x) => wrap(kit, x.name, 30, true, wide - 24)), left = (ROOM - row.length * wide) / 2;
       // In the middle by what is drawn: a name can be wider than its trophy, or narrower.
-      const spans = row.map((x, k) => { const n = kit.measure(x.count, 48, true), half = Math.max((icon + (n ? 14 + n : 0)) / 2, ...names[k].map((l) => kit.measure(l, 30, true) / 2)), at = left + (k + 0.5) * wide; return { n, at, half }; });
+      const spans = row.map((x, k) => { const n = kit.measure(x.count, 48, true), half = Math.max((icon + 14 + n) / 2, ...names[k].map((l) => kit.measure(l, 30, true) / 2)), at = left + (k + 0.5) * wide; return { n, at, half }; });
       const aside = ROOM / 2 - (spans[0].at - spans[0].half + spans.at(-1).at + spans.at(-1).half) / 2;
       row.forEach((x, k) => {
-        const n = spans[k].n, at = spans[k].at + aside, from = at - (icon + (n ? 14 + n : 0)) / 2;
+        const n = spans[k].n, at = spans[k].at + aside, from = at - (icon + 14 + n) / 2;
         b.ops.push(['trophy', art.trophyOf(x, x.league), from, b.h, icon], ['text', from + icon + 14, b.h + icon / 2 + 17, x.count, 48, true, GOLD]);
         names[k].forEach((l, j) => b.ops.push(middle(kit, at, b.h + icon + 26 + j * 35, l, 30, true, WHITE)));
       });
       b.h += icon + 12 + Math.max(...names.map((l) => l.length)) * 35 + 22;
     }
     b.h -= 22;
+    if (noted) { b.h += 16; say(kit, b, t("Not every season's cups are known"), 28, false, FAINT); }
     return b;
   }
   const icon = art ? 64 : 0, col = (room - 28 * (columns - 1)) / columns, most = won.length > shelves * columns ? shelves * columns - 1 : won.length, shown = won.slice(0, most), rows = Math.ceil(shown.length / columns);
@@ -103,6 +106,7 @@ export function cabinet(kit, won, { small = false, columns = 2, room = ROOM, she
     b.h += h;
   }
   if (shown.length < won.length) { b.h += 4; say(kit, b, tn(won.length - shown.length, { one: 'and {n} more trophy', other: 'and {n} more trophies' }), 28, false, FAINT); }
+  if (noted) { b.h += 8; say(kit, b, t("Not every season's cups are known"), 28, false, FAINT); }
   return b;
 }
 

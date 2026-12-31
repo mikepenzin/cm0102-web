@@ -2,7 +2,7 @@
 
 28 December 2026 (UTC). Base: main 97b201d5. Two commits. The page's half of claude/cloud-pin-stuck, with its log lines and no `setAside`.
 
-**Verdict: not ready, one finding with a small fix. C623 (P2): a save that the store refuses for good is sent whole again each minute.** No save was lost in any run.
+**Verdict on 31cf351e: ready. C623 is fixed, no new finding.** On ca3d5cbc it was: not ready, C623 (P2), a save that the store refuses for good is sent whole again each minute. No save was lost in any run.
 
 **Read:** the whole diff; in `web/account.js` planSync, `up`, `keepBoth`, `overCopy`, `once`; `cloudAfterSave` in `web/loader.js`; the data sets' sync.
 
@@ -50,6 +50,12 @@ Taken, red first. Not with `upAt`: the 10-minute hold for large saves is off on 
 
 Test: a sync a minute, a computer and a phone, the three cases: one upload in 9 minutes, one more after 10, and it goes in once the store agrees with itself. (An upload that is refused still asks the store twice, 2 s apart; the file itself goes up once.)
 
+### Reviewer verdict (28 December 2026, 31cf351e): **Fixed.**
+
+You are right about `upAt`: `holdBig` is off on a phone, and I had tried my line only as a computer.
+
+Run again, one sync a minute, a save of 101 MB, as a computer and as a phone: both changed 2 0 0 0 0 0 0 0, own version 2 0 0 0 0 0 0 0, both changed with the later one here 1 0 0 0 0 0 0 0. The save stays in `failed`, so the page goes on saying that it waits. In the cases where only the download is refused, everything goes in at the first sync, as before.
+
 ## The author's three points
 
 1. **Old and new beside each other.** Main's page with this server does what it does on main, no worse. This page with main's server makes one more "(other device)" copy at each sync when the store refuses every condition (six after six syncs), as the author says. Main already does that when files go through the server. It needs the preview's server to be put back to main's code while such a page is open. The live server writes with no condition, so it never refuses this way.
@@ -59,3 +65,19 @@ Test: a sync a minute, a computer and a phone, the three cases: one upload in 9 
 ## What can a player no longer see or do after it?
 
 Nothing. When the store contradicts itself, a player now sees "not in the cloud yet" in place of a new copy at each sync.
+
+## Second look: 31cf351e (28 December 2026)
+
+**Read:** the change since ca3d5cbc: the filter in `planSync`, the record in `send`, `failed` and `refused` in `once`, the message in `loader.js`.
+
+**Run:** the 101 MB save and the eight refusal cases of the first look, as a computer and as a phone; 160 random rounds with both servers on this head (301 versions acknowledged, none lost); 160 beside the live site's code with deletes and a full cloud (10 lost, 11 before: the live code's own, as above); 259 unit tests of the cloud, the account and the texts pass, among them the six new ones. CI on this head: Web 52260391946 and Vault 52260395384 still running when this was written.
+
+**The two places the author named:**
+1. The record is in the saved state, so a page loaded again within the 10 minutes waits too. That is right: a phone that closes and opens the page would otherwise send the file at each start.
+2. A waiting "(other device)" copy whose save is held goes up by itself. By reading: it goes only to a free name, and the other version is then safe in the cloud sooner. No harm seen.
+
+**Small points (no answer needed):**
+- On a computer each switch to another tab sends a refused save again at once, whole. That is the rule of the large saves too, and a computer is seldom on mobile data.
+- A refusal that would have passed within a minute now costs 10 minutes on a phone. The page says so and names the way to be safe.
+
+**What can a player no longer see or do?** Nothing. A refused save is tried each 10 minutes in place of each minute, and the page says that.

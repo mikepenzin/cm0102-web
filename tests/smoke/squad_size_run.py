@@ -17,7 +17,10 @@ Usage:
    moves the best player of the club's side into an extra slot; the next match must pick him again
    (squad_size_pick_before puts the selected and best players into the 50 slots before each team pick), which the log
    of the pick shows.
-The runs take about five minutes in all.
+4. The save of 75 is loaded for what the player sees of the squad (F202): Finances & Info, View: Stats (the number on the
+   screen, the average age and the caps against the club's slots), a player search with Include Squad on, and the lists of
+   Compare players. The save of 50 shows its 50 in the same Stats.
+The runs take about six minutes in all.
 """
 import os
 import re
@@ -25,6 +28,7 @@ import shutil
 import struct
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "fixtures"))
@@ -44,11 +48,24 @@ SQUAD = ["1000 click 45 165", "wait popup", "1000 click 148 156",   # manager's 
          "5000 click 717 135", "6500 click 715 493",                   # Filter, Include Reserves (first team only before)
          "8500 dump {d}/squad.bmp", "9000 quit"]
 
+# The figures of the squad that the player sees (F202), each from the save of 75.
+STATS = ["1000 click 45 165", "wait popup", "1000 click 148 156",   # manager's menu, Squad
+         "4000 click 722 97", "6000 click 172 135", "7500 click 150 180",   # Finances & Info, View, Stats
+         "9500 dump {d}/stats.bmp", "10000 quit"]
+SEARCH = ["1000 click 45 165", "wait popup", "1000 click 165 302",   # manager's menu, Player & Staff Search
+          "4500 click 592 135", "6500 click 404 473", "7500 click 690 525",   # Filters, Include Squad: Yes, Ok
+          "10500 dump {d}/search.bmp", "11000 quit"]
+COMPARE = ["1000 click 45 165", "wait popup", "1000 click 148 156",   # manager's menu, Squad
+           "4000 click 592 135", "5500 click 540 241",                  # Assistant, Team views
+           "7500 click 675 97", "9500 click 220 138",                   # Compare players, the first player's list
+           "11000 click 180 538", "13000 click 220 138",               # More players, the list again
+           "14500 dump {d}/compare.bmp", "15000 quit"]
 
-def new_game(program, game, work, limit):
+
+def new_game(program, game, work, limit, more=()):
     user = os.path.join(work, f"new-{limit}", "user")
     os.makedirs(user)
-    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit)])
+    fixtures.write_settings(user, "classic", [("changing_rules", "off"), ("squad_size_limit", limit), *more])
     steps = [s for s in smoke_run.STEPS if "dump" not in s]
     steps = steps[:steps.index("wait first-news") + 1] + ["600000 quit"]
     r, _ = fixtures.run(program, game, "classic", user, smoke_run.scaled_steps("classic", work, steps),
@@ -71,6 +88,43 @@ def load_and_play(program, game, work, save, name, steps, days=None):
     log = open(log_path, errors="replace").read() if os.path.exists(log_path) else ""
     result = os.path.join(out, smoke_run.SAVE_NAME)
     return log, out, result if os.path.exists(result) else None
+
+
+def seen_checks(program, game, work, save75, save50, keep):
+    """What the player sees of a squad above 50 (F202): the club's Stats, the player search with his own squad in it and the
+    lists of Compare players. The runs go side by side."""
+    os.environ["RECOMP_VIEWS_LOG"] = "1"                 # the count of the Compare lists (compare.c)
+    runs = {"stats": (save75, STATS), "search": (save75, SEARCH), "compare": (save75, COMPARE)}
+    if save50:
+        runs["stats50"] = (save50, STATS)
+    with ThreadPoolExecutor(2) as pool:
+        got = dict(zip(runs, pool.map(lambda n: load_and_play(program, game, work, runs[n][0], n, runs[n][1]), runs)))
+    os.environ.pop("RECOMP_VIEWS_LOG")
+    out = []
+    for name, what, least in (("stats", "75: Finances & Info, View: Stats counts every player, those of the extra slots too",
+                               WANT), ("stats50", "50: the same view counts the 50 slots", 0)):
+        if name not in got:
+            continue
+        log = got[name][0]
+        shown = re.findall(r"the screen shows Number Of Players (\d+)", log)
+        view = re.search(r"stats view of club \d+: (\d+) players, average age ([\d.]+), caps (\d+); its slots hold (\d+), "
+                         r"([\d.]+), (\d+)", log)
+        good = bool(view) and view.groups()[:3] == view.groups()[3:] and shown[-1:] == [view.group(1)]
+        out.append((f"{what}, in its number on the screen, average age and caps (F202)",
+                    good and int(view.group(1)) >= least, f"on the screen {shown[-1:]}; {view.group(0) if view else 'no line'}"))
+    m = re.findall(r"player search adds (\d+) players of club \d+; its slots hold (\d+)", got["search"][0])
+    out.append(("75: a player search with Include Squad on finds every player of the club (F202)",
+                any(a == b and int(b) >= WANT for a, b in m), ", ".join("/".join(x) for x in m) or "no line"))
+    m = re.findall(r"compare: the list of club \d+ has (\d+) players", got["compare"][0])
+    out.append(("75: the lists of Compare players hold every player of the club (F202)",
+                bool(m) and all(int(n) >= WANT for n in m), ", ".join(m) or "no line"))
+    if keep:
+        os.makedirs(keep, exist_ok=True)
+        for name, (_, folder, _) in got.items():
+            for f in os.listdir(folder):
+                if f.endswith(".bmp"):
+                    shutil.copyfile(os.path.join(folder, f), os.path.join(keep, f"{name}-{f}"))
+    return out
 
 
 def damaged_load(program, game, work, save, name, change):
@@ -175,6 +229,10 @@ def main(argv):
             ("75: Cancel on Training stores nothing set across a page turn, and Ok stores it (review C148)",
              "Cancel across a page turn stores nothing 1, Ok stores it 1" in r75.stderr,
              (re.findall(r"squad size test: pages: Cancel.*", r75.stderr) or ["no line"])[0]),
+            ("75: a list of the squad with a B team linked: the club's own before the B team's, nobody twice, in any order "
+             "of its entries (F202, review C620)",
+             bool(re.search(r"lists with a B team: [1-9]\d* cases, 0 wrong", r75.stderr)),
+             "; ".join(re.findall(r"squad size test: (a list with a B team.*|lists with a B team.*)", r75.stderr)) or "no line"),
             ("50: the save has no such part",
              bool(save50) and "bosman_squads.dat" not in smoke_run.save_parts(save50), ""),
         ]
@@ -214,6 +272,7 @@ def main(argv):
             checks.append(("Continue with Training on its second page: the day's processing finds the selected and best "
                            "in the 50 (the reviewer's note on C148)", bool(day) and day.group(1) == "1",
                            day.group(0) if day else "no line"))
+            checks += seen_checks(program, game, work, save75, save50, keep)
             refused = "the extra squad slots of the save"
             log = damaged_load(program, game, work, save75, "two-clubs", other_club_too)
             checks.append(("a part with one player under two clubs (a loan between two clubs with extra slots) loads "

@@ -95,6 +95,20 @@ Also noted in section 4: one of four 2006/07 runs with Exeter renamed stopped in
 which is not a heap block" (caller 0x944c9d, code 70). Three more runs on that data and three on an unedited copy
 passed. I could not explain it and did not see it again.
 
+### Reviewer verdict (2026-12-06 14:51 UTC): Fixed
+
+Commit checked: 72ed2fe.
+- Section 4 now follows `move_clubs` past the Leave step (season_clubs.c:877-886) to the refill at :958-967, and
+  notes that the refill goes in club-table order.
+- It states that changing rules is on by default (options.c:58) and gives the gate as season_names.c:219.
+- The English lists: `docs/research/rules-0.6.0/eng-clubs.tsv` has Conference Premier from 2006/07 to 2014/15,
+  National League from 2015/16 to 2025/26, and League One only in 2019/20. No other English division has a list, as
+  the answer says.
+- The Woking case (Kettering Town, row 5923, taking the open place first) is the refill order the finding named.
+- Open question 2 is rewritten to match.
+- The runs themselves (the table) could not be repeated here: there is no exe or data in this container. They are
+  consistent with the code.
+
 ## C21: The key-club list is not 211 names, and renaming a key club shows a box at every load
 
 - Commit: 6b54cd5
@@ -142,3 +156,15 @@ Section 1 now has:
 - the "index.cpp 5809" box at every new game and every load, for a renamed key club with the flag;
 - the rule that the tool takes its refusal list from `g_key_club_chain` (names read from the player's exe, compared
   ASCII case only), not from a list made by hand.
+
+### Reviewer verdict (2026-12-06 14:51 UTC): Fixed
+
+Commit checked: 72ed2fe. Recounted from `src/cm3/key_ids_table.c`: `g_key_club_chain` has 372 entries, 313
+distinct key ids (slot and slot2), and 308 of them have the box flag in `g_key_id_globals`. These match the note.
+- Section 1 now:
+  - drops the 211;
+  - lists Crystal Palace;
+  - names the "index.cpp 5809" box and the `RECOMP_NO_BOX=1` blind spot;
+  - takes the refusal list from `g_key_club_chain` with an ASCII-case compare.
+- The flags quoted for Brighton, Cardiff, Swansea, Wrexham (1), Elgin and Peterhead (0) match key_ids_table.c:1097,
+  1212, 1213, 1215, 1113 and 1114.

@@ -36,6 +36,7 @@
 #include "groups_layout.h"
 #include "options.h"
 #include "attr_display.h"
+#include "squad_size.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,18 +340,19 @@ static void chooser(int x1, int y1, int x2, int y2, uint32_t colour, const char 
     uint32_t button = (uint32_t)(int32_t)(int16_t)call_this(BUTTON, SCREENS, 12, b);
     uint32_t a[11] = {0, 0, 0, 0, 0, 0, 0, 0, 0x130, rd16(g_mem, POPUP_COLOUR), button};
     uint32_t popup = (uint32_t)(int32_t)(int16_t)call_this(AREA_CREATE, display(), 11, a);
-    uint32_t list[50];
+    uint32_t list[SQUAD_SLOTS + SQUAD_EXTRA], slots = rt_squad_slots(club);     /* the extra slots too (squad_size.c) */
     int n = 0;
-    for (uint32_t i = 0; i < 50; i++) {
-        uint32_t staff = rd32(g_mem, club + SQUAD + 4 * i);
+    for (uint32_t i = 0; i < slots; i++) {
+        uint32_t staff = rd32(g_mem, rt_squad_slot(club, i));
         if (staff && rd32(g_mem, staff + PLAYER_DATA)) list[n++] = i;
     }
+    if (log_on()) fprintf(stderr, "recomp: compare: the list of club %u has %d players\n", rd32(g_mem, club), n);
     int size = page_size(y2);
     if (page < 0 || page * size >= n) page = 0;
     if (page > 0) item(popup, "Earlier players", id, PAGE_ITEM + (uint32_t)page - 1);
     for (int i = page * size; i < n && i < (page + 1) * size; i++) {
         char t[64];
-        full_name(rd32(g_mem, club + SQUAD + 4 * list[i]), t, sizeof t);
+        full_name(rd32(g_mem, rt_squad_slot(club, list[i])), t, sizeof t);
         item(popup, t, id, list[i] + 1);
     }
     if ((page + 1) * size < n) item(popup, "More players", id, PAGE_ITEM + (uint32_t)page + 1);
@@ -674,8 +676,8 @@ int compare_input(uint32_t club, uint32_t id, uint32_t data, uint32_t *value)
         *value = data - PAGE_ITEM;
         return side + 2;
     }
-    if (data < 1 || data > 50) return 0;
-    *value = rd32(g_mem, club + SQUAD + 4 * (data - 1));
+    if (data < 1 || data > rt_squad_slots(club)) return 0;
+    *value = rd32(g_mem, rt_squad_slot(club, data - 1));
     return *value ? side : 0;
 }
 

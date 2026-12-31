@@ -150,7 +150,8 @@ def make(program, game, folder, all_leagues=False, options=()):
     return 0
 
 
-def play(program, game, folder, name, steps_file, out, mode, options, days):
+def play(program, game, folder, name, steps_file, out, mode, options, days, env_extra=None, ready=None):
+    """ready: the last step of the load, in place of the wait for the news of a game's first day."""
     save = os.path.join(folder, name)
     if not os.path.exists(save):
         print(f"no saved game {save}: see the docstring")
@@ -162,10 +163,12 @@ def play(program, game, folder, name, steps_file, out, mode, options, days):
         line = line.strip()
         if line and not line.startswith("#"):
             extra.append(line.format(d=out))
-    steps = smoke_run.scaled_steps(mode, out, LOAD_STEPS) + extra
+    steps = smoke_run.scaled_steps(mode, out, LOAD_STEPS[:-1] + [ready or LOAD_STEPS[-1]]) + extra
     if not any("quit" in s.split()[:2] for s in extra):
         steps.append("1800000 quit")
-    env = {"RECOMP_SAVE_AFTER_DAYS": str(days)} if days is not None else {}
+    env = dict(env_extra or {})
+    if days is not None:
+        env["RECOMP_SAVE_AFTER_DAYS"] = str(days)
     with tempfile.TemporaryDirectory(prefix="cm0102-play-") as work:
         user = os.path.join(work, "user")
         os.makedirs(user)

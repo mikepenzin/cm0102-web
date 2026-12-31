@@ -183,6 +183,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read when a transfer (not a loan) to a human's club is completed (keep_notes.c). */
     [OPT_KEEP_NOTES] = {"keep_notes", KIND_SWITCH, "off", NULL,
         "keep_notes = on keeps your manager's note on a player when you buy him. The original deletes it on the day he joins. A note with the reason Transfer Prospect then has the reason None, and one with that reason and no text goes. A note on a player you take on loan stays either way. A note that is gone already does not come back. off is the original's. In an online game the host's setting holds for every manager."},
+    /* Read each time the game asks if a club may bid for a player (loan_bids.c, loan_bids.py). */
+    [OPT_NO_BIDS_ON_LOAN] = {"no_bids_on_loan", KIND_SWITCH, "off", NULL,
+        "no_bids_on_loan = on stops every club, yours and the computer's, bidding for a player who is out on loan at another club, the club that has him too: Approach To Buy then says that he is on loan. It ends with the loan. A free transfer at the end of his contract stays possible, and so do a bid and a deal from before the loan. off is the original's: any club may bid for him. This changes the game; it can be switched at any time. In an online game the host's setting holds for every manager."},
     /* Read at each build of a profile's Contract tab (any_squad_status.c, any_squad_status.py). */
     [OPT_ANY_SQUAD_STATUS] = {"any_squad_status", KIND_SWITCH, "off", NULL,
         "any_squad_status = on shows the squad status of a computer club's player on the Contract tab of his profile, as for your own players: what his club thinks of him. Nothing shows where his club has not judged him yet (small clubs of leagues that are not loaded), nor at the club of another human manager. off shows it for your own players only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},

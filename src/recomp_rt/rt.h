@@ -392,7 +392,15 @@ uint32_t rt_squad_limit(uint32_t club);
 uint32_t rt_squad_find(uint32_t club, uint32_t staff);
 uint32_t rt_squad_has_extra(uint32_t club);
 uint32_t rt_squad_room(uint32_t club, uint32_t staff);
+uint32_t rt_squad_listed(uint32_t club, uint32_t table, uint32_t i);
+uint32_t rt_squad_list_all(uint32_t club, uint32_t table);
+void rt_squad_euro(uint32_t club, uint32_t what);
+void rt_squad_euro_count(uint32_t club);
+void rt_squad_numbers(uint32_t club, uint32_t submit);
 void rt_squad_drop(uint32_t club, uint32_t staff);
+void rt_squad_marks_clear(void);
+uint32_t rt_squad_mark(uint32_t marks, uint32_t i);
+uint32_t rt_squad_registered(uint32_t club, uint32_t table);
 uint32_t rt_squad_screen_strips(uint32_t club, uint32_t list);
 uint32_t rt_squad_screen_list_top(void);
 uint32_t rt_squad_screen_list_bottom(void);
@@ -406,6 +414,7 @@ int rt_all_jobs(void);                            /* Job Information lists every
 int rt_chairman_attributes(void);                 /* a chairman's attributes on his profile (win/chairman_attributes.c) */
 uint32_t rt_board_veto_unrealistic(void);        /* the veto at 0x8cdc55, 0 with board_allows_any_fee (win/board_veto.c) */
 uint32_t rt_no_price_complaints(uint32_t club, uint32_t contract); /* 1: a human's player keeps quiet about his asking price (win/price_complaints.c) */
+void rt_loan_bid_reason(uint32_t reason, uint32_t player, uint32_t name); /* the dialog that refuses a bid: he is on loan (win/loan_bids.c) */
 uint32_t rt_any_squad_status(uint32_t own, uint32_t contract); /* 1: the Contract tab has the row Squad Status (win/any_squad_status.c) */
 void rt_facilities_number(uint32_t club);         /* a club's training facilities out of 20, after their words (win/facilities_number.c) */
 uint32_t rt_contract_back(uint32_t bid);          /* 1: Offer Contract stays for a bid in state 7, offer pending (win/contract_back.c) */
@@ -475,6 +484,7 @@ void rt_squad_move_test(void);
  * 163, win/screen_sweep.c). */
 void rt_squad_loan_test(void);
 void rt_club_key_twins(uint32_t old_row, uint32_t new_row, uint32_t hit);
+int rt_apply_own_vacancy(uint32_t club);
 void rt_club_key_test(void);                    /* RECOMP_CLUB_KEY_TEST=1, open item 295 (win/original_faults.c) */
 void rt_comp_menu_test(void);
 /* Money above 2,147,483,647 (0.6.2 slice 11, Q24; win/original_faults.c, tools/recomp/original_faults.py). */

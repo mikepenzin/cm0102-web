@@ -6,7 +6,7 @@ Read in the 3.9.68 executable.
 
 | Address | What it does | What we change |
 |---|---|---|
-| 0x868210 | The one test of contract protection. 1 is protected. Protected: regulations not in force (0xae233c), contract signed before 0xae2330 (31 July 2001, 0x524cd2), or less than 3 years old (signed under 28) or 2 years. Its second argument becomes 1 on the day the protection ends | With the option on: 1, and 0 in the second argument |
+| 0x868210 | The one test of contract protection. 1 is protected. Protected: regulations not in force (0xae233c), contract signed before 0xae2330 (31 August 2001, 0x524cd2: the months count from 0), or less than 3 years old (signed under 28) or 2 years. Its second argument becomes 1 on the day the protection ends | With the option on: 1, and 0 in the second argument |
 | 0x8e5d60, 0x84b6f0, 0x4c7ac0, 0x4de5d0, 0x807450 | Bid, AI shortlist, daily contract update with the news, contract offer, search filter | None, they take the protected path |
 | 0x8d0780 | Compensation, half of the asked price for an unprotected contract | None, not reached for that case |
 | 0x58a890, 0x77b850 | News and information screen of the new regulations | None. The text still explains the rule |
