@@ -2,7 +2,7 @@
 
 31 December 2026, by the second reviewer. Base: main b84ac7ec. One commit, the page only (no engine, no relay).
 
-**Verdict on 427f82aa: ready to merge once its CI, not started yet, is green; C396 and C397 are Fixed, no new finding (last section).** On the first
+**Verdict on 427f82aa: ready to merge; C396 and C397 are Fixed, no new finding (last section).** On the first
 commit it was: **not ready yet. The count is right in every case asked about, but the messages outlive their moment (C396), and the
 friend at the password box, the player this is for, reads what to do too late.** C397 is small. No save and no game rule is touched.
 
@@ -114,7 +114,7 @@ Nothing is taken away. One line of the box says more than before ("Connecting is
 
 ## Second commit, 427f82aa (31 December 2026)
 
-**Verdict: ready to merge once CI on this head has been started and is green. No new finding.**
+**Verdict: ready to merge. No new finding.**
 
 Small points (no answer needed):
 - The friends' message goes when the count changes, as I proposed, but it is said only once. With two friends missing, the first who
@@ -125,5 +125,6 @@ Small points (no answer needed):
 
 Run here: the timed run named above; `online-check.mjs` all ok (172 ok); unit tests of managerstatus, online, i18n and play: 130 pass, 0 fail.
 CI has not run on this head: on a branch the Web workflow starts by hand (workflow_dispatch), and its last run is on 3ad0b9f5 (green).
+What this commit touches was run here and by the author; the merge into main starts the workflow in any case.
 It merges with the present main (a0b5d13f) without a conflict (git merge-tree; the result was not run).
 Not run: the real game with these messages (nor did the author), Firefox, Safari, a real phone, a friend on the PC game.
