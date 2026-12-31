@@ -53,7 +53,7 @@ try {
   await ctx.route(/\/saves\.js(\?|$)/, async (r) => {
     const res = await r.fetch(), js = await res.text(), its = js.replace('export async function storeSaveStream(', 'async function storeReally(');
     if (its === js) check('saves.js has the function that this check stands in for', false);
-    await r.fulfill({ response: res, body: `${its}\nexport async function storeSaveStream(FS, name, stream, more) { if (!window.__full) return storeReally(FS, name, stream, more); await new Response(stream).arrayBuffer(); throw new DOMException('', 'QuotaExceededError'); }\n` });
+    await r.fulfill({ response: res, body: `${its}\nexport async function storeSaveStream(FS, name, stream, more) { if (window.__hang === name) { await new Response(stream).arrayBuffer(); await new Promise(() => {}); } if (!window.__full) return storeReally(FS, name, stream, more); await new Response(stream).arrayBuffer(); throw new DOMException('', 'QuotaExceededError'); }\n` });
   });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => check('no page error', false, e.message));
@@ -128,6 +128,26 @@ try {
   check('Saved games has one line for it, not two, and none that says to keep the page open', /^1 save is not in the cloud$/.test((await p.textContent('#saves-room .msg > span')).trim()) && !(await p.isVisible('#saves-behind')) && !/keep this page open/.test(await p.getAttribute('#cloud-status', 'title') ?? ''), await p.textContent('#saves-notices'));
   check('nor does the row say that it goes to the cloud by itself', !/goes there by itself/.test(await p.evaluate(() => document.getElementById('saves-list').outerHTML)) && /do not delete it/.test(await p.evaluate(() => document.getElementById('saves-list').outerHTML)));
   if (SHOTS) await p.screenshot({ path: join(resolve(SHOTS), 'noroom-here.png') });
+  // The try while the game runs closes the tab (an iPhone's memory): the next visit leaves the save in the cloud on this device, or each visit would end so (review C639).
+  await p.close();
+  const q = await ctx.newPage();
+  await q.addInitScript((n) => { window.__hang = n; }, NAME);
+  await q.goto(`${BASE}/`);
+  await started(q);
+  const mark = () => q.evaluate(() => JSON.parse(localStorage.getItem('cm0102-visit') ?? 'null'));
+  await waitFor('the try while the game runs', async () => (await mark())?.cloudTry === NAME, 80000);
+  const last = await mark(), crashed = q.waitForEvent('crash', { timeout: 15000 }).then(() => true, () => false);
+  (await ctx.newCDPSession(q)).send('Page.crash').catch(() => {});
+  const did = await crashed, tries = fetched();
+  await q.close().catch(() => {});
+  const r = await ctx.newPage();
+  await r.goto(`${BASE}/`);
+  await r.waitForSelector('#go', { timeout: 30000 });
+  const box = (await r.textContent('#overlay')).replace(/\s+/g, ' ');
+  check('the tab closed while it was tried in play: the next visit says that it stays in the cloud here', did && last?.cloudTry === NAME && last.game === true && box.includes(`${NAME} stays in the cloud on this device for now`), [last, box.slice(0, 400)]);
+  await started(r);
+  await r.waitForTimeout(65000);
+  check('and does not try it again, nor say that it will', fetched() === tries && !(await r.evaluate(() => window.__toasts)).some((x) => /is tried again while you play/.test(x)) && /stays in the cloud on this device/.test(await r.textContent('#log')), [fetched(), tries, await r.evaluate(() => window.__toasts)]);
 } catch (e) { check('the check ran to its end', false, e.stack); }
 await browser.close();
 server.close(); store.close(); google.close();

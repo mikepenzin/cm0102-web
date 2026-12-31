@@ -315,9 +315,10 @@ function thisDevice() {
 // (x-cm-game); a server of another release (a promote of the preview while this tab stayed open) answers 409 reload,
 // and the sync pauses until the page is reloaded (paused): the saves here stay as they are, and play, save, load and
 // Download go on; what is not in the cloud goes after the reload.
+// onTry(name): a save that did not fit the last time (state.unfit) is coming while the game runs; onTry(null): that try is over. The start's own are in onStep.
 // unreadable(): the saves here the browser can no longer read, name -> { size, mtime } (vault.js, unreadable).
 export function createCloudSync({ FS, sync, log, toast, account, onWrote = () => {}, holdBig = true, device = thisDevice(), game = null, unreadable = () => new Map(),
-  notKept = () => null }) {
+  notKept = () => null, onTry = () => {} }) {
   let state = { account, saves: {} };
   try {
     const kept = JSON.parse(FS.readFile(STATE, { encoding: 'utf8' }));
@@ -353,7 +354,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
   const cameRoom = (name, rawSize, room) => {
     const w = noRoom.get(name);
     if (!w || w.until) return !w || Date.now() >= w.until;
-    if (rawSize && rawSize <= Math.max(w.went, w.rawSize / 2)) return true;        // a version that is much smaller
+    if (rawSize && rawSize < w.rawSize && rawSize <= Math.max(w.went, w.rawSize / 2)) return true;        // a version that is much smaller; never the one that was tried (review C638)
     return (w.usage != null && room?.usage != null && w.usage - room.usage >= Math.max(ROOM_GREW, (rawSize || w.rawSize || Infinity) - w.went));
   };
   const noted = new Set(), noting = new Map();    // the notes the server took, and those on their way: '<name> <time>'
@@ -861,7 +862,8 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
       if (job.do !== 'up' && keptHere[job.name]) { kept.push(job.name); continue; }   // left in the cloud on this device
       busy.add(job.name);
       changed();
-      const step = { name: job.name, i, n: plan.jobs.length };
+      const step = { name: job.name, i, n: plan.jobs.length }, again = !replace && job.do === 'down' && Boolean(state.unfit?.[job.name]);
+      if (again) onTry(job.name);
       onStep(job.do === 'down' ? t('Getting {name} ({i} of {n})', step) : t('Saving {name} ({i} of {n})', step), job);
       try {
         if (job.do === 'down') {
@@ -903,6 +905,7 @@ export function createCloudSync({ FS, sync, log, toast, account, onWrote = () =>
           if (l && e && !e.older) e.older = { size: l.size, mtime: l.mtime };
         }
       } finally {
+        if (again) onTry(null);
         busy.delete(job.name);
         keep();
         changed();

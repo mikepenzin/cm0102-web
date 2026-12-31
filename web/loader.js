@@ -55,7 +55,7 @@ import { mountMacRightButton, mountTouch } from './touch.js';
 import { pointerAt, submenuAt } from './submenu.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
-import { createLastNote, isSuddenStop, mountVisitMark, newGameStops } from './lastvisit.js';
+import { createLastNote, isSuddenStop, leaveInCloud, mountVisitMark, newGameStops } from './lastvisit.js';
 import { createMidSave, engineSaves, useMidSave } from './midsave.js';
 import { createVisitEnd, endBody, endOf, gameFacts, madeHere, saveSets, setOfSettings, workingMB } from './visitend.js';
 import { createCrashWord, wordOfPhase, wordOfStart, wordOfStep } from './crashword.js';
@@ -1124,7 +1124,7 @@ async function startCloud(FS, { replace, onStep }) {
   if (typeof CompressionStream !== 'function') { log('page: no CompressionStream in this browser: no cloud saves'); return null; }
   // holdBig: a large save waits its 10 minutes only where a page left keeps running (not an iPhone, iPad or Android).
   cloud = createCloudSync({ FS, sync, log, toast: toastInView, account: me.user.email, onWrote: () => watcher?.rebase(),
-    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves, notKept: notKeptLine });
+    holdBig: !(appleMobile() || /Android/.test(navigator.userAgent)), game: await tabGame, unreadable: unreadableSaves, notKept: notKeptLine, onTry: (name) => visit.trying(name) });
   account.setCloud(cloud);
   cloud.onChange(drawBehind);
   cloud.onChange(drawElsewhere);
@@ -3792,6 +3792,7 @@ async function start() {
     const noNote = lastNote.unread() ?? visit.noteGap();
     // The memory at the last breadcrumb (breadcrumb.js): numbers and the phase only.
     for (const line of [...activityLines(lastStop), ...downloadLines(lastStop), ...crumbLines(lastStop), ...memoryStopLines(lastStop),
+      ...(lastStop.cloudTry ? ['page: a save of the cloud that did not fit before was coming then'] : []),
       ...(noNote ? [`page: the last note was not read: ${noNote}`] : [])]) { log(line); seen.push(line); }     // the report's last line: Admin reads only that one (stats.mjs, unread)
     stats.report(`sudden stop: the last visit stopped while ${lastStop.step}${lastStop.away ? ' (in the background)' : ''}`, seen, 'sudden stop');
     // The one exception to that silence (Mike, 6 December 2026): the second stop in a row while a new game was made on an iPhone gets
@@ -3808,8 +3809,9 @@ async function start() {
   // that came when the tab closed stays in the cloud on this device, however the tab ended, or each start would close the tab again on it (an
   // iPhone, 18 November 2026: a 446 MB save, "A problem repeatedly occurred"); that one line the player needs, or the
   // save looks lost.
-  if (lastStop?.cloudFile) {
-    const name = lastStop.cloudFile;
+  // The same for one tried again while the game ran, at a sudden stop only (review C639); the newest save has its card all the same.
+  if (leaveInCloud(lastStop)) {
+    const name = leaveInCloud(lastStop);
     keepInCloud(name);
     log(`page: cloud saves: ${name} stays in the cloud on this device; Account has it ("Get it here")`);
     warnings.unshift(() => t('{name} stays in the cloud on this device for now, so the game can start; Account has it, with "Get it here".', { name }));

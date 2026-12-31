@@ -247,3 +247,32 @@ test('a much smaller version takes the place of the one that waits: it is tried 
   await s.b.run();
   assert.ok(s.b.read().equals(fakeSaveBytes(4)));
 });
+
+test('all of it went in and only its last record did not: the same version waits as any other (review C638)', async (t) => {
+  for (const both of [false, true]) {
+    const s = await noRoom(t, 'server', { takes: fakeSaveBytes(3).length });
+    if (both) s.b.save(fakeSaveBytes(7), T - 60000);
+    for (let i = 0; i < 6; i++) await s.b.run();
+    assert.deepEqual([s.fetched, s.b.sync.noRoom()], [1, [NAME]], `both: ${both}`);
+  }
+});
+
+test('the save that did not fit the last time is named while it is tried in play, and no other (review C639); one left in the cloud on this device is not promised', async (t) => {
+  const s = await noRoom(t, 'server'), seen = [], more = { from: s.b, onTry: (name) => seen.push(name) };
+  await device('B', s.log, [], more).run({ replace: true });
+  assert.deepEqual(seen, [], 'the first time: the start has its own mark');
+  const d = device('B', s.log, [], more);
+  await d.run({ replace: true });
+  assert.deepEqual(seen, []);
+  await d.run();
+  assert.deepEqual(seen, [NAME, null]);
+  await d.run();
+  assert.deepEqual(seen, [NAME, null], 'it waits');
+  s.full = false;
+  await d.sync.tryRoom();
+  assert.deepEqual(seen, [NAME, null, NAME, null]);
+  s.a.save(fakeSaveBytes(5), T, 'New.sav');
+  await s.a.run();
+  await d.run();
+  assert.deepEqual([seen.length, d.names().includes('New.sav')], [4, true], 'one that never lacked room has the next start, as ever');
+});
