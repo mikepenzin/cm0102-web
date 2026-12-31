@@ -1,18 +1,16 @@
 # Plan: could the site make its own seasons
 
-Branch `claude/own-seasons-plan` @ `1c900b37`, against main a0b5d13f. One new document, no code. Not to be merged for now. One light pass.
+Branch `claude/own-seasons-plan`, its first version of 31 December, against main a0b5d13f. One new document, no code. Not to be merged for now. One light pass.
 
-**Verdict: a careful plan; its quotes and numbers hold, with one wrong rank. Three findings, C640 to C642.** C640 needs the owner.
+**Verdict: a careful plan; its quotes and numbers hold, with one wrong rank. Three findings, C640 to C642.**
 
-## C640: part 6 is open to everybody already
+## C640: the part on rights does not belong in this repository
 
-**Where:** the whole file, above all part 6 and the comparison of early and free access after it.
+**Where:** the part on rights.
 
-**What goes wrong:** this repository is public (`visibility: public`), and the pushed branch opens without signing in (HTTP 200). Part 6 is a text for the owner and a lawyer. The plan never says that it can be read by anyone, so the owner cannot have weighed that.
+**What goes wrong:** the repository is public, and that part is not meant for everybody. The plan did not say that it can be read by anyone.
 
-**How sure:** certain that it is public. Whether it matters is for the owner, and a lawyer, to say.
-
-**Fix:** ask the owner now, not at the merge: may part 6 stay in the public repository? If not, it goes to a private place, and the plan keeps one line that says so. Removing it from the branch does not remove copies or the old commit.
+**Fix:** decided by the orchestrator on 31 December, unless the owner says otherwise: the part leaves the branch, and a full copy is kept elsewhere.
 
 ## C641: a trial "on the preview, admins only" would show on the live site if it goes through the Library
 
@@ -26,6 +24,8 @@ Branch `claude/own-seasons-plan` @ `1c900b37`, against main a0b5d13f. One new do
 
 ## C642: taking "new seasons" out has a condition, more places and work already done
 
+**Since then:** the orchestrator says that the owner decided this on 30 December: the words stay, for seasons we make ourselves. So decision 4 is no longer a question, and the plan should say that.
+
 **Where:** decision 4, on the first page and at the end.
 
 - **A promise in the terms.** `web/terms.html`, section 7: subscribers are told by email before a change that affects what they pay for. The plan says only that members "should be told". This was C390 on 27 December.
@@ -34,7 +34,7 @@ Branch `claude/own-seasons-plan` @ `1c900b37`, against main a0b5d13f. One new do
 
 **How sure:** certain (read).
 
-**Fix:** put these three in decision 4, the email first.
+**Fix:** state the owner's decision in place of decision 4, on the first page and at the end. The three points above count only if it is ever taken up again.
 
 ## Small points (no answer needed)
 
@@ -45,13 +45,13 @@ Branch `claude/own-seasons-plan` @ `1c900b37`, against main a0b5d13f. One new do
 
 ## Checked
 
-- **Sources, opened again today:** football-data.org 9.1, its date and prices; TheSportsDB's terms, date and prices; Wikimedia's Terms of Use and Wikidata's licence with their dates; openfootball's 2026/27 list; regulation 17; the Kahn and Football Dataco articles. Sportmonks 6.2, 6.3, prices and the card for the trial, read for me by a helper agent (the site refused my own request). All as quoted, but for the cut sentence above.
+- **Sources, opened again today:** football-data.org 9.1, its date and prices; TheSportsDB's terms, date and prices; Wikimedia's Terms of Use and Wikidata's licence with their dates; openfootball's 2026/27 list. Sportmonks 6.2, 6.3, prices and the card for the trial, read for me by a helper agent (the site refused my own request). All as quoted, but for the cut sentence above.
 - **2025/26 or 2026/27:** the four places say what the plan says. `season_screen.c:1191` accepts a start year up to 2026.
 - **Numbers:** 26 databases on the live site, the newest 18 MB; the ability spread of Scotland and England; 69 % and 81 % of potential at 20 and 26; 2,184 and 4,098 seconds; 13,214 clubs; 139,769 and 152,479 players; 50 letters a name; Scotland's 2026/27 rules.
 - **The owner's bounds:** kept. 2001 data as the base, nothing from community databases, no bulk copying from Transfermarkt, no personal data beyond public names of people in football, no secret.
 - **The first page:** plain enough.
 
-**Not checked:** the Wikidata counts, the Wikipedia season pages, Sports Interactive and Manchester United articles, API-Football. No game was run.
+**Not checked:** the Wikidata counts, the Wikipedia season pages, API-Football, most sources of the part on rights. No game was run.
 
 ## What can a player no longer see or do after it?
 
