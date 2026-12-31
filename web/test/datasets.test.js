@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, writeZip, zipEntries, zipRead } from '../zip.js';
-import { FIRST_SEASON, LAST_SEASON, lookOf, chooseForNextGame, cleanName, createSetSync, dataSetsInZip, listDataSets, uniqueName, writeDataSet } from '../datasets.js';
+import { FIRST_SEASON, LAST_SEASON, catchUpSeasons, lookOf, chooseForNextGame, cleanName, createSetSync, dataSetsInZip, listDataSets, markFromLibrary, uniqueName, writeDataSet } from '../datasets.js';
 import * as library from '../library.mjs';
 import { planSync } from '../account.js';
 import { createCloud, inspectSetZip } from '../cloud.mjs';
@@ -102,6 +102,30 @@ test('the page offers the seasons the engine has, the first to the last', () => 
   assert.equal(library.FIRST_SEASON, first);
   assert.ok(library.LAST_SEASON === last || library.LAST_SEASON === last + 1, `the library's last season ${library.LAST_SEASON}, the game's ${last}`);
   assert.deepEqual(read('../admin.html').match(/const FIRST = (\d+), LAST = (\d+);/).slice(1).map(Number), [library.FIRST_SEASON, library.LAST_SEASON], 'the admin page\'s list');
+});
+
+// A database for 2026/27 got while the page's last season was 2025/26 has 2025/26 in its note, though nobody chose it.
+test('a database got when the game did not have its season yet goes to its own season; every other note stays', () => {
+  const FS = Object.assign(memFS(), { mkdir() {} }), root = '/user', files = FS.readdir;
+  FS.readdir = (dir) => (dir === '/user/Databases' ? [...new Set([...FS.files.keys()].filter((p) => p.startsWith(`${dir}/`)).map((p) => p.split('/')[3]))] : files(dir));
+  const entries = [{ id: 'aa', season: 2026 }, { id: 'bb', season: 2011 }, { id: 'cc', season: LAST_SEASON + 1 }];
+  const make = (name, season, id) => { writeDataSet(FS, root, name, fakeDataSet(), { season }); if (id) markFromLibrary(FS, root, name, id); };
+  make('October 2026', 2025, 'aa');
+  make('October 2026, edited', 2025, 'aa');
+  FS.writeFile('/user/Databases/October 2026, edited/club.dat', fakeDataSet()['club.dat']);
+  make('Update 2011', 2011, 'bb');
+  make('A later note', 2014, 'bb');                    // never moved back
+  make('Next year', LAST_SEASON, 'cc');                 // the game has no such season yet
+  make('Uploaded', 2025);                               // no library entry says what it is for
+  make('Out of the library', 2025, 'dd');
+  const notes = () => Object.fromEntries(listDataSets(FS, root).map((s) => [s.name, s.season]));
+  const before = notes(), marks = listDataSets(FS, root).map((s) => s.library?.id);
+  assert.deepEqual(catchUpSeasons(FS, root, []), [], 'the library did not come: nothing changes');
+  assert.deepEqual(notes(), before);
+  assert.deepEqual(catchUpSeasons(FS, root, entries), ['October 2026', 'October 2026, edited']);
+  assert.deepEqual(notes(), { ...before, 'October 2026': 2026, 'October 2026, edited': 2026 });
+  assert.deepEqual(listDataSets(FS, root).map((s) => s.library?.id), marks, 'still the library\'s');
+  assert.deepEqual(catchUpSeasons(FS, root, entries), [], 'once');
 });
 
 let tmp, s3fake, google, base, server;

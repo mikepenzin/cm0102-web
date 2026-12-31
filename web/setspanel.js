@@ -5,7 +5,7 @@ import { moreHtml, whenCell, wireMenus } from './saves.js';
 import { onLanguage, t, tn } from './i18n.js';
 import { badgeHtml, entryState, lockedHtml } from './early.js';
 import { DATA_SET_FILES } from './dataset.js';
-import { FIRST_SEASON, LAST_SEASON, chooseForNextGame, cleanName, dataSetZip, dataSetsInZip, deleteDataSet, fromLibrary, listDataSets,
+import { FIRST_SEASON, LAST_SEASON, catchUpSeasons, chooseForNextGame, cleanName, dataSetZip, dataSetsInZip, deleteDataSet, fromLibrary, listDataSets,
   markFromLibrary, seasonText, uniqueName, writeDataSet } from './datasets.js';
 
 // An uploaded data set starts on the latest season the game has (an update of the current season, most often); the
@@ -191,7 +191,13 @@ export function mountSetsPanel({ FS, root, sync, log, toast, module, cloud = () 
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       entries = (await r.json()).entries;
     } catch (err) { askedAt = 0; log(`page: library: the list did not come (${err.message})`); }
-    if (!shown.length) drawOwn();                     // its "No data sets yet" names the list below
+    const late = catchUpSeasons(FS, root, entries);
+    if (late.length) { sync(); log(`page: ${late.length} data set(s) from the library: their season is in the game now`); }
+    if (!shown.length || late.length) {               // its "No data sets yet" names the list below
+      const was = $('sets-season'), picked = was && !was.selectedOptions[0]?.defaultSelected ? was.value : null;
+      drawOwn();
+      if (picked !== null && $('sets-season')) $('sets-season').value = picked;      // a season picked while the list came stays
+    }
     drawLibrary();
   }
   // One database: its zip (straight from the store where it can, else through the server), into Databases with its

@@ -1106,6 +1106,20 @@ try {
       meta: JSON.parse(window.Module.FS.readFile('/user/Databases/October 2026 Data Update/.web.json', { encoding: 'utf8' })).season }));
     check('a database for 2026/27 comes for 2026/27, and Use opens with that season',
       latest.season === '2026' && latest.meta === 2026 && /is here, for 2026\/27\./.test(latest.note), JSON.stringify(latest));
+    // One got when the page's last season was 2025/26: its note is put right when the library's list comes.
+    const stored = () => p.evaluate(() => JSON.parse(window.Module.FS.readFile('/user/Databases/October 2026 Data Update/.web.json', { encoding: 'utf8' })));
+    await p.evaluate(() => {
+      const f = '/user/Databases/October 2026 Data Update/.web.json', { FS } = window.Module;
+      FS.writeFile(f, JSON.stringify({ ...JSON.parse(FS.readFile(f, { encoding: 'utf8' })), season: 2025 }));
+      const real = Date.now; Date.now = () => real() + 61000;
+    });
+    await p.click('#saves-close');
+    await p.click('#saves-open');
+    await p.click('#saves .tabs [data-tab="sets"]');
+    const right = await waitFor('the old note put right', async () => (await stored()).season === 2026, 10000);
+    if (!(await p.isVisible('#sets-season'))) await p.click('#sets-list tr:has-text("October 2026 Data Update") button[data-set-use]');
+    check('a 2026/27 database got before the page had that season is put right, and Use opens with it',
+      right && (await p.inputValue('#sets-season')) === '2026' && Boolean((await stored()).library?.id), JSON.stringify(await stored()));
     await lctx.close();
   }
 

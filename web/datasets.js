@@ -85,6 +85,20 @@ export function markFromLibrary(FS, root, name, id) {
   const set = listDataSets(FS, root).find((x) => x.name === name);
   if (set) FS.writeFile(`${dirOf(root, name)}/${META}`, JSON.stringify({ ...readMeta(FS, root, name), library: { id, mtime: set.mtime } }));
 }
+// A database got when the game did not have its season yet has the game's last season of that day in its note (Get, in
+// setspanel.js: October 2026 as 2025/26). The library's list says which season it is for: the note goes there once the
+// game has it. Only the page writes that note, never a player's choice (Use puts that in the game's settings), so nothing
+// a player chose changes. entries: the library's list. Returns the names put right.
+export function catchUpSeasons(FS, root, entries) {
+  const out = [];
+  for (const s of listDataSets(FS, root)) {
+    const e = s.library && entries.find((x) => x.id === s.library.id), season = e && Math.min(e.season, LAST_SEASON);
+    if (!e || s.season === null || s.season >= season) continue;
+    noteSeason(FS, root, s.name, season);
+    out.push(s.name);
+  }
+  return out;
+}
 export const fromLibrary = (set) => Boolean(set?.library && set.library.mtime === set.mtime);
 
 // A new folder with the files ({ name: bytes }); the files are checked as a data set first.
