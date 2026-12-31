@@ -2,6 +2,14 @@
 
 Branch `claude/own-seasons-plan`, its first version of 31 December, against main a0b5d13f. One new document, no code. Not to be merged for now. One light pass.
 
+## Head `dab47b4a`
+
+**All three findings Fixed. READY as a document; it is not to be merged for now.** Read: the whole difference to the first version, and the plan searched for what was to go.
+
+One small point, no answer needed: the first page still advises "everyone at once" for a season of ours (the answer on top, and decision 3) beside the owner's decision to keep it early for Club Legends (4). Only the last part says that the first would change the second. A few words in row 3 would save the owner the question.
+
+## The first version
+
 **Verdict: a careful plan; its quotes and numbers hold, with one wrong rank. Three findings, C640 to C642.**
 
 ## C640: the part on rights does not belong in this repository
@@ -12,7 +20,7 @@ Branch `claude/own-seasons-plan`, its first version of 31 December, against main
 
 **Fix:** decided by the orchestrator on 31 December, unless the owner says otherwise: the part leaves the branch, and a full copy is kept elsewhere.
 
-**Open** at the second version: the plan now says that it is public, but the part is still in it.
+**Fixed** at `dab47b4a`: the part is out, and one neutral line stands in each place that referred to it. Earlier versions stay in the branch's history until the owner decides about that.
 
 ## C641: a trial "on the preview, admins only" would show on the live site if it goes through the Library
 
@@ -40,7 +48,7 @@ Branch `claude/own-seasons-plan`, its first version of 31 December, against main
 
 **Fix:** state the owner's decision in place of decision 4, on the first page and at the end. The three points above count only if it is ever taken up again.
 
-**Open** at the second version: the three points are in, but decision 4 still asks the owner, and advises to take the words out.
+**Fixed** at `dab47b4a`: decision 4 is noted as answered on 30 December, with the email first and the draw's texts named.
 
 ## Small points (no answer needed)
 
