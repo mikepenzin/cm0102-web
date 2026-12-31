@@ -23,26 +23,19 @@ everyone. Ours would start behind it. Its gain is that it would be ours to fix, 
 At the end you get a private game to play, a list of every player with where each fact came from, and one page that says
 whether the league plays like the real one. If it fails the tests below, we stop.
 
-**Money.** Free sources cost nothing. One paid source, at 9 dollars a month, is worth a look. A lawyer's price is not
-known. The real cost is people's time to check players, twice a year, for as long as the season is offered.
+**Money.** Free sources cost nothing. One paid source, at 9 dollars a month, is worth a look. The real cost is people's time to check players, twice a year, for as long as the season is offered.
 
-**The risk.** The 2001 database that we would start from is not ours. Today's players and clubs also have rights in
-their names, and football games have been taken to court over that. A free season does not remove these risks. Charging
-for one, even two weeks early, makes our position look worse. A lawyer should answer that before anything is public.
+**Rights:** to be cleared first; notes kept with the owner.
 
 **Your decisions** (my advice in bold):
 
 | | Question | My advice |
 |---|---|---|
 | 1 | Do we do it, only try it, or leave it? | **Only try it: one league, private** |
-| 2 | Which league? | **Scotland.** England is what most people would want, but it is bigger and riskier |
+| 2 | Which league? | **Scotland.** England is what most people would want, but it is bigger |
 | 3 | If a season of ours ever comes out, who gets it first? | **Everyone at once. Club Legends pay for features** |
-| 4 | The site still tells Club Legends they get "new seasons" early. Keep saying it? | **No. Take it out until there is a season to give, and email paying members first** |
-| 5 | Do we pay a lawyer to answer the questions in part 6, before anything is public? | **Yes, if the trial passes. Without it, nothing goes public** |
-
-**One more question, for now, not later: this page is public.** The project's repository can be read by anyone, so part 6, the
-questions for a lawyer, can be read too. May it stay there? If not, it moves to a private place, but the old copy
-stays in the repository's history, and others may already have copied it.
+| 4 | Keep telling Club Legends that they get "new seasons" early? | **Answered by the owner on 30 December: "Keep it for our seasons".** The promise stays, for seasons we make ourselves |
+| 5 | Rights | **To be cleared first; notes kept with the owner** |
 
 ---
 
@@ -106,8 +99,6 @@ Creative Commons Zero."
 
   That is 42 to 70 players "still there" per club, far more than a squad, and very few arrivals of 2026. So Wikidata is
   good for **who a player is** and bad for **where he plays now**. (The clubs are those Wikidata itself puts in the league, not exactly this season's.)
-- Unclear: CC0 gives away the rights of the people who typed it in. It cannot give away a third party's right if somebody
-  copied a protected database into Wikidata.
 
 **Wikipedia** (copyright page last edited 5 October 2026; [Terms of Use](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)
 last edited 25 October 2026). Text is CC BY-SA 4.0: credit, say what changed, and pass changes on under the same licence.
@@ -118,9 +109,8 @@ last edited 25 October 2026). Text is CC BY-SA 4.0: credit, say what changed, an
   numbers (checked). Falkirk and St Johnstone were **not** checked: Wikipedia refused more requests at that moment.
 - Missing: birth dates are on each player's own page, positions are only keeper, defender, midfielder or forward, and
   contracts are patchy.
-- Unclear: whether copying whole tables, club after club, is still "facts". Our way: write each fact into our own sheet with a link,
-  never copy a page's text or layout, and credit Wikipedia anyway. The pages themselves name other sites
-  as their source for matches and goals (Celtic's names Soccerbase).
+- Our way: write each fact into our own sheet with a link, never copy a page's text or layout, and credit Wikipedia anyway. The pages
+  name other sites as their source for matches and goals (Celtic's names Soccerbase).
 - Reading must be slow: they refused me after a handful of quick requests.
 
 **openfootball.** Fixtures, results and scorers; the page announces 2026/27 for England, Germany, Italy, Spain and France.
@@ -274,7 +264,6 @@ Martin O'Neill as Celtic's manager, as in 2001. The tool must update such a pers
 | Current squads with matches and goals on English Wikipedia | 10 of 12 checked | 1 of 20 checked | not checked | not checked |
 | Place among Europe's leagues, 2001 and now (UEFA points) | 16th, 18th | 3rd, 1st | 15th, 14th | 21st, 13th |
 | How many would play it (guess) | some | most | few | few |
-| Claims over names (guess) | lower | highest | lower | lower |
 
 Scotland tests the method at the lowest cost: same size, the same English sources, a scale that need not move. All 12 clubs of
 2026/27 have a record in the game's data under the same or a similar name (read, `sco-clubs.tsv`; to be confirmed for 3.9.68 in step 1).
@@ -314,7 +303,7 @@ Stop, and say so, if any of these happens:
 - more than 1 in 10 players still lacks a basic fact after three sources;
 - fewer than three people are found who will check the numbers;
 - after two rounds of corrections, the ten seasons fail two or more measures of part 2;
-- a lawyer says that the 2001 data may not be used as a base.
+- rights to be cleared first; notes kept with the owner.
 
 ## 5. Work and money
 
@@ -337,64 +326,13 @@ is likely some hundred lines in summer (guess). For ten leagues it is thousands,
 that is not updated looks old within months, beside a community database that is.
 
 **Running costs.** Sources: 0, or $9 a month for TheSportsDB. Storage: one more file of about 18 MB, like the community's 2026/27.
-A lawyer: price not known. The reminders for summer and January would be set up in Zapier, by the owner's rule.
+The reminders for summer and January would be set up in Zapier, by the owner's rule.
 
-## 6. Rights and risks: questions for a lawyer
+## 6. Rights
 
-This is not legal advice. It says what I found and what to ask.
+Rights: kept with the owner.
 
-**What I found**
-
-- **The 2001 data is not ours.** Press reports of the 2003 split say that Sports Interactive kept the player database and Eidos the name
-  Championship Manager ([Game Developer](https://gamedeveloper.com/game-platforms/sports-interactive-splits-with-eidos),
-  [Wikipedia](https://en.wikipedia.org/wiki/Championship_Manager); read as search results). Eidos made the game free in 2008. **No licence text came with
-  it** (`docs/research/2026-10-15-data-set-inventory.md`), so nothing written says that it may be changed and passed on. Our site already lives with this question; a season
-  of our own adds "we made a new product from it".
-- **UK database right** covers a "substantial investment in obtaining, verifying or presenting" data
-  ([regulation 13](https://www.legislation.gov.uk/uksi/1997/3032/regulation/13)). Repeatedly taking small parts can count as
-  taking a large one ([regulation 16](https://www.legislation.gov.uk/uksi/1997/3032/regulation/16)). It lasts 15 years
-  ([regulation 17](https://www.legislation.gov.uk/uksi/1997/3032/regulation/17)), so for data of 2001 and 2002 it may be over. Copyright lasts much longer. The
-  EU has a similar right (I could not open the EU text here).
-- **Facts that a league creates itself** may be less protected: the EU court refused such protection for fixture lists
-  ([CMS on the cases](https://cms.law/en/gbr/legal-updates/football-fixture-lists-has-the-final-whistle-been-blown-for-database-copyright), read as a search
-  result). Match statistics collected by a company are another matter: the holders, the Scottish leagues among them, went to court over live data
-  ([CMS](https://cms.law/en/gbr/legal-updates/the-final-score-on-database-rights)).
-- **Player names.** A Hamburg court stopped the sale of a FIFA game in Germany for using goalkeeper Oliver Kahn without his consent, although the maker had licences
-  from the players' union and the league ([Pinsent Masons](https://www.pinsentmasons.com/out-law/news/football-game-banned-over-players-image-rights)).
-- **Club names.** Manchester United sued over its name in Football Manager. It ended in 2021 with a settlement, no fault admitted, and the club renamed in the game
-  ([RPC](https://www.rpclegal.com/thinking/ip/segas-battle-against-man-utd-in-football-manager-trade-mark-case-ends-in-settlement/), read as a search result).
-- **Personal data.** Names and birth dates of living people, with our opinion of them, are personal data in the EU and the UK.
-  Some of the players are under 18.
-
-**Questions to ask**
-
-1. Who owns the 2001/02 database today, and does the free release of 2008 let us change it and pass the result on? What if the owner writes to us?
-2. Is any right left in the 2001 data itself: database right, or copyright in the ratings?
-3. If we replace every person and rating in the leagues we cover, is it still their database?
-4. May we read squads and matches from Wikipedia player by player into our own sheet? At what amount does it become a taking? Does it
-   matter that Wikipedia took the numbers from another site?
-5. May we use real players' names with ratings that are our opinion? Does it differ in Germany? Must we leave a player out when he asks?
-6. May we use club and league names with no badge and a clear "not official"? Is it safer to change some?
-7. What must we do under data protection law, above all for players under 18?
-8. Does it change the answers if the season is free for all, early for paying members, or only for paying members?
-9. Who is liable: the owner as a person? Would a company or an insurance help?
-10. Do the same answers cover the community databases that we already host?
-
-### Paid early access, or free for all?
-
-| | Club Legends 14 days early | Free for all from the first day |
-|---|---|---|
-| How it looks to a rights holder | Real names and the old database help to sell a membership | A fan project; what is sold is Cloud Saves, the Scout and features we wrote |
-| Damages, if it goes wrong (guess) | Easier to put a number on | Harder, but **not zero**: the site still earns money and the season draws people |
-| Fairness | The community's newer data is free on the same page, and ours would be locked | Same rule for every database |
-| People who help to correct | Unpaid work for something sold | Unpaid work for everyone |
-| Income lost | None known: nobody has bought a season of ours, as there is none | The same |
-| What Club Legends still get | Seasons and features | Features, which is what they get today |
-
-Free for all is the better choice on every line but one: it takes a line out of what Club Legends are promised. That promise is live now:
-the terms and the pricing page say "new seasons ... come to Club Legends first", with "We do not promise how many
-there will be, or when" (`web/terms.html`, `web/pricing.html`). Since 30 December nothing stands behind the word "seasons". Being free
-**lowers** the risk but does not remove it: rights in names and data do not depend on a price.
+**Early access or free for all:** rights to be cleared first; notes kept with the owner.
 
 ## 7. Recommendation
 
@@ -409,22 +347,18 @@ Against a full season now:
 - players already have a 2026/27 database, free, with the whole world in it;
 - most paid sources do not allow what we need, or their terms could not be read;
 - the ratings are untested, and the work comes back twice a year;
-- the rights in the 2001 base are an open question that only a lawyer can narrow.
+- rights to be cleared first; notes kept with the owner.
 
-**After the trial**, go on only if it passes, the lawyer sees no stop sign, and enough people offer to look after each
+**After the trial**, go on only if it passes, the rights are cleared, and enough people offer to look after each
 league. Then England next, with made-up players in the clubs not covered.
 
 **The owner's decisions**
 
 1. *Do it, trial only, or not.* Advice: **trial only**, private, with the stop conditions above.
 2. *Which league.* Advice: **Scotland**; England if demand matters more than cost.
-3. *Who gets a season of ours first.* Advice: **everyone at once**; Club Legends pay for features.
-4. *The words "new seasons" in what Club Legends are promised.* Advice: **take them out** of the terms, pricing, account and e-mails, in ten languages, until there is a season to give.
-   It takes back something promised to paying members, so it is the owner's call.
-   - **An email first.** Section 7 of the terms promises to tell subscribers by email before a change that affects what they pay for.
-   - The same words are in the monthly draw: its card and window (`web/drawui.js`, `web/index.html`), its e-mails and its rules
-     (`web/draw-rules.html`). The level's text on Buy Me a Coffee may have them too (not looked at).
-   - The work was done once: `claude/no-early-seasons` and `claude/no-early-seasons-live` (27 December) changed the words in ten
-     languages. The review says they were put on hold by the owner's decision that day, so this asks the owner to think again. They also
-     stop any database from having an early day, which fits decision 3.
-5. *A lawyer.* Advice: **yes, after a passed trial and before anything is public**, with the ten questions above.
+3. *Who gets a season of ours first.* Advice: **everyone at once**, as with the community's databases on the same page; Club Legends
+   pay for features. This would change the owner's decision of 30 December (4), so that one stands unless the owner says otherwise.
+4. *The words "new seasons" in what Club Legends are promised.* **Answered by the owner on 30 December: "Keep it for our seasons".** The
+   promise stays, for seasons we make ourselves. If that ever changes, an email to subscribers comes first (`web/terms.html`,
+   section 7), and the monthly draw's card, window, e-mails and rules use the same words.
+5. *Rights.* To be cleared first; notes kept with the owner.
