@@ -81,8 +81,10 @@ int main(int argc, char **argv)
     expect(2021, "hol_super", both, 5, SEASON_SUBS_MAX);
     expect_from(2021, "hol_super", 2021, 2021);
     /* No count of a season before 2020 reaches 2020 or later (5 substitutes from 2020, IFAB): the Russian Premier
-     * League of 2020 is unknown, 2019 has 3, so it keeps its own values. */
-    expect(2020, "rus_prm", 0, 0, 0);
+     * League of 2020 is unknown in the rules table and 2019 has 3; its counts come from the tie rules table's row of
+     * 2020 (F214). */
+    expect(2020, "rus_prm", both, 5, SEASON_SUBS_MAX);
+    expect_from(2020, "rus_prm", 2020, 2020);
     /* Item 274, the EFL Cup (forum report: 5 on the bench in 2026/27). The EFL Cup rows give 9 named and 5 used
      * (2025/26: EFL Cup Rules rule 8.1; 2026/27 sourced), and 2027 is unknown, so 2027 takes 2026. The EFL Trophy
      * Rules 2025/26 give 7 named and 5 used, and 2026 is unknown, so 2026 takes 2025. The Trophy of 2023 has no count
@@ -106,6 +108,45 @@ int main(int argc, char **argv)
     expect(2023, "bel_fa_cup", both, 5, 7);
     /* A count of the season itself gives its own season. */
     expect_from(2022, "eng_prm", 2022, 2022);
+    /* F214: a career that starts in 2020 or later takes no count of a season before 2020, so a competition whose first
+     * seasons from 2020 were "unknown" played with the original's own numbers (the Russian Premier League of 2020/21
+     * with 3 and 7, the Russian Cup's bench of 7). The tie rules table now gives the sourced ones. */
+    expect(2020, "rus_cup", both, 5, SEASON_SUBS_MAX);
+    expect(2024, "rus_cup", both, 5, SEASON_SUBS_MAX);
+    expect(2020, "tur_cup", both, 5, SEASON_SUBS_MAX);
+    expect(2020, "wc_europe_league", both, 5, SEASON_SUBS_MAX);
+    expect(2020, "african_nations", both, 5, SEASON_SUBS_MAX);
+    /* A sourced number that is not the largest: 7 on the bench, then 9 from the season that names 9. */
+    expect(2020, "bel_first", both, 3, 7);
+    expect(2021, "bel_first", both, 5, 7);
+    expect(2021, "por_cup", both, 5, 7);
+    expect(2022, "por_cup", both, 5, SEASON_SUBS_MAX);
+    expect(2024, "jap_emp_cup", both, 5, 7);
+    expect(2025, "jap_emp_cup", both, 5, SEASON_SUBS_MAX);
+    /* The League of Ireland's year 2020 is the row 2019/20 (season_rules_row_of): 7 on the bench, then 9 from 2021. */
+    expect(2019, "ire_prm", both, 5, 7);
+    expect(2020, "ire_prm", both, 5, SEASON_SUBS_MAX);
+    expect(2020, "nir_prm", both, 3, 7);
+    expect(2020, "pol_first", both, 5, SEASON_SUBS_MAX);
+    expect(2027, "euro_champ", both, 5, SEASON_SUBS_MAX);
+    expect(2021, "nir_prm", both, 5, 7);
+    /* The 3. Liga kept the 3 substitutes of its row 2020/21 (matchdays 1 to 19) up to 2024/25. */
+    expect(2020, "ger_regional", SEASON_SUBS_USED, 3, 0);
+    expect(2021, "ger_regional", both, 5, SEASON_SUBS_MAX);
+    /* Only the used count has a source (Bahia 2025): the bench stays the class's own. */
+    expect(2024, "bra_reg_bahia", SEASON_SUBS_USED, 5, 0);
+    /* The season's own row of the rules table stays before the tie rules table. */
+    expect(2024, "bel_first", both, 5, SEASON_SUBS_MAX);
+    /* Past the rules table's last season a count of the tie rules table answers alone, so a league with 7 in 2020 and
+     * 9 later has a row for the 9 too: a long career does not go back to 7. */
+    static const char *const nine[] = { "bel_first", "con_champ", "den_prm", "fin_cup", "jap_j1", "jap_j2",
+                                        "jap_j_cup", "jap_super", "kor_league", "swe_first", "swe_prm",
+                                        "usa_open_cup" };
+    for (size_t i = 0; i < sizeof nine / sizeof nine[0]; i++) {
+        int bench = -1;
+        season_subs_rule(2028, nine[i], NULL, &bench);
+        CHECK(bench == SEASON_SUBS_MAX, "2028 %s: bench %d, want %d", nine[i], bench, SEASON_SUBS_MAX);
+    }
     /* NULL arguments do nothing. */
     CHECK(season_subs_rule(2001, NULL, NULL, NULL) == 0, "NULL file");
     int u = -1;
