@@ -1753,6 +1753,33 @@ static int press_is_spent(uint32_t poll_ret)
     return poll_ret == CLIENT_LOOP_POLL && press_count == gave_press && nc_resets_in() != gave_resets &&
            rd32(g_mem, 0xb67a34u) && !rd32(g_mem, 0xb67a3cu);
 }
+
+/* A guest's double click on Continue Game (F219, docs/research/2026-12-31-guest-continue-twice.md). The side bar's button has the
+ * id 0x3e8 as Continue Game and as Waiting For Players (0x75e55b, 0x75e403), and the host answers a click on it with a new screen
+ * (opcode 0). The loop polls nothing until the ready flag is set, but another manager's Continue Game sets it too (an opcode 9
+ * that this guest did not ask for): a poll between the two presses then cleared the loop's last widget (0x7fe1e8), and the
+ * second press went out and took Continue Game back. So after a click on it goes out, the button gives nothing until the new
+ * screen is there, for CONTINUE_LONGEST at most; nor does a press that went down before that screen. Then it works again. */
+#define CONTINUE_GAME 0x3e8u
+#define CONTINUE_LONGEST 2000u              /* ms */
+static int continue_waits;
+static uint64_t continue_at, continue_answer_at, continue_resets;
+static int continue_again(uint32_t poll_ret, uint32_t display, uint32_t widget)     /* 1: the loop does not get this one */
+{
+    if (poll_ret != CLIENT_LOOP_POLL) return 0;
+    uint64_t now = SDL_GetTicks64();
+    if (continue_waits && nc_resets_in() != continue_resets) continue_waits = 0, continue_answer_at = now;
+    if (continue_waits && now - continue_at >= CONTINUE_LONGEST) continue_waits = 0;
+    if (widget == 0xffffu || rd16(g_mem, display + 0xba95eu + widget * 0x18cu + 8) != CONTINUE_GAME) return 0;
+    return continue_waits || (rd32(g_mem, 0xb67a34u) && press_at < continue_answer_at);
+}
+/* The loop gets this widget: it sends it when it differs from its last one (0x7fdf2c). */
+static void continue_goes_out(uint32_t poll_ret, uint32_t display, uint32_t widget)
+{
+    if (poll_ret != CLIENT_LOOP_POLL || widget == rd16(g_mem, cpu.esp + CLIENT_LOOP_LAST) ||
+        rd16(g_mem, display + 0xba95eu + widget * 0x18cu + 8) != CONTINUE_GAME) return;
+    continue_waits = 1, continue_at = SDL_GetTicks64(), continue_resets = nc_resets_in();
+}
 #endif
 
 /* The input poll, thiscall, no arguments: the widget index in AX, -1 for nothing. */
@@ -1798,10 +1825,14 @@ RT_WRAP(0055f620, input_poll)
     uint32_t widget = cpu.eax & 0xffffu;
     click_log(poll_display, widget);
 #ifdef __EMSCRIPTEN__
+    if (continue_again(poll_ret, poll_display, widget)) { cpu.eax |= 0xffffu; return; }
     if (widget != 0xffffu && rd32(g_mem, 0xb67a34u)) gave_press = press_count, gave_resets = nc_resets_in();
 #endif
     int held = replay || ((buttons & 1) && rd32(g_mem, 0xb67a34u) && !rd32(g_mem, 0xb67a3cu));
     idle_rest(widget);
+#ifdef __EMSCRIPTEN__
+    if (widget != 0xffffu && !held) continue_goes_out(poll_ret, poll_display, widget);
+#endif
     if (widget == 0xffffu || !held) return;
     /* The client loop of a joining game sends each press to one host screen only. */
     uint64_t resets = nc_resets_in();
@@ -1810,6 +1841,7 @@ RT_WRAP(0055f620, input_poll)
 #ifdef __EMSCRIPTEN__
     if (poll_ret == CLIENT_LOOP_POLL && press_count != click_press && plus_minus_or_arrow(poll_display, widget))
         wr16(g_mem, cpu.esp + CLIENT_LOOP_LAST, 0xffffu);
+    continue_goes_out(poll_ret, poll_display, widget);
 #endif
     click_press = press_count, click_widget = widget, click_resets = resets;
     uint32_t top = rd32(g_mem, 0xb74450u + 0x7d4u + 0x0eu);   /* the screen node on top (waits.c) */

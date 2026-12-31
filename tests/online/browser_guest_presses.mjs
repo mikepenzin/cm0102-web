@@ -11,7 +11,9 @@
 // - Letters typed while the host presses Continue Game on and off: none is lost (review C630).
 // - A double click on Continue Game is one click: a second one would take it back (Waiting For Players is the same button).
 //   Also when the host presses its own Continue Game at that moment: it then sends the guest an answer (opcode 9) that
-//   no click of the guest asked for (review C628).
+//   no click of the guest asked for (review C628). The same with that answer held and let go between the guest's two presses,
+//   where it counted twice (F219, docs/research/2026-12-31-guest-continue-twice.md).
+// - Two presses of it on purpose, the second 0.2 to 2.1 s after the first one's answer: on, then off.
 //
 //   NODE_PATH=$(npm root -g) node tests/online/browser_guest_presses.mjs <game folder> <build-web> [--link <ms>] [--every <ms>[,<ms>]] [--asyncify] [--shots <folder>]
 //
@@ -36,6 +38,7 @@ process.env.CM_WEB_SKIP_VERIFY = '1';                  // the clean files: their
 
 const SECRET = 'browser-guest-presses-test-secret';
 const fails = [];
+let heldTo = 0, letGo = () => {};                       // the host's packets to the guest, kept back
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 
 // The site first (its port names the relay's allowed origin), then the relay.
@@ -118,8 +121,11 @@ async function openPage(name, path, level = 'legend') {
   if (name === 'joiner') await ctx.routeWebSocket(/\/relay/, (ws) => {     // the guest's link, slower; its clicks counted
     const up = ws.connectToServer(), late = (f) => (m) => setTimeout(() => f(m), link / 2);
     const send = late((m) => up.send(m));
-    let last = 0;
-    const give = (m, more = 0) => { last = Math.max(last, Date.now() + link / 2 + more); setTimeout(() => ws.send(m), last - Date.now()); };
+    // In order, each at its time; heldTo keeps back what comes until letGo gives it a time.
+    const queue = [];
+    setInterval(() => { while (queue.length && queue[0].at <= Date.now()) ws.send(queue.shift().m); }, 2);
+    const give = (m, more = 0) => queue.push({ m, at: Math.max(queue.at(-1)?.at ?? 0, heldTo, Date.now() + link / 2 + more) });
+    letGo = (at) => { heldTo = 0; for (const q of queue) q.at = Math.min(q.at, at); };
     ws.onMessage((m) => { if (typeof m !== 'string') countClicks(Buffer.from(m)); send(m); });
     up.onMessage((m) => { if (typeof m !== 'string') readHost(Buffer.from(m));
       if (holdEnds && typeof m !== 'string' && Buffer.from(m).subarray(-5).equals(END) && m.length > 5) {
@@ -285,7 +291,37 @@ try {
     await shot(joiner, `5-host-too-${rounds.length}`);
   }
   check(rounds.length === 6 && rounds.every((n) => n === '1'), `a double click on Continue Game while the host presses its own is one click, six times (${rounds.join(', ')})`);
+  // The host's answer let go between the two presses: the first is up after 50 ms, the second comes about 40 ms later (F219).
+  const between = [];
+  for (const ms of [55, 60, 65, 70, 75, 80]) {
+    await guestStops(); await squad(joiner); await hostWait(true); await wait(700);
+    pressed = [], unasked = 0, heldTo = Date.now() + 5000;
+    await press(host, 45, 120, 50); await wait(250);
+    const came = unasked, box = await joiner.page.locator('#canvas').boundingBox(), m = joiner.page.mouse;
+    await m.move(box.x + (45 / 800) * box.width, box.y + (120 / 600) * box.height);
+    letGo(Date.now() + ms);
+    await m.down(); await wait(50); await m.up(); await wait(30); await m.down(); await wait(50); await m.up();
+    await wait(2000);
+    between.push(`${pressed.length}${came ? '' : ' (no opcode 9 of the host)'}`);
+  }
+  check(between.length === 6 && between.every((n) => n === '1'), `the same, the host's answer between the two presses: one click, six times (${between.join(', ')})`);
+  // On, then off on purpose: soon after the answer is there (the link's round trip), and later. Before it the guest still sees
+  // Continue Game, and a press then is part of a double click.
   await guestStops(); await hostWait(false);
+  const off = [];
+  for (const ms of [200, 500, 1000, 2100].map((n) => link + n)) {
+    await squad(joiner); await wait(500);
+    pressed = [];
+    await press(joiner, 45, 120, 50); await wait(ms); await press(joiner, 45, 120, 50); await wait(1500);
+    off.push(`${pressed.length}${guestIsWaiting ? ' (still waits)' : ''}`);
+    await guestStops();
+  }
+  check(off.every((n) => n === '2'), `Continue Game, then Waiting For Players on purpose 0.2, 0.5, 1 and 2.1 s after the answer: two clicks, and the guest does not wait (${off.join(', ')})`);
+  await squad(joiner); await wait(500);
+  pressed = [];                                        // the same with the game's key for it
+  await joiner.page.keyboard.press('Space'); await wait(link + 700); await joiner.page.keyboard.press('Space'); await wait(1500);
+  check(pressed.length === 2 && !guestIsWaiting, `the same with the Space key: two clicks (${pressed.length}${guestIsWaiting ? ', still waits' : ''})`);
+  await guestStops();
   await squad(joiner); await wait(1500);
 
   // ---- Offer Contract: the + of Weekly Wage ----
