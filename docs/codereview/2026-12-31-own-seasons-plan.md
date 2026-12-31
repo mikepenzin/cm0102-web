@@ -12,6 +12,8 @@ Branch `claude/own-seasons-plan`, its first version of 31 December, against main
 
 **Fix:** decided by the orchestrator on 31 December, unless the owner says otherwise: the part leaves the branch, and a full copy is kept elsewhere.
 
+**Open** at the second version: the plan now says that it is public, but the part is still in it.
+
 ## C641: a trial "on the preview, admins only" would show on the live site if it goes through the Library
 
 **Where:** part 4, step 7 and "What the owner sees at the end".
@@ -21,6 +23,8 @@ Branch `claude/own-seasons-plan`, its first version of 31 December, against main
 **How sure:** certain for the Library (read, not run). The plan does not say which way it means.
 
 **Fix:** say it in step 7: the owner gets the database as a zip and uploads it under Data sets, not to the Library.
+
+**Fixed** in the second version: step 7 has the upload as the owner's own database, never the Library, and why.
 
 ## C642: taking "new seasons" out has a condition, more places and work already done
 
@@ -36,7 +40,11 @@ Branch `claude/own-seasons-plan`, its first version of 31 December, against main
 
 **Fix:** state the owner's decision in place of decision 4, on the first page and at the end. The three points above count only if it is ever taken up again.
 
+**Open** at the second version: the three points are in, but decision 4 still asks the owner, and advises to take the words out.
+
 ## Small points (no answer needed)
+
+All four corrected in the second version.
 
 - Part 4, the table "Why Scotland": Norway is **14th** now, not 13th. Denmark is 13th in the same row. Summed again from the project's own file: 41.237 against 42.106. The other seven ranks are right.
 - First page: "the best paid ones do not let us give their data to players". Part 1 calls TheSportsDB's "the best paid terms I found", and they seem to allow it. "Most paid ones" would fit both; part 7 has the same words.
