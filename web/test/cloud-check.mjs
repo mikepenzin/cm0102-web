@@ -1048,7 +1048,7 @@ try {
     // player's own part shows whole, the library's list gets what is left, three rows at least, and scrolls.
     const added = await adminPage.evaluate(async (zip) => {
       const body = new Uint8Array(zip), h = { 'content-type': 'application/json', 'x-cm': '1' }, out = [];
-      for (let y = 2012; y <= 2018; y++) {
+      for (const y of [2012, 2013, 2014, 2015, 2016, 2017, 2026]) {
         const start = await (await fetch('/api/admin/library', { method: 'POST', headers: h, body: JSON.stringify({ size: body.length }) })).json();
         const put = await fetch(`/api/admin/library/${start.id}/body`, { method: 'PUT', headers: { 'content-type': 'application/zip', 'x-cm': '1' }, body });
         const done = await fetch(`/api/admin/library/${start.id}/done`, { method: 'POST', headers: h, body: JSON.stringify({ name: `October ${y} Data Update`, season: y }) });
@@ -1099,6 +1099,27 @@ try {
     check('a phone: every list\'s buttons on the screen, each row a card (a library one with its picture or season box, Get beside its size), and only the dialog scrolls',
       phone.rows >= 9 && phone.right <= phone.width && !phone.listsScroll && phone.headHidden && phone.cards && phone.getBeside, JSON.stringify(phone));
     await shot(p, 'databases-phone');
+    // The database of the game's last season starts in that season (the page's number was a season behind the engine's).
+    await p.click('#sets-lib tr:has-text("October 2026 Data Update") button[data-lib-get]');
+    await waitFor('the 2026/27 database to come', async () => /October 2026 Data Update is here/.test(await p.textContent('#sets-note')), 30000);
+    const latest = await p.evaluate(() => ({ note: document.getElementById('sets-note').textContent, season: document.getElementById('sets-season')?.value ?? null,
+      meta: JSON.parse(window.Module.FS.readFile('/user/Databases/October 2026 Data Update/.web.json', { encoding: 'utf8' })).season }));
+    check('a database for 2026/27 comes for 2026/27, and Use opens with that season',
+      latest.season === '2026' && latest.meta === 2026 && /is here, for 2026\/27\./.test(latest.note), JSON.stringify(latest));
+    // One got when the page's last season was 2025/26: its note is put right when the library's list comes.
+    const stored = () => p.evaluate(() => JSON.parse(window.Module.FS.readFile('/user/Databases/October 2026 Data Update/.web.json', { encoding: 'utf8' })));
+    await p.evaluate(() => {
+      const f = '/user/Databases/October 2026 Data Update/.web.json', { FS } = window.Module;
+      FS.writeFile(f, JSON.stringify({ ...JSON.parse(FS.readFile(f, { encoding: 'utf8' })), season: 2025 }));
+      const real = Date.now; Date.now = () => real() + 61000;
+    });
+    await p.click('#saves-close');
+    await p.click('#saves-open');
+    await p.click('#saves .tabs [data-tab="sets"]');
+    const right = await waitFor('the old note put right', async () => (await stored()).season === 2026, 10000);
+    if (!(await p.isVisible('#sets-season'))) await p.click('#sets-list tr:has-text("October 2026 Data Update") button[data-set-use]');
+    check('a 2026/27 database got before the page had that season is put right, and Use opens with it',
+      right && (await p.inputValue('#sets-season')) === '2026' && Boolean((await stored()).library?.id), JSON.stringify(await stored()));
     await lctx.close();
   }
 

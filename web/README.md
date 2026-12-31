@@ -2041,7 +2041,8 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
 for a season: the Databases tab of Saved games lists them under "Available to download" (name, season, size, note), and **Get** brings one
 into Databases with its season noted, straight from the store where the pages go direct (else through the server);
-**Use** then opens with that season. A database from the library is marked in its folder's note (`.web.json`:
+**Use** then opens with that season. One got when the game did not have its season yet was noted with the game's last
+season then; its note goes to its own season when the library's list comes (`catchUpSeasons`). A database from the library is marked in its folder's note (`.web.json`:
 `library: { id, mtime }`): while its files are as they came, the Cloud column says "From the library" and the data sets'
 cloud sync leaves it out (any device gets it from the library again, and it takes none of the player's 5 places); an
 edit makes it the player's own. The admin page's **Database library** section adds one (a zip of the 20 files, as
@@ -2064,8 +2065,8 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 **Data sets in Saved games.** The Saved games dialog lists the data sets under the saves (`setspanel.js`,
 `datasets.js`), as it lists the saves:
 
-- **Use** chooses one for the next new game, in a season (2001/02 to 2025/26; a copy of the game's data is 2001/02). It
-  does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
+- **Use** chooses one for the next new game, in a season (2001/02 to 2026/27, the engine's `seasons_db.h`; a copy of the
+  game's data is 2001/02). It does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
   call sets the options, and Start New Game moves the game date to the season (the page calls between two frames,
   where the runtime must not run the game's code). The button at the top left of the game's first screen shows the
   choice the next time that screen opens. An engine built before that call: the page writes `database` and `season`

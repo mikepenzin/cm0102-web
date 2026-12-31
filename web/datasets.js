@@ -9,7 +9,7 @@ import { isOtherDeviceName, isStored, otherDeviceName, readView, storedFirst } f
 import { downDirect, request, upDirect } from './direct.js';
 import { t } from './i18n.js';
 
-export const FIRST_SEASON = 2001, LAST_SEASON = 2025;          // the seasons the game has (seasons_db.h)
+export const FIRST_SEASON = 2001, LAST_SEASON = 2026;          // the seasons the game has (seasons_db.h; datasets.test.js holds them to it)
 const META = '.web.json';                                       // the page's note in a folder: { season, library }
 // The other Data files a data set may bring (an Update Team zip has its own player_setup.cfg, euro.cfg, weather.cfg
 // and tactics): the game reads a Data file from the data set's folder when the folder has it (files.c data_dir_swap),
@@ -84,6 +84,20 @@ export function noteSeason(FS, root, name, season) {
 export function markFromLibrary(FS, root, name, id) {
   const set = listDataSets(FS, root).find((x) => x.name === name);
   if (set) FS.writeFile(`${dirOf(root, name)}/${META}`, JSON.stringify({ ...readMeta(FS, root, name), library: { id, mtime: set.mtime } }));
+}
+// A database got when the game did not have its season yet has the game's last season of that day in its note (Get, in
+// setspanel.js: October 2026 as 2025/26). The library's list says which season it is for: the note goes there once the
+// game has it. Only the page writes that note, never a player's choice (Use puts that in the game's settings), so nothing
+// a player chose changes. entries: the library's list. Returns the names put right.
+export function catchUpSeasons(FS, root, entries) {
+  const out = [];
+  for (const s of listDataSets(FS, root)) {
+    const e = s.library && entries.find((x) => x.id === s.library.id), season = e && Math.min(e.season, LAST_SEASON);
+    if (!e || s.season === null || s.season >= season) continue;
+    noteSeason(FS, root, s.name, season);
+    out.push(s.name);
+  }
+  return out;
 }
 export const fromLibrary = (set) => Boolean(set?.library && set.library.mtime === set.mtime);
 
