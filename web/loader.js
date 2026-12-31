@@ -3720,7 +3720,7 @@ async function start() {
   const otherPlays = await Promise.resolve(navigator.locks?.query?.()).then((q) => Boolean(q?.held?.some((l) => l.name === TURN)), () => false);
   const lastStop = otherPlays ? null : visit.takeLastStop(wasLast);
   // How it ended, for the day's counts (visitend.js). Once the account is known: it has an answer of its own to the statistics.
-  const lastFacts = otherPlays ? null : visitEnd.take(), lastEnd = endOf(lastFacts, lastStop, wasLast);
+  const lastFacts = otherPlays ? null : visitEnd.take(), lastEnd = endOf(lastFacts, lastStop, wasLast, visit.tookOff());
   if (lastEnd) account.ready.then(() => { const f = visitEnd.taken(); if (f) stats?.ended(endBody(lastEnd, f)); }, () => {});   // none after a No
   let iphoneHint = false;                              // the start box's line after new-game stops (newGameStops)
   // Closed while in the background (another app, another tab), with no cloud save coming: most often the system

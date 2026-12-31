@@ -36,11 +36,13 @@ export function createVisitEnd({ storage = null, on = () => false, facts = () =>
 }
 
 // How it ended: closed, background, screen (gone or an error box while on the screen), or null when that is not known. stop: takeLastStop's
-// (lastvisit.js), or null; last: the last note's { how }.
-export function endOf(facts, stop, last) {
+// (lastvisit.js), or null; last: the last note's { how }; tookOff: that visit had taken its mark off, which only a page that ends does. A browser
+// that closes can keep that and not the "closed" written a moment later (3 of 345 closes on a busy machine, 31 December 2026).
+export function endOf(facts, stop, last, tookOff = false) {
   if (!facts) return null;
   if (ENDS.includes(facts.how)) return facts.how;
   if (stop) return stop.closed ? 'closed' : stop.away ? 'background' : 'screen';
+  if (tookOff && last?.how !== 'told') return 'closed';
   return last?.how === 'closed' ? 'closed' : last?.how === 'away' ? 'background' : null;
 }
 

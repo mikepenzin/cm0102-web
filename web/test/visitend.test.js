@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createVisitEnd, endBody, endCounts, endOf, gameFacts, inRange, madeHere, rangeText, saveSets, setOfSettings, workingMB } from '../visitend.js';
+import { mountVisitMark } from '../lastvisit.js';
 import { createStats, mergeStats } from '../stats.mjs';
 
 const storage = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
@@ -98,4 +99,23 @@ test('statistics turned off: clear() takes the note, the list of sets and what i
   v.begin(); sets.note('A.sav', '3.9.60'); on = false; v.clear(); v.note(); assert.equal(s.m.size, 0, 'running');
   v.end('closed'); assert.equal(s.m.size, 0); on = true; v.resume(); assert.equal(v.take()?.mb, undefined, 'nothing of before comes back');
   mb = 70; v.note(); assert.equal(v.take().mb, 70);
+});
+
+test('the browser closed between the last writes: the mark is off, the note of the visit does not say how: closed', () => {
+  // 31 December 2026, a busy machine: the last note says away, or here, or was not read in time. Only a page that ends takes its mark off.
+  for (const last of [{ how: 'away' }, { how: 'here' }, null]) assert.equal(endOf({ app: false }, null, last, true), 'closed');
+  assert.equal(endOf({ app: false }, null, { how: 'told' }, true), null);      // told before, only the note came back from the disk: not twice
+  assert.equal(endOf({ app: false }, null, { how: 'here' }, false), null);     // a mark was there and says nothing (too old): not known
+  assert.equal(endOf({ how: 'screen' }, null, null, true), 'screen');
+  assert.equal(endOf(null, null, null, true), null);
+});
+
+test('the visit mark tells whether the last visit had taken its mark off', () => {
+  const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const one = mountVisitMark({ storage, id: 'one' }); one.begin();
+  const two = mountVisitMark({ storage, id: 'two' }); two.takeLastStop();
+  assert.equal(two.tookOff(), false);
+  one.begin(); one.end();
+  const three = mountVisitMark({ storage, id: 'three' }); three.takeLastStop();
+  assert.equal(three.tookOff(), true);
 });
