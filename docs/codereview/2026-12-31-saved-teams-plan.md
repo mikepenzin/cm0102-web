@@ -3,6 +3,11 @@
 Branch `claude/saved-teams-plan`, `9b397148`, against main. One document and two sketches, no code. One light pass: the plan, its addresses in the
 clean `cm0102.exe` (the same file by its SHA-256) and our own code it names. Read, nothing run.
 
+## Head `51674b0e`
+
+**READY.** C643, C644 and C645 Fixed. Read: the whole difference to `9b397148` (the plan and the answers here; nothing else changed). Step 7's order is right for the setters: with the second choice emptied
+first, an emptied first choice moves nothing up. What can a player no longer see or do: nothing, as before.
+
 ## Head `9b397148`
 
 **Verdict: a sound plan; its addresses and its claims about the save hold. Three findings, C643 to C645: what step 7 leaves behind, the shootout order,
@@ -25,6 +30,13 @@ writes only what is saved leaves the League team's corner taker in the Cup team 
 
 **Fix:** say in step 7: every field is written, the empty ones too, in this order; the captain's setter is never called without a player. Check 2 starts from a row with every field filled.
 
+**Fixed** in `51674b0e`: step 7 writes every field in a fixed order, and check 2 starts from a full row.
+
+### Fix agent answer
+
+Fixed. Step 7 now writes every field, the empty ones too, in a fixed order: clear, players, captain, playmakers and set pieces (the second choice emptied before the first), shootout last. The captain's
+setter is never called without a player. Check 2 starts from a row with every field filled and has a saved team with no takers.
+
 ## C644: the shootout order is kept by place, and step 6 changes the places
 
 **Where:** "Where it is stored" (the ids and places above), step 6 and step 7.
@@ -36,6 +48,13 @@ eleven" does not catch it, because each of them is in the eleven.
 **How sure:** certain from the plan's own rules.
 
 **Fix:** keep the player's id for each of the 11, and write the place where he stands at the end. A missing taker: his replacement, or the place empty; the plan says which.
+
+**Fixed** in `51674b0e`: 11 player ids are kept, the places are written last.
+
+### Fix agent answer
+
+Fixed. The entry keeps the 11 shootout takers as player ids. Step 7 writes, last, the place where each one stands. A missing taker: the place of his replacement; not in the eleven: empty. Check 1 has the
+case of an eleven placed again.
 
 ## C645: a grey player can be in the team that is saved
 
@@ -50,6 +69,13 @@ mean somebody else.
 
 **Fix:** save such a place as empty and fill it by the rule of step 4 when the team is chosen; one line for it in step 1 and one case in check 1.
 
+**Fixed** in `51674b0e`: saved as empty, filled without calling anybody missing.
+
+### Fix agent answer
+
+Fixed. A grey player (staff id at or above `[0xae2364]`) is never saved: his place and any role he has are saved as empty, and step 1 fills the place by the rule of step 4 without calling anybody missing.
+Check 1 has the case. Whether he can be dragged into the eleven was not run here either; the rule holds both ways.
+
 ## For the builder, not findings
 
 - **When the match writes the row back** (the plan: "not traced"): 0x6dbb10 is the destructor of the match's two sides (0x6b9863, in the match engine's own destructor; 0x6b7e8a names it
@@ -61,6 +87,8 @@ mean somebody else.
 - **The teams in memory** must go with each new game, each load without the part and each failed load, as `player_log_reset` does (six places in season.c, 703 to 878). Otherwise a second career opened
   in the same run shows the first one's teams. A unit test for it.
 - A failed write of this part should count as the player log's (code 4: the save is whole without it), and it should come last in `add_parts`.
+
+The first, fourth and fifth notes are in the plan now (author).
 
 ## What was read
 
