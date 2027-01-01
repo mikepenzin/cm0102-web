@@ -188,13 +188,15 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // The commentary: what the game's own bar has now, its words and its colours, and small below it the line before. Between two lines the game draws
   // no bar: dark then, with the line before alone.
   let line = '', last = '', sign = '';
+  // A line of the game that the pitch is not at yet: it is shown when its move begins (matchplay.js, patient).
+  const kept = () => Boolean(picture?.patient && notes.lines > picture.said);
   function speak(v) {
     const top = v.getUint32(TOP, true), k = v.getInt32(top + 0x14 + 64, true);
     if (k < 0 || k >= 1200) return;
     const w = v.getUint32(DISPLAY, true) + WIDGETS + k * WIDGET, flags = v.getUint32(w + 0x0c, true), back = v.getUint16(w + 0x72, true), fore = v.getUint16(w + 0x78, true);
     let e = w + 0x80;
     while (e < w + WIDGET && v.getUint8(e)) e++;
-    const text = flags & 1 ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, back, fore, flags & 0x1000, wide, high].join();
+    const text = flags & 1 && !kept() ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, back, fore, flags & 0x1000, wide, high].join();
     if (now === sign) return;
     sign = now;
     if (text !== line) { if (line) last = line; line = text; }
@@ -262,7 +264,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || stopped(v) || menuOpen(v))) full = false;
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
-    if (now) figures.read(matchRecord(v, entry(v)));
+    if (now && !kept()) figures.read(matchRecord(v, entry(v)));
     // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
     const show = there && wanted && (notes.ticks > 0 || early || half), waits = there && wanted && !show;
     if (waits !== waiting) { waiting = waits; words(); }
@@ -332,6 +334,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     let dt = was ? Math.min(gap ? 0.25 : 0.1, (now - was) / 1000) : 0;
     was = now;
     picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
+    picture.patient = !picture.brief && !picture.hasty && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
     const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;

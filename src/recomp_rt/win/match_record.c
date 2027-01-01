@@ -290,7 +290,7 @@ void match_record_speed(unsigned speed)
  *
  * Only while a line is on the bar (+0 is 8, 0x6b56f3, 0x6b5799), never in a network game, HOLD_MOST from the line's start at most, and
  * the page has to ask again every HOLD_FOR: a page that stops holds nothing. */
-#define HOLD_MOST 4000
+#define HOLD_MOST 15000
 #define HOLD_FOR 300.0
 static double hold_until;             /* the page's clock, ms */
 static int held;                      /* the pause is ours */
@@ -307,21 +307,23 @@ static int hold_asked(void)
 #endif
 }
 
+static int can_hold(void) { return !net_session_joined() && !net_session_hosting(); }
+
 int match_hold_step(uint32_t entry)
 {
     if (!entry || rd16(g_mem, PLAYER_SLOT) || !(hold_asked() || held)) return 0;
     uint32_t state = rd32(g_mem, entry + 0x5b);
     if (!state || g_mem[state] != 8) { held = 0; return 0; }
     uint32_t pause = rd32(g_mem, state + 0x109);
-    int want = hold_asked() && !net_session_joined() && !net_session_hosting();
+    int want = hold_asked() && can_hold();
     if (want && !pause) { wr32(g_mem, state + 0x109, HOLD_MOST); held = 1; }
     else if (!want && held && pause == HOLD_MOST) { wr32(g_mem, state + 0x109, 0); held = 0; }
     return held;
 }
 
 #ifdef __EMSCRIPTEN__
-/* The page asks for the hold, each time it draws and the picture is not at the line yet (1), or lets go at once (0). */
-EMSCRIPTEN_KEEPALIVE void rt_web_match_hold(int want) { hold_until = want ? emscripten_get_now() + HOLD_FOR : 0; }
+/* The page asks for the hold, each time it draws and the picture is not at the line yet (1), or lets go at once (0). Returns whether a line can be held at all: in a network game none is. */
+EMSCRIPTEN_KEEPALIVE int rt_web_match_hold(int want) { hold_until = want ? emscripten_get_now() + HOLD_FOR : 0; return can_hold(); }
 
 /* The page: 1 notes from the next step on, 0 stops and forgets. Returns where the notes are. */
 EMSCRIPTEN_KEEPALIVE uint32_t rt_web_match_record(int want)
