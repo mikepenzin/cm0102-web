@@ -372,9 +372,11 @@ test('nothing noted yet, in a pause: the men stand where the engine has them, wi
     u32(p + 0x69, staff); u32(staff, 700 + id); u32(staff + 8, 0x2000 + id * 16); word(0x2000 + id * 16, `Man${id}`); u32(row, 700 + id); v.setUint8(row + 0x1c, id + 1);
     v.setInt8(p + 0x19, i < 11 ? i : -1); v.setUint8(p + 0x102, i % 9); v.setUint8(p + 0x103, id < 20 ? 2 + (id % 7) : 9 - (id % 7));
   }
-  const s = standing(v, ENTRY); assert.equal(s.tick.cells.size, 22); assert.deepEqual([s.tick.ball, s.tick.holder], [[4, 6], 5]); assert.deepEqual(s.man(23), { number: 24, keeper: false, name: 'Man23' }); assert.ok(s.man(20).keeper);
+  const s = standing(v, ENTRY); assert.equal(s.tick.cells.size, 22); assert.deepEqual([s.tick.ball, s.tick.holder], [[4, 6], 5]); assert.deepEqual(s.men[23], { number: 24, keeper: false, name: 'Man23' }); assert.ok(s.men[20].keeper);
+  // The engine's memory grows or goes: what was read holds none of it, and still says the same.
+  { const plain = JSON.stringify(s.men); structuredClone(s); structuredClone(v.buffer.slice(0)); const w = new DataView(v.buffer.slice(0)), late = standing(w, ENTRY); structuredClone(w.buffer, { transfer: [w.buffer] }); assert.throws(() => w.byteLength); assert.equal(JSON.stringify(late.men), plain); assert.equal(late.tick.cells.size, 22); }
   v.setUint8(M + 5, 1); assert.deepEqual([standing(v, ENTRY).tick.ball, standing(v, ENTRY).tick.holder], [null, -1], 'a line waits'); v.setUint8(E, 1); assert.equal(standing(v, ENTRY), null, 'a quick simulation');
-  v.setUint8(E, 0); for (let id = 0; id < 40; id++) v.setUint16(E + 0x4796 + id * 0x1be + 0x102, 0, true); { const b = standing(v, ENTRY); assert.equal(b.tick, null, 'before the kick-off nobody is placed'); assert.equal(b.man(23).number, 24); }
+  v.setUint8(E, 0); for (let id = 0; id < 40; id++) v.setUint16(E + 0x4796 + id * 0x1be + 0x102, 0, true); { const b = standing(v, ENTRY); assert.equal(b.tick, null, 'before the kick-off nobody is placed'); assert.equal(b.men[23].number, 24); }
   const m = made(), V = new MatchPicture(m.n); V.frame(0.1); assert.deepEqual(V.places(), []); assert.equal(V.ball, null);
   V.stand(s.tick); V.frame(0.1);
   m.n.match++; V.frame(0.1);          // the engine begins to note: the men stay

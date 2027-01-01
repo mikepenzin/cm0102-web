@@ -341,8 +341,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // The notes have who was on the pitch since they began. Who left it before, and who has only just come on, is on the game's team sheet: asked again until the notes have him.
   const man = (id) => {
     if (players[id]) return players[id];
-    const m = early ? early.man(id) : notes.player(id);
-    return m.name && m.number ? players[id] = m : m.name ? m : standing(view(), entry(view()))?.man(id) ?? m;
+    const m = early ? early.men[id] : notes.player(id);
+    return m.name && m.number ? players[id] = m : m.name ? m : standing(view(), entry(view()))?.men[id] ?? m;
   };
 
   // Large: the two clubs with their goals, and the minute, as the game's own score bar and side bar have them.
@@ -500,9 +500,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function dispose() {
     gone = true;
     clearInterval(clock); cancelAnimationFrame(frame); ends.abort();
-    frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = false;
+    frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = holding = false;
     box.hidden = button.hidden = true;
   }
 
-  return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get pace() { return pace; }, get line() { return shown ? line : null; } };
+  return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get early() { return early; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get pace() { return pace; }, get line() { return shown ? line : null; } };
 }

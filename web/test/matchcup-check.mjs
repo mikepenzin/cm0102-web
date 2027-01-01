@@ -175,6 +175,15 @@ try {
     { const l = await lit(); check('it is lit: the match will open on the pitch; a press changes that', l === 'true,false,true,true', l); }
     await setting('off'); await wait(600);
   };
+  // The page lets go of the view in a pause before its notes began: nothing of the engine's memory stays with it.
+  const left = async () => {
+    const r = await p.evaluate(async () => {
+      const V = window.__matchView, look = () => ({ early: V.early, notes: V.notes, picture: V.picture, figures: V.figures }), none = (o) => Object.values(o).every((x) => x === null);
+      const had = look(); let plain = true; try { structuredClone(had.early); } catch { plain = false; }
+      V.dispose(); return { had: had.early !== undefined, plain, none: none(look()), hidden: document.getElementById('matchview').hidden };
+    });
+    check('the page lets go of the view: no notes, no picture, no men of the pause left', r.had && r.plain && r.none && r.hidden, JSON.stringify(r));
+  };
   const paused = async () => {
     await press(72, 160); for (let i = 0; i < 30 && !find(await screen(), /^Resume/); i++) await wait(200);
     await wait(1500); const off1 = await stands(); await setting('on'); await wait(700); const a = await stands(), places = await p.evaluate(() => window.__matchView.picture?.places() ?? []); await shot('pause');
@@ -321,7 +330,7 @@ try {
     if (flag('--away') && await p.evaluate(() => { const b = document.getElementById('matchview-open'), due = window.__again && !b.hidden && !window.__matchView.shown; if (due) { window.__again = false; b.click(); } return due; })) had.back = Date.now();      // it was away with the game's own screen
     if (flag('--away') && s.shown && s.st === 4 && minute > 2 && Date.now() - (had.back ?? 0) > 5000) { await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(4000); await p.evaluate(() => { const b = document.getElementById('matchview-open'); if (!b.hidden && !window.__matchView.shown) b.click(); else window.__again = true; }); had.back = Date.now(); had.times = (had.times ?? 0) + 1; continue; }
     if (flag('--pace') && !had.pace && s.shown && s.st === 4 && minute > 2) { had.pace = true; await pace(); continue; }
-    if (flag('--pause') && s.st === 4 && minute >= 2) { await paused(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
+    if (flag('--pause') && s.st === 4 && minute >= 2) { await paused(); await left(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
     if (s.st === 3 && !had.stops) { had.stops = true; console.log(`… the buttons at a stop: ${JSON.stringify(s.on.slice(4, 10).map((w) => w[0]))}`); }
     if (s.st === 3) large = false;
     if (minute > 92 && !had.extra && s.st === 4 && s.bars >= 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
