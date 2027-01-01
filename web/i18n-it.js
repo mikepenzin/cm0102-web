@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Eventi partita",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Guarda le tue partite su un campo, con le due squadre come giocatori numerati. Attivala nelle Impostazioni.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Le tue partite si aprono su un campo con giocatori numerati. Un pulsante nella schermata della partita porta alla schermata solita e ritorno.",
+  "Saved teams": "Squadre salvate",
+  "Up to six for each squad, in the Assistant menu of the squad screen": "Fino a sei per rosa, nel menu Assistant della schermata della rosa",
+  "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "Nel gioco: la tua rosa, Assistant, Save this team. Si salvano anche il capitano, i tiratori e la tattica. Puoi lasciare fuori la tattica.",
+  "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Scegli la squadra nello stesso menu. Se qualcuno non può giocare, il gioco dice chi e perché, e tu scegli chi entra.",
+  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team riporta la squadra di prima. Le tue squadre restano nella tua partita salvata.",
+  "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Salva fino a sei squadre per rosa, con la tattica, e scegline una nel menu Assistant della schermata della rosa. Attivato di default.",
 };

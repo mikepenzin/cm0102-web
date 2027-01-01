@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Incidencias",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Mira tus partidos en un campo, con los dos equipos como jugadores numerados. Actívalo en Ajustes.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Tus partidos se abren en un campo con jugadores numerados. Un botón en la pantalla del partido lleva a la pantalla de siempre y vuelve.",
+  "Saved teams": "Equipos guardados",
+  "Up to six for each squad, in the Assistant menu of the squad screen": "Hasta seis por plantilla, en el menú Assistant de la pantalla de la plantilla",
+  "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "En el juego: tu plantilla, Assistant, Save this team. Se guardan también el capitán, los lanzadores y la táctica. Puedes dejar fuera la táctica.",
+  "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Elige el equipo en el mismo menú. Si alguien no puede jugar, el juego dice quién y por qué, y tú eliges quién entra.",
+  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team recupera el equipo de antes. Tus equipos se guardan en tu partida.",
+  "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Guarda hasta seis equipos por plantilla, con la táctica, y elige uno en el menú Assistant de la pantalla de la plantilla. Activado por defecto.",
 };

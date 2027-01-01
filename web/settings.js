@@ -101,6 +101,11 @@ const GROUPS = () => [
     ['key_attributes', t('Key attributes'), t("The attributes that matter most for the player's position, on his profile")],
     ['clean_sheets', t('Clean sheets'), t('In the statistics of goalkeepers; counts from now on')],
     ['scout_rating', t('Last scout rating'), t("The stars of the last scout report, on the player's profile; kept from now on")],
+    // The player's own teams in the Assistant menu of his squad (src/recomp_rt/win/saved_teams.c). On from its first day.
+    ['saved_teams', t('Saved teams'), t('Up to six for each squad, in the Assistant menu of the squad screen'), null, 'saved-teams', undefined,
+      [t('In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.'),
+        t('Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.'),
+        t('Undo team brings the team from before back. Your teams are kept in your saved game.')]],
     ['plan_injured', t('Plan with injured'), t('Best XI counts injured players as fit')],
     ['hide_grey', t('Hide unavailable'), t('Best XI leaves out players who cannot play')],
     ['squad_columns', t('Squad columns'), t('In widescreen only; when a squad opens next'), [['two', t('Two')], ['three', t('Three')]]],

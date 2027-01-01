@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Matchhändelser",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se dina matcher på en plan, med båda lagen som numrerade spelare. Slå på det i Inställningar.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Dina matcher öppnas på en plan med numrerade spelare. En knapp på matchskärmen växlar till den vanliga skärmen och tillbaka.",
+  "Saved teams": "Sparade lag",
+  "Up to six for each squad, in the Assistant menu of the squad screen": "Upp till sex för varje trupp, i menyn Assistant på truppskärmen",
+  "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "I spelet: din trupp, Assistant, Save this team. Kaptenen, skyttarna och taktiken sparas med. Taktiken kan utelämnas.",
+  "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Välj laget i samma meny. Om någon inte kan spela säger spelet vem och varför, och du väljer vem som kommer in.",
+  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team tar tillbaka laget från innan. Dina lag finns kvar i ditt sparade spel.",
+  "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Spara upp till sex lag för varje trupp, med taktiken, och välj ett i menyn Assistant på truppskärmen. På som standard.",
 };
