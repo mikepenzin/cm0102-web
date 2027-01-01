@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
 import { MatchPicture } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
-import { kits, kicksHold } from '../matchview.js';
+import { kits, kicksHold, mainOnly } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -213,4 +213,8 @@ test('a card in added time has the minute the game gives a goal there: 45 or 90,
   const card = (clock, who) => { m.add(ALL, [0, 0], clock); m.E.push({ tick: m.n.ticks, id: 8185, who, other: -1, ball: null }); };
   card(30 * 11, 3); card(47 * 11, 4); m.add(ALL, [0, 0], 496); card(47 * 11, 5); card(92 * 11, 6); F.read(R);
   assert.deepEqual(F.events.map((e) => [e.id, e.minute]), [[6, 90], [5, 48], [4, 45], [3, 31]]);
+});
+
+test('Commentary Speed: at Fastest and Faster only the main moments are played out, from Very Fast on the whole match', () => {
+  assert.deepEqual([10, 15, 20, 55, 90, 125, 150].map(mainOnly), [true, true, false, false, false, false, false]);
 });

@@ -3010,7 +3010,7 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   not get there before its line is on the match screen.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
   line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
-- *Fastest* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
+- *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
 - *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or

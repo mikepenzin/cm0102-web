@@ -90,7 +90,9 @@ export function kits(clubs) {
   return kit.map((k) => ({ disc: css(k.disc), ink: css(k.ink), dark: light(k.disc) < 70 }));
 }
 
-const BRIEF = 10;          // at this Commentary Speed only the main moments are played out: a line stands for a tenth of a second there
+// Up to this Commentary Speed (Fastest 10, Faster 15) only the main moments are played out: a line stands too short there for the men to play it.
+const BRIEF = 15;
+export const mainOnly = (speed) => speed <= BRIEF;
 
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
@@ -240,7 +242,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (box.style.visibility !== under) box.style.visibility = under;
     if (!onMatchScreen(module()) || v.getInt32(v.getUint32(TOP, true) + 0x14 + 16, true) !== OVERVIEW || (full && (menu || stopped(v)))) { look(); if (!shown) return; }       // another tab, at once
     speak(v);
-    picture.brief = speed(v) <= BRIEF;
+    picture.brief = mainOnly(speed(v));
     picture.frame(dt);
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
