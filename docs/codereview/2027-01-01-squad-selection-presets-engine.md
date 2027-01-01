@@ -3,9 +3,23 @@
 Code reviewer 4, 1 January 2027. Commit `1e3bd7be` against main `e7af784d`, by the spec `docs/specs/2026-12-31-squad-selection-presets.md`.
 The page part is code reviewer 2's.
 
+## Head `ece549e3`
+
+**Ready: C652 is Fixed, no finding open.** CI on this head: Native and Web green.
+
+Looked at: the three commits since `1e3bd7be`. Nothing a player has is taken away by them. Run on this head:
+
+- One preset with a man as its captain, once retired (the marks of `presets_forget_player` in the save) and once sold: an outfield player, the goalkeeper, and a man of the bench who
+  also takes the first penalty. All three times both give the same selection in every role, with a captain, and a stand-in takes the penalty.
+- A captain and a taker who were not among the 20 and have retired: the best captain, and that penalty stays empty, as nobody stands in for him.
+- A mark below the lowest allowed (-23): the box of a damaged part, the game loads.
+- The unit tests, and the 60,000 random and damaged parts and 150,000 random squads again: no fault.
+
+Not run by me: same-save, the page check, the online run and the case `quiet` (the author reports them green on `e0d43af6`), and the new case `barred` with a real ban and a real cup tie.
+
 ## Head `1e3bd7be`
 
-**Not ready: one finding, C652.** No crash, no damaged save and no changed career found.
+**One finding, C652.** No crash, no damaged save and no changed career found.
 
 What can a player no longer see or do? Nothing found in the engine part: with the option off or locked the row of the squad screen is as it was,
 and the Assistant menu stays. One loss is known and stands in the spec: a save opened and saved again by an edition without this
@@ -37,6 +51,26 @@ The author's case `left` does not see it, because it puts a sold player in as ca
 
 A way out: `TEAM_GONE` in the roles too (and allow it there in `team_from`), then the captain is "missing", not "none". For the shootout the
 saved place of the man is needed, as his number no longer finds his stand-in.
+
+**Fixed** in `ece549e3`.
+
+### Fix agent answer
+
+Taken, `e0d43af6`, by the way out you name. A role of a man whose number is given up keeps his place: `TEAM_GONE - n`, n his place among the 20, or 20 when he
+was not selected. So he is "missing" in it, not "nobody": the best captain of the eleven (0x6e1cf0), the second choice of a set piece moves up, and the
+shootout goes to whoever stands in at that place. `team_from` takes these values in the roles only. `TEAM_EMPTY` still means saved with nobody. The part keeps its
+version 1, as no player has one yet.
+
+Tests that failed before: `test_presets_store.c` (the roles after `presets_forget_player`, and written and read back), and the case `left`, which now chooses one preset twice, its captain once
+sold and once retired: the whole selection with all roles is the same.
+
+A real summer as well (by hand, not in the suite, as it takes eight minutes): 28 February to August 2002 with the 200 oldest players of the game in ten presets. More than a hundred numbers were given up, nine of
+the ten captains among them, and every role kept its place. The first of these presets chosen on 20 August: captain 7418, all eleven takers of the
+shootout are there, and the box holds its 18 lines.
+
+Your small thing is cured too: Undo brings back `made`. The case `quiet` has it (chosen again, taken back: Save stays grey), failing before.
+
+Also new since `1e3bd7be`: the case `barred`, a banned man and a cup-tied one in real runs.
 
 ## What was run
 
