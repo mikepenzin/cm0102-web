@@ -3024,7 +3024,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
   (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
 - *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar, four seconds
-  after that one at most. It is the original's own pause between two lines, only longer, so the match is the same (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card
+  after that one at most. It is the original's own pause between two lines, only longer, so the match is the same: the save differs only in leftover heap addresses, as it does between two of the
+  original's own Commentary Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card
   that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none

@@ -31,7 +31,9 @@ test('a tick, an event, a player and a line are read back', () => {
 
 // A match as match_record.c would note it: 22 men, a tick each quarter of a second.
 function made() {
-  const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i] };
+  const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i],
+    // The game's own word (Match_Events +5): a line is still to come. Here: the newest events have none yet, and no further tick came. Set it to say otherwise.
+    held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
   const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
@@ -446,4 +448,29 @@ test('a free kick near the goal: the taker steps back, a wall goes towards its p
   run(120); const P = V.play.players.get(5), [x] = V.play.at(P, V.play.now);
   run(200); assert.ok(at(5).x < x - 1.5, `the taker is ${x - at(5).x} m behind the ball`);
   for (const p of V.places()) { const c = cells.get(p.id); if (p.id !== 5) assert.ok(Math.abs(p.x / 105 * 12 - c[1] - 0.5) < 0.62 && Math.abs(p.y / 68 * 9 - c[0] - 0.5) < 0.62, `man ${p.id}`); }
+});
+
+test('a foul: the ball is at the man who is fouled before the next line, not still with the one who passed to him', () => {
+  for (const id of [8169, 8170, 8171, 8172, 8174, 8178, 8179]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+    run(120);
+    // 5 passes to 9, 24 fouls 9: the lines come one after the other.
+    for (const [e, text] of [[{ id: 8311, who: 5, other: 9, ball: [5, 6] }, 'a pass to 9'], [{ id, who: 24, other: 9, ball: [1, 8] }, '24 fouls 9']]) { m.E.push({ tick: m.n.ticks, goals: [0, 0], ...e }); m.L.push({ event: m.E.length, text }); run(1); for (let k = 0; V.plays && k < 300; k++) run(1); run(60); }
+    const b = V.ball, p = V.places().find((q) => q.id === 9);
+    assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < 2.5, `${id}: the ball is ${Math.hypot(b.x - p.x, b.y - p.y).toFixed(1)} m from him`);
+  }
+});
+
+test('the game works out an attack over several pictures of the page: further ticks tell nothing while its lines are still to come', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, each = () => {}) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); each(); } };
+  for (let i = 0; i < 6; i++) { m.add(ALL, [0, 0], 11 + i); run(20); }
+  m.n.held = true;
+  m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 9], goals: [0, 0] }, { tick: m.n.ticks, id: 8191, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
+  run(10); m.add(ALL, [0, 0], 18); run(10); m.add(ALL, [0, 0], 19);
+  run(400, () => assert.equal(V.goals, 0, 'the goal before its line'));
+  m.L.push({ event: 1, text: 'a pass' }); run(300, () => assert.equal(V.goals, 0, 'the goal before its line'));
+  m.L.push({ event: 2, text: 'Goal' }); run(300); assert.equal(V.goals, 1);
+  // Events without a line are over when no line is to come.
+  m.n.held = null; m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 6], goals: [1, 0] }); m.n.held = false; run(10); assert.equal(V.told, 3);
 });

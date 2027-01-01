@@ -175,7 +175,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function record(on) {
     const at = module()?._rt_web_match_record?.(on ? 1 : 0);
     if (!on || !at) { notes = picture = figures = null; return Boolean(at); }
-    notes = new MatchNotes(() => globalThis.wasmMemory, at >>> 0);
+    notes = new MatchNotes(() => globalThis.wasmMemory, at >>> 0, entry);
     if (!notes.right) { log('page: the match notes are of another version'); notes = null; return false; }
     picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = null; earlier = '';
     return true;

@@ -8,8 +8,12 @@ export const SIZE = LINES + LAYOUT.lines * LAYOUT.line;
 const letters = new TextDecoder('windows-1252');
 
 export class MatchNotes {
-  // memory(): the engine's WebAssembly.Memory; at: where the notes are.
-  constructor(memory, at) { this.memory = memory; this.at = at; this.fresh(); }
+  // memory(): the engine's WebAssembly.Memory; at: where the notes are; entry(v): the match's entry.
+  constructor(memory, at, entry = () => 0) { this.memory = memory; this.at = at; this.entry = entry; this.fresh(); }
+
+  // A line of what is known is still to come: the byte +5 of Match_Events (engine +0x8f7a). The step asks get_next_event 0x6d78b0 for the next line (0x6b56b3), which has none when it is 0 (0x6d78b5),
+  // and only then goes on with the match (0x6b572c).
+  get waits() { const v = this.fresh(), u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), e = u32(this.entry(v) + 0x57), m = e && u32(e + 0x8f7a); return Boolean(m && m + 5 < v.byteLength && v.getUint8(m + 5)); }
 
   fresh() { const b = this.memory().buffer; if (this.v?.buffer !== b) { this.v = new DataView(b); this.b = new Uint8Array(b); } return this.v; }   // the memory grows: a new buffer
   number(i) { return this.fresh().getUint32(this.at + 4 * i, true); }

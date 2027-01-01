@@ -22,12 +22,12 @@ const spot = (x, y) => [x, x, y, y];
 // What an event of the engine is (its id less 8000, the lines of the original's events file), as a letter:
 // g, m a pass along the ground, c a chipped one, k a long ball or clearance, h a header, x, X a low and a high cross, s a shot, b a shot off
 // a leg, T, C, F, K, P the taker of a throw-in, corner, free kick, goal kick, penalty, p he gets the ball, r he runs with it, t a tackle won,
-// v a save, G a goal, R a red card, W, w, o, O past or over the goal (just, well), B the post or the bar, 1, 2, 3 out for a throw-in, corner, goal kick, 0, 4 a restart.
+// v a save, f a foul (who on other, the ball with the other), G a goal, R a red card, W, w, o, O past or over the goal (just, well), B the post or the bar, 1, 2, 3 out for a throw-in, corner, goal kick, 0, 4 a restart.
 const KINDS = {
-  r: '0 2 8-13 15 17-19 401-403 534 538-546 557 562-563 572-574 577-579 581-582 584 640 670', p: '3-4 6-7 16 29 32 467 510-511 527 548 558 583 651-652 667-668',
-  t: '34 528 599', g: '39-44 46 50 225 282-309 366-372 522 524 526 590-591 636 676', h: '45 47 49 373-376 461 519 635 661', k: '48 338-365 500 535 549',
+  r: '0 2 8-13 15 17-19 401-403 534 538-546 557 562-563 572-574 577-579 581-582 584 640 670', p: '3-4 6-7 16 29-33 168 462 467 510-511 527 548 558 583 651-652 667-668',
+  t: '34-35 528 599', g: '39-44 46 50 225 282-309 366-372 522 524 526 590-591 636 676', h: '45 47 49 373-376 461 519 635 661', k: '48 338-365 500 535 549',
   x: '51 389-400', X: '377-388', c: '226-281', m: '310-337 592-594', 0: '52 495', 1: '54', 2: '53', 3: '55', 4: '56-58 430 432 674', T: '59-60', F: '61', K: '62', P: '63', C: '64',
-  s: '66-67 70-126 565-566 585-588 596', b: '68', w: '127 131 486', O: '128-130 132-133 485', W: '134', o: '135', B: '136-139 483-484', v: '162 164 463-464 482 513', G: '191', R: '181-184',
+  s: '66-67 70-126 565-566 585-588 596', b: '68-69 167 189-190 662 664', f: '169-180', w: '127 131 486', O: '128-130 132-133 485', W: '134', o: '135', B: '136-139 483-484', v: '162-166 463-466 482 513', G: '191', R: '181-184',
 };
 const KIND = new Map();
 for (const [k, list] of Object.entries(KINDS)) for (const part of list.split(' ')) { const [a, b = a] = part.split('-').map(Number); for (let i = a; i <= b; i++) KIND.set(i, k); }
@@ -192,9 +192,10 @@ export class MatchPlay {
     if (aim) return this.touch({ ...base, who: -1, by: e.who, p: aim });
     if (k === '1') return this.touch({ ...base, who: -1, p: [clamp(m[0], 2, LENGTH - 2), cell[0] < 4.5 ? -0.8 : WIDTH + 0.8] });
     if (k === '2' || k === '3') return this.touch({ ...base, who: -1, p: [g - out, 34 + up * (6 + 8 * r)] });
-    if (e.who < 0 || !this.players.get(e.who)?.on) return null;
-    const at = k === 'P' ? [left ? 11 : LENGTH - 11, 34] : 'TCFK'.includes(k) ? this.taker[e.who] : null;
-    const o = this.touch({ ...base, who: e.who, to: e.other, p: at ?? m, b: at ? spot(...at) : box(cell), set: at });
+    const who = k === 'f' ? e.other : e.who;
+    if (who < 0 || !this.players.get(who)?.on) return null;
+    const at = k === 'P' ? [left ? 11 : LENGTH - 11, 34] : 'TCFK'.includes(k) ? this.taker[who] : null;
+    const o = this.touch({ ...base, who, to: k === 'f' ? -1 : e.other, p: at ?? m, b: at ? spot(...at) : box(cell), set: at });
     this.settle(6);
     return o;
   }
@@ -379,6 +380,7 @@ class Copy {
     for (; this.events < n.events; this.events++) this.E[this.events] = n.event(this.events);
   }
   get lines() { return this.from.lines; }
+  get waits() { return this.from.waits; }
   tick(i) { return this.T[i]; }
   event(i) { return this.E[i]; }
   line(i) { return this.from.line(i); }
@@ -390,7 +392,7 @@ export class MatchPicture {
   reset() {
     const n = this.notes;
     this.match = n.match; this.next = Math.max(0, n.ticks - 1); this.nextEvent = n.ticks ? n.tick(this.next).firstEvent : 0;
-    this.told = this.nextEvent; this.seen = n.lines; this.known = [n.ticks, n.events];
+    this.told = this.nextEvent; this.seen = n.lines; this.empty = 0;
     this.lines = [];                                       // told, and the picture is not there yet: { event, at, goal }
     this.marks = [];                                       // the events on the way ahead: { event, t, gate }
     this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.glides = 0; this.from = null; this.lastCut = -9; this.cutAt = 0; this.to = null;
@@ -447,8 +449,10 @@ export class MatchPicture {
       if (!this.brief && l.event - 1 < this.nextEvent && !this.mark(l.event - 1)) continue;
       if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
-    // A further tick: every line of what was known before it has been told.
-    if (n.ticks > this.known[0]) { this.told = Math.max(this.told, this.known[1]); this.known = [n.ticks, n.events]; }
+    // No line is to come (for three pictures: the last one is on the bar then): what has no line is over too. A further tick alone says nothing, the game works out an attack over
+    // several pictures of the page before it tells its first line.
+    this.empty = n.waits ? 0 : this.empty + 1;
+    if (this.empty > 2) this.told = Math.max(this.told, n.events);
   }
 
   // The player was on the usual screen or another tab of the match: what was told there, the first `lines` lines, is over and is not played again.
@@ -470,7 +474,7 @@ export class MatchPicture {
   get plays() {
     if (this.brief) return Boolean(this.moment?.on && this.moment.sure && !this.moment.done && this.told > this.moment.from) || this.owes;
     const stop = this.marks.find((m) => m.event >= this.told);
-    return this.lines.length > 0 || Boolean(stop && stop.gate - this.play.now > 0.5);
+    return this.lines.length > 0 || Boolean(stop && stop.gate - this.play.now > 0.8);
   }
   get behind() { return this.lines.length ? this.wall - this.lines[0].at : 0; }
 
@@ -693,7 +697,7 @@ export class MatchPicture {
       if ((this.to = this.late())) { if (this.apart(this.to) || this.calmly) this.leaving = FADE; else this.glide(this.to); }
     }
     const stop = this.marks.find((m) => m.event >= this.told), gate = stop ? stop.gate : P.time, l = this.aim, m = l && this.mark(l.event), far = m ? m.t - P.now : 0;
-    const want = far > 0.05 ? clamp(far / SOON, 1, FASTEST) : this.cutAt && !stop ? 1 : clamp((gate - P.now) / 0.45, 0.06, 1.2 + clamp(gate - P.now - 0.8, 0, 1) * 0.5);
+    const want = far > 0.05 ? clamp(far / SOON, 1, FASTEST) : this.cutAt && !stop ? 1 : clamp((gate - P.now) / 0.45, 0.06, 1.4 + clamp(gate - P.now - 0.8, 0, 1) * 0.5);
     this.rate += (want - this.rate) * Math.min(1, dt * 8);
     P.quick = this.rate;
     P.go(Math.max(P.now, Math.min(P.now + dt * this.rate, stop ? gate : Infinity)));
