@@ -2,7 +2,7 @@
 // time, a penalty shoot-out, a penalty in the match, a red card, and any Commentary Speed. It says what the match had and what of it was seen; a tie is a matter of
 // luck, so --seed takes another match of the same save (and --want extra|kicks|penalty|missed|red says whether this one had it: exit code 2 when it had not).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large]
+//   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large] [--asyncify: the engine in <build-web folder>-asyncify]
 //       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late] [--pace] [--quick] [--next] [--brief] [--away]
 // --tries n: with --want, on with the next seed until a match has it, at most n matches. Two runs of one seed are not the same match: the presses come at other moments.
 // --film: the page is filmed from the kick-off to half time (or --seconds n of it), and when each line was told and each goal was drawn is written beside it (matchfilm.mjs uses it, with --whole:
@@ -81,9 +81,10 @@ try {
   const start = async () => { await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 120000 }); if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go'); };
   const said = (text) => p.waitForFunction((t) => (document.getElementById('log')?.textContent ?? '').includes(t), text, { timeout: 600000, polling: 300 });
   if (flag('--next')) await p.addInitScript(() => { window.__next = true; });
-  await p.goto(base);
+  await p.goto(`${base}${flag('--asyncify') ? '?engine=asyncify' : ''}`);
   await start();
   await said('recomp: rules table');
+  if (flag('--asyncify')) check('the Asyncify engine runs', await p.evaluate(() => (document.getElementById('log')?.textContent ?? '').includes('page: engine /engine/asyncify/')));
   await p.evaluate(async () => {
     const { FS } = window.Module;
     FS.writeFile('/user/start.sav', new Uint8Array(await (await fetch('/start.sav')).arrayBuffer()));

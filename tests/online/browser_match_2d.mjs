@@ -122,9 +122,9 @@ const watchHost = () => {
     for (const { id, x, y } of men) { const o = places.get(id); if (o && Math.hypot(x - o[0], y - o[1]) > 0.5 + 26 * Math.max(dt, 0.1)) W.jumps++; places.set(id, [x, y]); }
   })(0);
 };
-// The friend's page: each text of the commentary bar and each minute, and when it came.
-const watchFriend = () => {
-  const W = window.__watch = { lines: [], minutes: [] }; let said = '', minute = '';
+// Either page's own screen: each text of the commentary bar and each minute, and when it came. The same count for the host and the friend, the option on or off.
+const watchScreen = () => {
+  const W = window.__screen = { lines: [], minutes: [] }; let said = '', minute = '';
   (function look() {
     requestAnimationFrame(look);
     const v = new DataView(wasmMemory.buffer), d = v.getUint32(0xb74c4c, true), n = d ? Math.min(1200, v.getInt16(d + 0x12e9a0, true)) : 0;
@@ -208,7 +208,7 @@ try {
   }
   check(ready.host && ready.friend, 'both are at the match');
   await shot(host, '1-kick-off');
-  await host.page.evaluate(watchHost); await friend.page.evaluate(watchFriend);
+  await host.page.evaluate(watchHost); await host.page.evaluate(watchScreen); await friend.page.evaluate(watchScreen);
   await wait(500);
   // ---- the match ----
   const start = Date.now(); let over = false, quiet = 0;
@@ -217,23 +217,23 @@ try {
     const on = await words(host);
     quiet = on.some(([t]) => /^(Pause|Kick Off|Re-start|Resume|Yes|Ok)/.test(t)) ? 0 : quiet + 1;
     over = quiet > 6 && on.some(([t]) => /^Match Overview/.test(t));          // no button to stop or start it: the last whistle
-    if (i % 60 === 59) console.log(`... ${Math.round((Date.now() - start) / 1000)} s, minute ${await friend.page.evaluate(() => window.__watch.minutes.at(-1)?.[0])}, the host can press: ${on.map(([t]) => t).filter(Boolean).slice(2, 8).join(', ')}`);
+    if (i % 60 === 59) console.log(`... ${Math.round((Date.now() - start) / 1000)} s, minute ${await friend.page.evaluate(() => window.__screen.minutes.at(-1)?.[0])}, the host can press: ${on.map(([t]) => t).filter(Boolean).slice(2, 8).join(', ')}`);
     if (i === 40) { await shot(host, '2-match'); await shot(friend, '2-match'); }
     await wait(400);
   }
   await wait(6000);
   await shot(host, '3-end'); await shot(friend, '3-end');
-  const W = await host.page.evaluate(() => window.__watch), F = await friend.page.evaluate(() => window.__watch);
+  const W = await host.page.evaluate(() => window.__watch), F = await friend.page.evaluate(() => window.__screen), H = await host.page.evaluate(() => window.__screen);
   check(over, 'the match came to its end');
   if (!off) { const e = await host.page.evaluate(edge); check(e[0] < e[1] + e[2] * 0.05, `nothing old stays painted beside the grass (${e})`); }
   const gaps = F.minutes.slice(1).map(([, t], i) => t - F.minutes[i][1]).sort((a, b) => a - b), q = (a, k) => a[Math.floor((a.length - 1) * k)];
   console.log(`= ${JSON.stringify({ off, secondsPerLine: ((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000 / Math.max(1, F.lines.length)).toFixed(2), seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
+  // How many of `of`'s lines the friend's screen had too (the last n letters the same, within five seconds), and how much later each came.
+  const shared = (of, n) => { const late = [], left = [...F.lines]; for (const [text, when] of of) { const k = left.findIndex(([t, w]) => t.slice(-n) === text.slice(-n) && Math.abs(w - when) < 5000); if (k >= 0) late.push(left.splice(k, 1)[0][1] - when); } return late.sort((a, b) => a - b); };
+  const share = (of, n) => `${shared(of, n).length} of ${of.length}`;
+  console.log(`= the friend's lines: of the host's screen ${share(H.lines, 12)} (12 letters), ${share(H.lines, 6)} (6)${off ? '' : `; of the host's notes ${share(W.lines, 12)}, ${share(W.lines, 6)}`}`);
   if (off) check(W.ticks === undefined && W.shown === 0, 'the option is off: nothing noted, no pitch');
   else {
-    // The same line: by its end, for the game shortens names on the screen. Two alike in a row are one at the friend's, and a very short one can go by between two packets.
-    const late = [], left = [...F.lines];
-    for (const [text, when] of W.lines) { const k = left.findIndex(([t, w]) => t.slice(-6) === text.slice(-6) && Math.abs(w - when) < 5000); if (k >= 0) late.push(left.splice(k, 1)[0][1] - when); }
-    late.sort((a, b) => a - b);
     // Most of a match's ticks are one step of the clock apart (the others are after a goal, a goal kick, a foul): with every second one missing none would be.
     const one = W.steps[1] ?? 0, all = Object.values(W.steps).reduce((a, b) => a + b, 0);
     check(one > 0.85 * all, `every tick of the match is noted, the friend's turns too (${one} of ${all} one step after the last)`);
@@ -241,8 +241,11 @@ try {
     check(W.noEvent.length < 0.05 * W.lines.length && !W.noEvent.some((t) => /goal for/i.test(t)), `the lines have their moment (${W.lines.length}, without: ${W.noEvent.join(' / ')})`);
     check(W.drawn === W.goals && W.early === 0, `each is played on the pitch (${W.drawn}), none before its line`);
     check(W.jumps === 0 && W.noBall < 5 && W.shown > 0.9 * W.frames, `no man jumps, the ball is there, the pitch is shown (${W.jumps}, ${W.noBall}, ${W.shown} of ${W.frames} frames before the kicks)`);
-    check(late.length > 0.7 * W.lines.length && q(late, 0.9) < 400, `the friend has the lines as the host does (${late.length} of ${W.lines.length}, half within ${q(late, 0.5)} ms, nine in ten within ${q(late, 0.9)} ms)`);
   }
+  // Screen against screen, the option on or off: by a line's last letters, for the two screens shorten a name each in its own way ("Juan Sebastián Verón", "Verón").
+  // Measured on 1 January 2027: 320 of 321 with the option on, 464 of 468 with it off; both screens had the same number of lines in each.
+  const late = shared(H.lines, 6);
+  check(late.length > 0.95 * H.lines.length && q(late, 0.9) < 400, `the friend's screen has the lines of the host's (${late.length} of ${H.lines.length}, half within ${q(late, 0.5)} ms, nine in ten within ${q(late, 0.9)} ms)`);
 } finally {
   await browser.close();
   relay.close();

@@ -40,7 +40,7 @@ it failed before (half of the ticks and events) and passes now. It also has the 
 
 Run on the real page too, as asked: `tests/online/browser_match_2d.mjs`, host Man Utd and friend Liverpool, each in a page of their own through a local relay. A match of 1:1
 with a shoot-out: 797 ticks one after the other, 2 goals told and both played on the pitch, none before its line, no man jumps, 6 of 412 lines without their moment (none of them a goal). The friend's screen has each line within
-0.1 s of the host's. The friend's match is not slower: 1.42 to 1.60 seconds a line in four matches with the option on, 1.69 in the one with it off; a quiet minute takes 0.57 and 0.58 s with it on, 0.57 s with it off.
+0.1 s of the host's. No slowing of the friend's match is seen: 1.42 to 1.60 seconds a line in five matches with the option on, 1.39 and 1.69 in two with it off (matches differ that much by themselves, so a small difference would not show). The friend's screen has as many lines as the host's: 321 and 321 with it on, 468 and 468 with it off.
 
 New in the recorder, please look: each tick has `end`, the clock at which its half ends (engine `+0x8ed4`, int16: 495 from 0x6b82a8, 990 at 0x6bda2b, 1155 at 0x6bdc88 and 0x6bdd7e, 1320 at 0x6be0dc, 0 or 1 when over). It is
 read where the clock is, before the original tick at 0x6bd930 runs, so the two belong together. A tick is 56 bytes now, the layout version is 2. Only a read: the saves with the recorder on and off and of main's engine are equal (four Charity Shield matches, seeds 1, 4, 7 and 10, one with no stop but half time and three in which the game asks for an answer).
