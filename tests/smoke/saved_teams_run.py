@@ -217,7 +217,7 @@ def case_others(a, base):
         ("Mine", {}), ("Second", {"human": 1}), ("Reserve", {"reserves": 1}), ("Elsewhere", {"club": CLUB + 1}),
         ("Country", {"national": 1, "club": 3}))]
     path = written(a, "others", mine)
-    r = Run(a, "others", path, [save_as(1, "New")])
+    r = Run(a, "others", path, [team(0), save_as(1, "New")])
     return [("the drop-down has one team: the next item is Save this team", bool(r.named("New")), r.log[-200:]),
             ("the other four stay in the save, as they were",
              r.teams and [t for t in r.teams if t["name"] not in ("Mine", "New")] == mine[1:], r.teams and [t["name"] for t in r.teams])]

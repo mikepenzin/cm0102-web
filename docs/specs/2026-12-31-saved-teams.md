@@ -1,7 +1,8 @@
 # Saved teams: the plan
 
-31 December 2026. Not built. The owner wants several teams of the player's own (Big matches, League, Cup), chosen before a match.
-A fresh session builds it after the 2D match. Key `saved-teams`, Club Legends first.
+31 December 2026; built on 1 January 2027 (saved_teams.c, teams_store.c, picker.c `picker_fill`). "As built" at the end says what
+was read for it and where it differs from the plan. The owner wants several teams of the player's own (Big matches, League, Cup),
+chosen before a match. Key `saved-teams`, Club Legends first.
 
 Sketches: [desktop](2026-12-31-saved-teams/desktop.svg), [phone](2026-12-31-saved-teams/phone.svg). Own drawings, invented names.
 
@@ -156,3 +157,32 @@ A smaller first version (first team only, ready names only, no Change button) is
 2. **Somebody missing:** ask first with the box, or set the team at once and only tell? Proposed: ask, only when somebody is missing.
 3. **On from the start** for everybody who has the feature, or to be switched on in Settings? Proposed: on (the lock then needs a small change).
 4. **The whole thing at once, or the smaller first version?** Proposed: the whole, since the save part is the same work.
+
+## As built (1 January 2027)
+
+The owner's answers: up to 6 teams for each squad; the tactic ticked, and it can be left out; the box only when somebody is missing;
+on from the start; the whole feature. So that "on" does not open it before its day, a locked `saved_teams` runs at off (the
+`locked` field in options.c).
+
+**Differences from the plan**
+
+- **When it is offered.** The plan said "not while the match exists". The match day `[0xb67a50]` and its entry for the club are there
+  before the match, when the game asks the manager for a team (0x7260f0), which is the moment to choose one. What holds a copy of
+  the team is the entry's engine at +0x57, made at 0x6b531c once every manager has gone on, its sides filled at 0x6dbafc and
+  written back at 0x6dbb6c when it is taken away (0x6b549e). So saved teams are offered until the club's own entry has its engine.
+  The entries: `[+0x19]`, 0x69 bytes each, `[+0x21]` of them, the clubs at +0x20 and +0x24 (0x6b5a31 to 0x6b5a46).
+- **Reasons**: short ones of our own in ten languages, as the original's are whole sentences too long for a row. The codes of
+  0x8cf5e0, read from their sentences in 0x7260f0: 1 cup-tied, 2 not eligible, 3 a trialist, 4 a second club, 5 to 7 signed too
+  late, 8 not registered for Europe, 9 absent without permission, 10 and 11 his loan. The others: away 0x7757d0, on loan 0x4cf6d0
+  with 0x4cf5a0, banned 0x55d270, injured 0x62c400 == 2, work permit 0x8c7560.
+- **A number that goes to another person** (0x7c6650, called when a player retires, 0x7a59e0, and for the new one in his place,
+  0x7abac0) leaves a mark in the team, not an empty place: the box then says "A former player, has left the club".
+- **Undo team** stands while the team and the tactic are still those that the choice wrote, on the same day; leaving the squad
+  screen does not take it away.
+- **No** on the tactic of a saved team keeps the saved tactic aside, so Yes brings the same one back.
+- **Another formation than at the save**: the eleven are first completed on the saved positions, then placed again on today's.
+- With the option on the whole drop-down is in the game's language, the three picks too; with it off, or locked, it is the one of before.
+- A part with the same player twice in a team is a damaged part.
+
+**Shown by** `ctest -R teams_store`, `tests/smoke/saved_teams_run.py` (the real game, every case above) and
+`web/test/savedteams-check.mjs` (a phone).
