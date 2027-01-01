@@ -38,6 +38,7 @@ export function kept(events, room) {
   return { rows: events.filter((e) => stay.has(e)), more: events.length - stay.size };
 }
 
+const ENDS = [45, 90, 105, 120];                           // the minutes at which a part of the match ends
 export class MatchFigures {
   constructor(notes) { this.notes = notes; this.restart(); }
 
@@ -45,7 +46,7 @@ export class MatchFigures {
     this.match = this.notes.match; this.record = null; this.nextTick = this.nextEvent = 0; this.sign = '';
     this.attacks = [];                                       // a tick with the ball at a man in the last third: [minute, side]
     this.tries = [];                                         // shots of the notes that the record has not counted: { side, x, y, rank, goal }
-    this.shots = []; this.counted = [0, 0]; this.last = null; this.booked = new Map(); this.from = this.notes.ticks > 200 ? null : 0;
+    this.shots = []; this.counted = [0, 0]; this.last = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.part = this.clock = 0; this.from = this.notes.ticks > 200 ? null : 0;
   }
 
   // Whether anything has changed.
@@ -58,8 +59,8 @@ export class MatchFigures {
     if (sign === this.sign) return false;
     this.sign = sign; this.record = record;
     for (const s of [0, 1]) this.count(s, record.shots[s] - this.counted[s]);
-    // A yellow card has no minute in the record: it is the minute at which the record first has it.
-    for (const m of record.men) { const b = this.booked.get(m.id) ?? []; while (b.length < m.yellow) b.push(this.from === null ? 0 : record.minute + 1); if (b.length) this.booked.set(m.id, b); }
+    // A yellow card has no minute in the record: it is that of its event (8185) in the notes, or else the one at which the record first has it.
+    for (const m of record.men) { const b = this.booked.get(m.id) ?? []; while (b.length < m.yellow) b.push(this.cards.get(m.id)?.[b.length] ?? (this.from === null ? 0 : record.minute + 1)); if (b.length) this.booked.set(m.id, b); }
     this.from = 0;
     return true;
   }
@@ -68,10 +69,15 @@ export class MatchFigures {
     const n = this.notes;
     for (this.nextTick = Math.max(this.nextTick, n.ticks - 250); this.nextTick < n.ticks; this.nextTick++) {
       const K = n.tick(this.nextTick), y = K.ball?.[1] ?? 5, side = K.holder < 0 ? -1 : K.holder < 20 ? 0 : 1;
+      // The minute of the tick as the game writes one: in added time that of the end of the half (the clock goes back at each break).
+      if (K.clock < this.clock) this.part++;
+      while (this.part < 3 && K.clock > ENDS[this.part] * 11 + 165) this.part++;
+      this.clock = K.clock; this.minutes[this.nextTick] = Math.min(ENDS[this.part] ?? 120, Math.floor(K.clock / 11) + 1);
       if ((side === 0 && y >= 8) || (side === 1 && y <= 3)) this.attacks.push([K.clock / 11, side]);
     }
     for (this.nextEvent = Math.max(this.nextEvent, n.events - 500); this.nextEvent < n.events; this.nextEvent++) {
       const e = n.event(this.nextEvent), k = kindOf(e.id), was = this.last;
+      if (e.id === 8185 && e.who >= 0) this.cards.set(e.who, [...(this.cards.get(e.who) ?? []), this.minutes[Math.max(0, e.tick - 1)]]);
       if (k === '-') continue;
       this.last = { k, who: e.who };
       if ((k === 's' || k === 'P') && e.who >= 0 && !(was?.k === 's' && was.who === e.who)) this.tries.push({ side: e.who < 20 ? 0 : 1, ...this.place(e, k), rank: 2, goal: false, event: this.nextEvent });

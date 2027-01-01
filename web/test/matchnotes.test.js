@@ -97,6 +97,8 @@ test('the figures come from the game\'s record: shots counted there, cards, subs
   [1, 3, 2, 29].forEach((x, i) => b(0x5b + i, x)); b(0x5f, -1); man(24, 0x2c, 1); v.setInt16(R + 0x4d, 30, true); read();
   man(24, 0x2d, 1); man(24, 0x34, 70); [1, 4, 5, 70].forEach((x, i) => b(0x5f + i, x)); b(0x63, -1); man(7, 0x30, 60); man(12, 0x32, 60); v.setInt16(R + 0x4d, 70, true); read();
   assert.deepEqual(what(), ['71,red,24,1,', '61,sub,12,0,7', '31,yellow,24,1,', '30,own,23,0,', '12,goal,9,0,']);
+  // At the fastest speed the record has a card some minutes late: its minute is that of the card in the notes.
+  m.add(ALL, [1, 0], 75 * 11 + 3); m.E.push({ tick: m.n.ticks, id: 8185, who: 3, other: -1, ball: null }); m.add(ALL, [1, 0], 78 * 11); man(3, 0x2c, 1); v.setInt16(R + 0x4d, 79, true); read(); assert.equal(what()[0], '76,yellow,3,0,');
   // His second yellow card, which the record has a minute after the red one, is no row of its own.
   const before = what(); man(24, 0x2c, 2); v.setInt16(R + 0x4d, 72, true); assert.ok(read()); assert.deepEqual(what(), before);
   b(0x53, 1); assert.equal(matchRecord(v, 64).five, null, 'no possession in a shoot-out, as on the game\'s screen');
@@ -204,4 +206,11 @@ test('a goal owed when the kicks begin: the pitch waits out the other screen, st
   // Two sides of the game's own: no stop, the kicks go on under it.
   H = kicksHold(); assert.ok(H(true, 30, 4) && H(true, 35, 4)); assert.ok(!H(true, 36.1, 4));
   H = kicksHold(); assert.ok(!H(false, 30, 4), 'nothing owed: no pitch');
+});
+
+test('a card in added time has the minute the game gives a goal there: 45 or 90, and a card just after the break its own', () => {
+  const m = made(), F = new MatchFigures(m.n), R = { minute: 99, end: 990, shots: [0, 0], five: null, incidents: [], men: [3, 4, 5, 6].map((id) => ({ id, yellow: 1, red: 0, on: -1, replaced: -1, off: -1, hurt: -1 })) };
+  const card = (clock, who) => { m.add(ALL, [0, 0], clock); m.E.push({ tick: m.n.ticks, id: 8185, who, other: -1, ball: null }); };
+  card(30 * 11, 3); card(47 * 11, 4); m.add(ALL, [0, 0], 496); card(47 * 11, 5); card(92 * 11, 6); F.read(R);
+  assert.deepEqual(F.events.map((e) => [e.id, e.minute]), [[6, 90], [5, 48], [4, 45], [3, 31]]);
 });

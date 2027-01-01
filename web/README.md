@@ -2989,8 +2989,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   is the game swapping the two colours. The line before stands small below it. Nothing is written into the engine.
 - *The figures* (`matchstats.js`): shots, Last 5 mins, goals, cards and substitutions come from the game's record of the match, the one Match Stats and Player Ratings are drawn
   from; the game fills it after the last line of a moment, so they are never ahead. Attacks by minute (ticks with the ball at a man in the last third, home up, away
-  down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. A yellow card's minute is the one
-  at which the record first has it; the record keeps none.
+  down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. The record keeps no
+  minute of a yellow card: it is the one of the card's event in the notes (45 or 90 in added time, as the game writes it).
   Last 5 mins is what the game's own bar has (after the last whistle the record goes a step further than the bar). Where the events are too many for the place, `kept()`
   leaves the weightiest, goals first and yellow cards last, and the last row says how many more there are.
 - *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
@@ -3019,7 +3019,7 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 
 By hand, with the game files and a browser build: `web/test/matchcup-check.mjs` plays a whole match as a manager would and counts lines, goals, moments and delay (its head has
 the options: extra time, the kicks, a penalty, a red card, every speed, the speed changed on the way); `tests/fixtures/cup_eves.py` makes the saves of the eve of a cup tie for it;
-`web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
+`web/test/matchspeeds.mjs` makes a table of every Commentary Speed; `web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
 
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
