@@ -5,7 +5,7 @@
 //   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large]
 //       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late] [--pace] [--quick] [--next] [--brief]
 // --tries n: with --want, on with the next seed until a match has it, at most n matches. Two runs of one seed are not the same match: the presses come at other moments.
-// --film: the page is filmed from the kick-off to half time, and when each line was told and each goal was drawn is written beside it (matchfilm.mjs uses it, with --whole:
+// --film: the page is filmed from the kick-off to half time (or --seconds n of it), and when each line was told and each goal was drawn is written beside it (matchfilm.mjs uses it, with --whole:
 // the whole match played out at any speed, as it was before the main moments alone were).
 // --pace: Commentary Speed changed during the match, both ways and while a goal is on its way, Pause Match and on, the large view at the fastest and the slowest.
 // --quick: Quick Result before the kick-off (the game has the button only there). --next: after the match on to the next one, which has to open in 2D again; nothing is saved.
@@ -262,10 +262,10 @@ try {
   if (value('--speed') && !steps) console.log(`… the speeds: ${JSON.stringify(await speed(Number(value('--speed'))))}`);
   if (flag('--whole') || flag('--brief')) await p.evaluate((on) => { const at = setInterval(() => { const P = window.__matchView.picture; if (!P) return; clearInterval(at); Object.defineProperty(P, 'brief', { configurable: true, get: () => on, set() {} }); }, 5); }, flag('--brief'));
   if (film) {
-    if (value('--label')) await p.evaluate((text) => { const l = document.createElement('div'); l.textContent = text; l.style.cssText = 'position:fixed;left:165px;top:0;width:752px;height:44px;z-index:99;background:#10161d;color:#fff;font:700 24px/44px system-ui;text-align:center'; document.body.append(l); }, value('--label'));
+    if (value('--label')) await p.evaluate((text) => { const l = document.createElement('div'); l.textContent = text; l.style.cssText = 'position:fixed;left:165px;top:0;width:1096px;height:44px;z-index:99;background:#10161d;color:#fff;font:700 24px/44px system-ui;text-align:center'; document.body.append(l); }, value('--label'));
     await p.evaluate(() => { const W = window.__watch; W.film = { lines: [], goals: [], drawn: [] }; let l = 0, g = 0, d = 0; (function f() { const V = window.__matchView, N = V?.notes, P = V?.picture; for (; N && l < N.lines; l++) W.film.lines.push([N.line(l).text, Date.now()]); if (W.goals > g) { g = W.goals; W.film.goals.push(Date.now()); } if ((P?.goals ?? 0) > d) { d = P.goals; W.film.drawn.push(Date.now()); } requestAnimationFrame(f); })(); });
-    for (const until = Date.now() + 300000; Date.now() < until;) { s = await screen(); if (s.fn === '718e90' && s.st === 3) break; await wait(200); }
-    await wait(4000);
+    for (const until = Date.now() + 300000; Date.now() < until;) { s = await screen(); if (s.fn === '718e90' && s.st === 3 && !value('--seconds')) break; const at = value('--seconds') && await p.evaluate(() => window.__watch.film.lines[0]?.[1]); if (at && Date.now() - at > value('--seconds') * 1000) break; await wait(200); }
+    if (!value('--seconds')) await wait(4000);
     const f = await p.evaluate(() => window.__watch.film), made = p.video(), rel = (x) => (x - filmed) / 1000;
     await ctx.close(); await made.saveAs(film); await made.delete();
     writeFileSync(`${film}.json`, JSON.stringify({ lines: f.lines.map(([a, b]) => [a, rel(b)]), goals: f.goals.map(rel), drawn: f.drawn.map(rel) }));
