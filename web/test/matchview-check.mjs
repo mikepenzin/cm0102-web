@@ -5,7 +5,7 @@
 // have no pitch; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus]] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--slow n] [--phone]
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus] [--tabs]] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--slow n] [--phone]
 //
 // --look folder: only pictures of a match to look at (play, a goal, the usual screen with the button), at twice the pixels; with --phone those of a
 // phone held sideways. They show the game: never into git.
@@ -240,6 +240,11 @@ try {
     await shot('2-stats');
     await press(297, 130); await wait(700);
     check('back on Match Overview: the pitch again', await p.locator('#matchview').isVisible());
+  }
+  // --tabs: with the option off, the same two presses of the game's own tabs: they change what comes after them in the match, so the save of a run with them is to be compared with one that has them too.
+  if (off && flag('--tabs')) {
+    const c = await p.evaluate(() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left, r.top, r.width / 1280, r.height / 800]; }), press = (x, y) => (flag('--phone') ? p.touchscreen.tap(c[0] + x * c[2], c[1] + y * c[3]) : p.mouse.click(c[0] + x * c[2], c[1] + y * c[3]));
+    await press(574, 130); await wait(1400); await press(297, 130); await wait(700);
   }
   await said('script reached label:Continue', 900000).catch(() => check('full time came', false));
   await shot('3-end');
