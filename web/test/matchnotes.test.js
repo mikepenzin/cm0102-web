@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
 import { MatchPicture } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
-import { kits } from '../matchview.js';
+import { kits, kicksHold } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -177,4 +177,31 @@ test('Commentary Speed changed while a goal is told and not drawn yet: it is pla
     for (let i = 0; i < 40; i++) { m.add(ALL, [1, 0], i % 20); run(8); }
     assert.equal(V.goals, 1, `brief ${from} to ${!from} after ${after} frames`); assert.ok(!V.owes);
   }
+});
+
+test('a long attack to a goal at the fastest speed, and another goal soon after: both are played out, each soon after its line, though the notes are written over meanwhile', () => {
+  const m = made(), { tick, event } = m.n;
+  m.n.tick = (i) => { assert.ok(i >= m.n.ticks - 256, `tick ${i} of ${m.n.ticks} is written over`); return tick(i); };
+  m.n.event = (i) => { assert.ok(i >= m.n.events - 512, `event ${i} of ${m.n.events} is written over`); return event(i); };
+  const V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  V.brief = true;
+  const note = (id, who = 9, ball = [4, 11]) => m.E.push({ tick: m.n.ticks - 1, id, who, other: -1, ball, goals: [0, 0] }), tell = () => { while (m.L.length < m.E.length) { m.L.push({ event: m.L.length + 1, text: '' }); run(6); } };
+  for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+  // A shot, and from it a corner and much passing, all of one tick: some fourteen seconds of play to the goal.
+  m.add(ALL, [0, 0], 50); note(8070); run(20); for (let i = 0; i < 9; i++) note(8283, i % 2 ? 9 : 3, [i % 2 ? 0 : 8, i % 2 ? 11 : 3]); note(8191); tell();
+  for (let i = 0; i < 10; i++) { m.add(ALL, [1, 0], 51); run(6); }
+  m.add(ALL, [1, 0], 52); note(8070); note(8191); tell();
+  for (let i = 0; i < 300; i++) { m.add(ALL, [2, 0], i % 20); if (i % 5 === 0) run(1); }
+  run(600); assert.equal(V.goals, 2); assert.ok(V.waits.every((w) => w < 6), `${V.waits}`);
+});
+
+test('a goal owed when the kicks begin: the pitch waits out the other screen, stays at the stop after it, and goes when it is played, when the match is re-started or after six seconds', () => {
+  // The manager's own match: the whistle, Penalty Takers over it (the picture's clock stands), then the stop.
+  let H = kicksHold();
+  assert.ok(H(true, 30, 4)); assert.ok(H(true, 30.2, 3), 'back from Penalty Takers'); assert.ok(H(true, 33, 3)); assert.ok(!H(false, 33.1, 3), 'the goal is played out');
+  H = kicksHold(); assert.ok(H(true, 30, 4) && H(true, 30.2, 3)); assert.ok(!H(true, 31, 4), 'Re-start Match: at once');
+  H = kicksHold(); assert.ok(H(true, 30, 3) && H(true, 35.9, 3)); assert.ok(!H(true, 36.1, 3), 'six seconds at most');
+  // Two sides of the game's own: no stop, the kicks go on under it.
+  H = kicksHold(); assert.ok(H(true, 30, 4) && H(true, 35, 4)); assert.ok(!H(true, 36.1, 4));
+  H = kicksHold(); assert.ok(!H(false, 30, 4), 'nothing owed: no pitch');
 });

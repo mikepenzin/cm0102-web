@@ -62,6 +62,18 @@ export function overview(v) {
   return { line, like, x1: Math.min(...tabs.map((w) => w.x1)), x2: Math.max(...tabs.map((w) => w.x2)), top: tabs[0].y2 + 6, bottom: floor - 6, clubs: [clubs[0], clubs[clubs.length - 1]], goals, minute: at(3)?.text.trim() ?? '', five };
 }
 
+// A goal told just before something that ends the pitch is played out first. hold(): whether the pitch stays once the kicks have begun; state: the match screen's (3: a stop).
+// With a side of the manager's own the game goes to Penalty Takers at once, then waits at a stop for Re-start Match: the pitch is there for the goal until that is pressed.
+// Else the kicks go on meanwhile. wall: the picture's seconds, which stand still while it is covered; six of them at most.
+export function kicksHold() {
+  let since = null, stop = false;
+  return (owes, wall, state) => {
+    since ??= wall; const on = owes && wall - since < 6 && !(stop && state !== 3);
+    stop ||= state === 3;
+    return on;
+  };
+}
+
 const rgb = (c) => [(c >> 11) * 255 / 31, (c >> 5 & 63) * 255 / 63, (c & 31) * 255 / 31].map(Math.round), css = (c) => `rgb(${c.join()})`;
 const apart = (a, b) => Math.hypot((a[0] - b[0]) * 0.55, (a[1] - b[1]) * 0.75, (a[2] - b[2]) * 0.4);
 const light = (c) => (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114);
@@ -94,7 +106,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, ended = null;
+  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null;
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -166,11 +178,13 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; ended = null; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; hold = spot = null; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
-    // A goal just before the kicks is played out first, six seconds at most: the kicks go on meanwhile, and their lines are on the bar.
-    if (now && !kicks && notes.ticks > 0 && shootOut()) { ended ??= picture.wall; kicks = !wanted || !picture.owes || picture.wall - ended > 6; }
-    const v = now ? view() : null, o = now && notes.ticks > 0 && !kicks ? overview(v) : null, some = Boolean(o);
+    const v = now ? view() : null, state = now ? v.getInt32(v.getUint32(TOP, true) + 0x1c, true) : 0;
+    if (now && !kicks && notes.ticks > 0 && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
+    // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out.
+    const here = now && notes.ticks > 0 && !kicks, o = here ? overview(v) ?? (state === 3 && picture.owes && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
+    if (o) spot = o;
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || !wanted || stopped(v) || menuOpen(v))) full = false;
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }

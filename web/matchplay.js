@@ -302,8 +302,28 @@ const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT =
 const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
 // The main moments (brief): what starts one, what belongs to one; seconds of build-up, of after; how long one may be told before it is too old, but a goal or a red card never is.
 const STARTS = 'sPBGR', PARTS = 'sPBGRvbwWoO', BUILD = 1.4, LEAST = 0.7, AFTER = 0.8, OLD = 1.6, DIM = 0.22;
+
+// The notes as they came, copied once: the engine's place for them holds 256 ticks and 512 events, and at the fastest speed it writes over a goal that still waits to be drawn.
+// Only what came and went while the page did not look is missing: first is the oldest tick that is here with all after it.
+class Copy {
+  constructor(notes) { this.from = notes; this.clear(); }
+  clear() { this.match = this.from.match; this.T = []; this.E = []; this.first = this.ticks = this.events = this.firstEvent = 0; }
+  read() {
+    const n = this.from;
+    if (n.match !== this.match || n.ticks < this.ticks) this.clear();
+    if (n.ticks - this.ticks > KEPT) this.ticks = this.first = n.ticks - KEPT;
+    if (n.events - this.events > 500) this.events = this.firstEvent = n.events - 500;
+    for (; this.ticks < n.ticks; this.ticks++) this.T[this.ticks] = n.tick(this.ticks);
+    for (; this.events < n.events; this.events++) this.E[this.events] = n.event(this.events);
+  }
+  get lines() { return this.from.lines; }
+  tick(i) { return this.T[i]; }
+  event(i) { return this.E[i]; }
+  line(i) { return this.from.line(i); }
+}
+
 export class MatchPicture {
-  constructor(notes) { this.notes = notes; this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
+  constructor(notes) { this.notes = new Copy(notes); this.notes.read(); this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
 
   reset() {
     const n = this.notes;
@@ -325,7 +345,7 @@ export class MatchPicture {
     const n = this.notes, goal = this.lines.find((l) => l.goal), left = this.lines.filter((l) => l.goal);
     this.skipped += this.lines.length - left.length; this.lines = left;
     if (on) { const b = n.ticks ? this.ball : null; this.calm = b && { x: b.x, y: b.y, z: 0, who: -1 }; this.men = new Map(this.places().map((m) => [m.id, m])); this.moments = []; this.moment = null; this.scanned = goal ? Math.max(0, goal.event - 3) : Math.min(this.told, n.events); this.leaving = 0; this.shade = 0; this.restAt = -9; }
-    else if (n.ticks) { this.moment = null; this.dim = 0; this.leaving = FADE; this.to = { tick: Math.max(0, goal ? n.event(goal.event).tick - 1 : n.ticks - 2) }; }
+    else if (n.ticks) { this.moment = null; this.dim = 0; this.leaving = FADE; this.to = { tick: Math.max(0, goal ? Math.max(n.first, n.event(goal.event).tick - 1) : n.ticks - 2) }; }
     this.short = on;
   }
 
@@ -343,14 +363,14 @@ export class MatchPicture {
 
   // The match went on: what of it may be drawn now.
   read() {
-    const n = this.notes;
+    const n = this.notes; n.read();
     if (n.match !== this.match || n.ticks < this.next) this.reset();
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
       if (!l.event) continue;
       this.told = Math.max(this.told, l.event);
       if (this.brief && !this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.scan(); if (!this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.skipped++; continue; } }
-      if (l.event - 1 >= n.events - 500) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
+      if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
     // A further tick: every line of what was known before it has been told.
     if (n.ticks > this.known[0]) { this.told = Math.max(this.told, this.known[1]); this.known = [n.ticks, n.events]; }
@@ -376,7 +396,7 @@ export class MatchPicture {
   // Until event `until` is on the way ahead, and some seconds of play.
   feed(until) {
     const n = this.notes, P = this.play;
-    if (this.cutAt || this.next < n.ticks - KEPT) return;
+    if (this.cutAt || this.next < n.first) return;
     for (let turns = 0; turns < 24 && (P.ahead < 3 || (this.nextEvent <= until && n.event(until).tick - this.next < NEAR)); turns++) {
       const e = this.nextEvent < n.events ? n.event(this.nextEvent) : null;
       if (e && e.tick <= this.next) {
@@ -397,7 +417,7 @@ export class MatchPicture {
   // Whether the picture must cut to be there in time: { t } on the way ahead, or { tick }.
   late() {
     const n = this.notes, P = this.play, l = this.aim;
-    if (this.next < n.ticks - KEPT) return { tick: n.ticks - 2 };
+    if (this.next < n.first) return { tick: n.ticks - 2 };
     if (this.cutAt && ((P.now >= this.cutAt && !this.lines.some((x) => x.event < this.nextEvent)) || (l && l.event >= this.nextEvent))) return { tick: this.next };
     if (!l || (!l.goal && this.wall - this.lastCut < BETWEEN)) return null;
     const m = this.mark(l.event), way = m ? m.t - P.now : P.ahead + 1.2 * Math.max(1, n.event(l.event).tick - this.next);
@@ -429,7 +449,7 @@ export class MatchPicture {
   // The main moments among the events the engine has worked out: { from, end (events), first, last (kinds), sure: a goal, a red card or a penalty }.
   scan() {
     const n = this.notes;
-    for (this.scanned = Math.max(this.scanned, n.events - 480); this.scanned < n.events; this.scanned++) {
+    for (this.scanned = Math.max(this.scanned, n.firstEvent); this.scanned < n.events; this.scanned++) {
       const i = this.scanned, e = n.event(i), k = kindOf(e.id), m = this.moments[this.moments.length - 1];
       if (!PARTS.includes(k)) continue;
       const sure = 'GRP'.includes(k);
@@ -455,7 +475,7 @@ export class MatchPicture {
   shorten(dt) {
     const n = this.notes, P = this.play;
     // The picture stood still meanwhile (another screen of the game, a hidden tab) and the notes of its moment are written over: it is over.
-    if (this.moment && this.nextEvent <= this.moment.end && this.next < n.ticks - KEPT) { const m = this.moment; this.moment = null; this.moments = this.moments.filter((x) => x !== m); this.restAt = -9; this.start(n.ticks - 1); }
+    if (this.moment && this.nextEvent <= this.moment.end && this.next < n.first) { const m = this.moment; this.moment = null; this.moments = this.moments.filter((x) => x !== m); this.restAt = -9; this.start(n.ticks - 1); }
     this.scan();
     for (const m of this.moments) if (!m.at && this.told > m.end) m.at = this.wall;
     const sure = this.moments.find((m) => m.sure && m !== this.moment);
@@ -466,9 +486,9 @@ export class MatchPicture {
       const drop = (m) => { m.done = true; const left = this.lines.filter((l) => l.event < m.from || l.event > m.end); this.skipped += this.lines.length - left.length; this.lines = left; };
       this.moments = this.moments.filter((m) => { const old = !m.sure && (sure ? m !== sure : m.at && this.wall - m.at > OLD); if (old && (m.at || !sure)) { drop(m); return false; } return true; });
       const m = sure ?? this.moments[0];
-      if (m && n.event(m.from).tick < n.ticks - KEPT) { drop(m); this.moments = this.moments.filter((x) => x !== m); } else if (m && this.told >= m.from - 12) {
+      if (m && (m.from < n.firstEvent || n.event(m.from).tick < n.first)) { drop(m); this.moments = this.moments.filter((x) => x !== m); } else if (m && this.told >= m.from - 12) {
         const e = n.event(m.from);
-        this.start(Math.max(0, n.ticks - KEPT + 8, e.tick - 4));
+        this.start(Math.max(n.first, e.tick - 4));
         for (let turns = 0; turns < 6 && !this.mark(m.from); turns++) { this.feed(m.from); if (this.cutAt) this.start(this.next); else if (this.next >= n.ticks) break; }
         const at = this.mark(m.from), before = clamp(BUILD - (m.at ? this.wall - m.at : 0), LEAST, BUILD);
         if (at) { if (at.t - before > P.now) this.skip(at.t - before); this.moment = m; m.start = this.wall; m.on = false; this.cuts++; } else drop(m), this.moments = this.moments.filter((x) => x !== m);
@@ -485,6 +505,11 @@ export class MatchPicture {
         this.feed(m.end);
         // The men's next places are far off (a goal, a break): the moment is played to its end from where they are.
         while (this.cutAt && this.nextEvent <= m.end) this.place(n.event(this.nextEvent));
+        // A long way to a goal that is told (from a corner, say): only its last seconds.
+        const goal = this.marks.find((x) => x.goal && x.event < this.told);
+        if (goal && goal.t - P.now > BUILD + 2) { this.skip(goal.t - BUILD); this.cuts++; m.on = false; m.dark = undefined; m.start = this.wall; }
+      }
+      if (m.on) {
         const stop = this.marks.find((x) => x.event >= this.told), gate = stop ? stop.gate : Infinity, far = stop ? gate - P.now : 9;
         this.rate += (clamp(far / 0.7, 0.05, (sure && !m.sure) || this.behind > 1.3 ? 1.6 : 1.15) - this.rate) * Math.min(1, dt * 8);
         P.go(Math.max(P.now, Math.min(P.now + dt * this.rate, gate)));
@@ -504,7 +529,7 @@ export class MatchPicture {
     }
     if (!this.moment) {
       if (this.wall - this.restAt > 0.7) {
-        this.restAt = this.wall; const tick = Math.max(0, n.ticks - KEPT + 8, this.told < n.events ? n.event(this.told).tick - 1 : n.ticks - 1);
+        this.restAt = this.wall; const tick = Math.max(n.first, this.told < n.events ? n.event(this.told).tick - 1 : n.ticks - 1);
         this.rest.restart(); this.rest.tick(n.tick(Math.min(tick, n.ticks - 1)));
       }
       const all = new Map(); for (const p of this.rest.players.values()) if (p.on && p.filled >= 0) all.set(p.id, this.rest.at(p, 1));
