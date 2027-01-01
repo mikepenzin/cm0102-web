@@ -322,7 +322,7 @@
   #matchview p, #matchview ul { margin: 0; padding: 0; list-style: none; }
   #matchview-field { position: relative; grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; background: #12291e; }
   #matchview-pitch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #matchview-field svg { position: absolute; right: 5px; bottom: 5px; width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: rgba(10, 15, 20, .6); fill: none; stroke: #fff; stroke-width: 2; }
+  #matchview-field svg[class] { position: absolute; right: 5px; bottom: 5px; width: 20px; height: 20px; padding: 3px; border-radius: 4px; background: rgba(10, 15, 20, .6); fill: none; stroke: #fff; stroke-width: 2; }
   #matchview:not(.full) #matchview-field .less, #matchview.full #matchview-field .more { display: none; }
   #matchview-line { --back: #0a0f14; --ink: #fff; grid-column: 1; grid-row: 2; min-width: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     background: var(--back); color: var(--ink); box-shadow: inset 2px 2px rgba(255, 255, 255, .3), inset -2px -2px rgba(0, 0, 0, .4); }
@@ -333,7 +333,7 @@
   #matchview-line.still { box-shadow: inset 0 0 0 4px var(--ink); }
   #matchview-side { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: .35em; padding: .5em .7em; background: #10161d; }
   #matchview-side h4 { flex: none; margin: 0; font-size: 1em; font-weight: 700; color: #ffe600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  #matchview-side canvas { width: 100%; display: block; min-height: 0; flex: none; }
+  #matchview-side > svg, #matchview-side > canvas { width: 100%; display: block; min-height: 0; flex: none; }
   #matchview-attacks { height: 5.6em; }
   #matchview-shots { height: 11.5em; }
   .matchview-share { display: flex; align-items: center; gap: .5em; font-variant-numeric: tabular-nums; }
@@ -346,7 +346,11 @@
   #matchview-events svg { flex: none; width: 1.15em; height: 1.15em; }
   #matchview-events span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #matchview-events em { flex: none; margin-left: -.15em; font-style: normal; white-space: pre; }
-  #matchview-events .more { padding-left: 2.5em; color: #b9c3cd; }
+  #matchview-events .more { padding-left: 2.5em; color: #b9c3cd; text-decoration: underline; text-underline-offset: .2em; }
+  /* More events than rows: a press on the list or its head shows them all, to scroll, and the few again. */
+  #matchview-events.press, #matchview-events-name[data-more="1"] { pointer-events: auto; cursor: pointer; }
+  #matchview-events-name[data-more="1"]::after { content: ' ▾'; } #matchview-events-name[data-more="1"][aria-expanded="true"]::after { content: ' ▴'; }
+  #matchview-events.open { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
   #matchview.small #matchview-shots, #matchview.small #matchview-shots-name, #matchview.tall #matchview-shots, #matchview.tall #matchview-shots-name, #matchview.narrow #matchview-side { display: none; }
   #matchview.small #matchview-side { padding: .3em .5em; gap: .2em; }
   #matchview.small #matchview-attacks { height: 4.6em; }
@@ -1434,18 +1438,18 @@
     <div id="fx" aria-hidden="true"></div>
     <button id="matchview-open" data-gate="match-view" aria-pressed="false" hidden></button>
     <section id="matchview" data-gate="match-view" hidden>
-      <div id="matchview-field"><canvas id="matchview-pitch" aria-hidden="true"></canvas>
+      <div id="matchview-field"><svg id="matchview-pitch" aria-hidden="true"></svg>
         <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="less" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></div>
       <div id="matchview-line" data-raw><p id="matchview-say"></p><p id="matchview-before"></p></div>
       <div id="matchview-side">
         <p id="matchview-home" class="matchview-board" data-raw><span></span><span></span></p>
         <p id="matchview-away" class="matchview-board" data-raw><span></span><span></span></p>
         <p id="matchview-minute" class="matchview-board" data-raw></p>
-        <h4 class="matchview-figures" data-t>Attacks by minute</h4><canvas id="matchview-attacks" class="matchview-figures" aria-hidden="true"></canvas>
-        <h4 class="matchview-figures" id="matchview-shots-name" data-t>Shots (ring: goal)</h4><canvas id="matchview-shots" class="matchview-figures" aria-hidden="true"></canvas>
+        <h4 class="matchview-figures" data-t>Attacks by minute</h4><svg id="matchview-attacks" class="matchview-figures" aria-hidden="true"></svg>
+        <h4 class="matchview-figures" id="matchview-shots-name" data-t>Shots (ring: goal)</h4><svg id="matchview-shots" class="matchview-figures" aria-hidden="true"></svg>
         <div id="matchview-five" class="matchview-figures"><h4 data-t>Last 5 mins</h4><p class="matchview-share"><b></b><span><i></i><i></i></span><b></b></p></div>
         <div id="matchview-tries" class="matchview-figures"><h4 data-t>Shots</h4><p class="matchview-share"><b></b><span><i></i><i></i></span><b></b></p></div>
-        <h4 data-t>Match events</h4><ul id="matchview-events" data-raw></ul>
+        <h4 id="matchview-events-name" data-t>Match events</h4><ul id="matchview-events" data-raw></ul>
       </div>
     </section>
     <button id="type-chip" hidden>

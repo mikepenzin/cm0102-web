@@ -2993,13 +2993,18 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   minute of a yellow card: it is the one of the card's event in the notes (45 or 90 in added time, as the game writes it). Each tick
   has where its half ends, from the engine, so this holds too when the option is switched on in the middle of a match.
   Last 5 mins is what the game's own bar has (after the last whistle the record goes a step further than the bar). Where the events are too many for the place, `kept()`
-  leaves the weightiest, goals first and yellow cards last, and the last row says how many more there are.
+  leaves the newest on top whatever it is, then the weightiest (goals, red cards, missed penalties, yellow cards, substitutions, injuries), and the last row says how many more there
+  are. A press on the list, or on its head, shows them all there, to scroll, and the next one the few again; the list takes its own presses, the game gets none.
 - *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
   goes to the usual middle and back (first half or second, date, competition, referee, attendance and weather are there); the next match opens from above again.
 - *Large*: a tap (or click) on the pitch makes it as large as the page beside the page's own buttons, with the clubs, goals, minute and events at the left; one more, a menu or a question
   of the game, another screen, half time and the end bring the usual size back. A tap on the view never reaches the game under it (`takes()`, asked by
   `touch.js`); a pinch, a long press and a drag on the usual size do what they do on the game. Large, the view takes all of them.
-- *When there is none*: before kick-off, after a Quick Result, and at a friend's computer in online play (the match runs on the host's). From the start of
+- *Before the kick-off* nobody is placed yet, so the usual screen stays, with the button: yellow, the match will open on the pitch; a press changes that.
+- *In a pause*: the engine notes a tick only when the match goes on. Switched on in Settings (or the page opened) while the match stands, the pitch is there at once all the same: `standing()`
+  (`matchnotes.js`) reads the men's parts, numbers and names where the engine has them, and the ball only when no line waits to be told. The figures come from the record as ever;
+  a card from before the notes began has no minute.
+- *When there is none*: after a Quick Result, and at a friend's computer in online play (the match runs on the host's). From the start of
   a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A goal told just before the kicks is played out first
   (`owes`), six seconds at most; the game does not wait for it. A menu of the game hides the view while it is open.
 - *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
@@ -3008,8 +3013,13 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   the match on too, and those ticks are noted as the host's own.
 - *What is ours*: the movement between the parts (`matchplay.js`). Each man must be in his part at each tick, the ball with the man the
   event names; between them the paths change speed as little as they can and nobody stands on another. It is a picture of the match, not a record of steps.
-- *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
-  not get there before its line is on the match screen.
+- *Where a man looks, and the ball's way*: a small point at the edge of each disc, under all the discs so that it covers no number, towards where he runs, or standing towards the ball
+  (`facing()`); he turns no quicker than a man can. A line runs from the kick to the ball and fades when it has come, broken where the ball is in the air; it goes on to the receiver, with an arrow,
+  only when that touch is told, and never for a shot (`way()`).
+- *While the match stands at a line* the men off the ball shift a little about their places (`idle()`): only for the eye, the paths stay. Not with less motion.
+- *No goal before its line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does not get to a goal before its line is
+  on the match screen. A pass, a cross or a run can still be drawn some seconds before its line (up to 5.3 s in two matches, 1 January 2027): with no line waiting the match goes on, and an important
+  event then brings lines for the ones before it.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
   line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
@@ -3018,8 +3028,12 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
   three seconds, the pitch is drawn ten times a second instead of at every frame; the line stays as quick. Late is against the screen's own beat, so a
   screen of 30 a second (an iPhone in Low Power Mode) keeps its full rate, also with a few dropped. Half a minute later the full rate is tried again, then less and
-  less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes. On a machine four times slower than ours, with no graphics card, a whole
-  match at Fastest still lasts longer with the view (54 to 64 s, and 44 to 50 s with the option off; measured 1 January 2027): still to be made lighter. `matchview-check.mjs --time --slow 4`, with and without `--off`, says how long the same match lasts.
+  less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes.
+- *SVG, no canvas*: Chromium hands every canvas on the page over again with each picture of the page, drawn on or not, on the thread the match runs on. Pitch and charts are SVG
+  therefore; of it only what changed is painted, and attributes are set only when they are another (`put()`). On a machine four times slower than ours, with no graphics card, a whole match at Fastest lasts 53 s with the view and 50 s with the option
+  off (62 s on canvases; each the mean of three, 1 January 2027); at 2560 x 1600 and two dots a pixel the page shows 41 pictures a second, 43 with the option off, 20 on canvases. The canvases are
+  kept for a while, for an iPhone could prefer them: on the preview, `?pitch=canvas` in the address turns them on in this browser, `?pitch=svg` off (`flatTest()`, `paint()`: the same nodes, painted).
+  `matchview-check.mjs --time --slow 4`, with and without `--off`, says how long the same match lasts.
 - *Away and back* (`back()`): what was told while the player was on the usual screen or another tab of the match is over and is not played on the pitch afterwards. A goal told on
   the pitch and not played out yet still is, unless the player was away for more than six seconds.
 - *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or

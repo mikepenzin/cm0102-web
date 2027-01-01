@@ -29,14 +29,16 @@ export function matchRecord(v, entry) {
   return { at: r, minute: v.getInt16(r + 0x4d, true), end: v.getInt16(r + 0x4f, true), shots: both(0x127), target: both(0x128), five: v.getInt32(r + 0x53, true) ? null : five[0] && five[1] ? five : [50, 50], men, incidents };
 }
 
-// Which of the match's events stay where there is room for so many rows, in their order: the goals first, then red cards, missed penalties, substitutions, injuries,
-// and yellow cards last; of one kind the newest. The last row is then for how many are left out.
-const RANK = { goal: 0, own: 0, penalty: 0, red: 1, missed: 2, sub: 3, hurt: 4, yellow: 5 };
+// Which of the match's events (the newest first) stay where there is room for so many rows, in their order: the goals first, then red cards, missed penalties,
+// yellow cards before the substitutions and injuries; of one kind the newest. What happened last stands on top whatever it is. The last row is then for how many are left out.
+const RANK = { goal: 0, own: 0, penalty: 0, red: 1, missed: 2, yellow: 3, sub: 4, hurt: 5 };
 export function kept(events, room) {
   if (events.length <= room) return { rows: events, more: 0 };
-  const stay = new Set(events.map((e, i) => [e, i]).sort((a, b) => RANK[a[0].what] - RANK[b[0].what] || a[1] - b[1]).slice(0, Math.max(1, room - 1)).map(([e]) => e));
+  const stay = new Set(events.map((e, i) => [e, i]).sort((a, b) => (a[1] && b[1] ? RANK[a[0].what] - RANK[b[0].what] : 0) || a[1] - b[1]).slice(0, Math.max(1, room - 1)).map(([e]) => e));
   return { rows: events.filter((e) => stay.has(e)), more: events.length - stay.size };
 }
+
+const key = (e) => `${e.what} ${e.id} ${e.minute}`;
 
 export class MatchFigures {
   constructor(notes) { this.notes = notes; this.restart(); }
@@ -45,7 +47,7 @@ export class MatchFigures {
     this.match = this.notes.match; this.record = null; this.nextTick = this.nextEvent = 0; this.sign = '';
     this.attacks = [];                                       // a tick with the ball at a man in the last third: [minute, side]
     this.tries = [];                                         // shots of the notes that the record has not counted: { side, x, y, rank, goal }
-    this.shots = []; this.counted = [0, 0]; this.last = this.scored = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
+    this.shots = []; this.counted = [0, 0]; this.last = this.scored = null; this.booked = new Map(); this.cards = new Map(); this.came = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
   }
 
   // Whether anything has changed.
@@ -56,11 +58,14 @@ export class MatchFigures {
     this.follow();
     const sign = JSON.stringify([record.minute, record.end, record.shots, record.five, record.incidents, record.men.map((m) => [m.yellow, m.red, m.on, m.replaced, m.off])]);
     if (sign === this.sign) return false;
+    // The notes begin in the middle of the match (switched on in a pause): the minutes of the cards before are not known.
+    if (!this.record && this.from !== null && record.minute > (n.ticks ? n.tick(0).clock / 11 : 0) + 2) this.from = null;
     this.sign = sign; this.record = record;
     for (const s of [0, 1]) this.count(s, record.shots[s] - this.counted[s]);
     // A yellow card has no minute in the record: it is that of its event (8185) in the notes, or else the one at which the record first has it.
     for (const m of record.men) { const b = this.booked.get(m.id) ?? []; while (b.length < m.yellow) b.push(this.cards.get(m.id)?.[b.length] ?? (this.from === null ? 0 : record.minute + 1)); if (b.length) this.booked.set(m.id, b); }
     this.from = 0;
+    for (const e of this.events.reverse()) if (!this.came.has(key(e))) this.came.set(key(e), this.came.size);          // in which order they came, for those of one minute
     return true;
   }
 
@@ -121,7 +126,8 @@ export class MatchFigures {
       const i = gone.findIndex((g) => side(g.id) === side(m.id) && g.minute === m.on), off = i < 0 ? null : gone.splice(i, 1)[0].id;
       add(m.on, 'sub', m.id, { off });
     }
-    return all.map((e, i) => [e, i]).sort((a, b) => b[0].minute - a[0].minute || b[1] - a[1]).map(([e]) => e);
+    const when = (e) => this.came.get(key(e)) ?? Infinity;
+    return all.map((e, i) => [e, i]).sort((a, b) => b[0].minute - a[0].minute || (when(a[0]) === when(b[0]) ? b[1] - a[1] : when(b[0]) - when(a[0]))).map(([e]) => e);
   }
 
   // Three minutes a bar: how many more ticks of attack the home side had (up) or the away side (down).
