@@ -162,7 +162,7 @@ try {
       await runs(); await got(); const [x, y] = [574, 130]; await press(x, y); await wait(900); const tab = (await screen()).tab; await press(297, 130); await wait(900);
       check('and its tabs take a press', tab !== (await screen()).tab && await got() === 'down up down up');
       await runs(); await set('on'); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {});
-      const back = await screen(); check('on again: the pitch, with its men', back.shown && !back.full && back.men.every((n) => n > 6), JSON.stringify([back.shown, back.full, back.men]));
+      const back = await screen(); back.men = await p.evaluate(() => { const all = window.__matchView.picture?.places() ?? []; return [0, 1].map((k) => all.filter((m) => (m.id < 20 ? 0 : 1) === k).length); }); check('on again: the pitch, with its men', back.shown === true && !back.full && back.men.every((n) => n > 6), JSON.stringify([back.shown, back.full, back.men]));
       if (flag('--no-webgl')) { const r = await p.evaluate(() => { const a = document.getElementById('canvas-2d')?.getBoundingClientRect(), b = document.getElementById('canvas').getBoundingClientRect(), v = document.getElementById('matchview').getBoundingClientRect(); return a && [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height, (v.left - a.left) / a.width, (v.top - a.top) / a.height].map((n) => Number(n.toFixed(3))); }); check('without WebGL: the second canvas exactly over the first, the 2D match at its place on it', r && r.slice(0, 4).every((n) => Math.abs(n) < 1) && Math.abs(r[4] - 0.13) < 0.02, JSON.stringify(r)); }
     }
   };
