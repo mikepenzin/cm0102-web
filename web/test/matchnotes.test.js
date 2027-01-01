@@ -33,7 +33,7 @@ test('a tick, an event, a player and a line are read back', () => {
 function made() {
   const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i],
     // The game's own word (Match_Events +5): a line is still to come. Here: the newest events have none yet, and no further tick came. Set it to say otherwise.
-    open: 0, held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
+    open: 0, get over() { return E.length - this.open; }, held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
   const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
@@ -498,4 +498,18 @@ test('no line waits and the match goes on, and then an important event brings li
   m.n.held = true; for (const i of [0, 1, 2]) { say(i); m.n.open--; run(150); } assert.equal(V.told, 3); assert.ok(far(8) < 4 || far(7) < 4);
   // What has left the ring without a line is over.
   m.n.held = false; put(8, 5, [5, 6]); put(5, 9, [5, 6]); m.n.open = 1; run(10); assert.equal(V.told, 4);
+});
+
+test('which events are surely over: what is left in the game\'s ring of twelve can still get a line, also when it is full, and when an event never got into it', () => {
+  const buffer = new ArrayBuffer(1 << 16), v = new DataView(buffer), E = 0x1000, M = 0xc000, ids = [], N = new MatchNotes(() => ({ buffer }), 0x100, () => 64);
+  v.setUint32(64 + 0x57, E, true); v.setUint32(E + 0x8f7a, M, true);
+  Object.defineProperties(N, { events: { get: () => ids.length }, event: { value: (i) => ({ id: ids[i] }) } });
+  const ring = (r, w, of) => { v.setUint16(M + 12, r, true); v.setUint16(M + 8, w, true); for (let i = 0; i < 12; i++) v.setUint16(M + 0x30 + 14 * i, of[i] ?? 0, true); };
+  for (let i = 0; i < 20; i++) ids.push(8300 + i);
+  ring(8, 8, {}); assert.equal(N.over, 20, 'empty: all is told');
+  ring(5, 8, { 5: 8317, 6: 8318, 7: 8319 }); assert.equal(N.over, 17);
+  ring(5, 8, { 6: 8318 | 0x8000, 7: 8319 }); assert.equal(N.over, 18, 'the one at the read place is told');
+  ring(8, 8, Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(8 + i) % 12, 8308 + i]))); assert.equal(N.over, 8, 'full');
+  ids.splice(18, 0, 9999); ring(5, 8, { 5: 8317, 6: 8318, 7: 8319 }); assert.equal(N.over, 17, 'the 9999 is in the notes and not in the ring');
+  v.setUint32(E + 0x8f7a, 0, true); assert.equal(N.over, 21, 'no match there');
 });

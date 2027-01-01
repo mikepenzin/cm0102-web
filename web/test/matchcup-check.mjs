@@ -309,7 +309,7 @@ try {
       if (!V.shown) (W.away ??= []).push(now);
       // What became of each goal: told when, and the picture's state at each change of it.
       if (V.picture) { const P = V.picture, s = JSON.stringify([V.shown, W.goals, P.goals, P.owes, P.lines.filter((l) => l.goal).length, P.moments.filter((m) => m.sure).map((m) => [m.from, m.end, Boolean(m.at)]), P.moment && [P.moment.from, P.moment.end, P.moment.on]]); if (s !== W.state) { W.state = s; (W.path ??= []).push(`${Math.round(now)} t${N.ticks} ${s}`); } }
-      if (W.notes) { const r = W.notes, x = { now, ticks: [], events: [], lines: [] }; for (; r.t < N.ticks; r.t++) { const k = N.tick(r.t); x.ticks.push({ ...k, cells: [...k.cells], keepers: [...k.keepers] }); } for (; r.e < N.events; r.e++) x.events.push(N.event(r.e)); for (; r.l < N.lines; r.l++) x.lines.push(N.line(r.l)); r.all.push([now, x.ticks, x.events, x.lines, N.waits, N.open]); }
+      if (W.notes) { const r = W.notes, x = { now, ticks: [], events: [], lines: [] }; for (; r.t < N.ticks; r.t++) { const k = N.tick(r.t); x.ticks.push({ ...k, cells: [...k.cells], keepers: [...k.keepers] }); } for (; r.e < N.events; r.e++) x.events.push(N.event(r.e)); for (; r.l < N.lines; r.l++) x.lines.push(N.line(r.l)); r.all.push([now, x.ticks, x.events, x.lines, N.waits, N.over]); }
       mark(true); close(4);
       if (P.goals > W.goals) W.early++;
       if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }

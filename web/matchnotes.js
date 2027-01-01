@@ -14,10 +14,20 @@ export class MatchNotes {
   // A line of what is known is still to come: the byte +5 of Match_Events (engine +0x8f7a). The step asks get_next_event 0x6d78b0 for the next line (0x6b56b3), which has none when it is 0 (0x6d78b5),
   // and only then goes on with the match (0x6b572c).
   get waits() { const m = this.telling(); return Boolean(m?.u8(5)); }
-  // How many of the newest events can still get a line: the game keeps the last twelve in a ring (0x6d6f70: the next goes to +8, the oldest that is left is at +0xc), an important one starts the
-  // commentary (+5), and that reads on from +0xc (0x6d78b0). Until then the match goes on for several ticks with no line waiting, and the lines that come then may be of events long before.
-  get open() { const m = this.telling(); return m ? (m.u16(8) - m.u16(12) + 12) % 12 : 0; }
-  telling() { const v = this.fresh(), u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), e = u32(this.entry(v) + 0x57), m = e && u32(e + 0x8f7a); return m && m + 14 < v.byteLength ? { u8: (o) => v.getUint8(m + o), u16: (o) => v.getUint16(m + o, true) } : null; }
+  // How many events are surely over, the newest ones can still get a line: the game keeps the last twelve in a ring of 14 bytes each from +0x30 (0x6d6f70: the next goes to +8, the oldest
+  // that is left is at +0xc, its id is 0 once it is told), an important one starts the commentary (+5), and that reads on from +0xc (0x6d78b0). Until then the match goes on for several ticks with
+  // no line waiting, and the lines that come then may be of events long before. Not every event gets into the ring, so the oldest one there is looked for by its id.
+  get over() {
+    const m = this.telling(), all = this.events;
+    if (!m) return all;
+    let r = m.u16(12), n = (m.u16(8) - r + 12) % 12 || 12, id = 0;
+    for (; n && !(id = m.u16(0x30 + 14 * (r % 12)) & 0x7fff); n--) r++;
+    if (!n) return all;
+    const at = Math.max(0, all - n);
+    for (let i = at; i >= Math.max(0, at - 12); i--) if (this.event(i).id === id) return i;
+    return at;
+  }
+  telling() { const v = this.fresh(), u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), e = u32(this.entry(v) + 0x57), m = e && u32(e + 0x8f7a); return m && m + 0xd8 < v.byteLength ? { u8: (o) => v.getUint8(m + o), u16: (o) => v.getUint16(m + o, true) } : null; }
 
   fresh() { const b = this.memory().buffer; if (this.v?.buffer !== b) { this.v = new DataView(b); this.b = new Uint8Array(b); } return this.v; }   // the memory grows: a new buffer
   number(i) { return this.fresh().getUint32(this.at + 4 * i, true); }
