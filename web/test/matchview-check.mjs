@@ -246,7 +246,10 @@ try {
     const c = await p.evaluate(() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left, r.top, r.width / 1280, r.height / 800]; }), press = (x, y) => (flag('--phone') ? p.touchscreen.tap(c[0] + x * c[2], c[1] + y * c[3]) : p.mouse.click(c[0] + x * c[2], c[1] + y * c[3]));
     await press(574, 130); await wait(1400); await press(297, 130); await wait(700);
   }
-  await said('script reached label:Continue', 900000).catch(() => check('full time came', false));
+  await said('script reached label:Continue', 900000).catch(async () => {
+    const at = await p.evaluate(() => { const v = new DataView(wasmMemory.buffer), d = v.getUint32(0xb74c4c, true) + 0xba95e, all = []; for (let w = d; w < d + 400 * 0x18c; w += 0x18c) { if (!(v.getUint32(w + 0x0c, true) & 1)) continue; let s = ''; for (let e = w + 0x80; e < w + 0x18c && v.getUint8(e); e++) s += String.fromCharCode(v.getUint8(e)); if (s.trim()) all.push(s.trim()); } return [v.getUint32(v.getUint32(0xb74c32, true), true).toString(16), ...all]; });
+    check('full time came (this script answers no question of the game: matchcup-check.mjs does)', false, JSON.stringify(at).slice(0, 700));
+  });
   await shot('3-end');
   const pace = await p.evaluate(() => { const t = [...window.__watch.times].sort((a, b) => a - b), at = (q) => t[Math.floor((t.length - 1) * q)]; return `${t.length} frames from the match screen to full time, ${at(0.5)} ms the middle one, ${at(0.95)} ms at 95 %, ${at(1)} ms the longest`; });
   console.log(`… ${pace}`);
