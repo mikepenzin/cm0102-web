@@ -162,7 +162,7 @@ try {
       await runs(); await got(); const [x, y] = [574, 130]; await press(x, y); await wait(900); const tab = (await screen()).tab; await press(297, 130); await wait(900);
       check('and its tabs take a press', tab !== (await screen()).tab && await got() === 'down up down up');
       await runs(); await set('on'); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {});
-      const back = await screen(); check('on again: the pitch, with its men', back.shown && !back.full && back.men.every((n) => n > 6), JSON.stringify([back.shown, back.full, back.men]));
+      const back = await screen(); back.men = await p.evaluate(() => { const all = window.__matchView.picture?.places() ?? []; return [0, 1].map((k) => all.filter((m) => (m.id < 20 ? 0 : 1) === k).length); }); check('on again: the pitch, with its men', back.shown === true && !back.full && back.men.every((n) => n > 6), JSON.stringify([back.shown, back.full, back.men]));
       if (flag('--no-webgl')) { const r = await p.evaluate(() => { const a = document.getElementById('canvas-2d')?.getBoundingClientRect(), b = document.getElementById('canvas').getBoundingClientRect(), v = document.getElementById('matchview').getBoundingClientRect(); return a && [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height, (v.left - a.left) / a.width, (v.top - a.top) / a.height].map((n) => Number(n.toFixed(3))); }); check('without WebGL: the second canvas exactly over the first, the 2D match at its place on it', r && r.slice(0, 4).every((n) => Math.abs(n) < 1) && Math.abs(r[4] - 0.13) < 0.02, JSON.stringify(r)); }
     }
   };
@@ -322,7 +322,8 @@ try {
         for (const o of P.play.touches) if (o.ofEvent && o.event !== undefined && o.t <= P.play.now && !W.movedAt.has(o.event)) W.movedAt.set(o.event, now);
         // A line that waits for the pitch is told when the page shows it.
         const shown = P.patient ? P.said : N.lines; W.lineSeen = Math.max(W.lineSeen, N.lines - 30);
-        for (; W.lineSeen < shown; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); if (at !== undefined && at < now - 50) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
+        for (; W.lineSeen < shown; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); const E = N.event(e - 1), twice = [0, 1, 2, 3].some((k) => e + k < N.events && N.event(e + k).id === E.id && N.event(e + k).who === E.who);          // the same again right after it: the notes give a line to the first of the two, it can be the other's
+          if (at !== undefined && at < now - 50 && !twice) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
       }
       if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball && !P.out) W.noBall = (W.noBall ?? 0) + 1; }
       // At the speeds where the match waits for the pitch nobody hurries: how often a man is quicker than one can run, the ball quicker than it flies, and how long the ball

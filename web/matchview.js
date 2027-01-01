@@ -266,7 +266,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
     if (now && !late()) figures.read(matchRecord(v, entry(v)));
     // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
-    const show = there && wanted && (notes.ticks > 0 || early || half), waits = there && wanted && !show;
+    const show = there && wanted && (notes.ticks > 0 || Boolean(early) || half), waits = there && wanted && !show;
     if (waits !== waiting) { waiting = waits; words(); }
     // Away by the player's own wish (the usual screen, another tab): how many lines had been told by when. What was told there is not played again on the way back.
     if (now && !show && notes.ticks && (!wanted || v.getInt32(v.getUint32(TOP, true) + 0x24, true) !== OVERVIEW)) { picture.notes.read(); heard.push([performance.now(), notes.lines]); }
