@@ -3,7 +3,9 @@
 // luck, so --seed takes another match of the same save (and --want extra|kicks|penalty|red says whether this one had it: exit code 2 when it had not).
 //
 //   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large]
-//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file]
+//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl]
+// --hands: presses, drags, the wheel and two fingers on the pitch and across its edge (the game may get none of what began there), the option off and on again in Settings
+// during the match, and the page's end. --no-webgl: the canvas gives the game no WebGL, so that it is drawn on the page's second canvas (drawing.js).
 //
 // The saves of the eve of a cup tie: tests/fixtures/cup_eves.py. By hand (it needs the game files, a browser build of the engine and the save).
 import { createRequire } from 'node:module';
@@ -35,6 +37,7 @@ try {
   await ctx.route('**/start.sav', (r) => r.fulfill({ body: readFileSync(save) }));
   let exit = null;
   await ctx.exposeFunction('__matchExit', (o) => { exit = o; });
+  if (flag('--no-webgl')) await ctx.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { return this.id === 'canvas' ? null : real.apply(this, a); }; });
   await ctx.addInitScript(([s, seed]) => {
     for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-stats', 'no']]) localStorage.setItem(k, v);
     // After each frame's drawing: what is on the page then is what is painted.
@@ -58,7 +61,7 @@ try {
     } });
   }, [steps ?? LOAD.join('; '), seed]);
   const p = await ctx.newPage(), errors = [];
-  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack ?? '').split('\n')[1]?.trim() ?? ''}`));
   p.on('dialog', (d) => d.accept());
   const start = async () => { await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 120000 }); if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go'); };
   const said = (text) => p.waitForFunction((t) => (document.getElementById('log')?.textContent ?? '').includes(t), text, { timeout: 600000, polling: 300 });
@@ -97,6 +100,64 @@ try {
   };
   const find = (s, re) => s.on.find(([t]) => re.test(t)), pitch = async () => { const r = await p.evaluate(() => { const r = document.getElementById('matchview-pitch').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); if (phone) await p.touchscreen.tap(...r); else await p.mouse.click(...r); };
   const shot = async (n) => { if (look) { const path = join(look, `${phone ? 'phone' : 'desktop'}-${n}.png`); await p.screenshot({ path }); console.log(path); } };
+  // --hands. What the game gets is what arrives at its canvas.
+  const hands = async () => {
+    // The match may stop meanwhile (half time, a question): on with it first.
+    const runs = async () => { for (let i = 0; i < 60; i++) { const s = await screen(); if (s.fn === '899ea0') { if (i < 2) await shot(`question-${i}`); await press(...find(s, /^Ok/)?.slice(1) ?? find(s, /^Back/)?.slice(1) ?? [1120, 754]); } else if (s.fn === '718e90' && (s.st === 3 || !s.on.some(([t]) => /^Pause/.test(t)))) await press(72, 160); else if (s.fn === '718e90' && s.st === 4) return s; await wait(700); } const s = await screen(); throw new Error(`the match does not go on: ${s.fn} ${s.st} ${JSON.stringify(s.on.slice(0, 30))}`); };
+    const where = () => p.evaluate(() => { const r = (id) => { const q = document.getElementById(id).getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }; }; return { pitch: r('matchview-pitch'), box: r('matchview'), canvas: r('canvas') }; });
+    await p.evaluate(() => { window.__got = []; for (const k of ['mousedown', 'mouseup', 'wheel']) document.getElementById('canvas').addEventListener(k, (e) => window.__got.push(`${k === 'wheel' ? k : k.slice(5)}${e.button || ''}`)); });
+    const got = async () => { await wait(350); return p.evaluate(() => window.__got.splice(0).join(' ')); }, full = () => p.evaluate(() => window.__matchView.full);
+    const { pitch: q, canvas: c } = await where(), on = [q.x + q.w * 0.4, q.y + q.h * 0.5], on2 = [q.x + q.w * 0.6, q.y + q.h * 0.6], still = [c.x + 72 * c.w / 1280, c.y + 44 * c.h / 800];          // still: the minute in the side bar, where a press does nothing
+    if (phone) {
+      const cdp = await ctx.newCDPSession(p), touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      const drag = async (a, b) => { await touch('touchStart', a); for (let i = 1; i <= 8; i++) { await touch('touchMove', [a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8]); await wait(25); } await touch('touchEnd'); };
+      await touch('touchStart', on); await wait(800); await touch('touchEnd');
+      check('a long press on the pitch: nothing for the game, no large view', await got() === '' && !await full());
+      await drag(on, still); check('a drag off the pitch: nothing for the game', await got() === '' && !await full());
+      await drag(still, on); { const g = await got(); check('a drag onto the pitch: the game\'s, down and up', g === 'down up' && !await full(), g); }
+      const zoom = () => p.evaluate(() => Number(document.getElementById('canvas').style.getPropertyValue('--zs') || 1)), two = async (from, to) => { const at = (d) => [[on[0] - d, on[1]], [on[0] + d, on[1]]]; await touch('touchStart', ...at(from)); for (let i = 1; i <= 8; i++) { await touch('touchMove', ...at(from + (to - from) * i / 8)); await wait(25); } await touch('touchEnd'); };
+      await two(20, 60); await wait(400);
+      const z = await zoom(), w = await where(); check('two fingers apart on the pitch: the picture is larger, the 2D match with it', z > 1.2 && w.pitch.w > q.w * 1.2 && await got() === '', JSON.stringify([z, q.w, w.pitch.w]));
+      await two(60, 15); await wait(500); check('and together: as before', await zoom() === 1 && await got() === '');
+    } else {
+      const drag = async (a, b, button = 'left') => { await p.mouse.move(...a); await p.mouse.down({ button }); await p.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await p.mouse.move(...b, { steps: 4 }); await p.mouse.up({ button }); };
+      await p.mouse.click(...on, { button: 'right' }); check('the right button on the pitch: nothing for the game, no large view', await got() === '' && !await full());
+      await p.mouse.move(...on); await p.mouse.wheel(0, 300); check('the wheel over the pitch: nothing for the game', await got() === '');
+      await drag(on, still); check('a drag off the pitch: nothing for the game', await got() === '' && !await full());
+      await drag(still, on); { const g = await got(); check('a drag onto the pitch: the game\'s, down and up', g === 'down up' && !await full(), g); }
+      await p.mouse.move(...on); await p.mouse.down(); await p.mouse.move(c.x + 5, 5); await p.mouse.up(); await p.mouse.click(...still); { const g = await got(); check('a press let go outside the game does not keep the next one', g === 'down up', g); }
+      await drag(on, on2); if (await full()) await pitch(); await got();
+    }
+    await runs(); await wait(500); await got(); await pitch(); await wait(500); check('a tap on the pitch: large', await full());
+    // The option in Settings, from the large view and from the usual size.
+    for (const size of ['the large view', 'the usual size']) {
+      const set = async (to) => { await p.evaluate(() => document.getElementById('settings-open').click()); await p.click('#settings-tab-patches'); await p.selectOption('#settings-patches select[data-option="match_view"]', to); await wait(300); await p.evaluate(() => document.querySelector('dialog[open]')?.close()); await wait(600); };
+      if (size === 'the usual size') await runs();
+      const before = await full();
+      await set('off');
+      const gone = await p.evaluate(() => { const V = window.__matchView, c = document.getElementById('canvas').getBoundingClientRect(), at = document.elementFromPoint(c.left + c.width * 0.4, c.top + c.height * 0.45); return [V.shown, V.full, V.notes === null, V.picture === null, document.getElementById('matchview').hidden, document.getElementById('matchview-open').hidden, at.id]; });
+      const lines = await p.evaluate(() => new Promise((done) => { const v = () => { const d = new DataView(wasmMemory.buffer), top = d.getUint32(0xb74c32, true), w = d.getUint32(0xb74c4c, true) + 0xba95e + d.getInt32(top + 0x54, true) * 0x18c; return d.getUint32(w + 0x0c, true) & 1 && d.getUint8(w + 0x80) !== 0; }, end = Date.now() + 20000; (function f() { if (v()) done(true); else if (Date.now() > end) done(false); else setTimeout(f, 50); })(); }));
+      await shot(`option-off-${before ? 'large' : 'usual'}`);
+      check(`the option off during the match, from ${size}: the usual screen whole, no recorder, the game's own bar speaks`, before === (size === 'the large view') && gone.slice(0, 6).join() === 'false,false,true,true,true,true' && /^canvas/.test(gone[6]) && lines, JSON.stringify([before, ...gone, lines]));
+      await runs(); await got(); const [x, y] = [574, 130]; await press(x, y); await wait(900); const tab = (await screen()).tab; await press(297, 130); await wait(900);
+      check('and its tabs take a press', tab !== (await screen()).tab && await got() === 'down up down up');
+      await runs(); await set('on'); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {});
+      const back = await screen(); check('on again: the pitch, with its men', back.shown && !back.full && back.men.every((n) => n > 6), JSON.stringify([back.shown, back.full, back.men]));
+      if (flag('--no-webgl')) { const r = await p.evaluate(() => { const a = document.getElementById('canvas-2d')?.getBoundingClientRect(), b = document.getElementById('canvas').getBoundingClientRect(), v = document.getElementById('matchview').getBoundingClientRect(); return a && [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height, (v.left - a.left) / a.width, (v.top - a.top) / a.height].map((n) => Number(n.toFixed(3))); }); check('without WebGL: the second canvas exactly over the first, the 2D match at its place on it', r && r.slice(0, 4).every((n) => Math.abs(n) < 1) && Math.abs(r[4] - 0.13) < 0.02, JSON.stringify(r)); }
+    }
+  };
+  // The page goes with the pitch open: nothing of the 2D match runs on or keeps the engine's memory.
+  const leave = async () => {
+    const r = await p.evaluate(async () => {
+      const V = window.__matchView, shown = V.shown; let frames = 0; const real = window.requestAnimationFrame;
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      for (let i = 0; i < 100 && window.wasmMemory; i++) await new Promise((r) => setTimeout(r, 50));
+      window.requestAnimationFrame = (f) => { if (/picture\.brief/.test(String(f))) frames++; return real.call(window, f); };
+      await new Promise((r) => setTimeout(r, 1200)); V.refresh();
+      return { shown, memory: window.wasmMemory ?? null, view: window.__matchView ?? null, kept: [V.notes, V.picture, V.figures].map((x) => x === null), shownNow: V.shown, frames };
+    });
+    check('the page goes with the pitch open: the picture, its figures and their views of the memory are let go, nothing runs on', r.shown && r.memory === null && r.view === null && r.kept.every(Boolean) && !r.shownNow && r.frames === 0, JSON.stringify(r));
+  };
   // On to the next match screen: every question answered as the match check does.
   const toMatch = async (what) => {
     let picked = false, was = '', same = 0;
@@ -135,8 +196,9 @@ try {
     const mark = (frame) => { const [game, ours, on] = bars(); for (const o of open) { if (frame && game === o.text) o.game = true; if (ours === o.text) { if (!o.told && !on) W.usual++; o.told = true; } } };
     // A line that is over: seen, or on the game's bar alone (hidden), or on neither (both): the engine was so far behind that it came and went between two frames.
     const close = (keep) => { while (open.length > keep) { const o = open.shift(); if (o.told) W.told++; else (o.game ? W.hidden : W.both).push([o.read, o.text]); } };
-    W.end = () => close(0); window.__painted = () => { if (open.length) mark(true); };
+    W.end = () => close(0); window.__painted = () => { if (open.length && window.wasmMemory) mark(true); };
     (function look(now) {
+      if (!window.wasmMemory) return;                        // the page goes (--hands)
       requestAnimationFrame(look);
       const V = window.__matchView, P = V?.picture, N = V?.notes;
       if (was) W.times.push(now - was); was = now;
@@ -172,6 +234,7 @@ try {
     if (!off && flag('--large') && s.shown && !s.full && s.st === 4 && !kicks && !large) { large = true; await wait(300); await pitch(); await wait(500); console.log(`… large: ${(await screen()).full}`); }
     // Two pictures of the pitch where only the main moments are played out: between two of them, and in one.
     if (look && s.shown && s.st === 4 && minute > 8) for (const [k, n] of [[false, 'between'], [true, 'moment']]) if (!had[n] && await p.evaluate((k) => { const P = window.__matchView.picture; return P.brief && P.playing === k && (k ? P.dim === 0 : P.dim > 0.4); }, k)) { had[n] = true; await shot(n); }
+    if (flag('--hands') && s.shown && s.st === 4 && minute > 3) { await hands(); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {}); await leave(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
     if (s.st === 3) large = false;
     if (minute > 92 && !had.extra && s.st === 4 && s.bars === 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
     if (kicks && !had.kicks) { had.kicks = true; await wait(700); const k = await screen(); if (!off) check('the shoot-out is on the usual screen, no pitch, no large view, no button', !k.shown && !k.full && !k.button, JSON.stringify([k.shown, k.full, k.button])); }
@@ -206,8 +269,8 @@ try {
   if (exit?.save && value('--save')) writeFileSync(value('--save'), Buffer.from(exit.save, 'base64'));
   check('no page errors', errors.length === 0, errors.join('; '));
 } catch (e) {
-  check('the run went to its end', false, e.message.slice(0, 900));
-  if (look) for (const q of browser.contexts().flatMap((c) => c.pages())) await q.screenshot({ path: join(look, 'lost.png') }).catch(() => {});
+  if (e !== 0) check('the run went to its end', false, e.message.slice(0, 900));
+  if (look && e !== 0) for (const q of browser.contexts().flatMap((c) => c.pages())) await q.screenshot({ path: join(look, 'lost.png') }).catch(() => {});
 } finally { await browser.close(); server.close(); }
 console.log(ok ? 'match cup check: all ok' : 'match cup check: FAILED');
 if (ok && value('--want') && !value('--want').split(',').every((w) => had[w])) { console.log(`this match had no ${value('--want')}`); process.exitCode = 2; }

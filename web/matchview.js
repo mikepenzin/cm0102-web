@@ -94,7 +94,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '';
+  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false;
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -163,6 +163,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const stopped = (v) => [3, 5].includes(v.getInt32(v.getUint32(TOP, true) + 0x1c, true));
 
   function look() {
+    if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
     if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
@@ -191,21 +192,28 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   });
   onLanguage(words);
   words();
-  setInterval(look, 300);
+  const clock = setInterval(look, 300);
 
-  // A press on the pitch: large, and back. What is under the view must not get a press: a tap of touch.js asks takes(), a mouse's press on the canvas is held back here.
-  // Large, the view takes every press itself, for the game's buttons under it cannot be seen.
+  // A press on the pitch: large, and back. What is under the view must not get a press, a drag or the wheel: touch.js asks over() where a touch begins and takes() at a
+  // tap; a mouse's press is held back here with all that follows it until its release, wherever that is. A press that began on the game stays the game's, its release on the
+  // pitch too. Large, the view takes every press itself, for the game's buttons under it cannot be seen.
   const inside = (el, x, y) => { const r = el.getBoundingClientRect(); return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }, over = (x, y) => shown && box.style.visibility !== 'hidden' && inside(box, x, y);
   const grow = () => { const v = view(); full = !full && !stopped(v); look(); };
   function takes(x, y) { if (!over(x, y)) return false; if (inside(pitch, x, y)) grow(); return true; }
-  let held = false;
-  for (const kind of ['mousedown', 'mouseup']) addEventListener(kind, (e) => {
-    if (!e.isTrusted || e.target !== canvas || !(kind === 'mousedown' ? over(e.clientX, e.clientY) : held)) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    if (kind === 'mouseup' && e.button === 0 && over(e.clientX, e.clientY) && inside(pitch, e.clientX, e.clientY)) grow();
-    held = kind === 'mousedown';
+  const held = new Set(), ends = new AbortController(), press = { capture: true, signal: ends.signal }, keep = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+  addEventListener('mousedown', (e) => {
+    held.delete(e.button);
+    if (!e.isTrusted || e.target !== canvas || !over(e.clientX, e.clientY)) return;
+    keep(e); held.add(e.button);
     canvas.focus({ preventScroll: true });
-  }, { capture: true });
+  }, press);
+  addEventListener('mousemove', (e) => { if (!e.buttons) held.clear(); else if (e.isTrusted && held.size) keep(e); }, press);
+  addEventListener('mouseup', (e) => {
+    if (!e.isTrusted || !held.delete(e.button)) return;
+    keep(e);
+    if (e.button === 0 && !e.ctrlKey && e.target === canvas && over(e.clientX, e.clientY) && inside(pitch, e.clientX, e.clientY)) grow();
+  }, press);
+  addEventListener('wheel', (e) => { if (e.isTrusted && e.target === canvas && over(e.clientX, e.clientY)) keep(e); }, { ...press, passive: false });
   box.addEventListener('click', (e) => { if (full && inside(pitch, e.clientX, e.clientY)) grow(); });
 
   function tick(now) {
@@ -358,5 +366,13 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     g.lineWidth = 3.5; g.strokeStyle = INK; g.strokeText(m.info.name, best.x, best.y); g.fillStyle = '#fff'; g.fillText(m.info.name, best.x, best.y);
   }
 
-  return { refresh: look, takes, get picture() { return picture; }, get notes() { return notes; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get line() { return shown ? line : null; } };
+  // The page goes, or the game has ended (loader.js letPageGo): nothing here runs on, and nothing keeps the engine's memory.
+  function dispose() {
+    gone = true;
+    clearInterval(clock); cancelAnimationFrame(frame); ends.abort();
+    frame = 0; notes = picture = figures = null; players = []; kit = null; shown = there = full = false;
+    box.hidden = button.hidden = true;
+  }
+
+  return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get line() { return shown ? line : null; } };
 }

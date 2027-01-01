@@ -795,9 +795,10 @@ const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), ca
 const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', String(on));
 // A pinch zooms the picture (touch.js): a feature in early access (features.js 'pinch-zoom'); featureAccess is defined
 // with the account below, before any touch can come.
+const onMatchView = (x, y) => window.__matchView?.over(x, y) ?? false;      // the 2D match lies there, over the game (matchview.js)
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
   onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn(),
-  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)), takes: (x, y) => window.__matchView?.takes(x, y) ?? false });
+  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)), takes: (x, y) => window.__matchView?.takes(x, y) ?? false, ours: onMatchView });
 // A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
 // Only a real change of size: a browser may send a resize with the same size (a bar shown again).
 let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
@@ -825,7 +826,7 @@ function resumeAudio() {
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());      // the game uses the right button
-mountMacRightButton({ canvas });                     // a Mac: Control and a click (or a drag) is the right button's
+mountMacRightButton({ canvas, ours: onMatchView });  // a Mac: Control and a click (or a drag) is the right button's
 // A click of a real mouse gives the keys to the game. Not a click that touch.js made, and not while the on-screen
 // keyboard's field has the focus: taking the focus from it would close the keyboard at every tap.
 canvas.addEventListener('mousedown', (e) => {
@@ -2577,6 +2578,7 @@ function letPageGo() {
   quiet(() => { const node = M?.SDL2?.audio?.scriptProcessorNode; if (node) { node.onaudioprocess = null; node.disconnect(); } });
   quiet(() => M?.SDL2?.audioContext?.close?.());
   quiet(() => turnChannel?.close());
+  quiet(() => { window.__matchView?.dispose(); window.__matchView = null; });           // its picture and figures have views of the engine's memory
   if (!M || !made || typeof made !== 'object') return;           // no engine was made (or the checks' stand-in)
   for (const name of Object.keys(made)) {
     quiet(() => { if (typeof M[`_${name}`] === 'function') M[`_${name}`] = null; });
