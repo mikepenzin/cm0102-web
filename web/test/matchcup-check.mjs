@@ -224,7 +224,7 @@ try {
   // The page goes with the pitch open: nothing of the 2D match runs on or keeps the engine's memory.
   // In the middle of a hold (a line has just come, and the next one waits for the pitch): whatever the player does then is taken at once, and the match goes on after it.
   const held = async () => {
-    const now = () => p.evaluate(() => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), at = top && v.getUint32(top, true) === 0x718e90 ? v.getUint32(top + 0x14, true) : 0, q = at && at + 0x6d < v.byteLength ? v.getUint32(at + 0x5b, true) : 0; return { holds: q > 0 && q + 0x110 < v.byteLength && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 4000, lines: window.__matchView.notes?.lines ?? -1, shown: window.__matchView.shown }; });
+    const now = () => p.evaluate(() => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), at = top && v.getUint32(top, true) === 0x718e90 ? v.getUint32(top + 0x14, true) : 0, q = at && at + 0x6d < v.byteLength ? v.getUint32(at + 0x5b, true) : 0; return { holds: q > 0 && q + 0x110 < v.byteLength && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 15000, kept: (window.__matchView.picture?.patient && window.__matchView.notes.lines > window.__matchView.picture.said) ?? false, lines: window.__matchView.notes?.lines ?? -1, shown: window.__matchView.shown }; });
     const until = async (f, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await f()) return Date.now() - from; await wait(15); } return null; };
     const runs = async () => { for (let i = 0; i < 80; i++) { const s = await screen(), yes = find(s, /^Yes$/); if (yes) await press(yes[1], yes[2]); else if (s.fn === '899ea0') await press(...find(s, /^Ok/)?.slice(1) ?? find(s, /^Back/)?.slice(1) ?? [1120, 754]); else if (s.fn === '718e90' && (s.st === 3 || (s.st === 4 && !s.on.some(([x]) => /^Pause/.test(x))))) await press(72, 160); else if (s.fn === '718e90' && s.st === 4 && s.shown) return true; else if (s.st === 5) return false; await wait(600); } throw new Error('the match does not go on'); };
     // A hold that has just begun: one seen after a moment without.
@@ -241,6 +241,15 @@ try {
       await begins(); await act();
       const seen = await until(came, most), free = await until(async () => !(await now()).holds, 6000), s = await screen(); await wait(600); if (flag('--say')) console.log(what, JSON.stringify([s.fn, s.st, s.on.slice(0, 14).map((w) => w[0])])); await back(); const on = await goesOn((await now()).lines);
       check(`in the middle of a hold, ${what}: ${most > 1000 ? 'there at the next stop, as without a hold' : 'taken at once'}, and the match goes on after it`, seen !== null && free !== null && free < 2500 && on !== null, `there after ${seen} ms, free ${free} ms later, the next line ${on} ms after going on`);
+    }
+    // The same while the page still keeps the line of the game back (the pitch is on its way to where the line begins): no line is left out of sight.
+    for (const [what, act, back] of [
+      ['Pause Match', async () => press(72, 160), async () => press(72, 160)],
+      ['the Commentary Speed menu', async () => press(72, 338), async () => press(700, 760)],
+      ['the button to the usual screen', async () => p.evaluate(() => document.getElementById('matchview-open').click()), async () => p.evaluate(() => document.getElementById('matchview-open').click())],
+    ]) {
+      await runs(); const was = await until(async () => (await now()).kept, 40000); await act(); const open = await until(async () => !(await now()).kept, 16000); await wait(600); await back(); const on = await goesOn((await now()).lines);
+      check(`a line kept back, ${what}: the line is there ${what === 'Pause Match' ? 'when its move begins' : 'at once'}, and the match goes on`, was !== null && open !== null && open < (what === 'Pause Match' ? 14000 : 1500) && on !== null, `there after ${open} ms, the next line ${on} ms after going on`);
     }
     // The tab stops (a locked phone): no picture, so nobody asks for the hold, and it ends by itself.
     { const cdp = await ctx.newCDPSession(p); await begins(); await cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); await wait(6000); await cdp.send('Page.setWebLifecycleState', { state: 'active' }); const free = await until(async () => !(await now()).holds, 6000), on = await goesOn((await now()).lines); check('the tab stopped in the middle of a hold for six seconds: free after it, and the match goes on', free !== null && free < 1500 && on !== null, `free after ${free} ms, the next line ${on} ms later`); }
