@@ -494,6 +494,7 @@ def case_languages(a, base):
     """Pick best team, then the drop-down opened again and shut, no team saved: on and off give the same save."""
     import lng_fit_run
     user, runs = os.path.join(a.keep, "languages-cfg"), {}
+    shutil.rmtree(user, ignore_errors=True)                                  # a game.cfg of a run before: no settings screen then
     os.makedirs(user, exist_ok=True)
     fixtures.write_settings(user, "classic", [])
     if not lng_fit_run.language_cfg(a.program, a.game, user, 1):
