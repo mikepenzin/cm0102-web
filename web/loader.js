@@ -54,7 +54,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { pointerAt, submenuAt } from './submenu.js';
-import { MATCH_VIEW_KEY, mountMatchView } from './matchview.js';
+import { MATCH_VIEW_KEY, flatTest, mountMatchView } from './matchview.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
 import { createLastNote, isSuddenStop, leaveInCloud, mountVisitMark, newGameStops } from './lastvisit.js';
@@ -3074,7 +3074,7 @@ function runEngine(files, info) {
       account.onAccountChange(() => gameColours.refresh());
       // The 2D match (matchview.js): with the option 2D match on (Settings, Patches; early access 'match-view').
       if (!editorAlone) {
-        const matchView = mountMatchView({ module: () => window.Module, stage: $('stage'), canvas, on: () => gameHas(MATCH_VIEW_KEY, 'match_view', 'on'), t, onLanguage, log });
+        const matchView = mountMatchView({ module: () => window.Module, stage: $('stage'), canvas, on: () => gameHas(MATCH_VIEW_KEY, 'match_view', 'on'), t, onLanguage, log, flat: pitchFlat });
         window.__matchView = matchView;                      // the option's change (settings, above) and test/matchview-check.mjs
         account.onAccountChange(() => matchView.refresh());
       }
@@ -3671,6 +3671,7 @@ function mountOnline(info) {
     restartTo: (url) => { running = false; leaveStored(() => { location.href = url; }, 15000); } });
 }
 
+let pitchFlat = false;              // the 2D match drawn on canvases: the preview's test switch (matchview.js flatTest)
 let leaguesTest = false;            // Add leagues on a phone: the preview's test switch (leaguespart.js phoneTest)
 async function start() {
   overlay(() => `<div class="row"><i class="spin"></i>${t('Checking the files…')}</div>`);
@@ -3683,7 +3684,8 @@ async function start() {
     appInfoSet(r.ok ? info : null);
     showRelease(r.ok ? info?.game : null, info?.channel === 'preview' || info?.preview === true);
     // Read before the preview's box: the sign-in comes back to the bare address (review C520). The box's answer says preview: true.
-    leaguesTest = phoneTest({ search: location.search, channel: info?.preview === true ? 'preview' : info?.channel, storage: (() => { try { return localStorage; } catch { return null; } })() });
+    const where = { search: location.search, channel: info?.preview === true ? 'preview' : info?.channel, storage: (() => { try { return localStorage; } catch { return null; } })() };
+    leaguesTest = phoneTest(where); pitchFlat = flatTest(where);
     if (info?.channel !== 'preview') replay = null;                // the replay of the start is the preview's only
     mountReplay(info);
     mountPretend(info);

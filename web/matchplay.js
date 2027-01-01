@@ -5,8 +5,16 @@
 //
 // Metres, x along the pitch (0..105, the home side attacks to 105), y across (0..68). Times are the picture's own seconds.
 export const LENGTH = 105, WIDTH = 68;
+const TRAIL = 0.4;                                    // seconds: how long the ball's way is seen after it has come
 const CX = LENGTH / 12, CY = WIDTH / 9, DT = 0.2, ROOM = 2048, APART = 2.9, FAST = 8.2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), hyp = Math.hypot;
+// He looks towards w (an angle): he turns there, no quicker than a man can.
+const turned = (a, w, dt) => { const d = Math.atan2(Math.sin(w - a), Math.cos(w - a)); return a + clamp(d * (1 - Math.exp(-dt / 0.16)), -7 * dt, 7 * dt); };
+// Where a man looks: where he runs to; standing, to the ball (ball: { x, y }), or with it at his feet to the goal he plays to. vx, vy: metres a second.
+const facing = (id, x, y, vx, vy, ball) => {
+  const dir = id < 20 ? 1 : -1, v = hyp(vx, vy), k = clamp((v - 0.8) / 2.5, 0, 1), bx = ball ? ball.x - x : dir, by = ball ? ball.y - y : 0, d = hyp(bx, by), still = ball && ball.who !== id && d > 0.5 ? [bx / d, by / d] : [dir, 0];
+  return Math.atan2((v ? vy / v * k : 0) + still[1] * (1 - k), (v ? vx / v * k : 0) + still[0] * (1 - k));
+};
 const middle = (c) => [(c[1] + 0.5) * CX, (c[0] + 0.5) * CY];
 const box = (c) => [c[1] * CX + 0.35, (c[1] + 1) * CX - 0.35, c[0] * CY + 0.35, (c[0] + 1) * CY - 0.35];
 const spot = (x, y) => [x, x, y, y];
@@ -41,7 +49,7 @@ export class MatchPlay {
   restart() {
     this.base = 0; this.end = 0; this.time = 0; this.now = 0; this.count = 0;
     this.touches = []; this.ticks = [];
-    for (const P of this.players.values()) { P.pins = []; P.filled = -1; P.on = false; P.off = -1; }
+    for (const P of this.players.values()) { P.pins = []; P.filled = -1; P.on = false; P.off = -1; P.a = undefined; }
   }
 
   player(id) {
@@ -129,9 +137,9 @@ export class MatchPlay {
     this.ticks.push({ t, K }); if (this.ticks.length > 40) this.ticks.shift();
     const a = this.tail(), h = K.holder;
     if (h >= 0 && K.cells.has(h)) {
-      if (!a || K.stop || a.who !== h || !K.ball || a.cell?.[0] !== K.ball[0] || a.cell?.[1] !== K.ball[1]) this.touch({ k: 'r', who: h, cell: K.ball, p: taker[h] ?? this.ball, b: taker[h] ? spot(...taker[h]) : box(K.cells.get(h)), set: taker[h], min: t });
+      if (!a || K.stop || a.who !== h || !K.ball || a.cell?.[0] !== K.ball[0] || a.cell?.[1] !== K.ball[1]) this.touch({ k: 'r', who: h, cell: K.ball, p: taker[h] ?? this.ball, b: taker[h] ? spot(...taker[h]) : box(K.cells.get(h)), set: taker[h], min: t, event: K.firstEvent - 1 });
     } else if (K.ball && (!a || a.cell?.[0] !== K.ball[0] || a.cell?.[1] !== K.ball[1])) {
-      this.touch({ k: 'l', who: -1, cell: K.ball, p: [this.ball[0] + (this.random() - 0.5) * 4, this.ball[1] + (this.random() - 0.5) * 4], min: t });
+      this.touch({ k: 'l', who: -1, cell: K.ball, p: [this.ball[0] + (this.random() - 0.5) * 4, this.ball[1] + (this.random() - 0.5) * 4], min: t, event: K.firstEvent - 1 });
     }
     this.settle(cut ? 40 : 10);
     if (cut) for (const P of this.players.values()) if (P.on) for (let i = 0; i < 3; i++) { P.X[i] = P.X[3]; P.Y[i] = P.Y[3]; }       // the first nodes: no man on another
@@ -258,14 +266,28 @@ export class MatchPlay {
     return [one(P.X), one(P.Y)];
   }
 
-  // The way each man looks turns a little each moment: where he runs to, or the goal he plays to when he stands.
+  // The way each man looks turns a little each moment (facing).
   turn(dt) {
-    const k = 1 - Math.exp(-dt / 0.16);
+    const ball = this.ballAt(this.now);
     for (const P of this.players.values()) {
       if (!P.on || P.filled < 0) continue;
-      const [x, y] = this.at(P, this.now), [x2, y2] = this.at(P, this.now + 0.25), dx = x2 - x, dy = y2 - y, v = hyp(dx, dy), w = clamp(v / 0.9, 0, 1), dir = P.id < 20 ? 1 : -1;
-      P.fx = (P.fx ?? dir) + ((v ? dx / v * w : 0) + dir * (1 - w) - (P.fx ?? dir)) * k; P.fy = (P.fy ?? 0) + ((v ? dy / v * w : 0) - (P.fy ?? 0)) * k;
+      const [x, y] = this.at(P, this.now), [x2, y2] = this.at(P, this.now + 0.25), want = facing(P.id, x, y, (x2 - x) * 4, (y2 - y) * 4, ball);
+      P.a = P.a === undefined ? want : turned(P.a, want, dt); P.fx = Math.cos(P.a); P.fy = Math.sin(P.a);
     }
+  }
+
+  // While the play waits (the match stands still at a line that is being read) the men do not freeze: each shifts a little about his place, all but the man at the ball and the one
+  // it comes to. Only for the eye: the paths, and the ball, stay as they are. waits: whether it does now.
+  idle(dt, waits) {
+    this.moved = (this.moved ?? 0) + dt;
+    let i = this.touches.length - 1;
+    while (i > 0 && this.touches[i].t > this.now) i--;
+    const near = [this.touches[i]?.who, this.touches[i + 1]?.who], k = 1 - Math.exp(-dt / 0.45);
+    for (const P of this.players.values()) P.loose = (P.loose ?? 0) + ((waits && !near.includes(P.id) ? 1 : 0) - (P.loose ?? 0)) * (near.includes(P.id) ? 1 - Math.exp(-dt / 0.1) : k);
+  }
+  shift(P) {
+    const [x, y] = this.at(P, this.now), q = (P.loose ?? 0) * 0.9, t = this.moved ?? 0;
+    return q < 0.01 ? [x, y] : [x + q * Math.sin(t * (0.7 + P.id % 7 * 0.06) + P.id * 2.4), y + q * Math.sin(t * (0.6 + P.id % 5 * 0.08) + P.id * 1.7)];
   }
 
   // Where the ball lies at his feet: ahead of him, so that it does not cover his number.
@@ -289,6 +311,23 @@ export class MatchPlay {
     const along = 'gmsxlP'.includes(a.fly) ? u * (1.25 - 0.25 * u) : u, bend = 'XC'.includes(a.fly) ? Math.sin(u * Math.PI) * 0.08 : 0;
     const z = 4 * (HIGH[a.fly] ?? 0) * d * u * (1 - u) + ('oO'.includes(b.k) ? u * 3.4 : b.k === 'B' ? u * 1.5 : 0);
     return { x: s[0] + (e[0] - s[0]) * along - (e[1] - s[1]) * bend, y: s[1] + (e[1] - s[1]) * along + (e[0] - s[0]) * bend, z, who: -1, touch: a };
+  }
+
+  // The ball's way, along the ground, from the kick on: { past: the points from the kick to the ball, next: from the ball to where it goes, high, left (1, and after it
+  // has come, down to 0) }. null: it is at a man's feet. next only when that touch is told (before event `told`), and of a shot never: it would tell how the shot ends.
+  way(told) {
+    const T = this.touches, t = this.now;
+    let i = T.length - 1;
+    while (i > 0 && T[i].t > t) i--;
+    let a = T[i], b = T[i + 1], u = 1;
+    if (!a) return null;
+    if (b && t > a.t + a.w && !a.same) u = clamp((t - a.t - a.w) / a.f, 0, 1); else { b = a; a = T[i - 1]; if (!a || a.same || t - b.t > TRAIL) return null; }
+    const s = a.left, e = u < 1 ? b.set ? b.p : this.foot({ ...b, t: b.t - 1 }, b.t) : a.to_ ?? b.p;
+    if (!s || hyp(e[0] - s[0], e[1] - s[1]) < 4) return null;
+    if (u < 1) a.to_ = e;
+    const bent = 'XC'.includes(a.fly), at = (q) => { const k = bent ? Math.sin(q * Math.PI) * 0.08 : 0; return [s[0] + (e[0] - s[0]) * q - (e[1] - s[1]) * k, s[1] + (e[1] - s[1]) * q + (e[0] - s[0]) * k]; };
+    const q = 'gmsxlP'.includes(a.fly) ? u * (1.25 - 0.25 * u) : u, line = (from, to) => { const n = bent ? 8 : 1; return Array.from({ length: n + 1 }, (_, k) => at(from + (to - from) * k / n)); };
+    return { past: line(0, q), next: u < 1 && !'sP'.includes(a.k) && b.event < told ? line(q, 1) : null, high: 'cXhCkKFT'.includes(a.fly), left: u < 1 ? 1 : 1 - (t - b.t) / TRAIL };
   }
 }
 
@@ -334,6 +373,7 @@ export class MatchPicture {
     this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.lastCut = -9; this.cutAt = 0; this.to = null;
     this.goals = 0; this.waits = []; this.delays = []; this.skipped = 0; this.play.restart();
     this.moments = []; this.moment = null; this.scanned = n.events; this.dim = 0; this.men = new Map(); this.rest = new MatchPlay(); this.restAt = -9; this.calm = null; this.drawn = 0;
+    if (this.standing) this.stand(this.standing);
   }
 
   // brief: the match runs too fast to be played out whole. Then only its main moments are, each from its build-up to its end, and between them the
@@ -351,12 +391,18 @@ export class MatchPicture {
 
   // Where each man is drawn now, and the ball (null: not drawn).
   places() {
+    if (!this.notes.ticks) return this.standing ? [...this.rest.players.values()].filter((p) => p.on).map((p) => { const [x, y] = this.rest.at(p, 0); return { id: p.id, x, y, a: facing(p.id, x, y, 0, 0, this.ball) }; }) : [];
     if (this.brief) return [...this.men.values()];
     const P = this.play, now = P.now, all = [];
-    for (const p of P.players.values()) { if (now < (p.since ?? 0) || (!p.on && now >= p.off) || p.filled < 0) continue; const [x, y] = P.at(p, now); all.push({ id: p.id, x, y }); }
+    for (const p of P.players.values()) { if (now < (p.since ?? 0) || (!p.on && now >= p.off) || p.filled < 0) continue; const [x, y] = P.shift(p); all.push({ id: p.id, x, y, a: p.a ?? (p.id < 20 ? 0 : Math.PI) }); }
     return all;
   }
-  get ball() { return this.brief && !this.moment?.on ? this.calm : this.play.ballAt(this.play.now); }
+  get ball() { return !this.notes.ticks ? this.standing?.ball ? this.rest.ballAt(0) : null : this.brief && !this.moment?.on ? this.calm : this.play.ballAt(this.play.now); }
+  // The ball's way (MatchPlay.way), while it is played.
+  get way() { return this.notes.ticks && this.playing ? this.play.way(this.told) : null; }
+  // No tick is noted yet (the view was switched on, or the page opened, in a pause): the men stand where the engine has them, K as a tick of the notes.
+  stand(K) { this.standing = K; this.rest.restart(); this.rest.tick(K); }
+  standing = null;
   // A goal is told and not played out yet.
   get owes() { return this.brief ? this.moments.some((m) => m.sure && m.at && !m.done) : this.lines.some((l) => l.goal); }
   get playing() { return !this.brief || Boolean(this.moment?.on); }
@@ -402,6 +448,7 @@ export class MatchPicture {
   // The next event on the way ahead, and where the ball waits for its line.
   place(e) {
     const P = this.play, o = P.event({ ...e, told: this.lines.some((l) => l.event === this.nextEvent) }), k = kindOf(e.id), t = o ? o.t : P.time, a = P.touches[P.touches.length - 2];
+    if (o) o.event ??= this.nextEvent;
     this.marks.push({ event: this.nextEvent, t, goal: k === 'G', gate: o && a && TELLS.includes(k) ? t - a.f * 0.4 : t - 0.03 });
     this.nextEvent++;
   }
@@ -552,6 +599,10 @@ export class MatchPicture {
     const b = this.moment ? P.ballAt(P.now) : this.rest.ballAt(1), man = !this.moment && b && this.men.get(b.who), to = man ? { x: man.x + (man.id < 20 ? 2 : -2), y: man.y } : b;
     if (this.moment?.on || !this.calm) this.calm = to && { x: to.x, y: to.y, z: 0, who: -1 };
     else if (to) { const k = 1 - Math.exp(-dt / (this.moment ? 0.12 : 0.35)); this.calm.x += (to.x - this.calm.x) * k; this.calm.y += (to.y - this.calm.y) * k; }
+    for (const m of this.men.values()) {
+      const p = this.moment?.on && P.players.get(m.id), vx = (m.x - (m.px ?? m.x)) / (dt || 1), vy = (m.y - (m.py ?? m.y)) / (dt || 1), want = p?.a ?? facing(m.id, m.x, m.y, vx, vy, this.calm && { ...this.calm, who: man === m ? m.id : -1 });
+      m.a = m.a === undefined ? want : turned(m.a, want, dt); m.px = m.x; m.py = m.y;
+    }
     const dim = this.moment?.on ? 0 : DIM;
     this.dim += clamp(dim - this.dim, -dt * DIM / 0.25, dt * DIM / (this.moment ? 0.15 : 0.5));
   }
@@ -574,9 +625,11 @@ export class MatchPicture {
     const want = far > 0.05 ? clamp(far / SOON, 1, FASTEST) : this.cutAt && !stop ? 1 : clamp((gate - P.now) / 0.9, 0.06, 1.2);
     this.rate += (want - this.rate) * Math.min(1, dt * 8);
     P.go(Math.max(P.now, Math.min(P.now + dt * this.rate, stop ? gate : Infinity)));
+    if (!this.calmly) P.idle(dt, this.rate < 0.3);
     if (P.end * 0.2 > P.now) P.settle(3);
     this.pass(true);
   }
+  calmly = false;                                          // the player wants less motion
 }
 
 // How often the pitch is drawn. Each picture costs a weak machine time that the match needs as well (a friend waits for a host's match): there ten a second do, and

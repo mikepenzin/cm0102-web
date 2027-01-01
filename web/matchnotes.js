@@ -42,3 +42,26 @@ export class MatchNotes {
 
   line(i) { const o = this.at + LINES + (i % LAYOUT.lines) * LAYOUT.line; return { event: this.fresh().getUint32(o, true), text: this.text(o + 4, LAYOUT.line - 4).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() }; }
 }
+
+// The men of a match as the engine has them now, for a moment when nothing is noted yet: the notes begin with the next step of the match, and in a pause none comes. Read at the
+// places match_record.c copies (its header has the addresses). entry: the match's entry; +0x57 the engine, +0x5f the game's record, whose shirt number of each man (a row of 0x49 bytes from
+// +0x190, the staff member's id first, the number at +0x1c) is the one the game shows. null: no match is played there, or a quick simulation.
+// { man(id): { number, keeper, name } of any man of the team sheet, tick: as MatchNotes.tick, null before the kick-off (all stand in the first part then); its ball only when no line waits to be told (Match_Events, engine +0x8f7a, its byte +5: 0x6d78b0) }
+export function standing(v, entry) {
+  const u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), u8 = (p) => (p < v.byteLength ? v.getUint8(p) : 0), e = u32(entry + 0x57), r = u32(entry + 0x5f);
+  if (!entry || !e || !r || u8(e) || !u32(e + 0x4792)) return null;
+  const player = (id) => e + 0x4796 + id * 0x1be, staff = (id) => u32(player(id) + 0x69), place = (id) => (u8(player(id) + 0x19) << 24) >> 24;
+  const text = (p) => { let n = 0; while (p && n < LAYOUT.name && u8(p + n)) n++; return letters.decode(new Uint8Array(v.buffer, p, n).slice()); };
+  const man = (id) => {
+    const s = staff(id), row = r + 0x190 + Math.floor(id / 20) * 0x625 + id % 20 * 0x49;
+    return s ? { number: u32(row) === u32(s) ? u8(row + 0x1c) : 0, keeper: place(id) === 0, name: text(u32(s + 12)) || text(u32(s + 8)) } : { number: 0, keeper: false, name: '' };
+  };
+  const cells = new Map(), keepers = new Set();
+  for (let id = 0; id < 40; id++) {
+    const x = u8(player(id) + 0x102), y = u8(player(id) + 0x103);
+    if (place(id) < 0 || x > 8 || y > 11 || !staff(id)) continue;
+    cells.set(id, [x, y]); if (place(id) === 0) keepers.add(id);
+  }
+  const ball = [u8(e + 0x8ea7), u8(e + 0x8ea8)], m = u32(e + 0x8f7a), told = m && !u8(m + 5) && ball[0] < 9 && ball[1] < 12, on = (u32(e + 0xf582) - e - 0x4796) / 0x1be;
+  return { man, tick: new Set([...cells.values()].map(String)).size < 6 ? null : { firstEvent: 0, clock: v.getUint16(e + 0x8ed0, true), end: v.getUint16(e + 0x8ed4, true), stop: u8(e + 0x8eb2), holder: told && Number.isInteger(on) && cells.has(on) ? on : -1, ball: told ? ball : null, goals: [u8(e + 0xf5bd), u8(e + 0xf5f3)], cells, keepers } };
+}

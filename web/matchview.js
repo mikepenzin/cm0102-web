@@ -6,7 +6,7 @@
 // kick-off. Until the engine has noted something of the match on the screen there is no pitch and no button: before kick-off, after a Quick Result, from a
 // penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no
 // notes. Nothing of the game's own picture is changed. Design: web/README.md, "The 2D match".
-import { MatchNotes } from './matchnotes.js';
+import { MatchNotes, standing } from './matchnotes.js';
 import { MatchPicture, Pace, LENGTH, WIDTH } from './matchplay.js';
 import { MatchFigures, matchRecord, kept } from './matchstats.js';
 
@@ -18,7 +18,7 @@ const TOP = 0xb74c32, MATCH_SCREEN = 0x718e90, OVERVIEW = 1;
 // +0x28 x1, x2, y1, y2 (set_widget_rect 0x800890 writes both, 0x567ae0 and 0x567ac0), colours in 5-6-5 bits +0x72 and +0x78, text +0x80.
 const DISPLAY = 0xb74c4c, WIDGETS = 0xba95e, WIDGET = 0x18c, COUNT = 0x12e9a0;
 const INK = '#0b0d10', STRIPES = ['#19392a', '#1c4230'], GRASS = [26, 62, 45], LINES = '#6b9480', GREY = '#97a2af';
-const FONT = 'system-ui, sans-serif';
+const FONT = 'system-ui, sans-serif', TRAIL = { fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linecap': 'round' };
 // Whether a menu or a question of the game is open (the Commentary Speed one opens over the pitch): submenu.js has the address.
 const menuOpen = (v) => { const d = v.getUint32(DISPLAY, true); return d !== 0 && v.getUint32(d, true) !== 0; };
 export const MATCH_VIEW_KEY = 'match-view';
@@ -96,7 +96,7 @@ export const mainOnly = (speed) => speed <= BRIEF;
 
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
-  yellow: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#ffd21f"/>', red: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#e5322d"/><path d="m6 6 4.5 4M10.5 6 6 10" stroke="#fff" stroke-width="1.5"/>',
+  yellow: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#ffd21f"/>', red: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#e5322d" stroke="#fff" transform="rotate(18 8 8)"/>',
   sub: '<path d="M5 13V4M2 7l3-3.500L8 7" stroke="#3ddc97" stroke-width="2" fill="none"/><path d="M11.5 3v9M8.5 9l3 3.500L14.5 9" stroke="#ff7b6b" stroke-width="2" fill="none"/>',
   hurt: '<path d="M8 2.500v11M2.5 8h11" stroke="#ff7b6b" stroke-width="4"/>', missed: '<circle cx="8" cy="8" r="5" fill="none" stroke="#cfd6d2" stroke-width="1.5"/><path d="m4 12 8-8" stroke="#cfd6d2" stroke-width="1.5"/>',
 };
@@ -110,28 +110,71 @@ const node = (tag, to, o = {}) => { const e = document.createElementNS(SVG, tag)
 // Attributes, set only when they are another: each one set is work for the browser.
 const put = (e, o) => { const had = e.had ??= {}; for (const k in o) { const v = typeof o[k] === 'number' ? Math.round(o[k] * 100) / 100 : o[k]; if (had[k] !== v) { had[k] = v; if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } } };
 
-// module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion.
+// Kept in this browser, for a page opened from the home screen has no address: ?pitch=canvas and ?pitch=svg, on the preview alone.
+export function flatTest({ search, channel, storage }) {
+  if (channel !== 'preview') return false;
+  const key = 'cm0102-pitch-canvas', said = new URLSearchParams(search).get('pitch');
+  try { if (said === 'canvas') storage.setItem(key, '1'); else if (said === 'svg') storage.removeItem(key); return storage.getItem(key) === '1'; } catch { return said === 'canvas'; }
+}
+// The same nodes painted on a canvas: the drawing until 1 January 2027, kept behind ?pitch=canvas on the preview until the owner has compared the two on his iPhone.
+const HANDED = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray'];          // what a group hands on to what is in it
+function paint(c, root, w, h) {
+  const d = Math.min(devicePixelRatio || 1, 2.5), W = Math.round(w * d), H = Math.round(h * d), x = c.getContext('2d');
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.lineJoin = 'round';
+  const walk = (e, from) => {
+    const a = { ...from, ...e.had };
+    if (a.visibility === 'hidden' || a.opacity === 0) return;
+    x.save(); x.globalAlpha *= a.opacity ?? 1;
+    const at = /^translate\((\S+) (\S+)\)(?: rotate\((\S+)\))?/.exec(a.transform ?? ''); if (at) { x.translate(Number(at[1]), Number(at[2])); x.rotate((Number(at[3]) || 0) * Math.PI / 180); }
+    if (e.tagName === 'g' || e === root) { const on = Object.fromEntries(HANDED.filter((k) => k in a).map((k) => [k, a[k]])); for (const k of e.children) walk(k, on); } else {
+      const fill = a.fill !== 'none', stroke = a.stroke && a.stroke !== 'none';
+      x.fillStyle = a.fill ?? '#000'; x.strokeStyle = a.stroke ?? '#000'; x.lineWidth = a['stroke-width'] ?? 1; if (a['stroke-dasharray'] && a['stroke-dasharray'] !== 'none') x.setLineDash(a['stroke-dasharray'].split(' ').map(Number));
+      if (e.tagName === 'text') {
+        x.font = `${a['font-weight'] ?? 400} ${a['font-size'] ?? 10}px ${FONT}`; x.textAlign = { start: 'left', middle: 'center', end: 'right' }[a['text-anchor'] ?? 'start']; x.textBaseline = a['dominant-baseline'] ? 'middle' : 'alphabetic';
+        if (stroke) x.strokeText(a.text ?? '', a.x ?? 0, a.y ?? 0);
+        x.fillText(a.text ?? '', a.x ?? 0, a.y ?? 0);
+      } else {
+        const p = new Path2D(e.tagName === 'path' ? a.d ?? '' : undefined);
+        if (e.tagName === 'rect') p.rect(a.x ?? 0, a.y ?? 0, a.width === '100%' ? w : a.width, a.height === '100%' ? h : a.height); else if (e.tagName !== 'path') p.ellipse(a.cx ?? 0, a.cy ?? 0, a.rx ?? a.r, a.ry ?? a.r, 0, 0, 7);
+        if (fill) { const k = x.globalAlpha; x.globalAlpha *= a['fill-opacity'] ?? 1; x.fill(p); x.globalAlpha = k; }
+        if (stroke) x.stroke(p);
+      }
+    }
+    x.restore();
+  };
+  walk(root, {});
+}
+
+// module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion; flat: draw on canvases (paint).
 // The element's takes(x, y), for touch.js: whether a tap at this place of the page is ours.
-export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
-  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
-  const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = document.createElement('canvas').getContext('2d'), pace = new Pace();
-  let area = null, barSize = null, parts = {}, wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, flat = false }) {
+  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
+  // Where something is drawn: at, the element on the page; root, the SVG with its nodes (flat: beside the page, painted on a canvas in its place).
+  const surface = (id) => {
+    const e = $(id), c = flat && document.createElement('canvas');
+    if (!c) return { at: e, root: e };
+    c.id = e.id; c.setAttribute('class', e.getAttribute('class') ?? ''); c.setAttribute('aria-hidden', 'true'); e.replaceWith(c);
+    return { at: c, root: document.createElementNS(SVG, 'svg') };
+  };
+  const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], g = document.createElement('canvas').getContext('2d'), pace = new Pace();
+  let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
-  const grass = node('g', pitch), play = node('g', pitch), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
-  const dark = node('rect', pitch, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', pitch), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
+  const grass = node('g', sheet), play = node('g', sheet), past = node('path', play, TRAIL), next = node('path', play, TRAIL), looks = node('g', play), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
+  const dark = node('rect', sheet, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', sheet), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
   const discs = new Map();
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
 
-  const words = () => { button.textContent = t('2D Match'); button.setAttribute('aria-pressed', String(shown)); box.setAttribute('aria-label', t('2D Match')); place = drawn = ''; };
+  const words = () => { button.textContent = t('2D Match'); button.setAttribute('aria-pressed', String(shown || waiting)); box.setAttribute('aria-label', t('2D Match')); place = drawn = ''; };
 
   function record(on) {
     const at = module()?._rt_web_match_record?.(on ? 1 : 0);
     if (!on || !at) { notes = picture = figures = null; return Boolean(at); }
     notes = new MatchNotes(() => globalThis.wasmMemory, at >>> 0);
     if (!notes.right) { log('page: the match notes are of another version'); notes = null; return false; }
-    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = null;
+    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = null; earlier = '';
     return true;
   }
 
@@ -191,18 +234,26 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; hold = spot = null; heard = []; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = open = false; hold = spot = null; heard = []; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
     const v = now ? view() : null, state = now ? v.getInt32(v.getUint32(TOP, true) + 0x1c, true) : 0;
-    if (now && !kicks && notes.ticks > 0 && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
+    // Nothing noted yet (switched on, or the page opened, in a pause): the men stand where the engine has them, until the match goes on.
+    if (now && !notes.ticks) {
+      const e = standing(v, entry(v)), all = e?.tick && [...e.tick.cells], key = e?.tick && e.tick.cells.size > 13 ? JSON.stringify([all, e.tick.ball, e.tick.holder]) : '';
+      played = Boolean(e);
+      if (key !== earlier) { earlier = key; early = key ? e : null; if (early) picture.stand(e.tick); else picture.standing = null; players = []; drawn = ''; }
+    } else if (earlier) { earlier = ''; early = null; players = []; drawn = ''; }
+    if (now && !kicks && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
     // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out.
-    const here = now && notes.ticks > 0 && !kicks, o = here ? overview(v) ?? (state === 3 && picture.owes && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
+    const here = now && (notes.ticks > 0 || played) && !kicks, o = here ? overview(v) ?? (state === 3 && picture.owes && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
     if (o) spot = o;
     if (some !== there) { there = some; button.hidden = !some; }
-    if (full && (!there || !wanted || stopped(v) || menuOpen(v))) full = false;
+    if (full && (!there || stopped(v) || menuOpen(v))) full = false;
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
     if (now) figures.read(matchRecord(v, entry(v)));
-    const show = there && wanted;
+    // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
+    const show = there && wanted && (notes.ticks > 0 || early), waits = there && wanted && !show;
+    if (waits !== waiting) { waiting = waits; words(); }
     // Away by the player's own wish (the usual screen, another tab): how many lines had been told by when. What was told there is not played again on the way back.
     if (now && !show && notes.ticks && (!wanted || v.getInt32(v.getUint32(TOP, true) + 0x24, true) !== OVERVIEW)) { picture.notes.read(); heard.push([performance.now(), notes.lines]); }
     if (show && !shown && heard.length) { const t = performance.now(), last = heard.findLast(([at]) => at < t - 1000); if (last) picture.back(last[1], t - heard[0][0] > 6000); heard = []; }
@@ -211,6 +262,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       box.hidden = !shown; barSize = null;
       words();
       if (o) lay(o);
+      if (!shown) full = false;
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     if (shown) { speak(v); figure(); }
@@ -247,10 +299,15 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   addEventListener('wheel', (e) => { if (e.isTrusted && e.target === canvas && over(e.clientX, e.clientY)) keep(e); }, { ...press, passive: false });
   box.addEventListener('click', (e) => { if (full && inside(pitch, e.clientX, e.clientY)) grow(); });
 
+  // The list of the events with more than there is room for: a press anywhere on it, or on its head, opens and closes it. It takes its own presses and its own scrolling (the style sheet).
+  const head = $('#matchview-events-name');
+  for (const el of [list, head]) el.addEventListener('click', (e) => { e.stopPropagation(); if (!list.classList.contains('press')) return; open = !open; events(); canvas.focus({ preventScroll: true }); });
+
   function tick(now) {
     frame = 0;
     if (!shown || !picture) return;
-    const gap = seen ? pace.frame(now - seen) : pace.gap;
+    const had = pace.gap, gap = seen ? pace.frame(now - seen) : pace.gap;
+    if (gap !== had) log(`page: the 2D match is drawn ${gap ? 'ten times a second: late frames (a busy or slow machine)' : 'at the full rate again'}`);
     seen = now;
     const v = view(), menu = menuOpen(v), under = menu ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
@@ -260,7 +317,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gap && was && now - was < gap - 8) { frame = requestAnimationFrame(tick); return; }
     let dt = was ? Math.min(gap ? 0.25 : 0.1, (now - was) / 1000) : 0;
     was = now;
-    picture.brief = mainOnly(speed(v));
+    picture.brief = mainOnly(speed(v)); picture.calmly = calm();
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
@@ -270,7 +327,12 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     frame = requestAnimationFrame(tick);
   }
 
-  const man = (id) => (players[id] ??= notes.player(id));
+  // The notes have who was on the pitch since they began. Who left it before, and who has only just come on, is on the game's team sheet: asked again until the notes have him.
+  const man = (id) => {
+    if (players[id]) return players[id];
+    const m = early ? early.man(id) : notes.player(id);
+    return m.name && m.number ? players[id] = m : m.name ? m : standing(view(), entry(view()))?.man(id) ?? m;
+  };
 
   // Large: the two clubs with their goals, and the minute, as the game's own score bar and side bar have them.
   function board(o) {
@@ -298,11 +360,11 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     }
     if (other('events', figures.events)) events();
     if (full && !box.classList.contains('tall')) return;
-    if (other('attacks', figures.bars)) attacks(...size(charts[0]));
-    if (other('shots', figures.shots)) shots(...size(charts[1]));
+    if (other('attacks', figures.bars)) chart(attacks, charts[0]);
+    if (other('shots', figures.shots)) chart(shots, charts[1]);
   }
 
-  // As many as there is room for (matchstats.js kept), the newest first, and then how many more there are. A long name is cut short, never what stands after it.
+  // As many as there is room for (matchstats.js kept), the newest first, and then how many more there are: a press on the list shows them all, to scroll, and the next one the few again. A long name is cut short, never what stands after it.
   function events() {
     const rows = (list, more) => list.map((e) => {
       const li = document.createElement('li'), c = document.createElement('i'), m = document.createElement('b'), n = document.createElement('span'), w = document.createElement('em');
@@ -312,13 +374,16 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       li.append(m, c); li.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 16 16" aria-hidden="true">${MARKS[e.what]}</svg>`); li.append(n, w);
       return li;
     }).concat(more ? [Object.assign(document.createElement('li'), { className: 'more', textContent: t('+ {n} more', { n: more }) })] : []);
-    const all = figures.events.filter((e) => man(e.id).name);
+    const all = figures.events.filter((e) => man(e.id).name), down = list.scrollTop;
     list.replaceChildren(...rows(all.slice(0, 1), 0));
     const one = list.firstElementChild?.getBoundingClientRect().height, few = kept(all, one ? Math.max(1, Math.floor((list.clientHeight + 1) / one)) : all.length);
-    list.replaceChildren(...rows(few.rows, few.more));
+    if (!few.more) open = false;
+    list.replaceChildren(...rows(open ? all : few.rows, open ? 0 : few.more));
+    list.classList.toggle('press', Boolean(few.more)); list.classList.toggle('open', open); head.setAttribute('aria-expanded', String(open)); head.dataset.more = few.more ? '1' : '';
+    list.scrollTop = open ? down : 0;
   }
 
-  const size = (c) => { const q = c.getBoundingClientRect(); return [c, q.width, q.height]; };
+  const size = (c) => { const q = c.getBoundingClientRect(); return [q.width, q.height]; }, chart = (draws, s) => { const [w, h] = size(s.at); draws(s.root, w, h); if (flat && w && h) paint(s.at, s.root, w, h); };
 
   function attacks(x, w, h) {
     if (!w) return;
@@ -352,34 +417,47 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   function draw() {
     if (!kit) return;
-    const fresh = !area; area ??= size(pitch).slice(1);
+    const fresh = !area; area ??= size(pitch);
     const [w, h] = area, ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
     if (fresh) { grass.replaceChildren(); field(grass, X, Y, kx, ky); }
-    const b = picture.ball, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));
+    const b = picture.ball, men = picture.places().map(({ id, x, y, a }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), a, info: man(id), has: b?.who === id }));
     spread(men, r * 1.9, w, h, r);
+    const holder = men.find((m) => m.has), s = Math.max(2.6, r * 0.36), from = holder ?? { x: 0, y: 0, x0: 0, y0: 0 };
+    // At his feet the ball keeps clear of his number, whatever the pitch's shape.
+    let bx = b ? X(b.x) + from.x - from.x0 : 0, by = b ? Y(b.y) + from.y - from.y0 : 0;
+    if (holder && b) { const dx = bx - holder.x, dy = by - holder.y, d = Math.hypot(dx, dy) || 1, k = (r + s * 0.6) / d; bx = holder.x + (d > 0.1 ? dx : 1) * k; by = holder.y + dy * k; holder.a = Math.atan2(by - holder.y, bx - holder.x); }          // and he looks at it, at a set piece too
     put(play, { opacity: 1 - picture.shade });
     for (const m of men) {
       const c = kit[m.id < 20 ? 0 : 1], n = String(m.info.number || '');
       let d = discs.get(m.id);
-      if (!d) { const e = node('g', team); discs.set(m.id, d = { e, disc: node('circle', e), keeper: node('circle', e, { fill: 'none', stroke: '#3ddc97', 'stroke-width': 2.5 }), ring: node('circle', e, { fill: 'none', stroke: '#ffe14d', 'stroke-width': 2 }), number: node('text', e, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 700 }) }); }
+      if (!d) { const e = node('g', team); discs.set(m.id, d = { look: node('path', looks), e, disc: node('circle', e), keeper: node('circle', e, { fill: 'none', stroke: '#3ddc97', 'stroke-width': 2.5 }), ring: node('circle', e, { fill: 'none', stroke: '#ffe14d', 'stroke-width': 2 }), number: node('text', e, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 700 }) }); }
       put(d.disc, { r, fill: c.disc, stroke: c.dark ? '#cfd6d2' : INK });
       put(d.keeper, { r: r + 1.5, visibility: m.info.keeper ? 'inherit' : 'hidden' }); put(d.ring, { r: r + 2.5, visibility: m.has ? 'inherit' : 'hidden' });
       put(d.number, { text: n, fill: c.ink, 'font-size': r * (n.length > 1 ? 1.15 : 1.35) });
       put(d.e, { transform: `translate(${m.x.toFixed(2)} ${m.y.toFixed(2)})` });
+      // Where he looks: a point at the edge of his disc, under all the discs, so that it covers no number.
+      const R = r + (m.has ? 3.5 : m.info.keeper ? 2.75 : 0.5), tip = R + Math.max(5, r * 0.62), [px, py] = [R * 0.8, R * 0.6];
+      put(d.look, { d: `M${tip.toFixed(1)} 0L${px.toFixed(1)} ${py.toFixed(1)}V${(-py).toFixed(1)}Z`, fill: c.disc, stroke: c.dark ? '#cfd6d2' : INK, 'stroke-linejoin': 'round', transform: `translate(${m.x.toFixed(2)} ${m.y.toFixed(2)}) rotate(${Math.round(m.a * 180 / Math.PI)})` });
       if (m.has && team.lastChild !== d.e) team.append(d.e);          // over the others
     }
-    if (discs.size > men.length) { const now = new Set(men.map((m) => m.id)); for (const [id, d] of discs) if (!now.has(id)) { d.e.remove(); discs.delete(id); } }
-    const holder = men.find((m) => m.has), s = Math.max(2.6, r * 0.36), from = holder ?? { x: 0, y: 0, x0: 0, y0: 0 };
-    // At his feet the ball keeps clear of his number, whatever the pitch's shape.
-    let bx = b ? X(b.x) + from.x - from.x0 : 0, by = b ? Y(b.y) + from.y - from.y0 : 0;
-    if (holder && b) { const dx = bx - holder.x, dy = by - holder.y, d = Math.hypot(dx, dy) || 1, k = (r + s * 0.6) / d; bx = holder.x + (d > 0.1 ? dx : 1) * k; by = holder.y + dy * k; }
+    if (discs.size > men.length) { const now = new Set(men.map((m) => m.id)); for (const [id, d] of discs) if (!now.has(id)) { d.e.remove(); d.look.remove(); discs.delete(id); } }
+    // A loose ball of a pause lies still: beside a man, not on his number.
+    if (!holder && b && !notes.ticks) for (const m of men) { const dx = bx - m.x, dy = by - m.y, d = Math.hypot(dx, dy), far = r + s + 1; if (d < far) { bx = m.x + (d > 0.5 ? dx / d : 1) * far; by = m.y + (d > 0.5 ? dy / d : 0) * far; } }
     if (holder) name(holder, b && { x: bx, y: by }, men, r, Math.max(10, r * 1.15), w, h); else put(label, { text: '' });
+    // The ball's way: from the kick to the ball, and on to where it goes once that is told, with an arrow; broken where it is in the air.
+    const way = picture.way, points = (p) => p.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+    put(past, way ? { d: points(way.past), opacity: 0.6 * way.left, 'stroke-dasharray': way.high ? '5 5' : 'none', visibility: 'inherit' } : { visibility: 'hidden' });
+    if (way?.next) {
+      const [[x1, y1], [x2, y2]] = way.next.slice(-2).map(([x, y]) => [X(x), Y(y)]), q = Math.atan2(y2 - y1, x2 - x1), barb = (o) => `M${x2.toFixed(1)} ${y2.toFixed(1)}l${(7 * Math.cos(q + o)).toFixed(1)} ${(7 * Math.sin(q + o)).toFixed(1)}`;
+      put(next, { d: points(way.next) + barb(2.6) + barb(-2.6), opacity: 0.4, 'stroke-dasharray': way.high ? '5 5' : 'none', visibility: 'inherit' });
+    } else put(next, { visibility: 'hidden' });
     put(dark, { opacity: picture.dim > 0.01 ? picture.dim : 0 });          // between the main moments (matchplay.js brief); the ball stays bright
-    put(ball, { visibility: b ? 'visible' : 'hidden', opacity: picture.dim > 0.01 ? 1 : 1 - picture.shade });
+    put(ball, { visibility: b ? 'inherit' : 'hidden', opacity: picture.dim > 0.01 ? 1 : 1 - picture.shade });
     if (b) {
       const up = b.z * ky * 0.75, q = s * (1 + Math.min(0.5, b.z * 0.06));
       put(shade, { cx: bx + up * 0.25, cy: by + 1.5, rx: q, ry: q * 0.6 }); put(disc, { cx: bx, cy: by - up, r: q });
     }
+    if (flat) paint(pitch, sheet, w, h);
   }
 
   // Men who are near each other move a little apart, so that each number can be read.
