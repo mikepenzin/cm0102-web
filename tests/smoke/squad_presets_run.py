@@ -35,6 +35,7 @@ logs (RECOMP_SCREEN_LOG), and the presets from the save of the next day.
     damaged  a damaged part: the game says so and loads, and the next save has none. A newer part goes back as it was
     reasons  saves made on holiday, 48 and 140 days on, the whole squad in presets: injured, away with his country, on loan,
              not registered (about 4 minutes)
+    barred   the same way, 145 and 134 days on: one who is banned, and one who played in the next match's cup for another club (about 4 minutes)
     match    the day of the first match: the preset chosen where the game asks for a team plays the match; while it is played
              nothing is offered; afterwards the preset is the same (about 5 minutes)
 """
@@ -587,6 +588,65 @@ def case_reasons(a, base):
                 seen |= {why for why, _ in r.misses.values()}
     want = {"Injured", "International duty", "On loan", "Not registered"}
     return out + [(f"the reasons: {', '.join(sorted(want))}", want <= seen, seen)]
+
+
+def banned_now(source, path, club):
+    """The save with the ban of one of the club's players begun: its start (+0x04 of the 20 bytes in discipline.dat) a year
+    back, and nine matches long (+0x00), as the holiday goes on over the next match. His staff id."""
+    sav = parts.savfile.Sav(source)
+    data, squad = bytearray(sav.read_member("discipline.dat")), set(parts.squad(source, club))
+    count = len(sav.read_member("staff.dat")) // 0x6E
+    # a ban still to come: matches, none served, no days, its start; the body's 14 bytes before it name the player and the ban's row
+    for bans in range(count * 29, len(data) - 22):
+        n = struct.unpack_from("<h", data, bans)[0]
+        at, ends = bans + 2 + n * 20, None
+        if 0 < n < 2000 and at + 4 <= len(data):
+            world = struct.unpack_from("<h", data, at)[0]
+            held = at + 2 + world * 8
+            if world >= 0 and held + 2 <= len(data):
+                ends = held + 2 + struct.unpack_from("<h", data, held)[0] * 10
+        if ends != len(data):
+            continue
+        for o in range(count * 29, bans - 14):
+            who, row = struct.unpack_from("<ixxh", data, o)
+            ban = bans + 2 + row * 20
+            if who in squad and 0 <= row < n and data[ban] > data[ban + 1] and struct.unpack_from("<h", data, ban + 2)[0] == -1:
+                struct.pack_into("<h", data, ban + 6, struct.unpack_from("<h", data, ban + 6)[0] - 1)
+                data[ban] = 9
+                sav.write_member("discipline.dat", bytes(data))
+                sav.save(path)
+                return who
+    return None
+
+
+def case_barred(a, base):
+    """Two days of a career on holiday: 6 December, before a league match, one of the squad with a domestic ban; before the
+    League Cup match of 28 November, one who played in that cup for another club (the cup's own record of him, 45 bytes: his
+    player.dat row, +4 his staff id, +8 the club; 0x57a090)."""
+    def one(why, days):
+        made, out = Run(a, f"barred-made-{days}", a.start, [], days=days, limit=900).save, os.path.join(a.keep, f"barred-{days}.sav")
+        squad = list(parts.squad(made, CLUB))
+        if why == "Banned":
+            who = banned_now(made, out, CLUB)
+        else:
+            sav = parts.savfile.Sav(made)
+            cup = sav.read_member(next(m.name for m in sav.real_members() if "English League Cup_" in m.name))
+            people = sav.read_member("staff.dat")                            # the cup's record starts with his player.dat row (+0x61 of staff.dat)
+            head = {people[a + 0x61:a + 0x65] + people[a:a + 4]: struct.unpack_from("<i", people, a)[0] for a in range(0, len(people), 0x6E)}
+            who = next((head[cup[o:o + 8]] for o in range(len(cup) - 45) if head.get(cup[o:o + 8]) in squad and
+                        struct.unpack_from("<i", cup, o + 8)[0] != CLUB), None)
+            out = made
+        if who is None:
+            return [(f"{why}: somebody in the save", False, "")]
+        men = [v for v in base["player"] if v >= 0 and v != who and v in squad][:15]
+        t = dict(copy.deepcopy(base), name="Barred", flags=0, tactic=b"", player=men[:5] + [who] + men[5:] + [-1] * (19 - len(men)),
+                 captain=[men[0]], playmaker=[-1, -1], piece=[-1] * 10, shootout=[-1] * 11)
+        r = Run(a, f"barred-{days}", written(a, f"barred-{days}-preset", [t], source=out), [preset(0) + ["6000 dump {d}/missing.bmp"], OK], ready=BACK, days=12)
+        now = r.pick(0)
+        return [(f"{why}: he is out, with the reason, and another plays", bool(now) and r.misses.get(who, ("",))[0] == why and who not in now["player"] and
+                 now["player"][5] == r.misses[who][1], (who, r.misses))]
+    with ThreadPoolExecutor(2) as pool:
+        return [x for got in pool.map(lambda v: one(*v), (("Banned", 145), ("Cup-tied", 134))) for x in got]
 
 
 def case_match(a, base):

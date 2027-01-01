@@ -125,8 +125,8 @@ blocks and change later days (assistant.c `text`). For the same reason the Assis
 ## Checks
 
 - `ctest -R 'presets_store|team_fill'`: the part, and who stands in, over made-up squads.
-- `tests/smoke/squad_presets_run.py`, the real game; its head says what each case shows. Real situations there: injured, away, on loan, not registered, no work permit, over the
-  limit of a league match, sold, no goalkeeper. **Only in the code, not seen in a run:** cup-tied, banned, absent without permission, signed too late.
+- `tests/smoke/squad_presets_run.py`, the real game; its head says what each case shows. Real situations there: injured, away, on loan, not registered, no work permit, banned, cup-tied, over the
+  limit of a league match, sold, no goalkeeper. **Only in the code, not seen in a run:** absent without permission, signed too late.
 - `tests/online/squad_presets_net_run.py` (two computers), `tests/online/browser_friend_password.mjs` (two browsers: a guest types the name at once).
 - `web/test/squadpresets-check.mjs`: a phone and a computer, both engines, its pictures in a folder.
 - `smoke_run.py --same-save`, runs `squad-selection-presets-on` and `-off`.
