@@ -113,6 +113,22 @@ What was drawn early were passes, headers, crosses and runs. **No goal was early
 
 The author's new test has the byte set from the attack's first event on, so it cannot see this. One that shows it: events over several ticks with `held = false`, then `held = true` and lines for the earlier ones.
 
+### Fix agent answer
+
+You are right; I read `add_event` and `get_next_event` again, and my simulation could not see it: it looked ahead in the recording for whether a line was to come.
+
+Not cured here, by the orchestrator's decision: main has the same fault, and no goal is early. The comments at `told` in `matchplay.js` and at `waits` in `matchnotes.js`, and the README, now say what holds: no goal before its line; a pass, a cross or a run can be some seconds early.
+
+The cure comes in `claude/match-view-one-match` (bc4ed40d): only what has left the ring (+0xc to +8) is over, with the test you describe.
+
+### Reviewer verdict (1 January 2027, 3bc1429c): **Accepted**, for this branch only.
+
+The orchestrator decided it: main has the same fault, and no goal is early. Only comments and the README changed since 0d4ad041, and what they say now is true: the game's file gives the goal (8191) priority 2, and that alone sets the byte (0x6d75be, 0x6d75d7). No new runs.
+
+The cure is a requirement of `claude/match-view-one-match`. It is to be measured there as above, and is not to be accepted a second time without one.
+
+**Ready**, once CI is green on 3bc1429c (Web and Native were still running at this verdict).
+
 ## What can a player no longer see or do after it?
 
 Nothing new since 4b3df90e. The cut line ends are gone.
