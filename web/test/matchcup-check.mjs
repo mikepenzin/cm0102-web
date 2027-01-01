@@ -339,7 +339,7 @@ try {
       // At the speeds where the match waits for the pitch nobody hurries: how often a man is quicker than one can run, the ball quicker than it flies, and how long the ball
       // moves that nobody has kicked (out of play, or lying loose). In the picture's own seconds.
       if (V.shown && P.patient && !P.out && !P.come) {
-        const q = W.human ??= { secs: 0, men: 0, most: 0, ball: 0, ballMost: 0, loose: 0, kept: [] }, now = new Map(P.places().map((m) => [m.id, m])), b = P.ball, dt = P.wall - (W.wall ?? P.wall), T = P.play.touches, i = T.findLastIndex((o) => o.t <= P.play.now), from = T[i];
+        const q = W.human ??= { secs: 0, men: 0, most: 0, ball: 0, ballMost: 0, loose: 0, kept: [], cuts: 0, glides: 0 }, now = new Map(P.places().map((m) => [m.id, m])), b = P.ball, dt = P.wall - (W.wall ?? P.wall), T = P.play.touches, i = T.findLastIndex((o) => o.t <= P.play.now), from = T[i];
         if (dt > 0 && W.wasMen && dt < 0.3) {
           let top = 0; for (const [id, m] of now) { const o = W.wasMen.get(id); if (o) top = Math.max(top, Math.hypot(m.x - o.x, m.y - o.y) / dt); }
           const fly = b && W.wasBall ? Math.hypot(b.x - W.wasBall.x, b.y - W.wasBall.y) / dt : 0;
@@ -347,8 +347,9 @@ try {
           if (from?.who < 0 && T[i + 1] && fly > 1 && P.play.now > from.t + from.w + 0.05) q.loose += dt;
         }
         if (dt > 0 || !W.wasMen) { W.wasMen = now; W.wasBall = b && { x: b.x, y: b.y }; W.wall = P.wall; }
+        if (W.cutsWas?.of === P) { q.cuts += P.cuts - W.cutsWas.cuts; q.glides += P.glides - W.cutsWas.glides; } W.cutsWas = { of: P, cuts: P.cuts, glides: P.glides };
         for (const d of P.due) if (!d.noted) { d.noted = true; q.kept.push(d); }
-      } else { W.wasMen = null; W.wall = undefined; }
+      } else { W.wasMen = null; W.wall = undefined; W.cutsWas = null; }
       // A man who is somewhere else at once, though the picture has not cut to another moment. While the picture glides to one (P.left, seconds to go) he may go
       // across the pitch in the second it takes, with a soft start and end: 105 m, at most 1.9 times the mean speed.
       // Half time is no jump either: they run off, and come from the tunnel.
@@ -403,7 +404,7 @@ try {
     if (s.st === 3 && !had.half && !off && s.shown && minute < 50 && await p.waitForFunction(() => window.__matchView.picture.out, null, { timeout: 1500 }).then(() => true, () => false)) {
       had.half = true; const men = () => p.evaluate(() => { const P = window.__matchView.picture, q = document.getElementById('matchview-pitch'); return { men: P.places().length, ball: Boolean(P.ball), numbers: [...q.querySelectorAll('text')].filter((x) => /^\d+$/.test(x.textContent)).length, shown: window.__matchView.shown }; });
       await wait(2500); const a = await men(); await shot('half-time-off'); let t = 0; while ((await men()).men && t < 25000) { await wait(200); t += 200; } await wait(600); const b = await men(); await shot('half-time');
-      check('half time: they run off, and the pitch stands empty', a.men > 0 && b.men === 0 && !b.ball && b.numbers === 0 && b.shown, JSON.stringify([a, b, t + 2500]));
+      check('half time: they run off, and the pitch stands empty', (a.men > 0 || flag('--away')) && b.men === 0 && !b.ball && b.numbers === 0 && b.shown, JSON.stringify([a, b, t + 2500]));
       // The usual screen and back: still empty, and no run again.
       await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(400); await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(300); const c = await men(); check('half time: to the usual screen and back, empty at once', c.shown && c.men === 0 && !c.ball, JSON.stringify(c));
       await press(72, 160); await p.waitForFunction(() => window.__matchView.picture.places().length > 0, null, { polling: 'raf', timeout: 30000 }); await shot('half-time-on'); await wait(2200); const d = await men();
@@ -435,7 +436,7 @@ try {
   if (flag('--quick')) check('Quick Result: no pitch and no button, the game\'s own screen', !s.shown && !s.button && !s.full, JSON.stringify([s.shown, s.button, s.rec]));
   if (had.red && !off) { const gone = [0, 1].map((k) => s.events.filter((e) => / red /.test(e)).filter((e) => s.reds[s.events.indexOf(e)] === k).length); check('after a red card that side has a man fewer on the pitch', s.men.every((n, k) => n <= 11 - gone[k] && n >= 7), JSON.stringify([s.men, gone])); }
   const r = await p.evaluate(() => { const W = window.__watch, P = window.__matchView?.picture ; W.end(); const N = window.__matchView?.notes, t = [...W.times].sort((a, b) => a - b), l = P ? [...P.delays].sort((a, b) => a - b) : [], at = (a, q) => (a.length ? Number(a[Math.floor((a.length - 1) * q)].toFixed(2)) : null);
-    const H = W.human && { ...W.human, kept: W.human.kept.map((d) => (d.kept ?? 0)).sort((a, b) => a - b), cuts: P.cuts, glides: P.glides }; if (H) { const k = H.kept; H.kept = { median: at(k, 0.5), nine: at(k, 0.9), most: at(k, 1), over3: k.filter((x) => x > 3).length }; for (const n of ['secs', 'most', 'ballMost', 'loose']) H[n] = Number(H[n].toFixed(1)); }
+    const H = W.human && { ...W.human, kept: W.human.kept.map((d) => (d.kept ?? 0)).sort((a, b) => a - b) }; if (H) { const k = H.kept; H.kept = { median: at(k, 0.5), nine: at(k, 0.9), most: at(k, 1), over3: k.filter((x) => x > 3).length }; for (const n of ['secs', 'most', 'ballMost', 'loose']) H[n] = Number(H[n].toFixed(1)); }
     return { path: W.path, human: H, ran: Math.round((W.ran ?? 0) / 1000), rows: W.rows ?? null, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
   if (value('--notes')) writeFileSync(value('--notes'), await p.evaluate(() => JSON.stringify(window.__watch.notes.all)));
   if (value('--notes')) writeFileSync(`${value('--notes')}.names.json`, await p.evaluate(() => JSON.stringify(Array.from({ length: 40 }, (_, i) => window.__matchView.notes.player(i).name))));

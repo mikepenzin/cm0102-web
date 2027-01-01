@@ -602,3 +602,18 @@ test('the match waits, and the player goes to the usual screen: a line kept back
   for (let i = 0; i < 6; i++) put(9); V.back(m.L.length); assert.deepEqual([V.said, V.due.length], [1, 0]); run(0.5); assert.equal(V.delays.length, 0, 'not played'); assert.ok(!V.plays, 'the match is not held for it');
   put(8, { event: { id: 8311 } }); m.L.push({ event: 2, text: 'the next' }); run(12); assert.equal(V.said, 2); assert.equal(V.delays.length, 1);
 });
+
+// Who is drawn where, from one picture to the next, when the speed changes under the picture.
+const steps = (V, act, s = 3) => { const was = new Map(V.places().map((p) => [p.id, p])), b0 = V.ball; act(); let most = 0, ball = 0, men = was, b = b0; for (let k = 0; k < s * 60; k++) { V.frame(1 / 60); if (V.shade > 0.9 || V.leaving) { men = new Map(); b = null; continue; } const now = new Map(V.places().map((p) => [p.id, p])); for (const [id, p] of now) { const q = men.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } if (b && V.ball) ball = Math.max(ball, Math.hypot(V.ball.x - b.x, V.ball.y - b.y)); men = now; b = V.ball; } return [most, ball]; };
+test('the match waits: from the quickest speeds, from Fast, and back to them, nobody is somewhere else at once', () => {
+  for (const [from, to] of [[{ brief: true }, { patient: true }], [{}, { patient: true }], [{ patient: true }, { brief: true }], [{ patient: true }, {}]]) {
+    const { m, V, put, run } = patient(); const set = ({ brief = false, patient = false }) => { V.brief = brief; V.patient = patient; }; set(from);
+    for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 20; i++) { put(2 + Math.floor(i / 4)); run(0.2); } for (let i = 0; i < 6; i++) put(9);
+    const [men, ball] = steps(V, () => set(to)); assert.ok(men < 0.8, `${JSON.stringify([from, to])}: a man ${men} m on in one picture`); assert.ok(ball < 1.2, `${JSON.stringify([from, to])}: the ball ${ball} m`); assert.ok(V.places().length === 22);
+  }
+});
+
+test('the match waits: on after a pause the men only stood in, they go from where they stood', () => {
+  const m = made(), V = new MatchPicture(m.n); V.stand({ cells: far(2), ball: [4, 2], holder: 5, keepers: new Set(), stop: 0, clock: 5, end: 495, goals: [0, 0], firstEvent: 0 }); V.patient = true; V.frame(1 / 60); assert.equal(V.places().length, 22);
+  const [men] = steps(V, () => { for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i + 1); Object.assign(m.n.tick(m.n.ticks - 1), { stop: 0, holder: 5, ball: [4, 9], cells: far(9), firstEvent: 0 }); } }); assert.ok(men < 0.2, `${men}`);
+});

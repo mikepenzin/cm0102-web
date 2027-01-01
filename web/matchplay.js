@@ -461,7 +461,7 @@ export class MatchPicture {
     const n = this.notes, goal = this.lines.find((l) => l.goal), left = this.lines.filter((l) => l.goal);
     this.skipped += this.lines.length - left.length; this.lines = left;
     if (on) { const b = n.ticks ? this.ball : null; this.calm = b && { x: b.x, y: b.y, z: 0, who: -1 }; this.men = new Map(this.places().map((m) => [m.id, m])); this.moments = []; this.moment = null; this.scanned = goal ? Math.max(0, goal.event - 3) : Math.min(this.told, n.events); this.leaving = 0; this.shade = 0; this.restAt = -9; }
-    else if (n.ticks) { this.moment = null; this.dim = 0; this.leaving = FADE; this.to = { tick: Math.max(0, goal ? Math.max(n.first, n.event(goal.event).tick - 1) : n.ticks - 2) }; }
+    else if (n.ticks) { this.moment = null; this.dim = 0; this.leaving = FADE; this.calm = this.ball; this.to = { short: true, tick: Math.max(0, goal ? Math.max(n.first, n.event(goal.event).tick - 1) : n.ticks - 2) }; }
     this.short = on;
   }
 
@@ -554,7 +554,7 @@ export class MatchPicture {
     const n = this.notes, stood = !n.ticks && this.standing ? { men: new Map(this.places().map((m) => [m.id, m])), ball: this.ball, at: this.wall, takes: 1.6 } : null; n.read();
     if (n.match !== this.match || n.ticks < this.next) this.reset();
     // The match goes on after a pause the men only stood in: it can be somewhere else at once (a corner), and they go there from where they stood.
-    if (stood && n.ticks) { if (this.brief) { this.men = stood.men; this.calm ??= stood.ball && { ...stood.ball, z: 0, who: -1 }; } else this.from = stood; }
+    if (stood && n.ticks) { if (this.brief || this.patient) { this.men = stood.men; this.calm ??= stood.ball && { ...stood.ball, z: 0, who: -1 }; } else this.from = stood; }
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
       if (this.patient && l.event > n.firstEvent) { this.due.push({ event: l.event - 1, at: this.wall, line: this.seen }); continue; }
@@ -577,8 +577,11 @@ export class MatchPicture {
   get patient() { return this.calmer ?? false; }
   set patient(on) {
     if (on === this.patient) return;
-    const men = on && this.notes.ticks ? this.places() : [], ball = on && this.notes.ticks ? this.ball : null;
-    this.calmer = on; this.play.soft = on; this.men = new Map(men.map((m) => [m.id, m])); this.calm = ball; this.from = null; this.leaving = this.shade = 0;
+    // Whoever is drawn goes on from where he is: to a match that waits, by running; from it, by a short glide, or as the main moments have it (brief).
+    const ticks = this.notes.ticks, short = on && this.leaving && this.to?.short, men = !ticks ? new Map() : short ? this.men : new Map(this.places().map((m) => [m.id, m])), ball = !ticks ? null : short ? this.calm : this.ball;
+    this.calmer = on; this.play.soft = on;
+    if (on) { this.men = men; this.calm = ball; this.from = null; this.leaving = this.shade = 0; if (short) this.start(this.to.tick); }
+    else if (!this.brief) { this.men = new Map(); this.calm = null; this.from = ticks && men.size ? { men, ball, at: this.wall, takes: 0.7 } : null; }
     if (!on) while (this.due.length) this.say();
   }
   due = []; said = 0; sayAt = -9; least = 0.3;              // lines kept back: { event, at }; how many lines the page may show; when the last came; how long it stays at least
