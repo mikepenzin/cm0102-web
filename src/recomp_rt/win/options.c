@@ -18,6 +18,7 @@ typedef struct {
     const char *comment;       /* the one comment line before the option in the file */
     int open;                  /* KIND_ENUM: the values that were everyone's before the option gained more: any early-access
                                 * lock leaves them open (0: none) */
+    const char *locked;        /* the value under a whole lock, or NULL: the default */
 } OptionDef;
 
 static const OptionDef defs[OPT_COUNT] = {
@@ -192,6 +193,9 @@ static const OptionDef defs[OPT_COUNT] = {
     /* Read at each Auto Save and at the end of a load (auto_save.c). */
     [OPT_AUTO_SAVE_OWN_FILE] = {"auto_save_own_file", KIND_SWITCH, "off", NULL,
         "auto_save_own_file = on makes the game's Auto Save (Game Options, Game Settings) write a file of its own, <name> (auto).sav, in place of the one before it (<name> (auto 2).sav when a save of your own has that name); the save you made yourself stays as you saved it, and Exit Game asks to save as long as it is behind. The auto file takes the room of one more save, and save_backups keeps no copies of it. off saves over the save you play, as the original. Auto Save itself is off until you choose how often. The game itself plays the same."},
+    /* On from the start for everyone who has it (the owner). Its early access must not open it, so locked it is off. */
+    [OPT_SAVED_TEAMS] = {"saved_teams", KIND_SWITCH, "on", NULL,
+        "saved_teams = on adds your own saved teams to the Assistant drop-down of your squad: save up to six teams for each squad, with the captain, the takers and the tactic, and choose one with a click.", 0, "off"},
     /* Read at each build of a club's General Info view (facilities_number.c, facilities_number.py). */
     [OPT_FACILITIES_NUMBER] = {"facilities_number", KIND_SWITCH, "off", NULL,
         "facilities_number = on shows a club's training facilities also as a number out of 20 on its General Info, after the words, as in Good facilities (15/20). The words go by the size of the club, the number does not. off shows the words only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},
@@ -339,6 +343,8 @@ static void read_line(const char *path, char *line)
 static int lock_on[OPT_COUNT];                    /* 0, LOCK_WHOLE or LOCK_NEW (options_lock) */
 static char lock_kept[OPT_COUNT][TEXT_MAX];      /* the value of a locked option, back when it unlocks */
 
+static const char *locked_value(int id) { return defs[id].locked ? defs[id].locked : defs[id].def; }
+
 static void load_file(const char *path);
 
 /* Whether settings.txt has been read (main: win_read_settings); a change before that would be read over. */
@@ -351,7 +357,7 @@ void options_load(const char *path)
         if (has_running[id]) snprintf(text_value[id], TEXT_MAX, "%s", running_value[id]);
         if (lock_on[id] == LOCK_WHOLE) {                  /* still locked (options_lock): the file's value aside */
             snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
-            snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
+            snprintf(text_value[id], TEXT_MAX, "%s", locked_value(id));
         }
     }
 }
@@ -662,7 +668,7 @@ int options_lock(OptionId id, int locked)
     if (lock_on[id] == LOCK_WHOLE) snprintf(text_value[id], TEXT_MAX, "%s", lock_kept[id]);
     if (to == LOCK_WHOLE) {                               /* LOCK_NEW: the value stays, options_enum caps it */
         snprintf(lock_kept[id], TEXT_MAX, "%s", text_value[id]);
-        snprintf(text_value[id], TEXT_MAX, "%s", defs[id].def);
+        snprintf(text_value[id], TEXT_MAX, "%s", locked_value(id));
     }
     lock_on[id] = to;
     return 1;

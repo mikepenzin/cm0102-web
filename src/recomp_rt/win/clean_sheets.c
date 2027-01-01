@@ -20,6 +20,7 @@
 #include "win.h"
 #include "options.h"
 #include "player_log.h"
+#include "teams_store.h"
 
 #include <stdio.h>
 
@@ -201,5 +202,6 @@ RT_WRAP(007c6650, stats_reset)
 {
     uint32_t staff = rt_arg(0), data = staff ? rd32(g_mem, staff + 0x61) : 0;
     if (data && player_log_needed()) player_log_forget(rd32(g_mem, data), rd32(g_mem, staff));
+    if (staff) teams_forget_player((int32_t)rd32(g_mem, staff));
     o_007c6650();
 }

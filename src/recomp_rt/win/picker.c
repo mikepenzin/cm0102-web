@@ -283,15 +283,14 @@ static void hungarian(int rows, int cols, long long w[][COLUMNS], int *col_of)
         if (p[j]) col_of[p[j] - 1] = j - 1;
 }
 
-/* Fills team[lo..hi) with the best assignment of the candidates not taken. limit: the most players with counted[] in
+/* Fills the places row_slot[0..rows) of the team (at most SLOTS) with the best assignment of the candidates not taken. limit: the most players with counted[] in
  * the whole team, those taken before included, or -1. Each such player over it goes to a row of his own that takes only
  * such players, so exactly the rest are free for the slots, and the assignment stays the best one inside the limit. */
-static void assign(const Candidate *c, int n, const int *first, const uint16_t *masks, int lo, int hi,
-                   const int *counted, int limit, int *taken, int *team)
+static void assign_rows(const Candidate *c, int n, const int *first, const uint16_t *masks, const int *row_slot, int rows,
+                        const int *counted, int limit, int *taken, int *team)
 {
     static long long w[ROWS][COLUMNS];
-    int rows = 0, row_slot[SLOTS], cols = 0, col_cand[COLUMNS], col_of[ROWS], out = 0;
-    for (int s = lo; s < hi; s++) row_slot[rows++] = s;
+    int cols = 0, col_cand[COLUMNS], col_of[ROWS], out = 0;
     for (int p = 0; p < n; p++)
         if (!taken[p]) col_cand[cols++] = p;
     int players = cols;
@@ -312,6 +311,14 @@ static void assign(const Candidate *c, int n, const int *first, const uint16_t *
             taken[col_cand[k]] = 1;
         }
     }
+}
+
+static void assign(const Candidate *c, int n, const int *first, const uint16_t *masks, int lo, int hi,
+                   const int *counted, int limit, int *taken, int *team)
+{
+    int places[SLOTS], rows = 0;
+    for (int s = lo; s < hi; s++) places[rows++] = s;
+    assign_rows(c, n, first, masks, places, rows, counted, limit, taken, team);
 }
 
 /* The pick: the eleven first, the best assignment of all candidates (Q130). The subs then come from the
@@ -747,6 +754,187 @@ int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, 
         }
     }
     return n;
+}
+
+/* Saved teams (saved_teams.c): a team of the player's own in place of a pick. The candidates, the scores, the bench and
+ * the limit are the Assistant's. */
+
+/* The squad as a saved team sees it: every real player, and why he cannot play the next match (0: he can). */
+typedef struct {
+    Candidate c[PICK_MAX];
+    int cannot[PICK_MAX], counted[PICK_MAX], first[PICK_MAX], taken[PICK_MAX], n, limit, slots;
+    uint32_t fixture;
+} Squad;
+
+static void squad_load(uint32_t club, uint32_t team_index, Squad *q)
+{
+    memset(q, 0, sizeof *q);
+    q->fixture = team_index ? 0 : next_fixture(club);
+    int subs = q->fixture ? (int)(rd8(g_mem, q->fixture + 0x4d) & 0xf) : DEFAULT_SUBS;
+    q->slots = SLOTS + (subs > MAX_SUBS ? MAX_SUBS : subs);
+    q->n = load(club, q->fixture, 0, q->c, q->cannot);
+    for (int i = 0; i < q->n; i++)          /* without a fixture 0x45cbe0 does not run: the loan is tested here */
+        if (!q->cannot[i] && !q->fixture && loaned_out(club, q->c[i].staff)) q->cannot[i] = FILL_MATCH;
+    q->limit = match_limit(club, team_index ? next_match(club, 0) : q->fixture, q->c, q->n, q->counted);
+    for (int i = 0; i < q->n; i++) q->taken[i] = q->cannot[i] != 0;
+}
+
+static int squad_find(const Squad *q, int32_t id)
+{
+    for (int i = 0; i < q->n && id >= 0; i++)
+        if ((int32_t)rd32(g_mem, q->c[i].staff) == id) return i;
+    return -1;
+}
+
+/* The position a player plays best, for the one who takes his place on the bench: the mask of his highest score. A
+ * goalkeeper is replaced by a goalkeeper. 0 when he has no player data any more. */
+static uint16_t own_mask(uint32_t staff)
+{
+    static const uint16_t masks[] = {0x1, 0x104, 0x84, 0x804, 0x108, 0x110, 0x90, 0x810, 0x120, 0x140};
+    Candidate c = {.staff = staff, .data = staff ? rd32(g_mem, staff + PLAYER_DATA) : 0};
+    if (!c.data) return 0;
+    for (uint32_t k = 1; k <= ATTRIBUTES; k++) c.attr[k] = (uint8_t)picker_shown_attribute(0, staff, k);
+    int best = -1, best_fit = 0;
+    uint16_t mask = 0;
+    for (size_t i = 0; i < sizeof masks / sizeof masks[0]; i++) {
+        int r = rank_of(value(&c, masks[i])), f = fit(&c, masks[i]);
+        if (r < 0 || f < best_fit || (f == best_fit && r <= best)) continue;
+        best = r;
+        best_fit = f;
+        mask = masks[i];
+    }
+    return mask;
+}
+
+static uint32_t staff_of(int32_t id)
+{
+    return id >= 0 && (uint32_t)id < rd32(g_mem, STAFF_COUNT) ? rd32(g_mem, 0xae23bcu) + (uint32_t)id * 0x6eu : 0;
+}
+
+/* Over the limit on foreign, non-EU or older players: the last of them in the team stay out, the bench first. */
+static void keep_limit(Squad *q, int *team, TeamFill *t)
+{
+    int over = -q->limit;
+    for (int s = 0; s < q->slots; s++) over += team[s] >= 0 && q->counted[team[s]];
+    for (int s = q->slots - 1; s >= 0 && q->limit >= 0 && over > 0; s--) {
+        if (team[s] < 0 || !q->counted[team[s]]) continue;
+        if (t->want[s] == (int32_t)rd32(g_mem, q->c[team[s]].staff)) t->why[s] = FILL_LIMIT;
+        q->taken[team[s]] = 1;
+        team[s] = -1;
+        over--;
+    }
+}
+
+static void fill(uint32_t club, uint32_t team_index, const uint16_t *now, TeamFill *t)
+{
+    static Squad q;
+    int team[SLOTS + MAX_SUBS];
+    squad_load(club, team_index, &q);
+    t->slots = q.slots;
+    t->fixture = q.fixture;
+    memset(t->staff, 0, sizeof t->staff);
+    memset(t->why, 0, sizeof t->why);
+    for (int s = 0; s < q.slots; s++) {
+        uint16_t own = s >= SLOTS ? own_mask(staff_of(t->want[s])) : 0;
+        t->masks[s] = s < SLOTS ? (t->was ? t->was[s] : now[s]) : own ? own : sub_masks[s - SLOTS];
+    }
+    /* The saved players who can play keep their places, and the ones the player chose for somebody missing get theirs. */
+    for (int s = 0; s < q.slots; s++) {
+        int i = squad_find(&q, t->want[s]);
+        team[s] = -1;
+        if (t->want[s] == FILL_GONE || (t->want[s] >= 0 && i < 0)) t->why[s] = FILL_LEFT;
+        else if (i >= 0 && q.cannot[i]) t->why[s] = q.cannot[i];
+        else if (i >= 0 && !q.taken[i]) q.taken[team[s] = i] = 1;
+    }
+    for (int s = 0; s < q.slots; s++) {
+        int i = squad_find(&q, t->swap[s]), at = -1;
+        if (!t->why[s] || i < 0 || q.cannot[i]) continue;
+        for (int k = 0; k < q.slots; k++)
+            if (team[k] == i) at = k;
+        if (at >= 0 && at < SLOTS) continue;
+        if (at >= 0) team[at] = -1;             /* from the bench: his place there is filled below */
+        else if (q.taken[i]) continue;
+        team[s] = i;
+        q.taken[i] = 1;
+    }
+    keep_limit(&q, team, t);
+    /* The empty places of the eleven: the saved bench first, then the squad. */
+    for (int s = SLOTS; s < PICK_SLOTS; s++) {
+        int i = squad_find(&q, t->want[s]);
+        if (i >= 0) q.first[i] = 1;
+    }
+    int rows = 0, place[SLOTS + MAX_SUBS];
+    for (int s = 0; s < SLOTS; s++)
+        if (team[s] < 0) place[rows++] = s;
+    for (int s = SLOTS; s < q.slots; s++)
+        if (team[s] >= 0) q.taken[team[s]] = 0;
+    assign_rows(q.c, q.n, q.first, t->masks, place, rows, q.counted, q.limit, q.taken, team);
+    for (int s = SLOTS; s < q.slots; s++) {
+        int moved = 0;
+        for (int k = 0; k < SLOTS; k++) moved |= team[s] >= 0 && team[k] == team[s];
+        if (moved) team[s] = -1;
+        else if (team[s] >= 0) q.taken[team[s]] = 1;
+    }
+    keep_limit(&q, team, t);
+    rows = 0;
+    for (int s = SLOTS; s < q.slots; s++)
+        if (team[s] < 0) place[rows++] = s;
+    for (int i = 0; i < q.n; i++) q.first[i] = 1;
+    assign_rows(q.c, q.n, q.first, t->masks, place, rows, q.counted, q.limit, q.taken, team);
+    for (int s = 0; s < q.slots; s++) t->in[s] = team[s] >= 0 ? q.c[team[s]].staff : 0;
+    /* Another formation than the one of the save: the same eleven, placed again. */
+    if (t->was && memcmp(t->was, now, SLOTS * sizeof *now)) {
+        int in[PICK_MAX] = {0};
+        for (int s = 0; s < SLOTS; s++)
+            if (team[s] >= 0) in[team[s]] = 1;
+        for (int i = 0; i < q.n; i++) q.taken[i] = !in[i];
+        for (int s = 0; s < SLOTS; s++) t->masks[s] = now[s];
+        assign(q.c, q.n, q.first, t->masks, 0, SLOTS, q.counted, -1, q.taken, team);
+    }
+    for (int s = 0; s < q.slots; s++) t->staff[s] = team[s] >= 0 ? q.c[team[s]].staff : 0;
+}
+
+void picker_fill(uint32_t club, uint32_t team_index, const uint16_t *formation, TeamFill *t)
+{
+    picking = 1;
+    fill(club, team_index, formation, t);
+    picking = 0;
+}
+
+/* The players who can take the place s of a filled team in place of the one there: the best for it first. */
+int picker_fill_options(uint32_t club, uint32_t team_index, const TeamFill *t, int s, uint32_t *staff, int max)
+{
+    static Squad q;
+    int order[PICK_MAX], k = 0, counted = 0, here = -1;
+    uint16_t own = s >= SLOTS ? own_mask(staff_of(t->want[s])) : 0;
+    uint16_t mask = s < SLOTS ? (t->was ? t->was[s] : t->masks[s]) : own ? own : sub_masks[s - SLOTS];
+    picking = 1;
+    squad_load(club, team_index, &q);
+    picking = 0;
+    for (int i = 0; i < q.n; i++)
+        for (int j = 0; j < t->slots; j++) {
+            if (t->in[j] != q.c[i].staff) continue;
+            counted += q.counted[i];
+            if (j < SLOTS || s >= SLOTS) q.taken[i] = 1;            /* a place of the eleven may take one of the bench */
+            if (j == s) here = i;
+        }
+    if (here >= 0) counted -= q.counted[here];
+    for (int i = 0; i < q.n; i++) {
+        int on_bench = 0;
+        for (int j = SLOTS; j < t->slots; j++) on_bench |= t->in[j] == q.c[i].staff;
+        if (q.taken[i] || value(&q.c[i], mask) == -1) continue;
+        if (q.limit >= 0 && q.counted[i] && !on_bench && counted >= q.limit) continue;
+        order[k++] = i;
+    }
+    for (int i = 1; i < k; i++)                 /* insertion sort: the weight, then the staff address */
+        for (int j = i; j > 0; j--) {
+            long long a = weight(&q.c[order[j]], 1, mask), b = weight(&q.c[order[j - 1]], 1, mask);
+            if (a < b || (a == b && q.c[order[j]].staff > q.c[order[j - 1]].staff)) break;
+            int o = order[j]; order[j] = order[j - 1]; order[j - 1] = o;
+        }
+    if (k > max) k = max;
+    for (int i = 0; i < k; i++) staff[i] = q.c[order[i]].staff;
+    return k;
 }
 
 /* kind 1: best team, 2: most match-fit, 3: under-21. Returns the number of players picked. */
