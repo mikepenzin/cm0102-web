@@ -356,6 +356,7 @@ class Copy {
     for (; this.events < n.events; this.events++) this.E[this.events] = n.event(this.events);
   }
   get lines() { return this.from.lines; }
+  get waits() { return this.from.waits; }
   tick(i) { return this.T[i]; }
   event(i) { return this.E[i]; }
   line(i) { return this.from.line(i); }
@@ -367,7 +368,7 @@ export class MatchPicture {
   reset() {
     const n = this.notes;
     this.match = n.match; this.next = Math.max(0, n.ticks - 1); this.nextEvent = n.ticks ? n.tick(this.next).firstEvent : 0;
-    this.told = this.nextEvent; this.seen = n.lines; this.known = [n.ticks, n.events];
+    this.told = this.nextEvent; this.seen = n.lines; this.empty = 0;
     this.lines = [];                                       // told, and the picture is not there yet: { event, at, goal }
     this.marks = [];                                       // the events on the way ahead: { event, t, gate }
     this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.lastCut = -9; this.cutAt = 0; this.to = null;
@@ -418,8 +419,10 @@ export class MatchPicture {
       if (this.brief && !this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.scan(); if (!this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.skipped++; continue; } }
       if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
-    // A further tick: every line of what was known before it has been told.
-    if (n.ticks > this.known[0]) { this.told = Math.max(this.told, this.known[1]); this.known = [n.ticks, n.events]; }
+    // No line is to come (for three pictures: the last one is on the bar then): what has no line is over too. A further tick alone says nothing, the game works out an attack over
+    // several pictures of the page before it tells its first line.
+    this.empty = n.waits ? 0 : this.empty + 1;
+    if (this.empty > 2) this.told = Math.max(this.told, n.events);
   }
 
   // The player was on the usual screen or another tab of the match: what was told there, the first `lines` lines, is over and is not played again.

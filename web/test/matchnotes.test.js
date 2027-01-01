@@ -31,7 +31,9 @@ test('a tick, an event, a player and a line are read back', () => {
 
 // A match as match_record.c would note it: 22 men, a tick each quarter of a second.
 function made() {
-  const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i] };
+  const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i],
+    // The game's own word (Match_Events +5): a line is still to come. Here: the newest events have none yet, and no further tick came. Set it to say otherwise.
+    held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
   const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
@@ -394,4 +396,17 @@ test('while the match stands at a line the men off the ball go on moving a littl
 test('the canvas drawing: on the preview only, by the address, and kept in the browser', () => {
   const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }, on = (search, channel = 'preview') => flatTest({ search, channel, storage });
   assert.deepEqual([on(''), on('?pitch=canvas', 'live'), on(''), on('?pitch=canvas'), on(''), on('', 'live'), on('?pitch=svg'), on('')], [false, false, false, true, true, false, false, false]);
+});
+
+test('the game works out an attack over several pictures of the page: further ticks tell nothing while its lines are still to come', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, each = () => {}) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); each(); } };
+  for (let i = 0; i < 6; i++) { m.add(ALL, [0, 0], 11 + i); run(20); }
+  m.n.held = true;
+  m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 9], goals: [0, 0] }, { tick: m.n.ticks, id: 8191, who: 9, other: -1, ball: [4, 11], goals: [1, 0] });
+  run(10); m.add(ALL, [0, 0], 18); run(10); m.add(ALL, [0, 0], 19);
+  run(400, () => assert.equal(V.goals, 0, 'the goal before its line'));
+  m.L.push({ event: 1, text: 'a pass' }); run(300, () => assert.equal(V.goals, 0, 'the goal before its line'));
+  m.L.push({ event: 2, text: 'Goal' }); run(300); assert.equal(V.goals, 1);
+  // Events without a line are over when no line is to come.
+  m.n.held = null; m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 6], goals: [1, 0] }); m.n.held = false; run(10); assert.equal(V.told, 3);
 });
