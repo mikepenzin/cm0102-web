@@ -227,10 +227,11 @@ def differing_share(a, b, box=None, tol=0):
 # linked B side (sign_loan_contract 0x4d01e0), so the runs original-faults-keep keep only the others. Group
 # callup_counts (open item 300) acts only in a season game, so the base game keeps the original with it on. Group
 # stale_terms acts only when a person accepts terms of an offer he is not in (reports of 7 December 2026). Group
-# apply_b_team acts only on the button of a club's page (F211, apply_b_team_run.py).
+# apply_b_team acts only on the button of a club's page (F211, apply_b_team_run.py). Group record_counts acts only on a
+# record of 128 or more goals or assists in a season (F213, record_counts_run.py).
 ORIGINAL_FAULT_GROUPS = ["managers", "money", "age", "olympics", "ire_super", "nsl", "holiday", "callups", "wc_pots",
                          "confed", "club_regulars", "match_numbers", "squad_moves",
-                         "squad_loans", "callup_counts", "stale_terms", "apply_b_team"]
+                         "squad_loans", "callup_counts", "stale_terms", "apply_b_team", "record_counts"]
 # Group confed moves the dates of the Confederations Cup 2003 that a new game of 2001/02 builds (its stage builder
 # 0x58bdb0 runs at the creation), in the base game and with changing rules on alike.
 ACTING_GROUPS = ("callups", "confed", "club_regulars", "match_numbers", "squad_moves", "squad_loans")
