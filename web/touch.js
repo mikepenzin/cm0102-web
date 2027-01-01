@@ -48,9 +48,11 @@ export const ZOOM_SNAP = 1.1;    // a pinch that ends under this is the whole pi
 // onRightUsed(): the armed right click was used (or disarmed); the page's button shows it.
 // pictureWidth(): the width of the game's picture in its own pixels (1280, or 800 in classic mode).
 // opensSubmenu(x, y): the game has a menu open and the item under this place of the page has a submenu.
+// ours(x, y), asked once, where a touch begins: this place is the page's own (the 2D match over the game, matchview.js), so the game gets nothing of the whole
+// touch, wherever it goes; two fingers there still zoom the picture. takes(x, y): a tap there, to be done.
 // zoom(): a pinch may zoom the picture (the feature is open to this player).
 export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFirstTouch = () => {}, onTap = () => {}, onRightUsed = () => {},
-  zoom = () => false, opensSubmenu = () => false }) {
+  zoom = () => false, opensSubmenu = () => false, takes = () => false, ours = () => false }) {
   let mode = 'idle';              // idle | pending | drag | right | scroll | pinch | done (right: the long press's button is down)
   const own = new Set();          // the identifiers of the fingers that started on the canvas: a thumb resting elsewhere is none
   let first = null;               // the first finger: {id, x0, y0, x, y, t0, button}
@@ -58,6 +60,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
   let scroll = null;              // {y, acc, moved, t0, d0}: d0, the fingers' distance at the start
   let view = { s: 1, x: 0, y: 0 }; // the picture's zoom: scale, and the translation of its top left corner (CSS px)
   let pinch = null;               // {d0, s0, b, u}: the pinch's start, the canvas's box unzoomed, the point under its centre
+  let page = false;               // the touch began on what the page has over the game (ours): the game gets nothing of it until the last finger lifts; a pinch still zooms
   let rightArmed = false;         // the page's Right click button: the next tap is a click of the right button
   let hold = null;                // the ring that grows under a held finger
   let gate = null;                // a made press's CLICK_MS: {move, up, timer}, what waits for its end
@@ -192,12 +195,14 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     const t = e.changedTouches[0];
     if (mode === 'idle') {
       flushUp();
+      page = ours(t.clientX, t.clientY);
       first = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: performance.now() };
       mode = 'pending';
-      send('mousemove', t.clientX, t.clientY, 0, 0);          // the pointer is under the finger: hover, and the wheel's place
-      if (!rightArmed) holdStart(t.clientX, t.clientY);       // armed, a tap is the right click already
+      if (!page) send('mousemove', t.clientX, t.clientY, 0, 0);          // the pointer is under the finger: hover, and the wheel's place
+      if (!rightArmed && !page) holdStart(t.clientX, t.clientY);       // armed, a tap is the right click already
       longTimer = setTimeout(() => {
         if (mode !== 'pending') return;
+        if (page) { mode = 'done'; return; }                  // held: not a tap any more
         mode = 'right';                                       // down now, up when the finger lifts: it may drag first
         holdEnd();
         navigator.vibrate?.(15);                              // Android: the press is felt (iOS has no vibration for pages)
@@ -215,7 +220,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       const c = centre(ts);
       scroll = { y: c.y, acc: 0, moved: false, t0: first.t0, d0: spread(ts) };
       mode = 'scroll';
-      send('mousemove', c.x, c.y, 0, 0);
+      if (!page) send('mousemove', c.x, c.y, 0, 0);
     }
   }
 
@@ -232,6 +237,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       if (mode === 'pending' && Math.hypot(t.clientX - first.x0, t.clientY - first.y0) > slop()) {
         clearTimeout(longTimer);
         holdEnd();
+        if (page) { mode = 'done'; return; }
         mode = 'drag';
         first.button = rightArmed ? 2 : 0;                     // armed: the drag is the right button's
         if (rightArmed) { rightArmed = false; onRightUsed(); ping(first.x0, first.y0, 'right'); }
@@ -256,7 +262,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
         const down = scroll.acc > 0;                            // the fingers go down: the list follows, as the wheel turned up
         scroll.acc -= down ? WHEEL_PX : -WHEEL_PX;
         scroll.moved = true;
-        wheel(c.x, c.y, down ? -100 : 100);
+        if (!page) wheel(c.x, c.y, down ? -100 : 100);
       }
     }
   }
@@ -275,7 +281,8 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
     holdEnd();
     const cancelled = e.type === 'touchcancel';
     if (mode === 'pending' && find(ch, first.id)) {
-      if (!cancelled && rightArmed) {
+      if (page) { if (!cancelled && takes(first.x, first.y)) ping(first.x, first.y, 'tap'); }
+      else if (!cancelled && rightArmed) {
         rightArmed = false;
         ping(first.x, first.y, 'right');
         click(first.x, first.y, 2);
@@ -288,7 +295,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
       }
     } else if ((mode === 'drag' || mode === 'right') && find(ch, first.id)) {
       upAt(first.x, first.y, mode === 'right' ? 2 : first.button);
-    } else if (mode === 'scroll' && !scroll.moved && !cancelled && performance.now() - scroll.t0 < 400) {
+    } else if (mode === 'scroll' && !page && !scroll.moved && !cancelled && performance.now() - scroll.t0 < 400) {
       const c = centre([...ts, ...ch]);
       ping(c.x, c.y, 'right');
       click(c.x, c.y, 2);
@@ -328,7 +335,7 @@ export function mountTouch({ canvas, stage, fx, pictureWidth = () => 1280, onFir
 // (its window procedure 0x68d630 sets the button flags b67a34 and b67a38 only, docs/research/2026-10-13-input-inventory.md),
 // so nothing is lost. Only the browser's own events: the touches above send theirs as made events.
 export const isMac = () => /Mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
-export function mountMacRightButton({ canvas, mac = isMac() }) {
+export function mountMacRightButton({ canvas, mac = isMac(), ours = () => false }) {
   if (!mac) return { get held() { return false; } };
   let held = false;
   const send = (target, type, e, button, buttons) => target.dispatchEvent(new MouseEvent(type, {
@@ -336,6 +343,7 @@ export function mountMacRightButton({ canvas, mac = isMac() }) {
   addEventListener('mousedown', (e) => {
     if (!e.isTrusted || e.target !== canvas || e.button !== 0) return;
     if (!e.ctrlKey) { letGo(); return; }               // a plain press: a right press still held ends first
+    if (ours(e.clientX, e.clientY)) return;            // on the 2D match: its own press, never the game's
     e.preventDefault();
     e.stopImmediatePropagation();
     held = true;

@@ -2753,4 +2753,13 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} salvataggio l'ultima volta non entrava in questo browser. È al sicuro nel cloud e si riprova mentre giochi.","many":"{n} salvataggi l'ultima volta non entravano in questo browser. Sono al sicuro nel cloud e si riprova mentre giochi.","other":"{n} salvataggi l'ultima volta non entravano in questo browser. Sono al sicuro nel cloud e si riprova mentre giochi."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} dell'altro tuo dispositivo non entra in questo browser. Il salvataggio che è qui non è nel cloud: non eliminarlo, e scaricalo per sicurezza. Libera spazio sul disco, poi premi Riprova in Partite salvate.",
   "{n} save is not in the cloud": {"one":"{n} salvataggio non è nel cloud","many":"{n} salvataggi non sono nel cloud","other":"{n} salvataggi non sono nel cloud"},
+  "2D match": "Partita in 2D",
+  "2D Match": "Partita 2D",
+  "Attacks by minute": "Attacchi per minuto",
+  "Shots (ring: goal)": "Tiri (anello: gol)",
+  "Last 5 mins": "Ultimi 5 min",
+  "Shots": "Tiri",
+  "Match events": "Eventi partita",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Guarda le tue partite su un campo, con le due squadre come giocatori numerati. Attivala nelle Impostazioni.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Le tue partite si aprono su un campo con giocatori numerati. Un pulsante nella schermata della partita porta alla schermata solita e ritorno.",
 };

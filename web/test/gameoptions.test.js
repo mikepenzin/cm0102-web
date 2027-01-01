@@ -1,7 +1,7 @@
 // The game's options a player chose (gameoptions.js): the settings file's lines, and where they are kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULTS, cleanOptions, createOptionStore, optionsOfText, storedOptions, withOptions } from '../gameoptions.js';
+import { DEFAULTS, PAGE_OPTIONS, cleanOptions, createOptionStore, optionsOfText, storedOptions, withOptions } from '../gameoptions.js';
 
 const memory = () => {
   const m = new Map();
@@ -34,6 +34,12 @@ test('every option of Settings follows the player, but Display mode, Text size a
   assert.deepEqual(rows.filter((r) => !['display', 'text_size', 'load_all_players'].includes(r) && !KEPT_OPTIONS.includes(r)), []);
   assert.deepEqual(cleanOptions({ pause_minor_injury: 'every_knock' }), { pause_minor_injury: 'every_knock' });
   assert.deepEqual(cleanOptions({ restricted_tactics: 'positions_only' }), { restricted_tactics: 'positions_only' });
+});
+
+test('the page\'s own option (2D match) is kept with the player and never goes into the engine\'s settings.txt', () => {
+  assert.equal(DEFAULTS.match_view, 'off');
+  assert.deepEqual(cleanOptions({ match_view: 'on' }), { match_view: 'on' });
+  assert.equal(withOptions('sound = on\n', { match_view: 'on', sound: 'off' }), 'sound = off\n');
 });
 
 test('only kept options with the engine\'s words', () => {
@@ -131,6 +137,7 @@ test('the defaults are the engine\'s in the browser', async () => {
   const rules = readFileSync(new URL('../../src/recomp_rt/win/rules_list.h', import.meta.url), 'utf8');
   assert.match(c, /#define X\(.*\{key, KIND_ENUM, "off", values/, 'a rule is off');
   for (const [name, value] of Object.entries(DEFAULTS)) {
+    if (PAGE_OPTIONS.includes(name)) { assert.ok(!c.includes(`"${name}"`), 'the page\'s own'); continue; }
     const own = new RegExp(`"${name}", KIND_\\w+, "([\\w.]+)"`).exec(c)?.[1];      // of two, the browser's line stands first
     assert.equal(own ?? (rules.includes(`"${name}"`) ? 'off' : undefined), value, name);
   }

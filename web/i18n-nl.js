@@ -2753,4 +2753,13 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} save paste de vorige keer niet in deze browser. In de cloud staat hij veilig, en terwijl je speelt wordt het opnieuw geprobeerd.","other":"{n} saves pasten de vorige keer niet in deze browser. In de cloud staan ze veilig, en terwijl je speelt wordt het opnieuw geprobeerd."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} van je andere apparaat paste niet in deze browser. De save hier staat niet in de cloud: verwijder hem niet, en download hem voor de zekerheid. Maak ruimte vrij op de schijf en klik dan op Opnieuw proberen in Savegames.",
   "{n} save is not in the cloud": {"one":"{n} save staat niet in de cloud","other":"{n} saves staan niet in de cloud"},
+  "2D match": "2D-wedstrijd",
+  "2D Match": "2D-duel",
+  "Attacks by minute": "Aanvallen per minuut",
+  "Shots (ring: goal)": "Schoten (ring: goal)",
+  "Last 5 mins": "Laatste 5 min.",
+  "Shots": "Schoten",
+  "Match events": "Wedstrijdverloop",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Bekijk je wedstrijden op een veld, met beide teams als genummerde spelers. Zet het aan in Instellingen.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Je wedstrijden openen op een veld met genummerde spelers. Een knop op het wedstrijdscherm gaat naar het gewone scherm en terug.",
 };

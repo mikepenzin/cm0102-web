@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crashTab } from './crash-tab.mjs';
 import { startDemoSite } from './demo-site.mjs';
-import { KEYS, OPTIONS, PLACES, SURFACES, giveFiles, lockOf, seen, shut, toGame, wait } from './feature-places.mjs';
+import { KEYS, OPTIONS, PLACES, SURFACES, asksForNotes, giveFiles, lockOf, seen, shut, toGame, wait } from './feature-places.mjs';
 import { FEATURES, RELEASED_BEFORE } from '../features.js';
 import { POLLS } from '../polls.js';
 import { appIn } from '../server.mjs';
@@ -137,6 +137,7 @@ async function week(label, at) {
           }
           if (OUT) await p.screenshot({ path: join(OUT, `${tag.replace(/\W+/g, '-')}-${surface}.png`) });
         }
+        if (all && KEYS_W.includes('match-view')) check(`${tag}: 2D match on, at a match: the engine is asked for notes`, await asksForNotes(p));
         if (!all) {
           // What's new from Help, with what comes soon.
           await shut(p);
@@ -149,6 +150,7 @@ async function week(label, at) {
           const free = [];
           for (const k of KEYS_W) if (OPTIONS[k] && await lockOf(p, OPTIONS[k]) !== 1) free.push(k);
           check(`${tag}: the engine keeps every option that waits at its default, and out of its own box`, !free.length, free.join(', '));
+          if (KEYS_W.includes('match-view')) check(`${tag}: 2D match kept as on, at a match: no pitch, and the engine is not asked for notes`, !await asksForNotes(p));
           await p.waitForTimeout(1500);
           const kept = await p.evaluate(async () => ({ dbs: (await indexedDB.databases()).map((d) => d.name), keys: Object.keys(localStorage), had: localStorage.getItem('cm0102-features-had') }));
           check(`${tag}: the browser keeps no diary, no note of a poll and none of them as had`, !kept.dbs.some((d) => /diary/.test(d)) && !kept.keys.some((k) => /diary|poll/.test(k)) && !KEYS_W.some((k) => (kept.had ?? '').includes(k)), kept);
@@ -199,6 +201,7 @@ async function week(label, at) {
           said.push(...await texts(p));
         }
         for (const k of KEYS_W) if (OPTIONS[k] && await lockOf(p, OPTIONS[k]) !== 1) found.push(`${k} in the engine`);
+        if (KEYS_W.includes('match-view') && await asksForNotes(p)) found.push('match-view at a match');
         const dbs = await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
         check(`${tag}: nothing that waits shows, is told or kept`, !found.length && !named(said).length && !dbs.some((d) => /diary/.test(d)), [...found, ...new Set(named(said))].join(' | '));
       };

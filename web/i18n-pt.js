@@ -2753,4 +2753,13 @@ export default {
   "{n} save did not fit in this browser last time. It is safe in the cloud, and is tried again while you play.": {"one":"{n} save não coube neste navegador da última vez. Está a salvo na nuvem, e há uma nova tentativa enquanto você joga.","many":"{n} saves não couberam neste navegador da última vez. Estão a salvo na nuvem, e há uma nova tentativa enquanto você joga.","other":"{n} saves não couberam neste navegador da última vez. Estão a salvo na nuvem, e há uma nova tentativa enquanto você joga."},
   "The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.": "{name} do seu outro dispositivo não coube neste navegador. O save daqui não está na nuvem: não o apague, e baixe-o por segurança. Libere espaço no disco e clique em Tentar de novo em Jogos salvos.",
   "{n} save is not in the cloud": {"one":"{n} save não está na nuvem","many":"{n} saves não estão na nuvem","other":"{n} saves não estão na nuvem"},
+  "2D match": "Partida em 2D",
+  "2D Match": "Partida 2D",
+  "Attacks by minute": "Ataques por minuto",
+  "Shots (ring: goal)": "Chutes (anel: gol)",
+  "Last 5 mins": "Últimos 5 min",
+  "Shots": "Chutes",
+  "Match events": "Lances da partida",
+  "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Veja suas partidas em um campo, com os dois times como jogadores numerados. Ative em Ajustes.",
+  "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Suas partidas abrem em um campo com jogadores numerados. Um botão na tela da partida leva à tela de sempre e volta.",
 };

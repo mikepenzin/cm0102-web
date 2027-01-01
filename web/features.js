@@ -210,6 +210,9 @@ export const FEATURES = [
   { key: 'backgrounds', name: 'Backgrounds',
     title: 'Backgrounds', where: 'backgrounds',
     line: "The game's background pictures: a set, or your own." },                  // Settings, Options: the game's background pictures, a set or a Club Legend's own (backgrounds.js)
+  { key: 'match-view', name: '2D match',
+    title: '2D match', where: 'patches',
+    line: 'Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.' },   // the page's own option (gameoptions.js PAGE_OPTIONS), off by default; matchview.js (the owner, 31 December 2026)
   { key: 'pinch-zoom', name: 'Pinch to zoom',
     title: 'Pinch to zoom', where: 'pinch',
     line: 'On a touch screen, pinch the game to zoom in and look around.' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table

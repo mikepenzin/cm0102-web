@@ -54,6 +54,7 @@ import { accountTag, mountWhatsNew } from './whatsnew.js';
 import { mountLayout } from './layout.js';
 import { mountMacRightButton, mountTouch } from './touch.js';
 import { pointerAt, submenuAt } from './submenu.js';
+import { MATCH_VIEW_KEY, mountMatchView } from './matchview.js';
 import { calmNumberWheel, fitBar, guardLeave, isFullAlready, isStandalone, keepAwake, mountBusy, quietSound, tickTimer, toast, workerTimer } from './ui.js';
 import { STOP_SAVE_KEY, mountStopSave, stoppedInGame } from './stopsave.js';
 import { createLastNote, isSuddenStop, leaveInCloud, mountVisitMark, newGameStops } from './lastvisit.js';
@@ -794,9 +795,10 @@ const layout = mountLayout({ app: $('app'), bar: $('bar'), stage: $('stage'), ca
 const setRightButton = (on) => $('right-click').setAttribute('aria-pressed', String(on));
 // A pinch zooms the picture (touch.js): a feature in early access (features.js 'pinch-zoom'); featureAccess is defined
 // with the account below, before any touch can come.
+const onMatchView = (x, y) => window.__matchView?.over(x, y) ?? false;      // the 2D match lies there, over the game (matchview.js)
 const touch = mountTouch({ canvas, stage: $('stage'), fx: $('fx'), pictureWidth: () => layout.picture.w, onFirstTouch: resumeAudio, onTap: (x, y) => keyboard?.onTap(x, y),
   onRightUsed: () => setRightButton(false), zoom: () => featureAccess('pinch-zoom').state !== 'locked' && pinchOn(),
-  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)) });
+  opensSubmenu: (x, y) => submenuAt(pointerAt(canvas, layout.picture, x, y)), takes: (x, y) => window.__matchView?.takes(x, y) ?? false, ours: onMatchView });
 // A new size of the page (the keyboard, turning the phone, full screen): the whole picture again.
 // Only a real change of size: a browser may send a resize with the same size (a bar shown again).
 let pageSize = `${innerWidth}x${innerHeight}x${window.visualViewport?.height ?? 0}`;
@@ -824,7 +826,7 @@ function resumeAudio() {
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());      // the game uses the right button
-mountMacRightButton({ canvas });                     // a Mac: Control and a click (or a drag) is the right button's
+mountMacRightButton({ canvas, ours: onMatchView });  // a Mac: Control and a click (or a drag) is the right button's
 // A click of a real mouse gives the keys to the game. Not a click that touch.js made, and not while the on-screen
 // keyboard's field has the focus: taking the focus from it would close the keyboard at every tap.
 canvas.addEventListener('mousedown', (e) => {
@@ -1047,7 +1049,7 @@ function restartForPictures() {
 }
 const settings = mountSettings({ module: () => window.Module, running: () => running, log, onPageKey, onAccount: () => account.refresh(),
   access: (key = 'game-options') => featureAccess(key), joining: () => account.waitForLegend(),
-  onOption: (name, value) => optionStore.chosen(name, value), onBackgrounds: () => backgrounds.show() });
+  kept: () => optionStore.current(), onOption: (name, value) => { optionStore.chosen(name, value); window.__matchView?.refresh(); }, onBackgrounds: () => backgrounds.show() });
 let onlineUi = null;                                  // the Online panel (onlineui.js), once the server names a lobby
 account.onAccountChange(() => { optionStore.signedIn(); settings.refresh(); });
 // Help's row of the pinch (index.html #help-pinch) and its option in Settings, Options (#pinch-option, a touch screen
@@ -2576,6 +2578,7 @@ function letPageGo() {
   quiet(() => { const node = M?.SDL2?.audio?.scriptProcessorNode; if (node) { node.onaudioprocess = null; node.disconnect(); } });
   quiet(() => M?.SDL2?.audioContext?.close?.());
   quiet(() => turnChannel?.close());
+  quiet(() => { window.__matchView?.dispose(); window.__matchView = null; });           // its picture and figures have views of the engine's memory
   if (!M || !made || typeof made !== 'object') return;           // no engine was made (or the checks' stand-in)
   for (const name of Object.keys(made)) {
     quiet(() => { if (typeof M[`_${name}`] === 'function') M[`_${name}`] = null; });
@@ -3069,6 +3072,12 @@ function runEngine(files, info) {
       const gameColours = mountGameColours({ module: () => (editorAlone ? null : window.Module), access: () => featureAccess('game-colours'), log,
         signIn: () => account.open(), joining: () => account.waitForLegend() });
       account.onAccountChange(() => gameColours.refresh());
+      // The 2D match (matchview.js): with the option 2D match on (Settings, Patches; early access 'match-view').
+      if (!editorAlone) {
+        const matchView = mountMatchView({ module: () => window.Module, stage: $('stage'), canvas, on: () => gameHas(MATCH_VIEW_KEY, 'match_view', 'on'), t, onLanguage, log });
+        window.__matchView = matchView;                      // the option's change (settings, above) and test/matchview-check.mjs
+        account.onAccountChange(() => matchView.refresh());
+      }
       $('help-colours-go-wrap').hidden = false;              // Help, Colours: a shortcut to that row of Settings
       account.onAccountChange(() => editor.redraw());      // joined or signed out: its colours of the numbers follow
       $('editor-open').hidden = false;
