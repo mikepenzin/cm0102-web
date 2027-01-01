@@ -44,10 +44,11 @@ def pack(teams, version=1):
     return struct.pack("<4I", version, 16 + len(body), len(teams), 0) + body
 
 
-def read(path):
-    """The teams of the save, or None when it has no part."""
+def read(path, *later):
+    """The teams of the save, or None when it has no part. With a second argument, that for a part of a later version."""
     sav = savfile.Sav(path)
-    return unpack(sav.read_member(PART)) if any(m.name == PART for m in sav.members) else None
+    data = bytes(sav.read_member(PART)) if any(m.name == PART for m in sav.members) else None
+    return None if data is None else later[0] if later and data[0] != 1 else unpack(data)
 
 
 def write(source, path, data):

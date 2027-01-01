@@ -17,7 +17,8 @@ part by teams_part.py, chosen with the mouse, saved again as another team and re
     others   the teams of another manager, of the reserves and of another club are not offered and stay in the save
     locked   the feature locked or off: the drop-down is the one of before (--ref-build: the same picture as main's), and
              the teams stay in the save
-    tactics  the rule Restricted tactics, all three values: on, no tactic comes; positions_only, its arrows do not
+    tactics  the rule Restricted tactics, all three values: on, no tactic comes; positions_only, a saved tactic with every
+             slot moved With Ball and Without Ball comes whole, and the match leaves those places out, as for any tactic
     damaged  a damaged part: the game says so and loads, and the next save has none. A newer part goes back as it was
     reasons  saves made on holiday, 48 and 140 days on, the whole squad in teams: injured, away with his country, on loan,
              not registered (about 4 minutes)
@@ -27,6 +28,7 @@ part by teams_part.py, chosen with the mouse, saved again as another team and re
 import argparse
 import copy
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -45,6 +47,7 @@ RESTRICTED = 53                             # its id in rules_list.h
 SQUAD = ["3500 click 45 165", "5000 click 150 156", "wait screen:0x454900"]
 HOLIDAY = ["1000 click 45 165", "3000 click 150 427", "6000 click 705 572"]
 BACK = ["wait continue", "100 click 45 165", "wait screen:0x591b70", "1000 click 705 573"]   # Return from holiday? Yes
+BOX_OK = ["wait box 60000", "1000 dump {d}/box.bmp", "2000 move 399 330", "3500 click 399 330", "wait continue 30000"]
 USE_TEAM = ["1500 click 570 522", "3500 move 400 560"]
 MENU = ["1500 click 592 135"]
 SHUT = ["500 press escape", "1500 move 400 560"]
@@ -82,8 +85,8 @@ def after(*groups):
 
 
 class Run:
-    def __init__(self, a, name, save, groups, days=1, options=(), env=None, away=False, program=None, mode="classic",
-                 steps=None, limit=300):
+    def __init__(self, a, name, save, groups, days=1, options=(), env=None, program=None, mode="classic",
+                 ready=("wait news",), steps=None, limit=300):
         self.out = os.path.join(a.keep, name)
         os.makedirs(self.out, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="cm-teams-") as work:
@@ -92,7 +95,7 @@ class Run:
             shutil.copy(save, os.path.join(user, "start.sav"))
             fixtures.write_settings(user, mode, list(options))
             if steps is None:
-                steps = fixtures.LOAD_STEPS[:-1] + (BACK if away else ["wait news"]) + after(SQUAD, *groups, *([HOLIDAY] if days else []))
+                steps = fixtures.LOAD_STEPS[:-1] + list(ready) + after(SQUAD, *groups, *([HOLIDAY] if days else []))
                 steps.append("600000 quit" if days else f"{int(steps[-1].split()[0]) + 2500} quit")
             steps = smoke_run.scaled_steps(mode, self.out, [s.replace("{d}", self.out) for s in steps])
             more = dict({"RECOMP_SCREEN_LOG": "1"}, **({"RECOMP_SAVE_AFTER_DAYS": str(days)} if days else {}), **(env or {}))
@@ -110,7 +113,7 @@ class Run:
                 os.remove(self.save)
             if os.path.exists(made):
                 shutil.move(made, self.save)
-                self.teams = parts.read(self.save)
+                self.teams = parts.read(self.save, None)
         # "misses 342: Injured, in 7267": who is out, why, and who comes in
         self.misses = {}
         for line in self.log.splitlines():
@@ -133,9 +136,9 @@ def written(a, name, teams, source=None, raw=None, rule=None):
     parts.write(source or a.start, path, raw if raw is not None else parts.pack(teams))
     if rule is not None:
         sav = parts.savfile.Sav(path)
-        values = bytearray(64)
+        values = bytearray(128)                                            # RULE_IDS
         values[RESTRICTED] = rule
-        sav.add_member("bosman_rules.dat", struct.pack("<2I", 1, 72) + bytes(values))
+        sav.add_member("bosman_rules.dat", struct.pack("<2I", 1, 136) + bytes(values))
         sav.save(path + ".new")
         os.replace(path + ".new", path)
     return path
@@ -237,30 +240,37 @@ def case_locked(a, base):
 
 def case_tactics(a, base):
     t, out = full(base), []
-    other = dict(bare(base), name="Plain", flags=1, tactic=bytes(base["tactic"]))
+    moved = bytearray(t["tactic"])
+    for at in range(0x164, 0x164 + 0x420, 2):                                # the places of the 11 slots (restricted_tactics.c T_AREAS)
+        struct.pack_into("<h", moved, at, struct.unpack_from("<h", moved, at)[0] + 1)
+    t["tactic"] = bytes(moved)
     for value, name in enumerate(("off", "on", "positions_only")):
-        r = Run(a, f"tactics-{name}", written(a, f"tactics-{name}", [t, other], rule=value), [team(0), save_as(2, "Now")])
+        r = Run(a, f"tactics-{name}", written(a, f"tactics-{name}", [t], rule=value), [team(0), save_as(1, "Now")],
+                days=14 if value == 2 else 1, env={"RECOMP_PATCH_RULES_LOG": "1"})
         now = r.named("Now")
         if name == "on":
             out.append(("on: the players come, and no tactic is kept", now and now["player"] == t["player"] and not now["tactic"] and
                         "with its tactic" not in r.log, ""))
             out.append(("on: a tactic saved before the rule stays aside in the save", r.named("Full") == t, ""))
         else:
-            out.append((f"{name}: the players and the tactic come", now and now["player"] == t["player"] and bool(now["tactic"]) and
-                        "with its tactic" in r.log, ""))
+            out.append((f"{name}: the players and the tactic come", now and now["player"] == t["player"] and now["tactic"] == t["tactic"], ""))
+        if value == 2:
+            mine = re.findall(r"tactic positions of a side: 11 slots had moved, (\d+) in the match", r.log)
+            out.append(("positions_only: its moved places do not count in a match", bool(mine) and set(mine) == {"0"}, mine))
     return out
 
 
 def case_damaged(a, base):
     good = parts.pack([base])
-    bad = Run(a, "damaged", written(a, "damaged", None, raw=good[:8] + struct.pack("<I", 99) + good[12:]), [MENU, SHUT])
+    bad = Run(a, "damaged", written(a, "damaged", None, raw=good[:8] + struct.pack("<I", 99) + good[12:]), [], ready=BOX_OK)
     later = parts.pack([base], version=2) + b"more of a later version"
     later = later[:4] + struct.pack("<I", len(later)) + later[8:]
-    new = Run(a, "newer", written(a, "newer", None, raw=later), [MENU, SHUT])
-    sav = parts.savfile.Sav(new.save) if new.teams is not None or os.path.exists(new.save) else None
-    return [("damaged: the game loads and goes on", bad.code == 0 and os.path.exists(bad.save), bad.code),
-            ("damaged: the next save has no part", bad.teams is None, ""),
-            ("newer: the part goes back byte for byte", sav is not None and sav.read_member(parts.PART) == later, "")]
+    new = Run(a, "newer", written(a, "newer", None, raw=later), [MENU, SHUT], ready=BOX_OK)
+    got = [[bytes(s.read_member(m.name)) for m in s.members if m.name == parts.PART]
+           for s in (parts.savfile.Sav(r.save) if os.path.exists(r.save) else None for r in (bad, new)) if s]
+    return [("the game says so, loads and goes on", bad.code == new.code == 0 and "reached box" in bad.log and "reached box" in new.log, (bad.code, new.code)),
+            ("a damaged part: the next save has none", got[:1] == [[]], ""),
+            ("a newer part goes back byte for byte", got[1:] == [[later]], "")]
 
 
 def case_reasons(a, base):
@@ -273,7 +283,8 @@ def case_reasons(a, base):
                               piece=[-1] * 10, shootout=[-1] * 11))
         path, got = written(a, f"reasons-{days}", teams, source=made.save), []
         for k, t in enumerate(teams):
-            r = Run(a, f"reasons-{days}-{k}", path, [team(k) + ["6000 dump {d}/box.bmp"], USE_TEAM, save_as(len(teams), "Now")], away=True)
+            r = Run(a, f"reasons-{days}-{k}", path, [team(k) + ["6000 dump {d}/box.bmp"], USE_TEAM, save_as(len(teams), "Now")],
+                        ready=BACK, days=12)              # the holiday goes on for some days until the mouse ends it
             got.append((t, r))
         return days, got
     out, seen = [], set()
