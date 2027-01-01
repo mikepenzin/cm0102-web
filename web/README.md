@@ -3019,7 +3019,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *While the match stands at a line* nobody stands still (`idle()`): the men walk about their places, each within his part of the pitch, the taker of a free kick steps back
   from the ball, and near the goal the nearest four go towards the wall's place. Only for the eye: the paths stay. Not with less motion.
 - *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
-  not get there before its line is on the match screen.
+  not get there before its line is on the match screen. An event that gets no line is played once it is over: when it has left the game's ring of the last twelve (`MatchNotes.over`). Until
+  then an important event can still bring a line for it, while the match went on for several ticks with no line waiting. `matchcup-check.mjs` counts the moves that came before their line: none.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
   line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
   (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).

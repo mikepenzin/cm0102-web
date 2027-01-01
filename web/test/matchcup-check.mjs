@@ -312,6 +312,13 @@ try {
       if (W.notes) { const r = W.notes, x = { now, ticks: [], events: [], lines: [] }; for (; r.t < N.ticks; r.t++) { const k = N.tick(r.t); x.ticks.push({ ...k, cells: [...k.cells], keepers: [...k.keepers] }); } for (; r.e < N.events; r.e++) x.events.push(N.event(r.e)); for (; r.l < N.lines; r.l++) x.lines.push(N.line(r.l)); r.all.push([now, x.ticks, x.events, x.lines, N.waits, N.over]); }
       mark(true); close(4);
       if (P.goals > W.goals) W.early++;
+      // A move on the pitch before the first line that tells it (C651). Not in the main moments alone: there a moment is only played when it is told.
+      if (!P.brief) {
+        if (W.of !== P) { W.of = P; W.movedAt = new Map(); W.lineSeen = N.lines; const real = P.play.event.bind(P.play); P.play.event = (e) => { const o = real(e); if (o) o.ofEvent = true; return o; }; }
+        for (const o of P.play.touches) if (o.ofEvent && o.event !== undefined && o.t <= P.play.now && !W.movedAt.has(o.event)) W.movedAt.set(o.event, now);
+        W.lineSeen = Math.max(W.lineSeen, N.lines - 30);
+        for (; W.lineSeen < N.lines; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); if (at !== undefined && at < now - 50) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
+      }
       if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }
       // A man who is somewhere else at once, though the picture has not cut to another moment. While the picture glides to one (P.left, seconds to go) he may go
       // across the pitch in the second it takes, with a soft start and end: 105 m, at most 1.9 times the mean speed.
@@ -388,7 +395,7 @@ try {
   if (flag('--quick')) check('Quick Result: no pitch and no button, the game\'s own screen', !s.shown && !s.button && !s.full, JSON.stringify([s.shown, s.button, s.rec]));
   if (had.red && !off) { const gone = [0, 1].map((k) => s.events.filter((e) => / red /.test(e)).filter((e) => s.reds[s.events.indexOf(e)] === k).length); check('after a red card that side has a man fewer on the pitch', s.men.every((n, k) => n <= 11 - gone[k] && n >= 7), JSON.stringify([s.men, gone])); }
   const r = await p.evaluate(() => { const W = window.__watch, P = window.__matchView?.picture ; W.end(); const N = window.__matchView?.notes, t = [...W.times].sort((a, b) => a - b), l = P ? [...P.delays].sort((a, b) => a - b) : [], at = (a, q) => (a.length ? Number(a[Math.floor((a.length - 1) * q)].toFixed(2)) : null);
-    return { path: W.path, lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
+    return { path: W.path, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
   if (value('--notes')) writeFileSync(value('--notes'), await p.evaluate(() => JSON.stringify(window.__watch.notes.all)));
   if (value('--notes')) writeFileSync(`${value('--notes')}.names.json`, await p.evaluate(() => JSON.stringify(Array.from({ length: 40 }, (_, i) => window.__matchView.notes.player(i).name))));
   if (flag('--away')) console.log(`path\n${(r.path ?? []).join('\n')}`); delete r.path;
@@ -398,6 +405,7 @@ try {
     check('the ball is on the pitch all the time', r.noBall <= 2, `${r.noBall} frames without`);
     if (flag('--away')) check('a goal told on the usual screen is not played on the pitch afterwards', r.goalsDrawn <= r.goals - r.goalsAway && had.times > 3, `${r.goalsDrawn} of ${r.goals} drawn, ${r.goalsAway} told there, ${had.times} times away`);
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn >= r.goalsDue, `${r.goalsDrawn} of ${r.goals}, ${r.goals - r.goalsDue} of them told while the game showed another screen`);
+    check('no move on the pitch before the line that tells it', r.ahead[0] === 0, `${r.ahead[0]} of ${r.ahead[1]}${r.ahead[0] ? `, the earliest ${JSON.stringify(r.ahead[2])}` : ''}`);
   }
   if (value('--want') && !value('--want').split(',').every((w) => had[w])) throw 0;          // not this match
   // Continue Game, and on: the game goes on, and is saved three days after the load (--next: to the next match's kick-off).
