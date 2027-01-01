@@ -33,7 +33,7 @@ test('a tick, an event, a player and a line are read back', () => {
 function made() {
   const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i],
     // The game's own word (Match_Events +5): a line is still to come. Here: the newest events have none yet, and no further tick came. Set it to say otherwise.
-    held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
+    open: 0, held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
   const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
@@ -485,4 +485,17 @@ test('the game works out an attack over several pictures of the page: further ti
   m.L.push({ event: 2, text: 'Goal' }); run(300); assert.equal(V.goals, 1);
   // Events without a line are over when no line is to come.
   m.n.held = null; m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 6], goals: [1, 0] }); m.n.held = false; run(10); assert.equal(V.told, 3);
+});
+
+test('no line waits and the match goes on, and then an important event brings lines for the ones before it (C651): none of these is played before its line', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, each = () => {}) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); each(); } }, far = (id) => { const p = V.places().find((q) => q.id === id), b = V.ball; return Math.hypot(p.x - b.x, p.y - b.y); };
+  for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], i); run(60); }
+  const say = (i) => m.L.push({ event: i + 1, text: `line ${i}` }), put = (who, other, ball) => { m.E.push({ tick: m.n.ticks, id: 8311, who, other, ball, goals: [0, 0] }); m.n.open++; };
+  m.n.held = false;
+  put(5, 9, [5, 6]); m.add(ALL, [0, 0], 4); run(50); put(9, 7, [1, 8]); m.add(ALL, [0, 0], 5); run(50); put(7, 8, [7, 9]); m.add(ALL, [0, 0], 6);
+  let near = 99; run(300, () => { near = Math.min(near, far(7)); });
+  assert.equal(V.told, 0, 'all three can still get a line'); assert.ok(near > 4, `the ball was ${near.toFixed(1)} m from the third man, and no line had said so`);
+  m.n.held = true; for (const i of [0, 1, 2]) { say(i); m.n.open--; run(150); } assert.equal(V.told, 3); assert.ok(far(8) < 4 || far(7) < 4);
+  // What has left the ring without a line is over.
+  m.n.held = false; put(8, 5, [5, 6]); put(5, 9, [5, 6]); m.n.open = 1; run(10); assert.equal(V.told, 4);
 });

@@ -381,6 +381,7 @@ class Copy {
   }
   get lines() { return this.from.lines; }
   get waits() { return this.from.waits; }
+  get open() { return this.from.open; }
   tick(i) { return this.T[i]; }
   event(i) { return this.E[i]; }
   line(i) { return this.from.line(i); }
@@ -451,10 +452,10 @@ export class MatchPicture {
       if (!this.brief && l.event - 1 < this.nextEvent && !this.mark(l.event - 1)) continue;
       if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
-    // No line is to come (for three pictures: the last one is on the bar then): what has no line is over too. A further tick alone says nothing, the game works out an attack over
-    // several pictures of the page before it tells its first line.
+    // No line waits (for three pictures: the last one is on the bar then): what has no line is over too, but for the newest events, as many as can still get one (MatchNotes.open): an
+    // important event brings lines for those before it. A further tick says nothing, the game works out an attack over several pictures of the page before it tells its first line.
     this.empty = n.waits ? 0 : this.empty + 1;
-    if (this.empty > 2) this.told = Math.max(this.told, n.events);
+    if (this.empty > 2) this.told = Math.max(this.told, n.events - n.open);
   }
 
   // The player was on the usual screen or another tab of the match: what was told there, the first `lines` lines, is over and is not played again.

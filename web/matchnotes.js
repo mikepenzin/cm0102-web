@@ -13,7 +13,11 @@ export class MatchNotes {
 
   // A line of what is known is still to come: the byte +5 of Match_Events (engine +0x8f7a). The step asks get_next_event 0x6d78b0 for the next line (0x6b56b3), which has none when it is 0 (0x6d78b5),
   // and only then goes on with the match (0x6b572c).
-  get waits() { const v = this.fresh(), u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), e = u32(this.entry(v) + 0x57), m = e && u32(e + 0x8f7a); return Boolean(m && m + 5 < v.byteLength && v.getUint8(m + 5)); }
+  get waits() { const m = this.telling(); return Boolean(m?.u8(5)); }
+  // How many of the newest events can still get a line: the game keeps the last twelve in a ring (0x6d6f70: the next goes to +8, the oldest that is left is at +0xc), an important one starts the
+  // commentary (+5), and that reads on from +0xc (0x6d78b0). Until then the match goes on for several ticks with no line waiting, and the lines that come then may be of events long before.
+  get open() { const m = this.telling(); return m ? (m.u16(8) - m.u16(12) + 12) % 12 : 0; }
+  telling() { const v = this.fresh(), u32 = (p) => (p && p + 4 <= v.byteLength ? v.getUint32(p, true) : 0), e = u32(this.entry(v) + 0x57), m = e && u32(e + 0x8f7a); return m && m + 14 < v.byteLength ? { u8: (o) => v.getUint8(m + o), u16: (o) => v.getUint16(m + o, true) } : null; }
 
   fresh() { const b = this.memory().buffer; if (this.v?.buffer !== b) { this.v = new DataView(b); this.b = new Uint8Array(b); } return this.v; }   // the memory grows: a new buffer
   number(i) { return this.fresh().getUint32(this.at + 4 * i, true); }
