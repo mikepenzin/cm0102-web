@@ -3,7 +3,7 @@
 // under it the commentary, each line that the game's own bar has, in the bar's colours; at the right the match's figures (matchstats.js). All round it stays the
 // game's own. The button at the foot of the game's side bar goes to the usual middle and back. A press on the pitch makes it as large as the page, for a phone; the
 // next one, a menu or a question of the game, half time and the end bring the usual size back. With the option 2D match on (Settings, Patches) a match opens so at
-// kick-off. Until the engine has noted something of the match on the screen there is no pitch and no button: before kick-off, after a Quick Result, from a
+// kick-off. Until the engine has noted something of the match on the screen there is no pitch: before kick-off (the button is there), and, with no button either, after a Quick Result, from a
 // penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no
 // notes. Nothing of the game's own picture is changed. Design: web/README.md, "The 2D match".
 import { MatchNotes, standing } from './matchnotes.js';
@@ -157,7 +157,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     c.id = e.id; c.setAttribute('class', e.getAttribute('class') ?? ''); c.setAttribute('aria-hidden', 'true'); e.replaceWith(c);
     return { at: c, root: document.createElementNS(SVG, 'svg') };
   };
-  const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], g = document.createElement('canvas').getContext('2d'), pace = new Pace();
+  const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], ruler = document.createElement('canvas'), g = ruler.getContext('2d'), pace = new Pace();
+  // g only measures words, and in the page, never shown: on a phone a canvas outside of it measures them narrower than the page draws them, and the end of a line was cut off (C650).
+  ruler.style.display = 'none'; box.append(ruler);
   let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
   const grass = node('g', sheet), play = node('g', sheet), past = node('path', play, TRAIL), next = node('path', play, TRAIL), looks = node('g', play), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
@@ -171,10 +173,10 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   function record(on) {
     const at = module()?._rt_web_match_record?.(on ? 1 : 0);
-    if (!on || !at) { notes = picture = figures = null; return Boolean(at); }
+    if (!on || !at) { notes = picture = figures = early = null; earlier = ''; return Boolean(at); }
     notes = new MatchNotes(() => globalThis.wasmMemory, at >>> 0);
     if (!notes.right) { log('page: the match notes are of another version'); notes = null; return false; }
-    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = null; earlier = '';
+    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = early = null; earlier = '';
     return true;
   }
 
@@ -195,7 +197,10 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const two = high >= 36, most = two ? high * 0.42 : high * 0.6, room = wide - 16;
     g.save(); g.font = `700 100px ${FONT}`; const long = g.measureText(text).width / 100; g.restore();
     set(say, text); set(before, two || !text ? last : '');
-    style(say, { fontSize: Math.max(9, Math.min(most, room / Math.max(1, long))) });
+    const letters = Math.max(9, Math.min(most, room / Math.max(1, long)));
+    style(say, { fontSize: letters });
+    // What the page drew has the last word: a phone may draw the letters wider than they measure.
+    if (text && say.scrollWidth > say.clientWidth) style(say, { fontSize: Math.max(9, letters * say.clientWidth / say.scrollWidth * 0.995) });
     style(before, { fontSize: Math.max(9, Math.min(13, high * 0.21)) });
     // At a goal the game swaps the two colours ten times a second (its flag 0x1000), so the bar here flashes with it. With less motion it keeps the first pair, with a frame.
     const flash = Boolean(text && flags & 0x1000), still = flash && calm();
@@ -489,7 +494,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function dispose() {
     gone = true;
     clearInterval(clock); cancelAnimationFrame(frame); ends.abort();
-    frame = 0; notes = picture = figures = null; players = []; kit = null; shown = there = full = false;
+    frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = false;
     box.hidden = button.hidden = true;
   }
 
