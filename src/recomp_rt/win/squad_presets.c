@@ -790,6 +790,8 @@ static int offered(uint32_t club, uint32_t team)
 }
 
 #define ROW_WIDTH 168               /* from Sort By to Assistant */
+#define ARROW 11                    /* of the drop-down, right of its text */
+#define SAVE_WIDTH 44               /* wide enough for a finger, where the drop-down's words leave it */
 
 enum { K_SAVE = PRESETS_KIND, K_RENAME, K_DELETE, K_UNDO, K_USE = 16 /* + the n of the preset */ };
 
@@ -845,10 +847,14 @@ void squad_presets_row(uint32_t club, uint32_t team, int y)
     memset(&now, 0, sizeof now);
     int players = capture(club, team, &now), changed = !used || differs(&now, used, picker_slots(club, team));
     int live = players && changed, save = width(label(L_SAVE)) + 6;
-    /* Save is as wide as its word, the drop-down has the rest, its arrow 11 of it. */
+    /* Save is as wide as its word at least, and up to SAVE_WIDTH as far as the words of a drop-down with no preset in use
+     * still stand in the rest: the same width whatever the label is, so that the button does not move. */
+    int words = width(label(L_NONE)), rest = ROW_WIDTH - ARROW - (words > ROW_WIDTH - ARROW - save ? width(label(L_NONE_SHORT)) : words);
+    if (rest > SAVE_WIDTH) rest = SAVE_WIDTH;
+    if (rest > save) save = rest;
     uint8_t weights[2] = {(uint8_t)(ROW_WIDTH - save), (uint8_t)save};
     int a = area(0x169, y, 0x169 + ROW_WIDTH, y + 0x14, 2, weights, 1, 0);
-    row_label(name, sizeof name, used, changed, ROW_WIDTH - save - 11);
+    row_label(name, sizeof name, used, changed, ROW_WIDTH - save - ARROW);
     uint32_t open = row_button(a, 0, 1, width(name) > ROW_WIDTH - save - 24 ? 0xd : 0xc, name, 0);     /* clear of the arrow */
     uint32_t p[11] = {0, 0, 0, 0, 0, 0, 0, 0, 0x130, colour16(POPUP_COLOUR), open};
     uint32_t popup = (uint32_t)(int32_t)(int16_t)call_this(AREA_CREATE, slot_display(), 11, p);

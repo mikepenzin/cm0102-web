@@ -111,7 +111,8 @@ or reserves, club or nation, flags (one: in use), the name (1 to 24 letters of c
 
 ## Width
 
-168 points of the classic picture for both. Save is as wide as its word, the drop-down has the rest. "Squad selection presets" fits in all
+168 points of the classic picture for both. Save is 44 wide for a finger (65 of the 1186 pixels of a wide picture), or less where
+the words of the drop-down need the room, never less than its own word; the drop-down has the rest. "Squad selection presets" fits in all
 ten languages in widescreen, and in the classic picture in English, Italian, Danish, Dutch, Norwegian and Swedish. In French, German,
 Spanish and Portuguese the words need 170 to 188 points there, so a shorter one stands in the drop-down: Présélections, Vorlagen, Alineaciones,
 Predefinições. A long name is cut with a point at its end.
