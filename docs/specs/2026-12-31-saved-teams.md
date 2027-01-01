@@ -181,7 +181,9 @@ on from the start; the whole feature. So that "on" does not open it before its d
   screen does not take it away.
 - **No** on the tactic of a saved team keeps the saved tactic aside, so Yes brings the same one back.
 - **Another formation than at the save**: the eleven are first completed on the saved positions, then placed again on today's.
-- With the option on the whole drop-down is in the game's language, the three picks too; with it off, or locked, it is the one of before.
+- **The drop-down's old words** (Assistant, the three picks, Clear squad, Team views) stay in English beside ours in the game's language. The plan
+  wanted a table for them too. Built and measured: in Dutch or any language where they have another length, their copies move the
+  game's heap, and a game without one saved team then goes on differently from main's. The same save comes first.
 - A part with the same player twice in a team is a damaged part.
 
 **Shown by** `ctest -R teams_store`, `tests/smoke/saved_teams_run.py` (the real game, every case above) and

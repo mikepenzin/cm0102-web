@@ -19,6 +19,9 @@ part by teams_part.py, chosen with the mouse, saved again as another team and re
              the teams stay in the save
     tactics  the rule Restricted tactics, all three values: on, no tactic comes; positions_only, a saved tactic with every
              slot moved With Ball and Without Ball comes whole, and the match leaves those places out, as for any tactic
+    languages  no team saved: the drop-down opened in each of the ten languages leaves the save of the option off
+    squads   the club, its reserves, and the national side, B side and under-21s of one manager: a list for each, and a
+             team comes back in each
     damaged  a damaged part: the game says so and loads, and the next save has none. A newer part goes back as it was
     reasons  saves made on holiday, 48 and 140 days on, the whole squad in teams: injured, away with his country, on loan,
              not registered (about 4 minutes)
@@ -86,7 +89,7 @@ def after(*groups):
 
 class Run:
     def __init__(self, a, name, save, groups, days=1, options=(), env=None, program=None, mode="classic",
-                 ready=("wait news",), steps=None, limit=300):
+                 ready=("wait news",), steps=None, limit=300, holiday=HOLIDAY, language=None):
         self.out = os.path.join(a.keep, name)
         os.makedirs(self.out, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="cm-teams-") as work:
@@ -94,8 +97,12 @@ class Run:
             os.makedirs(user)
             shutil.copy(save, os.path.join(user, "start.sav"))
             fixtures.write_settings(user, mode, list(options))
+            load = fixtures.LOAD_STEPS[:-1]
+            if language:                                                     # a game.cfg: no settings screen at the start
+                shutil.copy(language, os.path.join(user, "game.cfg"))
+                load = ["1000 click 400 300", "wait setup"] + load[5:]
             if steps is None:
-                steps = fixtures.LOAD_STEPS[:-1] + list(ready) + after(SQUAD, *groups, *([HOLIDAY] if days else []))
+                steps = load + list(ready) + after(SQUAD, *groups, *([holiday] if days else []))
                 steps.append("600000 quit" if days else f"{int(steps[-1].split()[0]) + 2500} quit")
             steps = smoke_run.scaled_steps(mode, self.out, [s.replace("{d}", self.out) for s in steps])
             more = dict({"RECOMP_SCREEN_LOG": "1"}, **({"RECOMP_SAVE_AFTER_DAYS": str(days)} if days else {}), **(env or {}))
@@ -257,6 +264,68 @@ def case_tactics(a, base):
         if value == 2:
             mine = re.findall(r"tactic positions of a side: 11 slots had moved, (\d+) in the match", r.log)
             out.append(("positions_only: its moved places do not count in a match", bool(mine) and set(mine) == {"0"}, mine))
+    return out
+
+
+def case_languages(a, base):
+    """Pick best team, then the drop-down opened again and shut, no team saved: on and off give the same save."""
+    import lng_fit_run
+    user, runs = os.path.join(a.keep, "languages-cfg"), {}
+    os.makedirs(user, exist_ok=True)
+    fixtures.write_settings(user, "classic", [])
+    if not lng_fit_run.language_cfg(a.program, a.game, user, 1):
+        return [("game.cfg is made", False, "")]
+    with open(os.path.join(user, "game.cfg"), "rb") as f:
+        cfg = f.read()
+    with ThreadPoolExecutor(a.jobs) as pool:
+        for n in range(1, 11):
+            path = os.path.join(user, f"{n}.cfg")
+            with open(path, "wb") as f:
+                f.write(cfg[:8] + struct.pack("<i", n) + cfg[12:])
+            for how in ("on", "off") + (("main",) if a.ref_build else ()):
+                runs[n, how] = pool.submit(Run, a, f"languages-{n}-{how}", a.start, [item(0), MENU + ["3000 dump {d}/menu.bmp"], SHUT],
+                                           days=5, language=path, program=a.ref_build if how == "main" else None,
+                                           options=[] if how == "main" else [("saved_teams", how)])
+    out = []
+    for n in range(1, 11):
+        saves = {}
+        for (k, how), run in runs.items():
+            if k == n and os.path.exists(run.result().save):
+                sav = parts.savfile.Sav(run.result().save)
+                saves[how] = {m.name: bytes(sav.read_member(m.name)) for m in sav.members}
+        one = saves.get("off", {})
+        other = {how: sorted(k for k in {*one, *got} if one.get(k) != got.get(k)) for how, got in saves.items()}
+        out.append((f"language {n}: the same save with the option on and off" + (" and as the other build's" if a.ref_build else ""),
+                    len(saves) == 2 + bool(a.ref_build) and not any(other.values()), other))
+    return out
+
+
+def case_squads(a, base):
+    """One manager with a club and a national side: five squads, each with a list of its own."""
+    made = Run(a, "squads-made", a.start, [], days=0, steps=fixtures.LOAD_STEPS + ["120000 quit"],
+               env={"RECOMP_TEST_NATION_JOB": "England", "RECOMP_TEST_NATION_JOB_NOW": "1", "RECOMP_SAVE_AFTER_DAYS": "0"})
+    places = {"Club": 137, "Reserves": 158, "Nation": 10, "B-side": 32, "Under-21": 53}         # in the manager's menu
+    groups = []
+    for name, y in places.items():
+        groups.append(["2000 click 45 165", f"4500 click 150 {y}", "8000 move 400 560"])
+        if name == "B-side":
+            groups.append(item(0))                                           # nobody is called up yet: Pick best team takes the nation's own
+        else:
+            x = 127 if name == "Reserves" else 452                           # two who can play: the under-21s' left column is grey
+            groups.append([f"500 click {x} 233", f"1500 click {x} 256", "2500 move 400 560"])
+        # Save this team stands right after the picks: no team of another squad is in this list. Then Clear squad (after
+        # the team, Save this team and Saved teams), and the team again.
+        groups += [save_as(0, name), item(PICKS + 3), team(0), save_as(1, name + "-2"), [f"500 dump {{d}}/{places[name]}.bmp"]]
+    r = Run(a, "squads", made.save, groups, limit=420,
+            holiday=["1000 click 45 165", "3500 click 150 408", "6500 click 705 572"])                # a longer menu
+    key = lambda t: tuple(t[k] for k in ("human", "reserves", "national", "club"))
+    out = [("a team for each of the five squads, each under a key of its own",
+            all(map(r.named, places)) and len({key(r.named(n)) for n in places}) == 5, [(t["name"], key(t)) for t in r.teams or []])]
+    for name in places:
+        one, two = r.named(name), r.named(name + "-2")
+        out.append((f"{name}: the team is back after Clear squad", one and two and key(one) == key(two) and
+                    sum(v >= 0 for v in one["player"]) >= 2 and all(v in (-1, w) for v, w in zip(one["player"], two["player"])),
+                    (one and one["player"], two and two["player"])))
     return out
 
 

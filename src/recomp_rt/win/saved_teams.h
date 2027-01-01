@@ -14,8 +14,6 @@ void saved_teams_reset(void);
 int saved_teams_offered(uint32_t club, uint32_t team);
 /* The items between the picks and Clear squad, and those after: each item's text and kind. Returns the count. */
 int saved_teams_items(uint32_t club, uint32_t team, const char **text, int *kind, int max);
-/* The drop-down's own words in the game's language: 0 Assistant, 1 to 3 the picks, 4 Clear squad, 5 Undo clear, 6 Team views. */
-const char *saved_teams_label(int i);
 /* A click on one of the items. Returns what the squad screen's input gives back to the main loop. */
 uint32_t saved_teams_click(uint32_t club, uint32_t team, int kind);
 

@@ -83,7 +83,7 @@
 /* ---- the words, in the game's language ---- */
 
 enum {
-    L_ASSISTANT, L_PICK_BEST, L_PICK_FIT, L_PICK_U21, L_CLEAR, L_UNDO_CLEAR, L_VIEWS, L_SAVE_THIS, L_SAVED,
+    L_SAVE_THIS, L_SAVED,
     L_LIST_TITLE, L_UNDO, L_SAVE_TITLE, L_RENAME_TITLE, L_BIG, L_LEAGUE, L_CUP, L_WITH_TACTIC, L_YES, L_NO, L_SAVE,
     L_CANCEL, L_USE, L_REPLACE, L_RENAME, L_DELETE, L_TACTIC, L_CLOSE, L_SURE, L_TAKEN, L_TAKEN_ALREADY, L_TYPE,
     L_FULL, L_EMPTY, L_MISSING, L_CHANGE, L_USE_TEAM, L_BACK, L_MORE, L_NOBODY, L_CHOOSE, L_INJURED, L_AWAY, L_LOAN,
@@ -95,22 +95,6 @@ enum {
 #define GAME_LANGUAGE 0x9eb2dcu     /* s32, what 0x66f4d0 returns: 1 English, 2 French and on in this order (0x535930) */
 
 static const char *const labels[LABELS][LANGUAGES] = {
-    [L_ASSISTANT] = {"Assistant", "Adjoint", "Assistent", "Assistente", "Asistente", "Assistent", "Assistent",
-        "Assistent", "Adjunto", "Assistent"},
-    [L_PICK_BEST] = {"Pick best team", "Meilleure équipe", "Beste Mannschaft", "Squadra migliore", "Mejor equipo",
-        "Bedste hold", "Beste team", "Beste lag", "Melhor equipa", "Bästa laget"},
-    [L_PICK_FIT] = {"Pick most match-fit team", "Équipe la plus en forme", "Fitteste Mannschaft",
-        "Squadra più in forma", "Equipo más en forma", "Hold i bedst form", "Fitste team", "Lag i best form",
-        "Equipa em melhor forma", "Laget i bäst form"},
-    [L_PICK_U21] = {"Pick under-21 team", "Équipe des moins de 21 ans", "U21-Mannschaft", "Squadra under 21",
-        "Equipo sub-21", "U21-hold", "Team onder 21", "U21-lag", "Equipa sub-21", "U21-laget"},
-    [L_CLEAR] = {"Clear squad", "Vider l'équipe", "Aufstellung leeren", "Svuota squadra", "Vaciar equipo",
-        "Ryd holdet", "Team leegmaken", "Tøm laget", "Limpar equipa", "Rensa laget"},
-    [L_UNDO_CLEAR] = {"Undo clear", "Annuler le vidage", "Leeren rückgängig", "Annulla svuotamento",
-        "Deshacer vaciado", "Fortryd rydning", "Leegmaken ongedaan", "Angre tømming", "Anular limpeza",
-        "Ångra rensning"},
-    [L_VIEWS] = {"Team views", "Vues de l'équipe", "Mannschaftsansichten", "Viste squadra", "Vistas del equipo",
-        "Holdvisninger", "Teamweergaven", "Lagvisninger", "Vistas da equipa", "Lagvyer"},
     [L_SAVE_THIS] = {"Save this team...", "Enregistrer l'équipe...", "Team speichern...", "Salva squadra...",
         "Guardar equipo...", "Gem dette hold...", "Team opslaan...", "Lagre dette laget...", "Guardar equipa...",
         "Spara laget..."},
@@ -250,7 +234,6 @@ static const char *label(int i)
     return made[i];
 }
 
-const char *saved_teams_label(int i) { return label(i); }
 
 /* ---- calls into the game ---- */
 
