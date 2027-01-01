@@ -103,7 +103,7 @@ const running = (p) => p.lines.some((l) => /^recomp: /.test(l));
 
 // The host's page, frame by frame: the ticks noted, the goals told and the goals played on the pitch, the men's places.
 const watchHost = () => {
-  const W = window.__watch = { goals: 0, early: 0, jumps: 0, shown: 0, frames: 0, noBall: 0, steps: {}, lines: [], noEvent: [], drawn: 0, score: null, men: 99 };
+  const W = window.__watch = { goals: 0, early: 0, jumps: 0, shown: 0, frames: 0, noBall: 0, steps: {}, lines: [], noEvent: [], refused: 0, drawn: 0, score: null, men: 99 };
   let t = 0, l = 0, cuts = 0, was = 0, clock = -1, end = 0, match = 0; const places = new Map();
   (function look(now) {
     requestAnimationFrame(look);
@@ -111,7 +111,7 @@ const watchHost = () => {
     if (!N || !P) return;
     if (N.match !== match) { match = N.match; t = l = 0; clock = -1; }
     for (; t < N.ticks; t++) { const k = N.tick(t); if (clock >= 0 && k.end === end) W.steps[k.clock - clock] = (W.steps[k.clock - clock] ?? 0) + 1; clock = k.clock; end = k.end; W.score = k.goals; }
-    for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else if (N.event(q.event - 1).id === 8191) W.goals++; }
+    for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
     W.ticks = t; W.drawn = P.goals; if (P.goals > W.goals) W.early++;
     if (!V.shown) { places.clear(); return; }
     W.shown++; if (!P.ball) W.noBall++;
@@ -134,6 +134,14 @@ const watchFriend = () => {
       if (bar && s && s !== said) W.lines.push([said = s, Date.now()]); else if (!bar && /^\d/.test(s) && s !== minute) W.minutes.push([minute = s, Date.now()]);
     }
   })();
+};
+
+// The edge beside the grass: how much is painted there now, and after the canvas was wiped by hand and drawn on. Much less after the wipe: old discs and nets stay there.
+const edge = async () => {
+  const c = document.getElementById('matchview-pitch'), g = c.getContext('2d'), frames = (n) => new Promise((r) => { (function f() { if (n-- > 0) requestAnimationFrame(f); else r(); })(); });
+  const painted = () => { const { width: w, height: h } = c, a = g.getImageData(0, 0, w, h).data, d = Math.round(w * 0.02); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < d || x >= w - d) && a[(y * w + x) * 4 + 3]) n++; return n; };
+  const before = painted(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); await frames(20);
+  return [before, painted(), Math.round(c.width * 0.04 * c.height)];
 };
 
 // What can be pressed on a page's screen, with its words (the friend's too: its screen comes from the host's packets), and a press at the game's 1280x800.
@@ -214,6 +222,7 @@ try {
   await shot(host, '3-end'); await shot(friend, '3-end');
   const W = await host.page.evaluate(() => window.__watch), F = await friend.page.evaluate(() => window.__watch);
   check(over, 'the match came to its end');
+  if (!off) { const e = await host.page.evaluate(edge); check(e[0] < e[1] + e[2] * 0.05, `nothing old stays painted beside the grass (${e})`); }
   const gaps = F.minutes.slice(1).map(([, t], i) => t - F.minutes[i][1]).sort((a, b) => a - b), q = (a, k) => a[Math.floor((a.length - 1) * k)];
   console.log(`= ${JSON.stringify({ off, seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
   if (off) check(W.ticks === undefined && W.shown === 0, 'the option is off: nothing noted, no pitch');
@@ -224,7 +233,7 @@ try {
     // Most of a match's ticks are one step of the clock apart (the others are after a goal, a goal kick, a foul): with every second one missing none would be.
     const one = W.steps[1] ?? 0, all = Object.values(W.steps).reduce((a, b) => a + b, 0);
     check(one > 0.85 * all, `every tick of the match is noted, the friend's turns too (${one} of ${all} one step after the last)`);
-    check(W.score[0] + W.score[1] === W.goals, `every goal has its moment: ${W.score.join(':')}, ${W.goals} told`);
+    check(W.score[0] + W.score[1] === W.goals - W.refused, `every goal has its moment: ${W.score.join(':')}, ${W.goals} told, ${W.refused} of them did not stand`);
     check(W.noEvent.length < 0.05 * W.lines.length && !W.noEvent.some((t) => /goal for/i.test(t)), `the lines have their moment (${W.lines.length}, without: ${W.noEvent.join(' / ')})`);
     check(W.drawn === W.goals && W.early === 0, `each is played on the pitch (${W.drawn}), none before its line`);
     check(W.jumps === 0 && W.noBall < 5 && W.shown > 0.8 * W.frames, `no man jumps, the ball is there, the pitch is shown (${W.jumps}, ${W.noBall}, ${W.shown} of ${W.frames} frames)`);

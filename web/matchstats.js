@@ -45,7 +45,7 @@ export class MatchFigures {
     this.match = this.notes.match; this.record = null; this.nextTick = this.nextEvent = 0; this.sign = '';
     this.attacks = [];                                       // a tick with the ball at a man in the last third: [minute, side]
     this.tries = [];                                         // shots of the notes that the record has not counted: { side, x, y, rank, goal }
-    this.shots = []; this.counted = [0, 0]; this.last = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
+    this.shots = []; this.counted = [0, 0]; this.last = this.scored = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
   }
 
   // Whether anything has changed.
@@ -76,12 +76,13 @@ export class MatchFigures {
     for (this.nextEvent = Math.max(this.nextEvent, n.events - 500); this.nextEvent < n.events; this.nextEvent++) {
       const e = n.event(this.nextEvent), k = kindOf(e.id), was = this.last;
       if (e.id === 8185 && e.who >= 0) this.cards.set(e.who, [...(this.cards.get(e.who) ?? []), this.minutes[Math.max(0, e.tick - 1)]]);
+      if (e.id === 8429 && this.scored) this.scored.goal = false;          // EVENT_GOAL_DISALLOWED, told after "GOAL FOR ...!!": the shot stays, without the ring
       if (k === '-') continue;
       this.last = { k, who: e.who };
       if ((k === 's' || k === 'P') && e.who >= 0 && !(was?.k === 's' && was.who === e.who)) this.tries.push({ side: e.who < 20 ? 0 : 1, ...this.place(e, k), rank: 2, goal: false, event: this.nextEvent });
       const s = this.tries[this.tries.length - 1];
       if (!s || s.rank !== 2) continue;
-      if (k === 'G') { s.goal = true; s.rank = 0; } else if (k === 'b') s.rank = 3; else if ('vWwoOB'.includes(k)) s.rank = 1;
+      if (k === 'G') { s.goal = true; s.rank = 0; this.scored = s; } else if (k === 'b') s.rank = 3; else if ('vWwoOB'.includes(k)) s.rank = 1;
     }
   }
 

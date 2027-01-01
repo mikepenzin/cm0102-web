@@ -339,7 +339,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   function draw() {
     if (!kit) return;
-    area ??= size(pitch).slice(1);
+    if (area) g.clearRect(0, 0, ...area); else area = size(pitch).slice(1);          // the edge beside the grass too
     const [w, h] = area, ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
     field(g, X, Y, kx, ky);
     const b = picture.ball, font = FONT, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));

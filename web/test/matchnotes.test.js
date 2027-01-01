@@ -294,3 +294,9 @@ test('an attack in the added time of the first half is in the bar of its last mi
   F.read({ minute: 60, end: 990, shots: [0, 0], five: null, incidents: [], men: [] });
   assert.deepEqual([F.bars[14], F.bars[15], F.bars[16]], [9, 0, 0]);
 });
+
+test('a goal that does not stand has no ring on the map of the shots', () => {
+  const m = made(), F = new MatchFigures(m.n), R = (shots) => ({ minute: 60, end: 990, shots, five: null, incidents: [], men: [] }), put = (id, who) => m.E.push({ tick: m.n.ticks, id, who, other: -1, ball: [4, 11], goals: [0, 0] });
+  m.add(ALL, [0, 0], 600, 990); put(8070, 9); put(8191, 9); put(8140, 9); F.read(R([1, 0])); assert.deepEqual(F.shots.map((s) => s.goal), [true]);
+  m.add(ALL, [1, 0], 620, 990); put(8070, 9); put(8191, 9); put(8441, 9); put(8429, 9); F.read(R([2, 0])); assert.deepEqual(F.shots.map((s) => s.goal), [true, false], 'But the goal won\'t stand!');
+});
