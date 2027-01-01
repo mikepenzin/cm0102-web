@@ -5,7 +5,7 @@
 // have no pitch; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus] [--tabs]] [--time] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--slow n] [--phone]
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus] [--tabs]] [--time] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--canvas] [--view 2560x1600] [--slow n] [--phone]
 //
 // --look folder: only pictures of a match to look at (play, a goal, the usual screen with the button), at twice the pixels; with --phone those of a
 // phone held sideways. They show the game: never into git.
@@ -35,12 +35,10 @@ const speed = value('--speed') ?? (pictures ? 'medium' : 'fast');
 STEPS[STEPS.indexOf('1000 click 192 365')] = `1000 click 192 ${{ fastest: 327, fast: 365, medium: 403, slowest: 460 }[speed]}`;
 STEPS.splice(kick + 1, 0, '15000 move 400 30');              // time to open the view before kick-off
 
-// The edge beside the grass: how much is painted there now, and after the canvas was wiped by hand and drawn on. Much less after the wipe: old discs and nets stay there.
-const edge = async () => {
-  const c = document.getElementById('matchview-pitch'), g = c.getContext('2d'), frames = (n) => new Promise((r) => { (function f() { if (n-- > 0) requestAnimationFrame(f); else r(); })(); });
-  const painted = () => { const { width: w, height: h } = c, a = g.getImageData(0, 0, w, h).data, d = Math.round(w * 0.02); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < d || x >= w - d) && a[(y * w + x) * 4 + 3]) n++; return n; };
-  const before = painted(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); await frames(20);
-  return [before, painted(), Math.round(c.width * 0.04 * c.height)];
+// What is on the pitch: a disc for each man of the picture and no other (one sent off or taken off leaves none behind), each with his number, and the grass drawn once.
+const discs = () => {
+  const V = window.__matchView, q = document.getElementById('matchview-pitch'), men = [...q.querySelectorAll('g[transform]')];
+  return { men: men.length, places: V.picture.places().length, numbers: men.filter((m) => /^\d+$/.test(m.querySelector('text').textContent)).length, stripes: q.firstChild.querySelectorAll(':scope > rect').length };
 };
 process.env.CM_WEB_SKIP_VERIFY = '1';
 const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, asyncifyDir: `${build}-asyncify`, log: () => {}, manifestPath: join(ROOT, 'tools', 'clean_files', 'manifest.tsv') });
@@ -49,8 +47,9 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const me = { auth: true, user: { shown: { news: '9999-12-31', tour: true }, email: 'legend@example.com', cloud: false, level: 'legend', options: { match_view: off ? 'off' : 'on' } }, early: { hidden: [], legend: true, features: {} }, offer: { price: '$5 a month', free: false, coffee: true, url: 'https://example.com/coffee' }, maxSaves: 30 };
 const problems = [], browser = await chromium.launch();
 try {
-  const ctx = await browser.newContext(flag('--phone') ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext(flag('--phone') ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { viewport: value('--view') ? { width: Number(value('--view').split('x')[0]), height: Number(value('--view').split('x')[1]) } : { width: 1280, height: 860 }, deviceScaleFactor: 2 });
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
+  if (flag('--canvas')) { await ctx.route('**/files.json', async (r) => { const a = await r.fetch(), j = await a.json(); await r.fulfill({ response: a, json: { ...j, channel: 'preview' } }); }); await ctx.addInitScript(() => localStorage.setItem('cm0102-pitch-canvas', '1')); }          // the drawing on canvases, the preview's switch (matchview.js flatTest)
   await ctx.route('**/start.sav', (r) => r.fulfill({ body: readFileSync(save) }));
   let exit = null;
   await ctx.exposeFunction('__matchExit', (o) => { exit = o; });
@@ -170,17 +169,19 @@ try {
     check('the option off: no button on the match screen, no pitch, no notes', !(await p.locator('#matchview-open').isVisible()) && !(await p.locator('#matchview').isVisible()) && await p.evaluate(() => !window.__matchView.notes));
   } else {
     await wait(1500);
-    check('before kick-off: the usual screen, no button', !(await p.locator('#matchview').isVisible()) && !(await p.locator('#matchview-open').isVisible()));
+    check('before kick-off: the usual screen, with the button', !(await p.locator('#matchview').isVisible()) && await p.locator('#matchview-open').isVisible());
     await shot('0-screen');
     await p.waitForSelector('#matchview:visible', { timeout: 60000 });
     check('the option on: the match opens on the pitch at kick-off, with the button', await p.locator('#matchview-open').isVisible());
   }
   if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
   if (flag('--time')) {
+    await p.evaluate(() => { const F = window.__gaps = []; let was = 0; requestAnimationFrame(function f(now) { if (was) F.push(now - was); was = now; requestAnimationFrame(f); }); });
     // How long the same match lasts in real time, nothing pressed: with the option on and with --off, on a machine as slow as --slow says.
     await p.waitForFunction(() => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true); return v.getUint32(top, true) === 0x718e90 && v.getInt32(top + 0x1c, true) === 4; }, null, { polling: 50, timeout: 120000 });
     const from = Date.now(); await said('script reached label:Continue', 900000);
     console.log(`the match took ${((Date.now() - from) / 1000).toFixed(1)} s from kick-off to Continue Game (${off ? 'off' : 'on'}, ${flag('--phone') ? 'phone' : 'desktop'}, ${value('--speed')}, ${slow} times slower)`);
+    console.log('frames', await p.evaluate(() => { const F = window.__gaps.sort((a, b) => a - b), all = F.reduce((a, b) => a + b, 0), at = (q) => Math.round(F[Math.min(F.length - 1, Math.floor(F.length * q))]); return `${(1000 * F.length / all).toFixed(1)} a second; ms: middle ${at(0.5)}, 95 % ${at(0.95)}, 99 % ${at(0.99)}, longest ${at(1)}; over 50 ms ${F.filter((x) => x > 50).length}; pace ${window.__matchView?.pace?.gap ?? '-'}`; }));
     process.exit(0);
   }
   if (pictures) {
@@ -244,14 +245,23 @@ try {
       N.player = function (id) { const o = real.call(this, id); return id === 39 ? { ...o, name: '' } : id % 20 > 14 ? { ...o, name: `Papastathopoulos-Vennegoor of Hesselink ${id}` } : o; };
       const kinds = ['yellow', 'sub', 'penalty', 'yellow', 'goal', 'red', 'yellow', 'missed', 'own', 'hurt'], made = Array.from({ length: 40 }, (_, i) => ({ minute: 90 - 2 * i, what: kinds[i % 10], id: [18, 17, 38, 37][i % 4], side: i % 2, off: 5 })), all = [...made, { minute: 1, what: 'goal', id: 39, side: 1 }];
       Object.defineProperty(F, 'events', { configurable: true, get: () => all }); F.read = () => false; const sign = F.sign; F.sign = 'made up'; V.refresh();
-      const list = document.getElementById('matchview-events'), li = [...list.children], box = list.getBoundingClientRect(), what = li.filter((e) => e.dataset.what).map((e) => e.dataset.what), left = 40 - what.length;
+      const list = document.getElementById('matchview-events'), li = [...list.children], box = list.getBoundingClientRect(), what = li.filter((e) => e.dataset.what).map((e) => e.dataset.what), left = 41 - what.length;
       const good = { rows: li.length, what: what.join(), more: li.at(-1).textContent, left, inside: li.every((e) => e.getBoundingClientRect().bottom <= box.bottom + 1),
-        words: li.every((e) => { const w = e.querySelector('em'); return !w?.textContent || (w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= box.right + 1); }), weight: !what.includes('yellow') || what.filter((x) => x === 'red').length === 4 };
-      delete F.events; delete F.read; delete N.player; F.sign = `${sign} `; V.refresh();
+        words: li.every((e) => { const w = e.querySelector('em'); return !w?.textContent || (w.scrollWidth <= w.clientWidth + 1 && w.getBoundingClientRect().right <= box.right + 1); }), weight: what[0] === 'yellow' && !what.slice(1).some((x) => ['sub', 'hurt'].includes(x)) && (!what.slice(1).includes('yellow') || what.filter((x) => x === 'red').length === 4) };
+      window.__crowdGone = () => { delete F.events; delete F.read; delete N.player; F.sign = `${sign} `; V.refresh(); };
       return good;
     });
     const many = await crowd();
     check('far too many events: the weightiest stay, the rest is counted, no word is cut off', many.rows > 2 && many.left > 0 && many.more.includes(String(many.left)) && many.inside && many.words && many.weight, JSON.stringify(many));
+    // "+ n more": a press shows them all in the same place, to scroll, and one more the few again. The game gets none of it.
+    await shot('0-many');
+    const list = () => p.evaluate(() => { const l = document.getElementById('matchview-events'), r = l.getBoundingClientRect(), m = l.lastElementChild.getBoundingClientRect(); return { rows: l.children.length, more: [m.left + 20, Math.min(m.top + m.height / 2, r.bottom - 3)], box: [r.left, r.top, r.width, r.height], scroll: l.scrollTop, can: l.scrollHeight > l.clientHeight + 10, full: window.__matchView.full, got: window.__gotten ?? 0, name: getComputedStyle(document.getElementById('matchview-events-name'), '::after').content }; });
+    await p.evaluate(() => { window.__gotten = 0; for (const k of ['mousedown', 'mouseup', 'wheel', 'touchstart']) document.getElementById('canvas').addEventListener(k, () => window.__gotten++); });
+    const few = await list(); await tap(...few.more); await wait(300); const all = await list(); await shot('0-many-open');
+    if (flag('--phone')) { const cdp = await ctx.newCDPSession(p), x = few.box[0] + few.box[2] / 2, y = few.box[1] + few.box[3] - 8, touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts }); await touch('touchStart', { x, y }); for (let i = 1; i <= 10; i++) { await touch('touchMove', { x, y: y - 6 * i }); await wait(20); } await touch('touchEnd'); } else { await p.mouse.move(few.box[0] + 30, few.box[1] + 20); await p.mouse.wheel(0, 120); }
+    await wait(500); const down = await list(); await wait(700); const stays = await list(); await tap(few.box[0] + 40, few.box[1] + few.box[3] / 2); await wait(300); const again = await list();
+    check('"+ n more": a press shows every event, to scroll; one more, the few again; nothing for the game', few.rows === many.rows && all.rows === 41 && all.can && down.scroll > 20 && Math.abs(stays.scroll - down.scroll) < 40 && again.rows === few.rows && again.scroll === 0 && again.got === 0 && !again.full, JSON.stringify([few, all, down.scroll, stays.scroll, again]));
+    await p.evaluate(() => window.__crowdGone());
   }
   // --press, --focus: with the option off, a press of another button of the page (Help), or the keyboard's focus going there and back: what
   // they do to a save is not the view's.
@@ -303,7 +313,7 @@ try {
       return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, wait: W.late.sort((a, b) => a - b).at(-1), hidden: W.hidden, neither: W.neither ?? 0, goals: W.goals, goalsShown: P.goals, goalsTold: W.told2, goalsOut: W.out, view: W.view, signs: W.signs, share: [W.most ?? 0, W.compared ?? 0, W.last], figures: { shots: window.__matchView.figures.record?.shots, marks: window.__matchView.figures.shots.map((s) => [s.side, Math.round(s.x), Math.round(s.y), s.goal]), events: window.__matchView.figures.events.map((e) => `${e.minute} ${e.what} ${N.player(e.id).name}`) }, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).filter((x) => x.name).map((x) => `${x.number} ${x.name}`) };
     });
-    r.edge = await p.evaluate(edge);
+    r.discs = flag('--canvas') ? null : await p.evaluate(discs);
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
     check('every line of the game is on its bar, in view under the pitch', r.told + r.neither >= r.lines - 1 && r.neither <= r.lines * 0.03 && r.hidden.length === 0, `${r.told} of ${r.lines}, ${r.neither} gone from the game's own bar before a frame was drawn`);
@@ -315,7 +325,7 @@ try {
     check('Last 5 Mins is the game\'s own at every moment (half a second at most behind)', r.share[0] < 40 && r.share[1] > 1000, JSON.stringify(r.share));
     // A goal that does not stand is told too ("GOAL FOR ...!!", "But the goal won't stand!").
     { const rings = r.figures.marks.filter((m) => m[3]).length, stood = r.figures.events.filter((e) => /goal|penalty/.test(e)).length; check('goals and shots with a ring agree', rings === stood && stood <= r.goals, JSON.stringify(r.figures)); }
-    check('nothing old stays painted beside the grass', r.edge[0] < r.edge[1] + r.edge[2] * 0.05, r.edge.join());
+    if (flag('--canvas')) check('drawn on canvases', await p.evaluate(() => document.getElementById('matchview-pitch').tagName === 'CANVAS')); else check('a disc with its number for each man on the pitch, and no other', r.discs.men === r.discs.places && r.discs.men > 12 && r.discs.numbers === r.discs.men && r.discs.stripes === 12, JSON.stringify(r.discs));
   }
   for (const until = Date.now() + 600000; !exit && Date.now() < until;) await wait(1000);
   check('the game went on and saved the day after', Boolean(exit?.save), `code ${exit?.code}`);
