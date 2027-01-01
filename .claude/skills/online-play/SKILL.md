@@ -71,7 +71,7 @@ Game to a player who may not host (`net_web.c`). A new part of online play is a 
 
 `npm test` (online, onlinepage, opengames, opengamespage, phonehost tests); `online-check.mjs` (the window, the gates);
 `invitecard-check.mjs` (the host's invite, laptop and iPhone 15); `phonehost-check.mjs`; `tour-check.mjs` (its "no storage" case);
-`tests/online/browser_two_pages.mjs` and `tests/online/browser_guest_presses.mjs` (a real engine, by hand).
+`tests/online/browser_two_pages.mjs`, `browser_guest_presses.mjs`, `browser_friend_password.mjs` and `browser_manager_list.mjs` there (a real engine, by hand).
 
 ## Traps
 
