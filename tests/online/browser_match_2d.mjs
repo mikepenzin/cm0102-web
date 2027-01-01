@@ -103,8 +103,8 @@ const running = (p) => p.lines.some((l) => /^recomp: /.test(l));
 
 // The host's page, frame by frame: the ticks noted, the goals told and the goals played on the pitch, the men's places.
 const watchHost = () => {
-  const W = window.__watch = { goals: 0, early: 0, jumps: 0, shown: 0, frames: 0, noBall: 0, steps: {}, lines: [], noEvent: [], refused: 0, drawn: 0, score: null, men: 99 };
-  let t = 0, l = 0, cuts = 0, was = 0, clock = -1, end = 0, match = 0; const places = new Map();
+  const W = window.__watch = { goals: 0, early: 0, jumps: 0, shown: 0, frames: 0, noBall: 0, steps: {}, lines: [], noEvent: [], refused: 0, drawn: 0, score: null, men: 99, held: 0, moves: 0, ahead: [], delays: [] };
+  let t = 0, l = 0, cuts = 0, was = 0, clock = -1, end = 0, match = 0, glided = false, of = null, moved = null, first = 0; const places = new Map(), once = new Set();
   (function look(now) {
     requestAnimationFrame(look);
     const V = window.__matchView, N = V?.notes, P = V?.picture, dt = Math.min(0.1, (now - was) / 1000); was = now;
@@ -114,12 +114,21 @@ const watchHost = () => {
     for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
     const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), m = v.getUint32(top, true) === 0x718e90 && v.getUint32(top + 0x14, true), r = m && v.getUint32(m + 0x5f, true);
     if (r && v.getInt32(r + 0x53, true) === 0) W.frames++;    // on the match screen, and no penalty shoot-out, which is on the usual screen
+    { const q = m && v.getUint32(m + 0x5b, true); if (q && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 4000) W.held++; }          // the next line waits for the pitch: never online
     W.ticks = t; W.drawn = P.goals; if (P.goals > W.goals) W.early++;
     if (!V.shown) { places.clear(); return; }
     W.shown++; if (!P.ball) W.noBall++;
     if (P.dim > 0.1 || P.cuts !== cuts) { cuts = P.cuts; places.clear(); }
     const men = P.places(); W.men = Math.min(W.men, men.length);
-    for (const { id, x, y } of men) { const o = places.get(id); if (o && Math.hypot(x - o[0], y - o[1]) > 0.5 + 26 * Math.max(dt, 0.1)) W.jumps++; places.set(id, [x, y]); }
+    // While the picture glides to the next moment (P.left) a man may cross the pitch in a second (matchcup-check.mjs).
+    const glides = P.left > 0; for (const { id, x, y } of men) { const o = places.get(id); if (o && Math.hypot(x - o[0], y - o[1]) > 0.5 + (glides || glided ? 200 : 26) * Math.max(dt, glides || glided ? 0.017 : 0.1)) W.jumps++; places.set(id, [x, y]); }
+    glided = glides; W.delays = P.delays;
+    // A move on the pitch before the first line that tells it, as matchcup-check.mjs counts it.
+    if (!P.brief) {
+      if (of !== P) { of = P; moved = new Map(); first = N.lines; const real = P.play.event.bind(P.play); P.play.event = (e) => { const o = real(e); if (o) o.ofEvent = true; return o; }; }
+      for (const o of P.play.touches) if (o.ofEvent && o.event !== undefined && o.t <= P.play.now && !moved.has(o.event)) moved.set(o.event, now);
+      for (first = Math.max(first, N.lines - 30); first < N.lines; first++) { const q = N.line(first), at = moved.get(q.event - 1); if (!q.event || once.has(q.event)) continue; once.add(q.event); W.moves++; if (at !== undefined && at < now - 50) W.ahead.push([Math.round(now - at), q.text]); }
+    }
   })(0);
 };
 // Either page's own screen: each text of the commentary bar and each minute, and when it came. The same count for the host and the friend, the option on or off.
@@ -225,7 +234,7 @@ try {
   check(over, 'the match came to its end');
   if (!off) { const e = await host.page.evaluate(discs); check(e.men === e.places && e.numbers === e.men && e.stripes === 12, `a disc with its number for each man on the pitch, and no other (${JSON.stringify(e)})`); }
   const gaps = F.minutes.slice(1).map(([, t], i) => t - F.minutes[i][1]).sort((a, b) => a - b), q = (a, k) => a[Math.floor((a.length - 1) * k)];
-  console.log(`= ${JSON.stringify({ off, secondsPerLine: ((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000 / Math.max(1, F.lines.length)).toFixed(2), seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
+  console.log(`= ${JSON.stringify({ off, secondsPerLine: ((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000 / Math.max(1, F.lines.length)).toFixed(2), seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, delays: [0.5, 0.9, 1].map((k) => q([...W.delays].sort((a, b) => a - b), k)), ahead: W.ahead.length, lines: W.lines.length })}`);
   // How many of `of`'s lines the friend's screen had too (the last n letters the same, within five seconds), and how much later each came.
   const shared = (of, n) => { const late = [], left = [...F.lines]; for (const [text, when] of of) { const k = left.findIndex(([t, w]) => t.slice(-n) === text.slice(-n) && Math.abs(w - when) < 5000); if (k >= 0) late.push(left.splice(k, 1)[0][1] - when); } return late.sort((a, b) => a - b); };
   const share = (of, n) => `${shared(of, n).length} of ${of.length}`;
@@ -241,6 +250,8 @@ try {
     check(W.score[0] + W.score[1] === W.goals - W.refused, `every goal has its moment: ${W.score.join(':')}, ${W.goals} told, ${W.refused} of them did not stand`);
     check(W.noEvent.length < 0.05 * W.lines.length && !W.noEvent.some((t) => /goal for/i.test(t)), `the lines have their moment (${W.lines.length}, without: ${W.noEvent.join(' / ')})`);
     check(W.drawn === W.goals && W.early === 0, `each is played on the pitch (${W.drawn}), none before its line`);
+    check(W.held === 0, `no line waits for the pitch in online play (${W.held} pictures)`);
+    check(W.ahead.length === 0, `no move on the pitch before the line that tells it (${W.ahead.length} of ${W.moves}${W.ahead.length ? `: ${JSON.stringify(W.ahead.slice(0, 3))}` : ''})`);
     check(W.jumps === 0 && W.noBall < 5 && W.shown > 0.9 * W.frames, `no man jumps, the ball is there, the pitch is shown (${W.jumps}, ${W.noBall}, ${W.shown} of ${W.frames} frames before the kicks)`);
   }
   // Screen against screen, the option on or off: by a line's last letters, for the two screens shorten a name each in its own way ("Juan Sebastián Verón", "Verón").
