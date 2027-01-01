@@ -584,7 +584,7 @@ export class MatchPicture {
   due = []; said = 0; sayAt = -9; least = 0.3;              // lines kept back: { event, at }; how many lines the page may show; when the last came; how long it stays at least
   // The next line kept back is told now.
   say() {
-    const l = this.due.shift(), n = this.notes;
+    const l = this.due.shift(), n = this.notes; l.kept = this.wall - l.at;
     this.said = l.line + 1; this.sayAt = this.wall; this.told = Math.max(this.told, l.event + 1);
     if (!this.due.length) this.said = this.seen;
     if (l.event >= this.nextEvent || this.mark(l.event)) this.lines.push({ event: l.event, at: this.wall, goal: kindOf(n.event(l.event).id) === 'G' });

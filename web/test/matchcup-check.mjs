@@ -320,13 +320,28 @@ try {
       if (!P.brief) {
         if (W.of !== P) { W.of = P; W.movedAt = new Map(); W.lineSeen = N.lines; const real = P.play.event.bind(P.play); P.play.event = (e) => { const o = real(e); if (o) o.ofEvent = true; return o; }; }
         for (const o of P.play.touches) if (o.ofEvent && o.event !== undefined && o.t <= P.play.now && !W.movedAt.has(o.event)) W.movedAt.set(o.event, now);
-        W.lineSeen = Math.max(W.lineSeen, N.lines - 30);
-        for (; W.lineSeen < N.lines; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); if (at !== undefined && at < now - 50) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
+        // A line that waits for the pitch is told when the page shows it.
+        const shown = P.patient ? P.said : N.lines; W.lineSeen = Math.max(W.lineSeen, N.lines - 30);
+        for (; W.lineSeen < shown; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); if (at !== undefined && at < now - 50) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
       }
-      if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }
+      if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball && !P.out) W.noBall = (W.noBall ?? 0) + 1; }
+      // At the speeds where the match waits for the pitch nobody hurries: how often a man is quicker than one can run, the ball quicker than it flies, and how long the ball
+      // moves that nobody has kicked (out of play, or lying loose). In the picture's own seconds.
+      if (V.shown && P.patient && !P.out && !P.come) {
+        const q = W.human ??= { secs: 0, men: 0, most: 0, ball: 0, ballMost: 0, loose: 0, kept: [] }, now = new Map(P.places().map((m) => [m.id, m])), b = P.ball, dt = P.wall - (W.wall ?? P.wall), T = P.play.touches, i = T.findLastIndex((o) => o.t <= P.play.now), from = T[i];
+        if (dt > 0 && W.wasMen && dt < 0.3) {
+          let top = 0; for (const [id, m] of now) { const o = W.wasMen.get(id); if (o) top = Math.max(top, Math.hypot(m.x - o.x, m.y - o.y) / dt); }
+          const fly = b && W.wasBall ? Math.hypot(b.x - W.wasBall.x, b.y - W.wasBall.y) / dt : 0;
+          q.secs += dt; q.most = Math.max(q.most, top); q.ballMost = Math.max(q.ballMost, fly); if (top > 9.3) q.men++; if (fly > 31) q.ball++;
+          if (from?.who < 0 && T[i + 1] && fly > 1 && P.play.now > from.t + from.w + 0.05) q.loose += dt;
+        }
+        if (dt > 0 || !W.wasMen) { W.wasMen = now; W.wasBall = b && { x: b.x, y: b.y }; W.wall = P.wall; }
+        for (const d of P.due) if (!d.noted) { d.noted = true; q.kept.push(d); }
+      } else { W.wasMen = null; W.wall = undefined; }
       // A man who is somewhere else at once, though the picture has not cut to another moment. While the picture glides to one (P.left, seconds to go) he may go
       // across the pitch in the second it takes, with a soft start and end: 105 m, at most 1.9 times the mean speed.
-      if (!V.shown || P.dim > 0.1) { places.clear(); return; }
+      // Half time is no jump either: they run off, and come from the tunnel.
+      if (!V.shown || P.dim > 0.1 || P.out || P.come) { places.clear(); return; }
       const glided = W.glided, cut = P.cuts !== cuts, dt = V.pace?.gap ? 0.1 : Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
       if (!cut) for (const { id, x, y } of now2) { const o = places.get(id); if (o) { const d = Math.hypot(x - o[0], y - o[1]); W.far = Math.max(W.far, d); if (d > 0.5 + (P.left > 0 || glided ? 200 : 26) * dt) W.jumps++; } }
       W.glided = P.left > 0; places.clear(); for (const { id, x, y } of now2) places.set(id, [x, y]);
@@ -409,13 +424,15 @@ try {
   if (flag('--quick')) check('Quick Result: no pitch and no button, the game\'s own screen', !s.shown && !s.button && !s.full, JSON.stringify([s.shown, s.button, s.rec]));
   if (had.red && !off) { const gone = [0, 1].map((k) => s.events.filter((e) => / red /.test(e)).filter((e) => s.reds[s.events.indexOf(e)] === k).length); check('after a red card that side has a man fewer on the pitch', s.men.every((n, k) => n <= 11 - gone[k] && n >= 7), JSON.stringify([s.men, gone])); }
   const r = await p.evaluate(() => { const W = window.__watch, P = window.__matchView?.picture ; W.end(); const N = window.__matchView?.notes, t = [...W.times].sort((a, b) => a - b), l = P ? [...P.delays].sort((a, b) => a - b) : [], at = (a, q) => (a.length ? Number(a[Math.floor((a.length - 1) * q)].toFixed(2)) : null);
-    return { path: W.path, ran: Math.round((W.ran ?? 0) / 1000), rows: W.rows ?? null, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
+    const H = W.human && { ...W.human, kept: W.human.kept.map((d) => (d.kept ?? 0)).sort((a, b) => a - b), cuts: P.cuts, glides: P.glides }; if (H) { const k = H.kept; H.kept = { median: at(k, 0.5), nine: at(k, 0.9), most: at(k, 1), over3: k.filter((x) => x > 3).length }; for (const n of ['secs', 'most', 'ballMost', 'loose']) H[n] = Number(H[n].toFixed(1)); }
+    return { path: W.path, human: H, ran: Math.round((W.ran ?? 0) / 1000), rows: W.rows ?? null, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
   if (value('--notes')) writeFileSync(value('--notes'), await p.evaluate(() => JSON.stringify(window.__watch.notes.all)));
   if (value('--notes')) writeFileSync(`${value('--notes')}.names.json`, await p.evaluate(() => JSON.stringify(Array.from({ length: 40 }, (_, i) => window.__matchView.notes.player(i).name))));
   if (flag('--away')) console.log(`path\n${(r.path ?? []).join('\n')}`); delete r.path;
   console.log(`= ${JSON.stringify({ seed, speed: value('--speed'), phone, ...r, had })}`);
   if (!off) {
     check('every line of the game was seen, on our bar or on the game\'s', r.hidden.length === 0 && r.told + r.both === r.lines, `${r.told} of ${r.lines}, ${r.usual} of them on the usual screen; ${r.both} came and went between two frames, on no screen`);
+    if (r.human?.secs > 20) check('the match waits for the pitch: nobody runs quicker than a man can, no ball too quick, no cut and no slide', r.human.men === 0 && r.human.ball === 0 && r.human.cuts <= 1 && r.human.glides === 0, JSON.stringify(r.human));
     check('the ball is on the pitch all the time', r.noBall <= 2, `${r.noBall} frames without`);
     if (flag('--away')) check('a goal told on the usual screen is not played on the pitch afterwards', r.goalsDrawn <= r.goals - r.goalsAway && had.times > 3, `${r.goalsDrawn} of ${r.goals} drawn, ${r.goalsAway} told there, ${had.times} times away`);
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn >= r.goalsDue, `${r.goalsDrawn} of ${r.goals}, ${r.goals - r.goalsDue} of them told while the game showed another screen`);
