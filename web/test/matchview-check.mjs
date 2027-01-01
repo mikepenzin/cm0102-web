@@ -300,7 +300,9 @@ try {
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
     check('every line of the game is on its bar, in view under the pitch', r.told + r.neither >= r.lines - 1 && r.neither <= r.lines * 0.03 && r.hidden.length === 0, `${r.told} of ${r.lines}, ${r.neither} gone from the game's own bar before a frame was drawn`);
     check('nearly every line is known by its event', r.linked > r.lines * 0.9, `${r.linked} of ${r.lines} known, the picture came to ${r.reached}`);
-    check('every goal told while the pitch was there is shown on it', r.goals > 0 && r.goalsShown >= r.goalsTold.filter((g) => g.shown).length && r.goalsShown <= r.goals, `${r.goalsShown} of ${r.goals}, ${r.goalsTold?.filter((g) => !g.shown).length} told on the usual screen`);
+    // Told on the pitch, and then the check itself was on another screen for longer than a goal is owed: it may be played or not.
+    const left = (g) => (r.view ?? []).some(([t, on], i) => !on && t >= g.now && t < g.now + 6000 && (r.view[i + 1]?.[0] ?? Infinity) - t > 6000);
+    check('every goal told while the pitch was there is shown on it', r.goals > 0 && r.goalsShown >= r.goalsTold.filter((g) => g.shown && !left(g)).length && r.goalsShown <= r.goals, `${r.goalsShown} of ${r.goals}, ${r.goalsTold?.filter((g) => !g.shown).length} told on the usual screen, ${r.goalsTold?.filter((g) => g.shown && left(g)).length} told just before the pitch was away for over six seconds`);
     check('never a goal before its line', r.early === 0);
     check('Last 5 Mins is the game\'s own at every moment (half a second at most behind)', r.share[0] < 40 && r.share[1] > 1000, JSON.stringify(r.share));
     check('goals and shots with a ring agree', r.figures.marks.filter((m) => m[3]).length === r.goals && r.figures.events.filter((e) => /goal|penalty/.test(e)).length === r.goals, JSON.stringify(r.figures));

@@ -2990,7 +2990,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *The figures* (`matchstats.js`): shots, Last 5 mins, goals, cards and substitutions come from the game's record of the match, the one Match Stats and Player Ratings are drawn
   from; the game fills it after the last line of a moment, so they are never ahead. Attacks by minute (ticks with the ball at a man in the last third, home up, away
   down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. The record keeps no
-  minute of a yellow card: it is the one of the card's event in the notes (45 or 90 in added time, as the game writes it).
+  minute of a yellow card: it is the one of the card's event in the notes (45 or 90 in added time, as the game writes it). Each tick
+  has where its half ends, from the engine, so this holds too when the option is switched on in the middle of a match.
   Last 5 mins is what the game's own bar has (after the last whistle the record goes a step further than the bar). Where the events are too many for the place, `kept()`
   leaves the weightiest, goals first and yellow cards last, and the last row says how many more there are.
 - *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
@@ -3003,7 +3004,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   (`owes`), six seconds at most; the game does not wait for it. A menu of the game hides the view while it is open.
 - *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
   `src/recomp_rt/win/match_record.c` (its head has the addresses) copies the ticks, the events and the shown lines to a buffer of its own while the
-  page asks (`rt_web_match_record`); it only reads the game. `matchnotes.js` reads the buffer.
+  page asks (`rt_web_match_record`); it only reads the game. `matchnotes.js` reads the buffer. When the host and a friend play each other, the friend's turn moves
+  the match on too, and those ticks are noted as the host's own.
 - *What is ours*: the movement between the parts (`matchplay.js`). Each man must be in his part at each tick, the ball with the man the
   event names; between them the paths change speed as little as they can and nobody stands on another. It is a picture of the match, not a record of steps.
 - *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
@@ -3024,7 +3026,7 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 
 By hand, with the game files and a browser build: `web/test/matchcup-check.mjs` plays a whole match as a manager would and counts lines, goals, moments and delay (its head has
 the options: extra time, the kicks, a penalty, a red card, every speed, the speed changed on the way); `tests/fixtures/cup_eves.py` makes the saves of the eve of a cup tie for it;
-`web/test/matchspeeds.mjs` makes a table of every Commentary Speed; `web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
+`tests/online/browser_match_2d.mjs` plays the host against a friend, each in a page of their own, with and without the option; `web/test/matchspeeds.mjs` makes a table of every Commentary Speed; `web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
 
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
@@ -3913,6 +3915,7 @@ them and sends clicks. In the browser the network under it is new:
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
   `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
+  `tests/online/browser_match_2d.mjs`: the host and a friend play each other with the 2D match on (the real engine, by hand).
 
 ## How it works
 
