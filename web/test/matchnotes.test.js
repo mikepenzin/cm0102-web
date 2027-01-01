@@ -385,6 +385,16 @@ test('nothing noted yet, in a pause: the men stand where the engine has them, wi
   for (const p of V.places()) assert.ok(Math.hypot(p.x - before.get(p.id).x, p.y - before.get(p.id).y) < 1, `man ${p.id} stays`);
 });
 
+test('the match goes on after such a pause somewhere else at once, a corner at the other end: the men and the ball glide there, in the main moments they walk', () => {
+  for (const brief of [false, true]) {
+    const m = made(), V = new MatchPicture(m.n), cells = (up) => new Map(ALL.map((id) => [id, [id % 9, up ? 11 - id % 5 : id % 5]]));
+    V.brief = brief; V.stand({ firstEvent: 0, clock: 100, end: 0, stop: 0, holder: -1, cells: cells(false), keepers: new Set(), ball: [4, 2] }); V.frame(0.1); m.n.match++; V.frame(0.1);
+    let was = new Map(V.places().map((p) => [p.id, p])), ball = V.ball, most = 0, far = 0; assert.equal(was.size, 22);
+    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], 100 + i); Object.assign(m.n.tick(i), { cells: cells(true), ball: [0, 11], stop: i ? 0 : 3 }); for (let k = 0; k < 60; k++) { V.frame(1 / 60); const now = new Map(V.places().map((p) => [p.id, p])); for (const [id, p] of now) { const q = was.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } const b = V.ball; if (b && ball) far = Math.max(far, Math.hypot(b.x - ball.x, b.y - ball.y)); was = now; ball = b; } }
+    assert.ok(most < 2.5 && far < 4, `${brief ? 'main moments' : 'all'}: in one picture a man went ${most.toFixed(1)} m, the ball ${far.toFixed(1)} m`);
+  }
+});
+
 test('while the match stands at a line the men walk about their places, each within his part of the pitch, and with less motion they do not', () => {
   for (const calmly of [false, true]) {
     const m = made(), V = new MatchPicture(m.n); V.calmly = calmly;

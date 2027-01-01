@@ -438,8 +438,10 @@ export class MatchPicture {
 
   // The match went on: what of it may be drawn now.
   read() {
-    const n = this.notes; n.read();
+    const n = this.notes, stood = !n.ticks && this.standing ? { men: new Map(this.places().map((m) => [m.id, m])), ball: this.ball, at: this.wall, takes: 1.6 } : null; n.read();
     if (n.match !== this.match || n.ticks < this.next) this.reset();
+    // The match goes on after a pause the men only stood in: it can be somewhere else at once (a corner), and they go there from where they stood.
+    if (stood && n.ticks) { if (this.brief) { this.men = stood.men; this.calm ??= stood.ball && { ...stood.ball, z: 0, who: -1 }; } else this.from = stood; }
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
       if (!l.event) continue;
