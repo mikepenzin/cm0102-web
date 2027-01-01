@@ -165,6 +165,11 @@ if(NOT WIN32)
         src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
     target_include_directories(player_log_test PRIVATE src/recomp_rt/win)
     add_test(NAME player_log COMMAND player_log_test "${CMAKE_BINARY_DIR}/player-log-test.sav")
+    # Saved teams: the list and its save part.
+    add_executable(teams_store_test tests/rules/test_teams_store.c src/recomp_rt/win/teams_store.c
+        src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
+    target_include_directories(teams_store_test PRIVATE src/recomp_rt/win)
+    add_test(NAME teams_store COMMAND teams_store_test "${CMAKE_BINARY_DIR}/teams-store-test.sav")
     # The sums of the transfer, contract and loan rule options (0.8.0 slices 26 and 27).
     add_executable(rule_transfers_test tests/rules/test_transfers_loans.c src/recomp_rt/win/rule_loan_text.c)
     target_include_directories(rule_transfers_test PRIVATE src/recomp_rt/win)
