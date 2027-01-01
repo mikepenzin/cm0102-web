@@ -371,6 +371,16 @@ try {
     if (flag('--held') && !had.held && s.shown && s.st === 4 && minute > 2) { had.held = true; await held(); throw 0; }
     if (flag('--pace') && !had.pace && s.shown && s.st === 4 && minute > 2) { had.pace = true; await pace(); continue; }
     if (flag('--pause') && s.st === 4 && minute >= 2) { await paused(); await left(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
+    // Half time, with the pitch shown: everybody runs off, the pitch is empty, and with the second half all are back.
+    if (s.st === 3 && !had.half && !off && s.shown && minute < 50 && await p.waitForFunction(() => window.__matchView.picture.out, null, { timeout: 1500 }).then(() => true, () => false)) {
+      had.half = true; const men = () => p.evaluate(() => { const P = window.__matchView.picture, q = document.getElementById('matchview-pitch'); return { men: P.places().length, ball: Boolean(P.ball), numbers: [...q.querySelectorAll('text')].filter((x) => /^\d+$/.test(x.textContent)).length, shown: window.__matchView.shown }; });
+      await wait(2500); const a = await men(); await shot('half-time-off'); let t = 0; while ((await men()).men && t < 25000) { await wait(200); t += 200; } await wait(600); const b = await men(); await shot('half-time');
+      check('half time: they run off, and the pitch stands empty', a.men > 0 && b.men === 0 && !b.ball && b.numbers === 0 && b.shown, JSON.stringify([a, b, t + 2500]));
+      // The usual screen and back: still empty, and no run again.
+      await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(400); await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(300); const c = await men(); check('half time: to the usual screen and back, empty at once', c.shown && c.men === 0 && !c.ball, JSON.stringify(c));
+      await press(72, 160); await p.waitForFunction(() => window.__matchView.picture.places().length > 0, null, { polling: 'raf', timeout: 30000 }); await shot('half-time-on'); await wait(2200); const d = await men();
+      check('the second half: all are back on the pitch, with the ball', d.men >= 18 && d.ball && d.shown, JSON.stringify(d)); continue;
+    }
     if (s.st === 3 && !had.stops) { had.stops = true; console.log(`… the buttons at a stop: ${JSON.stringify(s.on.slice(4, 10).map((w) => w[0]))}`); }
     if (s.st === 3) large = false;
     if (minute > 92 && !had.extra && s.st === 4 && s.bars >= 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }

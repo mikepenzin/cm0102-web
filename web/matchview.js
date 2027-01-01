@@ -96,6 +96,8 @@ const CALM = 33;                                          // ms: the least often
 export const mainOnly = (speed) => speed <= BRIEF;
 // At Medium 90, Slow 125 and Very Slow 150 the next line waits until the pitch has played the one on the bar, at Fastest and Faster until a goal is played out (src/recomp_rt/win/match_record.c, rt_web_match_hold).
 export const waitsFor = (speed) => speed >= 90 || mainOnly(speed);
+// The stop between the halves: the engine has the second half ready then, its clock (+0x8ed0) at 45 minutes of eleven steps, the end (+0x8ed4) at 90. state: the match screen's, 3 a stop.
+export const isHalfTime = (state, clock, end) => state === 3 && clock === 495 && end === 990;
 
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
@@ -236,6 +238,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const shootOut = () => { const v = view(), e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && v.getUint8(e + 0x8eb3) !== 0; };
   // Commentary Speed as the match has it: a byte at +0x2db0 of the match object, which is the engine's +0x8f7a (0x6b55f5, 0x6d8bc7): Fastest 10, Faster 15, Very Fast 20.
   const speed = (v) => { const e = v.getUint32(entry(v) + 0x57, true), m = e && v.getUint32(e + 0x8f7a, true); return m ? v.getUint8(m + 0x2db0) : 100; };
+  const halfTime = (v, state) => { const e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && isHalfTime(state, v.getUint16(e + 0x8ed0, true), v.getUint16(e + 0x8ed4, true)); };
   const stopped = (v) => [3, 5].includes(v.getInt32(v.getUint32(TOP, true) + 0x1c, true));
 
   function look() {
@@ -252,19 +255,22 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       if (key !== earlier) { earlier = key; early = key ? e : null; if (early) picture.stand(e.tick); else picture.standing = null; players = []; drawn = ''; }
     } else if (earlier) { earlier = ''; early = null; players = []; drawn = ''; }
     if (now && !kicks && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
-    // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out.
-    const here = now && (notes.ticks > 0 || played) && !kicks, o = here ? overview(v) ?? (state === 3 && picture.owes && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
+    const half = now && halfTime(v, state);
+    // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out, and at half time.
+    const here = now && (notes.ticks > 0 || played) && !kicks, o = here ? overview(v) ?? (state === 3 && (picture.owes || half) && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
     if (o) spot = o;
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || stopped(v) || menuOpen(v))) full = false;
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
     if (now) figures.read(matchRecord(v, entry(v)));
     // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
-    const show = there && wanted && (notes.ticks > 0 || early), waits = there && wanted && !show;
+    const show = there && wanted && (notes.ticks > 0 || early || half), waits = there && wanted && !show;
     if (waits !== waiting) { waiting = waits; words(); }
     // Away by the player's own wish (the usual screen, another tab): how many lines had been told by when. What was told there is not played again on the way back.
     if (now && !show && notes.ticks && (!wanted || v.getInt32(v.getUint32(TOP, true) + 0x24, true) !== OVERVIEW)) { picture.notes.read(); heard.push([performance.now(), notes.lines]); }
     if (show && !shown && heard.length) { const t = performance.now(), last = heard.findLast(([at]) => at < t - 1000); if (last) picture.back(last[1], t - heard[0][0] > 6000); heard = []; }
+    // Half time: they run off, or are gone when the player comes to the pitch only now.
+    if (half) picture.leave(!(show && shown));
     if (show !== shown) {
       shown = show;
       box.hidden = !shown; barSize = null;
@@ -325,7 +331,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gap && was && now - was < gap - 8) { frame = requestAnimationFrame(tick); return; }
     let dt = was ? Math.min(gap ? 0.25 : 0.1, (now - was) / 1000) : 0;
     was = now;
-    picture.brief = mainOnly(speed(v)); picture.calmly = calm();
+    picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
     const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;

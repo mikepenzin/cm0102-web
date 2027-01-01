@@ -3031,6 +3031,10 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
+- *Half time* (`leave()`, `restart()`; `isHalfTime()`: the match screen at a stop, the engine's clock at 495 and the half's end at 990): what was told is played, then all run off to the tunnel, at
+  the halfway line by the near touchline, the ball with one of them, and the pitch stands empty. With the second half they come from there to their places in two seconds at most, while the picture
+  goes on. Only the engine's men of the second half come, so the substitutes do and the men taken off do not. Come back to in the middle of half time the pitch is empty at once. No other stop is like
+  this: in a pause, before extra time, between its halves and before the kicks the men stay.
 - *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
   three seconds, the pitch is drawn ten times a second at Fastest and Faster, 30 times at the other speeds, instead of at every frame (the log says so); the line stays as quick. Late is against the screen's own beat, so a
   screen of 30 a second (an iPhone in Low Power Mode) keeps its full rate, also with a few dropped. Half a minute later the full rate is tried again, then less and

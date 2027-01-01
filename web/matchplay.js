@@ -362,6 +362,7 @@ export class MatchPlay {
 //
 // notes: { match, ticks, events, lines, tick(i), event(i), line(i) } as matchnotes.js reads them; i counts from the start of the match.
 const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT = 240, NEAR = 5, FADE = 0.16;
+const HALF = 495, TUNNEL = [LENGTH / 2, WIDTH], JOG = 6.5;    // the clock at which a first half ends, 45 minutes of eleven steps; where the men go at half time; metres a second
 const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
 // The main moments (brief): what starts one, what belongs to one; seconds of build-up, of after; how long one may be told before it is too old, but a goal or a red card never is.
 const STARTS = 'sPBGR', PARTS = 'sPBGRvbwWoO', BUILD = 1.4, LEAST = 0.7, AFTER = 0.8, OLD = 1.6, DIM = 0.22;
@@ -415,8 +416,68 @@ export class MatchPicture {
     this.short = on;
   }
 
+  // Half time: all leave the pitch at a run for the tunnel, at the halfway line by the near touchline, when what was told is played, and the pitch stays empty. gone: at once (the player comes to
+  // it in the middle of half time). The second half brings them back from there; the picture does not wait for them.
+  leave(gone = false) { this.out ??= { since: this.wall }; if (gone) this.out.gone = true; }
+  out = null;                                              // { since, at: when they began to run, men and ball: from where, gone }
+  come = null;                                             // the way back: { at, takes, men: those who had not left yet }
+  hasty = false;                                           // the match goes on before its moves are played (Fast and quicker, online): they come back sooner
+  // One picture of half time; false: what was told is still being played.
+  rests() {
+    const o = this.out;
+    if (o.gone) return true;
+    if (o.at === undefined) {
+      const due = this.notes.ticks && (this.lines.length || this.leaving || this.left || this.moment || this.owes || this.marks.some((m) => m.event < this.told));
+      if (this.calmly) o.gone = true;
+      if (o.gone || (due && this.wall - o.since < 6)) return Boolean(o.gone);
+      const b = this.ball, men = this.places(), by = b && men.length ? men.reduce((a, m) => (hyp(m.x - b.x, m.y - b.y) < hyp(a.x - b.x, a.y - b.y) ? m : a)) : null;
+      Object.assign(o, { men, ball: by && { id: by.id, x: b.x - by.x, y: b.y - by.y }, at: this.wall });
+    }
+    this.shade = 0; this.dim = 0;
+    if (!this.runners().length) o.gone = true;
+    return true;
+  }
+  runners() {
+    const t = this.wall - this.out.at, all = [];
+    for (const m of this.out.men) {
+      // Not all at once, and with a start as a man has it.
+      const s = Math.max(0, t - (m.id * 7 % 20) / 16), way = JOG * (s < 1 ? s * s / 2 : s - 0.5), dx = TUNNEL[0] - m.x, dy = TUNNEL[1] - m.y, d = hyp(dx, dy);
+      if (way >= d - 1) continue;
+      const u = d > 1 ? way / d : 0, to = Math.atan2(dy, dx), turn = Math.atan2(Math.sin(to - m.a), Math.cos(to - m.a));
+      all.push({ id: m.id, x: m.x + dx * u, y: m.y + dy * u, a: m.a + turn * Math.min(1, s * 2) });
+    }
+    return all;
+  }
+  // The first tick of the second half is here.
+  restart() {
+    const n = this.notes, o = this.out;
+    let i = n.ticks - 1;
+    while (i > n.first && n.tick(i - 1)?.end > HALF) i--;
+    // Looked at again only now, three minutes into it or more: they are out there already.
+    const late = n.tick(n.ticks - 1).clock - n.tick(i).clock > 33; if (late) i = n.ticks - 1;
+    this.come = late ? null : { at: this.wall, takes: this.calmly ? 0 : this.hasty ? 1 : 1.8, men: new Map((o.gone ? [] : o.at === undefined ? this.places() : this.runners()).map((m) => [m.id, m])) };
+    this.out = null; this.from = null; this.leaving = this.shade = this.dim = 0; this.to = null;
+    this.told = Math.max(this.told, n.tick(i).firstEvent);
+    if (!this.brief) { this.start(i); return; }
+    const all = new Map(); this.rest.restart(); this.rest.tick(n.tick(i)); this.restAt = this.wall; this.moment = null; this.moments = this.moments.filter((m) => m.from >= n.tick(i).firstEvent);
+    for (const p of this.rest.players.values()) if (p.on) { const [x, y] = this.rest.at(p, 1); all.set(p.id, { id: p.id, x, y, a: p.id < 20 ? 0 : Math.PI }); }
+    this.men = all; const b = this.rest.ballAt(1); this.calm = b && { x: b.x, y: b.y, z: 0, who: -1 };
+  }
+  // The way from the tunnel: whoever is to be near the ball goes first.
+  entering(all) {
+    const c = this.come, t = c ? (this.wall - c.at) / c.takes : 1, b = this.ballThere;
+    if (!(t < 1)) { this.come = null; return all; }
+    const now = [];
+    for (const m of all) {
+      const q = c.men.get(m.id) ?? { x: TUNNEL[0] + (m.id % 5) - 2, y: TUNNEL[1] }, late = b ? 0.3 * Math.min(1, hyp(m.x - b.x, m.y - b.y) / 50) : 0, u = clamp((t - late) / (1 - late), 0, 1), k = 1 - u * u * (3 - 2 * u);
+      now.push({ ...m, x: m.x + (q.x - m.x) * k, y: m.y + (q.y - m.y) * k, a: k > 0.1 ? Math.atan2(m.y - q.y, m.x - q.x) : m.a });
+    }
+    return now;
+  }
+
   // Where each man is drawn now, and the ball (null: not drawn).
-  places() {
+  places() { return this.out?.gone ? [] : this.out?.at !== undefined ? this.runners() : this.entering(this.standers()); }
+  standers() {
     if (!this.notes.ticks) return this.standing ? [...this.rest.players.values()].filter((p) => p.on).map((p) => { const [x, y] = this.rest.at(p, 0); return { id: p.id, x, y, a: facing(p.id, x, y, 0, 0, this.ball) }; }) : [];
     if (this.brief) return [...this.men.values()];
     const P = this.play, now = P.now, all = [];
@@ -424,12 +485,14 @@ export class MatchPicture {
     return this.glided(all);
   }
   get ball() {
+    if (this.out?.gone) return null;
+    if (this.out?.at !== undefined) { const o = this.out.ball, m = o && this.runners().find((p) => p.id === o.id); return m ? { x: m.x + clamp(o.x, -1.5, 1.5), y: m.y + clamp(o.y, -1.5, 1.5), z: 0, who: -1 } : null; }
     const b = this.ballThere, k = b && !this.brief ? this.left : 0, q = k ? this.from.ball : null;
     return q ? { ...b, x: b.x + (q.x - b.x) * k, y: b.y + (q.y - b.y) * k, z: b.z + (q.z - b.z) * k } : b;
   }
   get ballThere() { return !this.notes.ticks ? this.standing?.ball ? this.rest.ballAt(0) : null : this.brief && !this.moment?.on ? this.calm : this.play.ballAt(this.play.now); }
   // The ball's way (MatchPlay.way), while it is played.
-  get way() { return this.notes.ticks && this.playing && !this.left ? this.play.way(this.told) : null; }
+  get way() { return this.notes.ticks && !this.out && this.playing && !this.left ? this.play.way(this.told) : null; }
   // No tick is noted yet (the view was switched on, or the page opened, in a pause): the men stand where the engine has them, K as a tick of the notes.
   stand(K) { this.standing = K; this.rest.restart(); this.rest.tick(K); }
   standing = null;
@@ -475,6 +538,7 @@ export class MatchPicture {
   // The picture still has something of the lines told to play: one it has not come to, or the way of the ball after it (the next touch is known, and the ball not near it yet). In the
   // main moments: a goal, a penalty or a red card that is told and not over.
   get plays() {
+    if (this.out?.gone || this.out?.at !== undefined) return false;
     if (this.brief) return Boolean(this.moment?.on && this.moment.sure && !this.moment.done && this.told > this.moment.from) || this.owes;
     const stop = this.marks.find((m) => m.event >= this.told);
     return this.lines.length > 0 || Boolean(stop && stop.gate - this.play.now > 0.8);
@@ -688,7 +752,10 @@ export class MatchPicture {
   frame(dt) {
     this.wall += dt;
     this.read();
-    if (!this.notes.ticks) return;
+    const n = this.notes;
+    if (this.out && n.ticks && n.tick(n.ticks - 1).end > HALF) this.restart();
+    if (this.out && this.rests()) return;
+    if (!n.ticks) return;
     if (this.brief) { this.shorten(dt); return; }
     const P = this.play;
     if (this.leaving) {

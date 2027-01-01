@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes, standing } from '../matchnotes.js';
 import { MatchPicture, MatchPlay, Pace, FEWER } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
-import { flatTest, kits, kicksHold, mainOnly, waitsFor } from '../matchview.js';
+import { flatTest, isHalfTime, kits, kicksHold, mainOnly, waitsFor } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -512,4 +512,57 @@ test('which events are surely over: what is left in the game\'s ring of twelve c
   ring(8, 8, Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(8 + i) % 12, 8308 + i]))); assert.equal(N.over, 8, 'full');
   ids.splice(18, 0, 9999); ring(5, 8, { 5: 8317, 6: 8318, 7: 8319 }); assert.equal(N.over, 17, 'the 9999 is in the notes and not in the ring');
   v.setUint32(E + 0x8f7a, 0, true); assert.equal(N.over, 21, 'no match there');
+});
+
+// Half time: the first half's last ticks end at 495, the second half's at 990.
+const halfTime = (brief, gone = false) => {
+  const m = made(), V = new MatchPicture(m.n), run = (s, each = () => {}) => { for (let k = 0; k < s * 60; k++) { V.frame(1 / 60); each(k / 60); } };
+  const put = (clock, end, stop, men = ALL) => { m.add(men, [0, 0], clock, end); Object.assign(m.n.tick(m.n.ticks - 1), { stop, cells: new Map(men.map((id) => [id, [id % 9, id < 20 ? 1 + id % 5 : 10 - id % 5]])) }); };
+  V.brief = brief; for (let i = 0; i < 4; i++) { put(510 + i, 495, 0); run(1); }
+  return { m, V, run, put };
+};
+const TUNNEL = [52.5, 68];
+
+test('half time: all run off to the tunnel at the halfway line, at a run a man can do, and the ball with them; the pitch stays empty', () => {
+  for (const brief of [false, true]) {
+    const { V, run } = halfTime(brief); let was = new Map(V.places().map((p) => [p.id, p])), most = 0; assert.equal(was.size, 22);
+    V.leave(); run(18, () => { const now = V.places(); for (const p of now) { const q = was.get(p.id); assert.ok(q, 'nobody comes'); most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y) * 60); } for (const [id, q] of was) if (!now.some((p) => p.id === id)) assert.ok(Math.hypot(q.x - TUNNEL[0], q.y - TUNNEL[1]) < 2.5, `man ${id} went at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}`); was = new Map(now.map((p) => [p.id, p])); });
+    assert.deepEqual([V.places().length, V.ball, V.way, V.plays], [0, null, null, false]); assert.ok(most > 4 && most < 9, `${most} m a second`); run(60); assert.equal(V.places().length, 0);
+  }
+});
+
+test('half time: a line of the first half that is still to be played comes first', () => {
+  const { m, V, run } = halfTime(false); m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: 1, text: 'a pass' });
+  run(1 / 60); assert.equal(V.lines.length, 1); V.leave(); let at = null, t = 0; run(12, () => { t += 1 / 60; if (at === null && V.lines.length === 0) at = t; if (at === null) assert.equal(V.places().length, 22); });
+  assert.ok(at > 0.2 && at < 5, `${at}`); assert.equal(V.delays.length, 1, 'it was drawn'); run(8); assert.equal(V.places().length, 0);
+});
+
+test('half time: switched on or come back to in it, the pitch is empty at once', () => {
+  const { V, run } = halfTime(false); V.leave(true); run(1 / 60); assert.equal(V.places().length, 0); assert.equal(V.ball, null);
+  const a = halfTime(false); a.V.leave(); a.run(2); assert.ok(a.V.places().length > 5); a.V.leave(true); assert.equal(a.V.places().length, 0);
+  const m = made(), N = new MatchPicture(m.n); N.stand({ firstEvent: 0, clock: 495, end: 990, stop: 8, holder: 5, cells: new Map(ALL.map((id) => [id, [id % 9, id % 12]])), keepers: new Set(), ball: [4, 6] }); N.leave(true); N.frame(0.1); assert.equal(N.places().length, 0); assert.equal(N.ball, null);
+  m.n.match++; for (let i = 0; i < 2; i++) { m.add(ALL, [0, 0], 496 + i, 990); for (let k = 0; k < 120; k++) N.frame(1 / 60); } assert.equal(N.places().length, 22);
+});
+
+test('the second half: they come from the tunnel to their places in two seconds at most, with the men who came on and without those who went off, and the picture does not wait for it', () => {
+  for (const brief of [false, true]) for (const hasty of [false, true]) {
+    const { V, run, put } = halfTime(brief); V.leave(); run(16); V.hasty = hasty;
+    const men = ALL.filter((id) => id !== 3).concat(13); put(496, 990, 8, men); V.frame(1 / 60);
+    const near = V.places(); assert.ok(near.every((p) => Math.hypot(p.x - TUNNEL[0], p.y - TUNNEL[1]) < 6), 'from the tunnel'); let most = 0, was = new Map(near.map((p) => [p.id, p]));
+    run(hasty ? 1.1 : 2, () => { const now = V.places(); for (const p of now) { const q = was.get(p.id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } was = new Map(now.map((p) => [p.id, p])); });
+    assert.deepEqual([...was.keys()].sort((a, b) => a - b), [...men].sort((a, b) => a - b)); assert.ok(was.has(13) && !was.has(3)); assert.ok(V.ball); assert.ok(most < 3.5, `${most} m in one picture`);
+    const there = V.places().map((p) => [p.id, p.x, p.y]); run(0.5); if (!brief) for (const [id, x, y] of there) { const p = V.places().find((q) => q.id === id); assert.ok(Math.hypot(p.x - x, p.y - y) < 8, `man ${id} is in his place`); }
+    assert.equal(V.shade, 0, 'no dark');
+  }
+});
+
+test('half time is the stop where the engine has the second half ready (clock 495 of 990), no other stop', () => {
+  assert.deepEqual([[3, 495, 990], [4, 495, 990], [3, 990, 1155], [3, 1155, 1320], [3, 1320, 1320], [3, 300, 495], [3, 520, 495], [3, 700, 990]].map((a) => isHalfTime(...a)), [true, false, false, false, false, false, false, false]);
+});
+
+test('the pitch is looked at again well into the second half (another tab, the usual screen): nobody comes from the tunnel, all are where the match has them', () => {
+  for (const brief of [false, true]) {
+    const { m, V, put } = halfTime(brief); V.leave(true); V.frame(1 / 60); for (let i = 0; i < 60; i++) put(496 + i, 990, i ? 0 : 8);
+    V.frame(1 / 60); const a = V.places(); assert.equal(a.length, 22); assert.ok(a.filter((p) => Math.hypot(p.x - TUNNEL[0], p.y - TUNNEL[1]) < 8).length < 4); assert.equal(V.come, null); assert.ok(V.notes.ticks - V.next < 3 || brief);
+  }
 });
