@@ -2999,7 +2999,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   of the game, another screen, half time and the end bring the usual size back. A tap on the view never reaches the game under it (`takes()`, asked by
   `touch.js`); a pinch, a long press and a drag on the usual size do what they do on the game. Large, the view takes all of them.
 - *When there is none*: before kick-off, after a Quick Result, and at a friend's computer in online play (the match runs on the host's). From the start of
-  a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A menu of the game hides the view while it is open.
+  a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A goal told just before the kicks is played out first
+  (`owes`), six seconds at most; the game does not wait for it. A menu of the game hides the view while it is open.
 - *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
   `src/recomp_rt/win/match_record.c` (its head has the addresses) copies the ticks, the events and the shown lines to a buffer of its own while the
   page asks (`rt_web_match_record`); it only reads the game. `matchnotes.js` reads the buffer.
@@ -3009,9 +3010,16 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   not get there before its line is on the match screen.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
   line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
+- *Fastest* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
+  red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
+  is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
 - *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or
   like the grass); a keeper has a green ring, the man on the ball a yellow one and his name. 
   With less motion asked of the device, still pictures: one at each line.
+
+By hand, with the game files and a browser build: `web/test/matchcup-check.mjs` plays a whole match as a manager would and counts lines, goals, moments and delay (its head has
+the options: extra time, the kicks, a penalty, a red card, every speed, the speed changed on the way); `tests/fixtures/cup_eves.py` makes the saves of the eve of a cup tie for it;
+`web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
 
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
