@@ -13,6 +13,8 @@
 - The option switched on after the final whistle: the pitch stands with 22 men, and the events with substitutes have their names. In the next match, before the kick-off, the game's own overview is there, with the yellow button and no old pitch.
 - The list with 24 made-up events, phone and desktop: a press opens it, a finger and the wheel scroll it, the next press closes it. The game's screen stayed the same.
 - An online match whose friend has the feature and the option on: no pitch and no button at the friend's. `browser_match_2d`: all ok.
+- Elements of the page over a whole match with extra time: the pitch keeps 167 from the 10th minute to the end; only the two charts grow, by a mark for each attack or shot (50 and 52 at the end). The next match starts with 4 and 24.
+- `?pitch=canvas`, by reading: `flatTest` is false off the preview, before it reads the address or the storage.
 - Latest Scores in a pause: no pitch and no button over it. A press on a team opens the club; I found no way from there to another match's screen.
 
 **Not run:** a real phone, Safari, Firefox; the Asyncify engine; `?pitch=canvas`; the 4x slowed timing.
