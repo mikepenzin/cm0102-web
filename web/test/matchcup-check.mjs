@@ -3,12 +3,13 @@
 // luck, so --seed takes another match of the same save (and --want extra|kicks|penalty|missed|red says whether this one had it: exit code 2 when it had not).
 //
 //   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large] [--asyncify: the engine in <build-web folder>-asyncify]
-//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late] [--pace] [--quick] [--next] [--brief] [--away] [--pause]
+//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late] [--pace] [--quick] [--next] [--brief] [--away] [--pause] [--held]
 // --tries n: with --want, on with the next seed until a match has it, at most n matches. Two runs of one seed are not the same match: the presses come at other moments.
 // --film: the page is filmed from the kick-off to half time (or --seconds n of it), and when each line was told and each goal was drawn is written beside it (matchfilm.mjs uses it, with --whole:
 // the whole match played out at any speed, as it was before the main moments alone were).
 // --no-hold: the next line does not wait for the pitch (online play has it so), to compare.
 // --pace: Commentary Speed changed during the match, both ways and while a goal is on its way, Pause Match and on, the large view at the fastest and the slowest.
+// --held: in the middle of a hold (the next line waits for the pitch) Pause Match, Tactics, the speed menu, the usual screen, a stopped tab: each free at once. With --speed 5, 6 or 7.
 // --quick: Quick Result before the kick-off (the game has the button only there). --next: after the match on to the next one, which has to open in 2D again; nothing is saved.
 // --brief: only the main moments at any speed, to try it.
 // --away: again and again to the usual screen with the button, for four seconds, and back: a goal told there is not played on the pitch afterwards, one told on the pitch is.
@@ -221,6 +222,32 @@ try {
     await to(1);
   };
   // The page goes with the pitch open: nothing of the 2D match runs on or keeps the engine's memory.
+  // In the middle of a hold (a line has just come, and the next one waits for the pitch): whatever the player does then is taken at once, and the match goes on after it.
+  const held = async () => {
+    const now = () => p.evaluate(() => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), at = top && v.getUint32(top, true) === 0x718e90 ? v.getUint32(top + 0x14, true) : 0, q = at && at + 0x6d < v.byteLength ? v.getUint32(at + 0x5b, true) : 0; return { holds: q > 0 && q + 0x110 < v.byteLength && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 4000, lines: window.__matchView.notes?.lines ?? -1, shown: window.__matchView.shown }; });
+    const until = async (f, ms) => { const from = Date.now(); while (Date.now() - from < ms) { if (await f()) return Date.now() - from; await wait(15); } return null; };
+    const runs = async () => { for (let i = 0; i < 80; i++) { const s = await screen(), yes = find(s, /^Yes$/); if (yes) await press(yes[1], yes[2]); else if (s.fn === '899ea0') await press(...find(s, /^Ok/)?.slice(1) ?? find(s, /^Back/)?.slice(1) ?? [1120, 754]); else if (s.fn === '718e90' && (s.st === 3 || (s.st === 4 && !s.on.some(([x]) => /^Pause/.test(x))))) await press(72, 160); else if (s.fn === '718e90' && s.st === 4 && s.shown) return true; else if (s.st === 5) return false; await wait(600); } throw new Error('the match does not go on'); };
+    // A hold that has just begun: one seen after a moment without.
+    const begins = async () => { for (let i = 0; i < 40; i++) { await runs(); if (flag('--no-hold')) { const { lines } = await now(); if (await until(async () => (await now()).lines > lines, 9000) !== null) return; } else if (await until(async () => !(await now()).holds, 6000) !== null && await until(async () => (await now()).holds, 6000) !== null) return; } throw new Error('no hold'); };
+    const goesOn = async (from) => until(async () => (await now()).lines > from, 40000);          // a quiet minute of the match has no line for many seconds
+    const button = async (re) => find(await screen(), re)?.slice(1);
+    // Tactics: the game itself opens it only when the ball is out of play, with the hold or without (9.8 s without, 9.2 s with it, 1 January 2027).
+    for (const [what, act, came, back, most = 1000] of [
+      ['Pause Match', async () => press(72, 160), async () => find(await screen(), /^Resume/), async () => press(72, 160)],
+      ['Tactics', async () => press(...await button(/ Tactics$/)), async () => (await screen()).fn !== '718e90', async () => { await wait(1200); await runs(); }, 60000],
+      ['the Commentary Speed menu', async () => press(72, 338), async () => (await screen()).menu, async () => press(700, 760)],
+      ['the button to the usual screen', async () => p.evaluate(() => document.getElementById('matchview-open').click()), async () => !(await now()).shown, async () => p.evaluate(() => document.getElementById('matchview-open').click())],
+    ]) {
+      await begins(); await act();
+      const seen = await until(came, most), free = await until(async () => !(await now()).holds, 6000), s = await screen(); await wait(600); if (flag('--say')) console.log(what, JSON.stringify([s.fn, s.st, s.on.slice(0, 14).map((w) => w[0])])); await back(); const on = await goesOn((await now()).lines);
+      check(`in the middle of a hold, ${what}: ${most > 1000 ? 'there at the next stop, as without a hold' : 'taken at once'}, and the match goes on after it`, seen !== null && free !== null && free < 2500 && on !== null, `there after ${seen} ms, free ${free} ms later, the next line ${on} ms after going on`);
+    }
+    // The tab stops (a locked phone): no picture, so nobody asks for the hold, and it ends by itself.
+    { const cdp = await ctx.newCDPSession(p); await begins(); await cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); await wait(6000); await cdp.send('Page.setWebLifecycleState', { state: 'active' }); const free = await until(async () => !(await now()).holds, 6000), on = await goesOn((await now()).lines); check('the tab stopped in the middle of a hold for six seconds: free after it, and the match goes on', free !== null && free < 1500 && on !== null, `free after ${free} ms, the next line ${on} ms later`); }
+    // The pitch is drawn no more (a page in the background draws nothing, the match runs on): free within half a second.
+    { await begins(); await p.evaluate(() => { window.__raf = window.requestAnimationFrame; window.__kept = []; window.requestAnimationFrame = (f) => (/picture\.brief/.test(String(f)) ? window.__kept.push(f) : window.__raf.call(window, f)); }); const free = await until(async () => !(await now()).holds, 6000); await p.evaluate(() => { window.requestAnimationFrame = window.__raf; for (const f of window.__kept) window.requestAnimationFrame(f); }); check('the pitch is no longer drawn: the hold ends by itself', free !== null && free < 900, `${free} ms`); }
+    check('no page errors in a hold', errors.length === 0, errors.join('; '));
+  };
   const leave = async () => {
     const r = await p.evaluate(async () => {
       const V = window.__matchView, shown = V.shown; let frames = 0; const real = window.requestAnimationFrame;
@@ -331,6 +358,7 @@ try {
     if (flag('--hands') && s.shown && s.st === 4 && minute > 3) { await hands(); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {}); await leave(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
     if (flag('--away') && await p.evaluate(() => { const b = document.getElementById('matchview-open'), due = window.__again && !b.hidden && !window.__matchView.shown; if (due) { window.__again = false; b.click(); } return due; })) had.back = Date.now();      // it was away with the game's own screen
     if (flag('--away') && s.shown && s.st === 4 && minute > 2 && Date.now() - (had.back ?? 0) > 5000) { await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(4000); await p.evaluate(() => { const b = document.getElementById('matchview-open'); if (!b.hidden && !window.__matchView.shown) b.click(); else window.__again = true; }); had.back = Date.now(); had.times = (had.times ?? 0) + 1; continue; }
+    if (flag('--held') && !had.held && s.shown && s.st === 4 && minute > 2) { had.held = true; await held(); throw 0; }
     if (flag('--pace') && !had.pace && s.shown && s.st === 4 && minute > 2) { had.pace = true; await pace(); continue; }
     if (flag('--pause') && s.st === 4 && minute >= 2) { await paused(); await left(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
     if (s.st === 3 && !had.stops) { had.stops = true; console.log(`… the buttons at a stop: ${JSON.stringify(s.on.slice(4, 10).map((w) => w[0]))}`); }
