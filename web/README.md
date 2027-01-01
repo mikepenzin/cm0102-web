@@ -3017,8 +3017,9 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   (`facing()`); he turns no quicker than a man can. A line runs from the kick to the ball and fades when it has come, broken where the ball is in the air; it goes on to the receiver, with an arrow,
   only when that touch is told, and never for a shot (`way()`).
 - *While the match stands at a line* the men off the ball shift a little about their places (`idle()`): only for the eye, the paths stay. Not with less motion.
-- *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
-  not get there before its line is on the match screen.
+- *No goal before its line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does not get to a goal before its line is
+  on the match screen. A pass, a cross or a run can still be drawn some seconds before its line (up to 5.3 s in two matches, 1 January 2027): with no line waiting the match goes on, and an important
+  event then brings lines for the ones before it.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
   line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,

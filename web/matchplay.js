@@ -420,8 +420,9 @@ export class MatchPicture {
       if (this.brief && !this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.scan(); if (!this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.skipped++; continue; } }
       if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
     }
-    // No line is to come (for three pictures: the last one is on the bar then): what has no line is over too. A further tick alone says nothing, the game works out an attack over
-    // several pictures of the page before it tells its first line.
+    // No line waits (for three pictures: the last one is on the bar then): what has no line counts as over. A further tick alone says nothing, the game works out an attack over several
+    // pictures of the page before it tells its first line. A goal is never over before its line, it sets the byte as it is added. A pass, a cross or a run can be, and then is drawn some
+    // seconds before its line: an important event brings lines for the ones before it that are still in the game's ring of twelve (0x6d6f70; C651 in docs/codereview/2027-01-01-match-view-like-trial.md).
     this.empty = n.waits ? 0 : this.empty + 1;
     if (this.empty > 2) this.told = Math.max(this.told, n.events);
   }
