@@ -97,6 +97,8 @@ test('the figures come from the game\'s record: shots counted there, cards, subs
   [1, 3, 2, 29].forEach((x, i) => b(0x5b + i, x)); b(0x5f, -1); man(24, 0x2c, 1); v.setInt16(R + 0x4d, 30, true); read();
   man(24, 0x2d, 1); man(24, 0x34, 70); [1, 4, 5, 70].forEach((x, i) => b(0x5f + i, x)); b(0x63, -1); man(7, 0x30, 60); man(12, 0x32, 60); v.setInt16(R + 0x4d, 70, true); read();
   assert.deepEqual(what(), ['71,red,24,1,', '61,sub,12,0,7', '31,yellow,24,1,', '30,own,23,0,', '12,goal,9,0,']);
+  // His second yellow card, which the record has a minute after the red one, is no row of its own.
+  const before = what(); man(24, 0x2c, 2); v.setInt16(R + 0x4d, 72, true); assert.ok(read()); assert.deepEqual(what(), before);
   b(0x53, 1); assert.equal(matchRecord(v, 64).five, null, 'no possession in a shoot-out, as on the game\'s screen');
 });
 
@@ -122,7 +124,7 @@ test('at the fastest speed only the main moments are played out, whole, no goal 
   } };
   const say = (id, who, ball, text) => { m.E.push({ tick: m.n.ticks - 1, id, who, other: -1, ball, goals: [goals, 0] }); return [m.E.length, text]; };
   for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
-  assert.ok(!V.playing && V.ball.who < 0 && V.dim > 0.4, 'nothing is played: nobody has the ball, the pitch darker'); assert.equal(V.places().length, 22);
+  assert.ok(!V.playing && V.ball.who < 0 && V.dim > 0.2, 'nothing is played: nobody has the ball, the pitch darker'); assert.equal(V.places().length, 22);
   for (let a = 1; a <= 4; a++) {
     // An attack as the engine works it out: whole at once, then told, eight lines a second. The first two end in a goal, the third in a save, the last is only passes.
     const lines = [];
@@ -135,4 +137,30 @@ test('at the fastest speed only the main moments are played out, whole, no goal 
   shown.forEach((s, i) => assert.ok(s >= at[`goal ${i + 1}`] && s - at[`goal ${i + 1}`] < 3, `goal ${i + 1}: ${s - at[`goal ${i + 1}`]} s after its line`));
   assert.ok(on / frames < 0.6 && far < 1, `played in ${on} of ${frames} frames, a man moved ${far} m in one`);
   V.brief = false; run(60); assert.ok(V.ball && !V.dim, 'another speed: the whole match again');
+});
+
+test('the page was away in the middle of a main moment: no note that is written over is read, and the next goal is drawn', () => {
+  const m = made(), V = new MatchPicture(m.n), real = m.n.tick;
+  m.n.tick = (i) => { assert.ok(i >= m.n.ticks - 256, `tick ${i} of ${m.n.ticks} is written over`); return real.call(m.n, i); };
+  V.brief = true;
+  const say = (id, text) => { m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); return { event: m.E.length, text }; }, run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  const attack = () => { const lines = []; for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], 50 + i); lines.push(say(8283, 'pass')); } lines.push(say(8070, 'shot'), say(8191, 'goal')); return lines; };
+  for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+  const lines = attack(); m.L.push(...lines.slice(0, 4)); run(40);
+  assert.ok(V.moment, 'on its way to the shot');
+  m.L.push(...lines.slice(4)); for (let i = 0; i < 400; i++) m.add(ALL, [1, 0], 60 + (i % 20));          // another screen of the game meanwhile: no frame is drawn
+  run(120); assert.ok(!V.moment && V.ball, 'that one is over');
+  const next = attack(); for (const l of next) { m.L.push(l); run(8); } for (let i = 0; i < 30; i++) { m.add(ALL, [2, 0], i % 20); run(10); }
+  assert.equal(V.goals, 1);
+});
+
+test('a goal whose notes are all read is played out, however far the match has gone on meanwhile', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  V.brief = true;
+  for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+  for (const id of [8283, 8283, 8070, 8191]) { m.add(ALL, [0, 0], 50); m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); m.L.push({ event: m.E.length, text: String(id) }); }
+  for (let i = 0; i < 200 && !(V.moment?.on && V.nextEvent > 3); i++) { m.add(ALL, [0, 0], 51); run(1); }
+  assert.ok(V.owes && V.moment?.on && V.goals === 0, 'the goal is told, and on its way');
+  for (let i = 0; i < 250; i++) m.add(ALL, [1, 0], i % 20);
+  run(240); assert.equal(V.goals, 1); assert.ok(!V.owes);
 });

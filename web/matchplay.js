@@ -301,7 +301,7 @@ export class MatchPlay {
 const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT = 240, NEAR = 5, FADE = 0.16;
 const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
 // The main moments (brief): what starts one, what belongs to one; seconds of build-up, of after; how long one may be told before it is too old, but a goal or a red card never is.
-const STARTS = 'sPBGR', PARTS = 'sPBGRvbwWoO', BUILD = 1.8, LEAST = 1, AFTER = 0.8, OLD = 1.6, DIM = 0.45;
+const STARTS = 'sPBGR', PARTS = 'sPBGRvbwWoO', BUILD = 1.4, LEAST = 0.7, AFTER = 0.8, OLD = 1.6, DIM = 0.22;
 export class MatchPicture {
   constructor(notes) { this.notes = notes; this.play = new MatchPlay(); this.match = 0; this.wall = 0; this.reset(); }
 
@@ -312,7 +312,7 @@ export class MatchPicture {
     this.lines = [];                                       // told, and the picture is not there yet: { event, at, goal }
     this.marks = [];                                       // the events on the way ahead: { event, t, gate }
     this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.lastCut = -9; this.cutAt = 0; this.to = null;
-    this.goals = 0; this.delays = []; this.skipped = 0; this.play.restart();
+    this.goals = 0; this.waits = []; this.delays = []; this.skipped = 0; this.play.restart();
     this.moments = []; this.moment = null; this.scanned = n.events; this.dim = 0; this.men = new Map(); this.rest = new MatchPlay(); this.restAt = -9; this.calm = null; this.drawn = 0;
   }
 
@@ -335,6 +335,8 @@ export class MatchPicture {
     return all;
   }
   get ball() { return this.brief && !this.moment?.on ? this.calm : this.play.ballAt(this.play.now); }
+  // A goal is told and not played out yet.
+  get owes() { return this.brief ? this.moments.some((m) => m.sure && m.at && !m.done) : this.lines.some((l) => l.goal); }
   get playing() { return !this.brief || Boolean(this.moment?.on); }
 
   // The match went on: what of it may be drawn now.
@@ -372,7 +374,7 @@ export class MatchPicture {
   // Until event `until` is on the way ahead, and some seconds of play.
   feed(until) {
     const n = this.notes, P = this.play;
-    if (this.cutAt) return;
+    if (this.cutAt || this.next < n.ticks - KEPT) return;
     for (let turns = 0; turns < 24 && (P.ahead < 3 || (this.nextEvent <= until && n.event(until).tick - this.next < NEAR)); turns++) {
       const e = this.nextEvent < n.events ? n.event(this.nextEvent) : null;
       if (e && e.tick <= this.next) {
@@ -417,7 +419,7 @@ export class MatchPicture {
     const now = this.play.now;
     while (this.marks.length && this.marks[0].t <= now + 0.04 && this.marks[0].event < this.told) {
       const m = this.marks.shift();
-      for (const l of this.lines) if (l.event === m.event) { if (shown) this.delays.push(this.wall - l.at); else this.skipped++; if (l.goal && shown) this.goals++; }
+      for (const l of this.lines) if (l.event === m.event) { if (shown) this.delays.push(this.wall - l.at); else this.skipped++; if (l.goal && shown) { this.goals++; this.waits.push(this.wall - l.at); } }
       this.lines = this.lines.filter((l) => l.event !== m.event);
     }
   }
@@ -450,15 +452,19 @@ export class MatchPicture {
 
   shorten(dt) {
     const n = this.notes, P = this.play;
+    // The picture stood still meanwhile (another screen of the game, a hidden tab) and the notes of its moment are written over: it is over.
+    if (this.moment && this.nextEvent <= this.moment.end && this.next < n.ticks - KEPT) { const m = this.moment; this.moment = null; this.moments = this.moments.filter((x) => x !== m); this.restAt = -9; this.start(n.ticks - 1); }
     this.scan();
     for (const m of this.moments) if (!m.at && this.told > m.end) m.at = this.wall;
-    const sure = this.moments.find((m) => m.sure && m !== this.moment), M = this.moment;
+    const sure = this.moments.find((m) => m.sure && m !== this.moment);
+    if (sure && this.moment && !this.moment.on && !this.moment.sure && this.told >= sure.from - 12) this.moment = null;          // a goal before a shot that is not being played yet
+    const M = this.moment;
     if (!M) {
       // The next one: a goal before all else (it is known before it is told), or the oldest that is not too old. It starts a few events before its first.
       const drop = (m) => { m.done = true; const left = this.lines.filter((l) => l.event < m.from || l.event > m.end); this.skipped += this.lines.length - left.length; this.lines = left; };
       this.moments = this.moments.filter((m) => { const old = !m.sure && (sure ? m !== sure : m.at && this.wall - m.at > OLD); if (old && (m.at || !sure)) { drop(m); return false; } return true; });
       const m = sure ?? this.moments[0];
-      if (m && this.told >= m.from - 12) {
+      if (m && n.event(m.from).tick < n.ticks - KEPT) { drop(m); this.moments = this.moments.filter((x) => x !== m); } else if (m && this.told >= m.from - 12) {
         const e = n.event(m.from);
         this.start(Math.max(0, n.ticks - KEPT + 8, e.tick - 4));
         for (let turns = 0; turns < 6 && !this.mark(m.from); turns++) { this.feed(m.from); if (this.cutAt) this.start(this.next); else if (this.next >= n.ticks) break; }

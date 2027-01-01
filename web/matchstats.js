@@ -107,7 +107,9 @@ export class MatchFigures {
       if (i.what === GOAL) add(i.minute, 'goal', i.id); else if (i.what === PENALTY) add(i.minute, 'penalty', i.id); else if (i.what === MISSED) add(i.minute, 'missed', i.id);
       else if (i.what === OWN) add(i.minute, 'own', i.id, { side: 1 - side(i.id) }); else if (i.what === OFF) add(i.minute, 'red', i.id); else if (i.what === HURT) add(i.minute, 'hurt', i.id);
     }
-    for (const m of r.men) for (const minute of (this.booked.get(m.id) ?? [])) add(minute, 'yellow', m.id);
+    // A second yellow card is the red one: one row.
+    const sent = new Set(r.incidents.filter((i) => i.what === OFF).map((i) => i.id));
+    for (const m of r.men) for (const minute of (this.booked.get(m.id) ?? []).slice(0, sent.has(m.id) ? 1 : undefined)) add(minute, 'yellow', m.id);
     const gone = r.men.filter((m) => m.replaced > 0 || m.hurt > 0).map((m) => ({ id: m.id, minute: Math.max(m.replaced, m.hurt) }));
     for (const m of r.men) {
       if (m.on <= 0) continue;

@@ -94,7 +94,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false;
+  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, ended = null;
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -166,9 +166,10 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; ended = null; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
-    kicks ||= now && notes.ticks > 0 && shootOut();
+    // A goal just before the kicks is played out first, six seconds at most: the kicks go on meanwhile, and their lines are on the bar.
+    if (now && !kicks && notes.ticks > 0 && shootOut()) { ended ??= picture.wall; kicks = !wanted || !picture.owes || picture.wall - ended > 6; }
     const v = now ? view() : null, o = now && notes.ticks > 0 && !kicks ? overview(v) : null, some = Boolean(o);
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || !wanted || stopped(v) || menuOpen(v))) full = false;
