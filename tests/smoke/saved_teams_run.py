@@ -13,6 +13,7 @@ part by teams_part.py, chosen with the mouse, saved again as another team and re
              leaves none of the team before; Undo brings all of it back
     left     a player sold, and one whose number went to another person: each is out with his reason, each place has
              another player, nobody plays twice
+    limit    one counted player over the limit of the next match: who stands in, and the manager's own choice with Change
     bench    nine on the bench: no more come than the next match allows
     others   the teams of another manager, of the reserves and of another club are not offered and stay in the save
     locked   the feature locked or off: the drop-down is the one of before (--ref-build: the same picture as main's), and
@@ -207,6 +208,25 @@ def case_left(a, base):
             ("the others are in their places", sound(t, now, r.misses), now["player"]),
             ("every place has a player of the club", len(set(eleven)) == 11 and set(eleven) <= set(parts.squad(a.start, CLUB)), eleven),
             ("the captain is one of them", now["captain"][0] in eleven, now["captain"])]
+
+
+def case_limit(a, base):
+    """One counted player more than the next match allows, and Change on the one who is out: the manager's own man plays."""
+    p, t = base["player"], full(base)
+    env = {"RECOMP_PICK_COUNTED": f",{p[3]},{p[5]},{p[9]},", "RECOMP_PICK_LIMIT": "2"}
+    change = ["1500 click 710 169", "3500 dump {d}/change.bmp", "4000 click 285 171", "6000 dump {d}/chosen.bmp", "6500 move 400 560"]
+    path = written(a, "limit", [t])
+    auto = Run(a, "limit-auto", path, [team(0) + ["6000 dump {d}/box.bmp"], USE_TEAM, save_as(1, "Now")], env=env)
+    mine = Run(a, "limit", path, [team(0), change, USE_TEAM, save_as(1, "Now")], env=env)
+    one, two = auto.named("Now"), mine.named("Now")
+    if not one or not two:
+        return [("the team is chosen and saved", False, mine.log[-300:])]
+    return [("the last counted one is out, with the reason", list(auto.misses) == [p[9]] and "limit" in auto.misses[p[9]][0].lower(), auto.misses),
+            ("the stand-in of the box plays", one["player"][9] == auto.misses[p[9]][1], one["player"]),
+            ("another one chosen stands in the box", mine.misses[p[9]][1] not in (p[9], auto.misses[p[9]][1]), mine.misses),
+            ("... and plays", two["player"][9] == mine.misses[p[9]][1], two["player"]),
+            ("the other ten are in their places", two["player"][:9] + two["player"][10:11] == p[:9] + p[10:11], two["player"]),
+            ("the limit holds", p[9] not in one["player"] + two["player"], "")]
 
 
 def case_bench(a, base):

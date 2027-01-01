@@ -16,7 +16,7 @@ Nothing was run for this plan.
   Cup are ready to choose, or the player types one. At most 6 for each squad.
 - **Saved teams...** (there once one is saved): use, replace with today's, rename, delete, tactic yes or no.
 - Everybody can play: the team is set at once. Somebody cannot: a box says who, why and who comes in. Change picks another. Use this team or Back.
-- **Undo team** stands in the drop-down until the player leaves the squad screen. It gives back the team and the tactic from before.
+- **Undo team** stands in the drop-down until the manager changes the team or the tactic, or the next day comes; leaving the squad screen does not end it. It gives back the team and the tactic from before.
 - Everything of today stays: Pick best, most match-fit, under-21, Clear squad, Team views.
 
 ## How the game keeps a team
@@ -181,10 +181,17 @@ on from the start; the whole feature. So that "on" does not open it before its d
   screen does not take it away.
 - **No** on the tactic of a saved team keeps the saved tactic aside, so Yes brings the same one back.
 - **Another formation than at the save**: the eleven are first completed on the saved positions, then placed again on today's.
+- **Who is out by the limit on foreign, non-EU or older players** is settled before the manager's choices (team_fill.c `settle`): the saved
+  players who can play, then the last counted ones over the limit go out, the bench first, then the choices of Change. A man who
+  comes up from the bench by a choice is still in the team and still counts, so he makes no room: who is out by the limit stays out.
+  The stand-ins that the game takes come last, inside the room that is left; they never put out a saved player or a choice.
+- **What the box offers** and what a choice does are one rule in one file. Everybody in the list, once chosen, plays in that place.
+  The list leaves out who already plays in the eleven, and a counted man when the saved players, the choices and the eleven's other
+  stand-ins fill the limit, so that no choice costs another place its only man. The bench's stand-ins give way to a choice.
 - **The drop-down's old words** (Assistant, the three picks, Clear squad, Team views) stay in English beside ours in the game's language. The plan
   wanted a table for them too. Built and measured: in Dutch or any language where they have another length, their copies move the
   game's heap, and a game without one saved team then goes on differently from main's. The same save comes first.
 - A part with the same player twice in a team is a damaged part.
 
-**Shown by** `ctest -R teams_store`, `tests/smoke/saved_teams_run.py` (the real game, every case above) and
-`web/test/savedteams-check.mjs` (a phone).
+**Shown by** `ctest -R 'teams_store|team_fill'` (team_fill: 3000 made-up squads, every player that the box offers), `tests/smoke/saved_teams_run.py` (the real game, every case above), `tests/online/saved_teams_net_run.py` (online: a team never reaches another manager's screen, memory or files) and
+`web/test/savedteams-check.mjs` (a phone and a computer; its pictures in a folder).

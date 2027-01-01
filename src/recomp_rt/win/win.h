@@ -5,6 +5,7 @@
 
 #include "rt.h"
 #include "rt_host.h"
+#include "team_fill.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -274,13 +275,12 @@ int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, 
                  const int *row_of, int rows, Depth *out);
 int picker_pick(uint32_t club, uint32_t team_index, int kind);
 /* Saved teams (picker.c, for saved_teams.c): a team of the player's own, its missing players replaced by the Assistant's
- * rule. why: FILL_MATCH is the squad screen's test (a ban, a loan, the competition's rules). */
-enum { FILL_INJURED = 1, FILL_AWAY, FILL_MATCH, FILL_LEFT, FILL_LIMIT };
+ * rule. why: team_fill.h. */
 #define FILL_GONE (-2)
 typedef struct {
     int32_t want[PICK_SLOTS];      /* in: the staff ids, -1 a place saved empty, FILL_GONE a player who left the game */
     int32_t swap[PICK_SLOTS];      /* in: the staff id that the player chose for a missing one, or -1 */
-    const uint16_t *was;           /* in: the 11 positions of the save when the formation can differ, or NULL */
+    const uint16_t *was;           /* in: the 11 positions of the save */
     int slots;                     /* out: 11 and the subs of the next match */
     uint32_t fixture;              /* out: the next match, or 0 */
     int why[PICK_SLOTS];           /* out: why the saved player of this place is missing, 0 when he is not */
@@ -289,7 +289,7 @@ typedef struct {
     uint16_t masks[PICK_SLOTS];
 } TeamFill;
 void picker_fill(uint32_t club, uint32_t team_index, const uint16_t *formation, TeamFill *t);
-int picker_fill_options(uint32_t club, uint32_t team_index, const TeamFill *t, int s, uint32_t *staff, int max);
+int picker_fill_options(uint32_t club, uint32_t team_index, TeamFill *t, int s, uint32_t *staff, int max);
 /* The rating of each player of a club's squad for the star players (picker.c): reads only, no allocation. */
 int picker_ratings(uint32_t club, const uint16_t *formation, uint32_t viewer, uint32_t *ids, int *rating, int max);
 /* Planning views (best_xi.c, issue 79): count an injured player as fit, leave out a player who cannot play for

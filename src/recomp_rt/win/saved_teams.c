@@ -382,7 +382,6 @@ static int plan(const Box *b, SavedTeam *t, TeamFill *f)
     memcpy(f->swap, b->swap, sizeof f->swap);
     f->was = t->position;
     picker_fill(b->club, b->team, now, f);
-    f->was = NULL;
     int missing = 0;
     for (int s = 0; s < f->slots; s++) missing += f->why[s] != 0;
     return missing;
@@ -674,7 +673,6 @@ static void change_build(Box *b)
     uint32_t who[75];
     frame(115, 50, 774, 549, label(L_CHANGE));
     if (plan(b, &t, &f) < 0) return;
-    f.was = t.position;
     int n = picker_fill_options(b->club, b->team, &f, b->place, who, 75);
     if (b->page * CHOICES >= n) b->page = 0;
     staff_name(t.player[b->place], name, sizeof name);
