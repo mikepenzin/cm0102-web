@@ -323,10 +323,11 @@ try {
         W.lineSeen = Math.max(W.lineSeen, N.lines - 30);
         for (; W.lineSeen < N.lines; W.lineSeen++) { const e = N.line(W.lineSeen).event; if (!e || W.toldOnce?.has(e)) continue; (W.toldOnce ??= new Set()).add(e); W.moves = (W.moves ?? 0) + 1; const at = W.movedAt.get(e - 1); if (at !== undefined && at < now - 50) (W.ahead ??= []).push([Math.round(now - at), N.line(W.lineSeen).text]); }
       }
-      if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }
+      if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball && !P.out) W.noBall = (W.noBall ?? 0) + 1; }
       // A man who is somewhere else at once, though the picture has not cut to another moment. While the picture glides to one (P.left, seconds to go) he may go
       // across the pitch in the second it takes, with a soft start and end: 105 m, at most 1.9 times the mean speed.
-      if (!V.shown || P.dim > 0.1) { places.clear(); return; }
+      // Half time is no jump either: they run off, and come from the tunnel.
+      if (!V.shown || P.dim > 0.1 || P.out || P.come) { places.clear(); return; }
       const glided = W.glided, cut = P.cuts !== cuts, dt = V.pace?.gap ? 0.1 : Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
       if (!cut) for (const { id, x, y } of now2) { const o = places.get(id); if (o) { const d = Math.hypot(x - o[0], y - o[1]); W.far = Math.max(W.far, d); if (d > 0.5 + (P.left > 0 || glided ? 200 : 26) * dt) W.jumps++; } }
       W.glided = P.left > 0; places.clear(); for (const { id, x, y } of now2) places.set(id, [x, y]);
