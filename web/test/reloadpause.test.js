@@ -41,6 +41,18 @@ test('the online save is asked at once when the game is open, then every 5 minut
   assert.equal(online.asks, 3);                       // a new hosting asks at once
 });
 
+test('the ask says when the game waits at Manager Status, where no online save can be taken (F220)', () => {
+  const lines = [];
+  let waiting = 15;
+  const rp = (() => { let t = 0; const r = createReloadPause({ online: fakeOnline(), allowed: () => true, storage: memStore(), now: () => t, log: (l) => lines.push(l), managersAway: () => waiting }); return { tick: () => { r.tick(); t += ONLINE_SAVE_EVERY_MS; } }; })();
+  rp.tick();
+  assert.match(lines.at(-1), /is asked \(the game waits at Manager Status for 15 managers: taken once it goes on\)$/);
+  rp.tick();
+  assert.doesNotMatch(lines.at(-1), /not taken yet/);
+  waiting = 0; rp.tick();
+  assert.match(lines.at(-1), /is asked \(at the next human turn\); the ask of 300000 ms ago was not taken yet$/);
+});
+
 test('pagehide with the feature and an online save: the note, and the game waits (stop with reload)', () => {
   let t = 5000;
   const online = fakeOnline(), store = memStore();
