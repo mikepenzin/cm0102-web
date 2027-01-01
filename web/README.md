@@ -3028,12 +3028,18 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
   line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
   (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
-- *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar, four seconds
-  after that one at most. It is the original's own pause between two lines, only longer, so the match is the same: the save differs only in leftover heap addresses, as it does between two of the
-  original's own Commentary Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card
-  that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
-  How long it makes a match, at Medium, two recorded matches played again with and without it: 8.5 minutes for 7.1 (435 lines) and 7.1 for 5.8 (334). On a machine four times slower a line takes 1.46 s with it
-  (two matches, 250 and 210 lines) and 1.28 s without (one, 323 lines): about as much more as on ours, for where the pitch is behind the next line waits four seconds at most (1 January 2027).
+- *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar. It is the original's
+  own pause between two lines, only longer (15 seconds at most), so the match is the same: the save differs only in leftover heap addresses, as it does between two of the original's own Commentary
+  Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with
+  less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
+- *No jump between two lines* (`patient`: where the game waits, so Medium, Slow and Very Slow): the engine takes its steps and the next line in one go, so the game's line is on its own bar while the pitch is
+  still at the one before. Our bar keeps it back (`due`, `said`, `late()` in `matchview.js`; the figures and the list too) until the ball is where its move begins: two thirds of a second as a rule, twelve at
+  most. What is played until then is what the match did in between, the engine's own steps, some left out when they are many (`ways()`), never a step over a kick-off. Nobody runs quicker than 8.9 m/s and the ball
+  flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
+  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. The score at the top is the
+  game's own: it can change up to 0.7 s before the goal's line. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
+- *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. At Slow and Very
+  Slow 210 lines 8.8 and 9.4.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
