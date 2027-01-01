@@ -2766,6 +2766,6 @@ export default {
   "Up to six for each squad, in the Assistant menu of the squad screen": "Fino a sei per rosa, nel menu Assistant della schermata della rosa",
   "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "Nel gioco: la tua rosa, Assistant, Save this team. Si salvano anche il capitano, i tiratori e la tattica. Puoi lasciare fuori la tattica.",
   "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Scegli la squadra nello stesso menu. Se qualcuno non può giocare, il gioco dice chi e perché, e tu scegli chi entra.",
-  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team riporta la squadra di prima. Le tue squadre restano nella tua partita salvata.",
+  "Undo team brings the team from before back, until you change the team or the tactic, or the next day comes. Your teams are kept in your saved game.": "Undo team riporta la squadra di prima, finché non cambi la squadra o la tattica o arriva il giorno dopo. Le tue squadre restano nella tua partita salvata.",
   "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Salva fino a sei squadre per rosa, con la tattica, e scegline una nel menu Assistant della schermata della rosa. Attivato di default.",
 };

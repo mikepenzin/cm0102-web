@@ -2766,6 +2766,6 @@ export default {
   "Up to six for each squad, in the Assistant menu of the squad screen": "Tot zes per selectie, in het menu Assistant van het selectiescherm",
   "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "In het spel: je selectie, Assistant, Save this team. De aanvoerder, de nemers en de tactiek worden mee opgeslagen. De tactiek kun je weglaten.",
   "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Kies het team in hetzelfde menu. Kan iemand niet spelen, dan zegt het spel wie en waarom, en kies jij wie erin komt.",
-  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team haalt het team van daarvoor terug. Je teams blijven in je opgeslagen spel.",
+  "Undo team brings the team from before back, until you change the team or the tactic, or the next day comes. Your teams are kept in your saved game.": "Undo team haalt het team van daarvoor terug, tot je het team of de tactiek verandert of de volgende dag komt. Je teams blijven in je opgeslagen spel.",
   "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Sla tot zes teams per selectie op, met de tactiek, en kies er een in het menu Assistant van het selectiescherm. Standaard aan.",
 };

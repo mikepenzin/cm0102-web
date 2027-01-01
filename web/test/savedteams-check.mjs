@@ -1,7 +1,9 @@
-// Saved teams on a phone with the real engine and real touches (src/recomp_rt/win/saved_teams.c): a new game, the squad, Assistant >
-// Pick best team, Save this team, the name typed through the page's keyboard, the team in the drop-down, chosen again, Undo team.
+// Saved teams with the real engine, on a phone (real touches) and on a computer (the mouse) (src/recomp_rt/win/saved_teams.c): a new
+// game, the squad, Assistant > Pick best team, Save this team, the name typed, the team in the drop-down, chosen again, Undo team,
+// Saved teams...; then a team with an injured player: the box that says who is missing, Change, and Use this team.
+// In <picture folder>: every step on both sizes (phone-*.png, computer-*.png; the boxes: *-list, *-missing, *-change).
 //
-//   NODE_PATH=$(npm root -g) node web/test/savedteams-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify]
+//   NODE_PATH=$(npm root -g) node web/test/savedteams-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify] [--phone | --computer]
 //
 // --asyncify: the engine in <build-web>-asyncify. By hand (it needs the game files and an engine build).
 import { createRequire } from 'node:module';
@@ -16,7 +18,7 @@ const [build, game, shots] = args.filter((a) => !a.startsWith('--')).map((a) => 
 if (!build || !game) { console.error('usage: savedteams-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify]'); process.exit(2); }
 if (shots) mkdirSync(shots, { recursive: true });
 let ok = true;
-const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
+const report = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 process.env.CM_WEB_SKIP_VERIFY = '1';                  // the clean files: their sizes are checked, not their hashes
 const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, asyncifyDir: `${build}-asyncify`, log: () => {}, manifestPath: join(HERE, '..', '..', 'tools', 'clean_files', 'manifest.tsv') });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -27,9 +29,12 @@ const STEPS = ['wait screen:0x823950 600000', '8200 click 835 362', '8500 click 
   '3000 click 896 413', '4000 type Smoke', '7000 click 1128 762', 'wait screen:0x821900', '1000 click 1128 762', 'wait screen:0x822260', '1000 click 248 217', 'wait screen:0x454900', '1000 click 1155 18',
   'wait screen:0x822aa0', '1000 click 1128 762', 'wait screen:0x81ff10', '1000 click 1128 762', 'wait first-news 600000'];
 
+const SIZES = { phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } };
+const only = Object.keys(SIZES).filter((n) => args.includes(`--${n}`));
 const browser = await chromium.launch();
-try {
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+async function run(size) {
+  const phone = size === 'phone', check = (what, cond, detail) => report(`${size}: ${what}`, cond, detail);
+  const ctx = await browser.newContext(SIZES[size]);
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(me) }));
   await ctx.addInitScript((s) => {
     localStorage.setItem('cm0102-tour-seen', '1');
@@ -64,12 +69,13 @@ try {
     return { mode: u(D), top: u(u(0xb74c32)), menus: [...menus], rows };
   });
   let box;
-  const picture = async (name) => { if (shots) await p.locator('#canvas').screenshot({ path: join(shots, `${asyncify ? 'asyncify-' : ''}${name}.png`) }); };
+  const picture = async (name) => { if (shots) await p.locator('#canvas').screenshot({ path: join(shots, `${asyncify ? 'asyncify-' : ''}${size}-${name}.png`) }); };
   const place = (x, y) => ({ x: box.x + (x / 1280) * box.width, y: box.y + (y / 800) * box.height });
   // kind: 'item' of an open menu, 'menu' a button of the screen that opens one, 'button' any other.
-  const row = async (text, kind = 'item') => { const r = (await screen()).rows.find((a) => (a.menu ? 'item' : a.popup >= 0 ? 'menu' : 'button') === kind && (text instanceof RegExp ? text.test(a.text) : a.text === text)); if (!r) { await picture('stopped'); throw new Error(`no "${text}" on the screen`); } box = await p.locator('#canvas').boundingBox(); return r; };
+  const row = async (text, kind = 'item') => { let r; for (let k = 0; k < 40 && !r; k++) { if (k) await wait(250); r = (await screen()).rows.find((a) => (a.menu ? 'item' : a.popup >= 0 ? 'menu' : 'button') === kind && (text instanceof RegExp ? text.test(a.text) : a.text === text)); } if (!r) { await picture('stopped'); throw new Error(`no "${text}" on the screen`); } box = await p.locator('#canvas').boundingBox(); return r; };
   const middle = (r, dy = 0.5) => place((r.at[0] + r.at[2]) / 2, r.at[1] + (r.at[3] - r.at[1]) * dy);
   const tapAt = async (q, ms = 70, then = 700) => {
+    if (!phone) { await p.mouse.move(q.x, q.y); await wait(150); await p.mouse.down(); await wait(ms); await p.mouse.up(); await wait(then); return; }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [q] });
     await wait(ms);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -89,13 +95,16 @@ try {
   await picture('1-menu');
   await tap('Save this team...', 'item', 70, 1500);
   await picture('2-box');
-  const chip = p.locator('#type-chip');
-  check('the page offers its keyboard for the name', await chip.isVisible().catch(() => false));
-  if (await chip.isVisible().catch(() => false)) await chip.tap();
-  await wait(400);
-  await p.keyboard.type('Gunners', { delay: 90 });
-  await wait(800);
-  await p.screenshot({ path: join(shots ?? '/tmp', 'page-typing.png') });
+  const type = async (name) => {
+    const chip = p.locator('#type-chip'), there = phone && await chip.isVisible().catch(() => false);
+    if (phone) check('the page offers its keyboard for the name', there);
+    if (there) await chip.tap();
+    await wait(400);
+    await p.keyboard.type(name, { delay: 90 });
+    await wait(800);
+  };
+  await type('Gunners');
+  if (shots) await p.screenshot({ path: join(shots, `${asyncify ? 'asyncify-' : ''}${size}-page-typing.png`) });
   await picture('3-typed');
   await tap('Save', 'button', 70, 1500);
   await picture('4-saved');
@@ -103,13 +112,47 @@ try {
   check('the typed name stands in the drop-down', await has('Gunners'));
   await picture('5-menu');
   await tap('Gunners', 'item', 70, 1500);
+  // A new game without a match in the next 30 days: Pick best team takes a player who is out on loan too, and the team's box says so.
+  if ((await screen()).rows.some((r) => r.text === 'Use this team')) await tap('Use this team', 'button', 70, 1500);
   await tap('Assistant', 'menu');
   check('a chosen team can be undone', await has('Undo team'));
   await tap('Saved teams...', 'item', 70, 1500);
   await picture('6-list');
   await tap('Close', 'button', 70, 1000);
+
+  // An injured player in the place of a fit one, by hand: his position's box is left of the sign Inj.
+  await tap('Assistant', 'menu');
+  await tap('Pick best team', 'item', 70, 1500);
+  const list = (await screen()).rows.filter((r) => !r.menu && r.at[1] > 340), out = list.find((r) => r.text === 'DC'), inj = list.find((r) => r.text === 'Inj');
+  if (!out || !inj) { await picture('stopped'); throw new Error('no DC or no injured player in the squad list'); }
+  await tapAt(middle(out), 70, 1200);
+  const sign = (await screen()).rows.find((r) => !r.menu && r.text === 'Inj'), at = middle(sign);
+  await tapAt({ x: at.x - 1.5 * (sign.at[2] - sign.at[0]) * box.width / 1280, y: at.y }, 70, 1200);
+  await picture('7-injured');
+  await tap('Assistant', 'menu');
+  await tap('Save this team...', 'item', 70, 1500);
+  await type('Cup');
+  await tap('Save', 'button', 70, 1500);
+  await tap('Assistant', 'menu');
+  await tap('Cup', 'item', 70, 1500);
+  await picture('8-missing');
+  const shown = async (text) => (await screen()).rows.some((r) => r.text === text);
+  check('somebody is missing: the box asks', await shown('Use this team') && await shown('Change'));
+  await tap('Change', 'button', 70, 1500);
+  await picture('9-change');
+  const other = (await screen()).rows.filter((r) => !r.menu && r.at[1] > 190 && !/^(Back|More)/.test(r.text) && r.text && r.at[3] < 660 && r.at[0] > 180)[0];
+  await tapAt(middle(other), 70, 1500);
+  await picture('10-chosen');
+  await tap('Use this team', 'button', 70, 2000);
+  await picture('11-used');
+  await tap('Assistant', 'menu');
+  check('the team is used, with the manager\'s own man', await has('Undo team'));
   check('no page errors', errors.length === 0, errors.join('; '));
-} catch (e) { check('the run went to its end', false, e.message); } finally {
+  await ctx.close();
+}
+try {
+  for (const size of only.length ? only : Object.keys(SIZES)) await run(size).catch((e) => report(`${size}: the run went to its end`, false, e.message));
+} finally {
   await browser.close();
   server.close();
 }

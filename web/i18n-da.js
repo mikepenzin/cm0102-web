@@ -2766,6 +2766,6 @@ export default {
   "Up to six for each squad, in the Assistant menu of the squad screen": "Op til seks for hver trup, i menuen Assistant på trupskærmen",
   "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "I spillet: din trup, Assistant, Save this team. Anføreren, skytterne og taktikken gemmes med. Taktikken kan udelades.",
   "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Vælg holdet i samme menu. Hvis nogen ikke kan spille, siger spillet hvem og hvorfor, og du vælger, hvem der kommer ind.",
-  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team henter holdet fra før tilbage. Dine hold bliver i dit gemte spil.",
+  "Undo team brings the team from before back, until you change the team or the tactic, or the next day comes. Your teams are kept in your saved game.": "Undo team henter holdet fra før tilbage, indtil du ændrer holdet eller taktikken, eller den næste dag kommer. Dine hold bliver i dit gemte spil.",
   "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Gem op til seks hold for hver trup, med taktikken, og vælg et i menuen Assistant på trupskærmen. Til som standard.",
 };

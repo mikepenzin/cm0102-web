@@ -2766,6 +2766,6 @@ export default {
   "Up to six for each squad, in the Assistant menu of the squad screen": "Opptil seks for hver tropp, i menyen Assistant på troppsskjermen",
   "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "I spillet: troppen din, Assistant, Save this team. Kapteinen, skytterne og taktikken lagres med. Taktikken kan utelates.",
   "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Velg laget i samme meny. Hvis noen ikke kan spille, sier spillet hvem og hvorfor, og du velger hvem som kommer inn.",
-  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team henter laget fra før tilbake. Lagene dine blir i det lagrede spillet.",
+  "Undo team brings the team from before back, until you change the team or the tactic, or the next day comes. Your teams are kept in your saved game.": "Undo team henter laget fra før tilbake, til du endrer laget eller taktikken, eller neste dag kommer. Lagene dine blir i det lagrede spillet.",
   "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Lagre opptil seks lag for hver tropp, med taktikken, og velg ett i menyen Assistant på troppsskjermen. På som standard.",
 };

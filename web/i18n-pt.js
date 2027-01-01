@@ -2766,6 +2766,6 @@ export default {
   "Up to six for each squad, in the Assistant menu of the squad screen": "Até seis por elenco, no menu Assistant da tela do elenco",
   "In the game: your squad, Assistant, Save this team. The captain, the takers and the tactic are saved with it. The tactic can be left out.": "No jogo: seu elenco, Assistant, Save this team. O capitão, os cobradores e a tática são salvos junto. Você pode deixar a tática de fora.",
   "Choose the team in the same menu. If somebody cannot play, the game says who and why, and you choose who comes in.": "Escolha o time no mesmo menu. Se alguém não puder jogar, o jogo diz quem e por quê, e você escolhe quem entra.",
-  "Undo team brings the team from before back. Your teams are kept in your saved game.": "Undo team traz de volta o time de antes. Seus times ficam no seu jogo salvo.",
+  "Undo team brings the team from before back, until you change the team or the tactic, or the next day comes. Your teams are kept in your saved game.": "Undo team traz de volta o time de antes, até você mudar o time ou a tática, ou chegar o dia seguinte. Seus times ficam no seu jogo salvo.",
   "Save up to six teams for each squad, with the tactic, and choose one in the squad screen's Assistant menu. On by default.": "Salve até seis times por elenco, com a tática, e escolha um no menu Assistant da tela do elenco. Ligado por padrão.",
 };
