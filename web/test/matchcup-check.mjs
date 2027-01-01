@@ -176,12 +176,14 @@ try {
   };
   // The page lets go of the view in a pause before its notes began: nothing of the engine's memory stays with it.
   const left = async () => {
+    await press(72, 160); for (let i = 0; i < 30 && !find(await screen(), /^Resume/); i++) await wait(200);
+    await wait(1500); await setting('off'); await wait(700); await setting('on'); await wait(900);
     const r = await p.evaluate(async () => {
       const V = window.__matchView, look = () => ({ early: V.early, notes: V.notes, picture: V.picture, figures: V.figures }), none = (o) => Object.values(o).every((x) => x === null);
       const had = look(); let plain = true; try { structuredClone(had.early); } catch { plain = false; }
-      V.dispose(); return { had: had.early !== undefined, plain, none: none(look()), hidden: document.getElementById('matchview').hidden };
+      V.dispose(); return { had: had.early?.men.length ?? 0, plain, none: none(look()), hidden: document.getElementById('matchview').hidden };
     });
-    check('the page lets go of the view: no notes, no picture, no men of the pause left', r.had && r.plain && r.none && r.hidden, JSON.stringify(r));
+    check('the page lets go of the view: no notes, no picture, no men of the pause left', r.had === 40 && r.plain && r.none && r.hidden, JSON.stringify(r));
   };
   const paused = async () => {
     await press(72, 160); for (let i = 0; i < 30 && !find(await screen(), /^Resume/); i++) await wait(200);
