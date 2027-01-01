@@ -278,6 +278,17 @@ test('how often the pitch is drawn: a weak machine ten times a second, a good on
   assert.equal(run(P, 5, weak), FEWER); assert.equal(run(P, 45, good), FEWER); assert.equal(run(P, 20, good), 0);
 });
 
+test('a screen of 30 pictures a second (an iPhone in Low Power Mode) with a few late ones is no weak machine', () => {
+  const run = (P, seconds, ms) => { let fewer = 0, all = 0; for (let t = 0, i = 0; t < seconds * 1000; i++) { const d = ms(i); t += d; all += d; if (P.frame(d)) fewer += d; } return fewer / all; };
+  // Of 30 pictures `n` are dropped: the one after comes two beats later.
+  const dropped = (beat, n, of = 30) => (i) => i % (of - n) < n ? 2 * beat : beat + (i % 3 - 1) * 0.6;
+  for (const n of [0, 1, 2, 3, 4]) assert.equal(run(new Pace(), 300, dropped(33.3, n)), 0, `30 a second, ${n} of 30 dropped`);
+  for (const n of [0, 4, 8]) assert.equal(run(new Pace(), 300, dropped(16.7, n, 60)), 0, `60 a second, ${n} of 60 dropped`);
+  // One that does fall behind still gets fewer: 60 that falls to 20, 30 with a third of them late, a beat below 30.
+  for (const [what, ms] of [['60 that falls to 20', (i) => i < 600 ? 16.7 : 50], ['30, and 10 of 30 dropped', dropped(33.3, 10)], ['60, and 20 of 60 dropped', dropped(16.7, 20, 60)], ['20 a second', () => 50]]) assert.ok(run(new Pace(), 60, ms) > 0.4, what);
+  const P = new Pace(); run(P, 10, () => 16.7); assert.equal(P.gap, 0); run(P, 6, () => 50); assert.equal(P.gap, FEWER); run(P, 45, () => 16.7); assert.equal(P.gap, 0, 'and comes back');
+});
+
 test('the notes start in the middle of a match: a card has the minute of the half the game is in', () => {
   // clock, the end of the half as the game has it (engine +0x8ed4), the minute to show. Extra time: 990 to 1155 to 1320.
   for (const [minute, end, want] of [[55, 990, 56], [46, 990, 47], [46, 495, 45], [94, 1155, 95], [91, 990, 90], [106, 1155, 105], [106, 1320, 107], [121, 1320, 120]]) {
