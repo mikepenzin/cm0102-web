@@ -143,7 +143,7 @@ export class MatchPlay {
   tick(K) {
     this.make();
     const cut = !this.ticks.length;
-    let t = cut ? 1 : Math.max(this.lastTick + 0.8, this.time, this.now + 0.4);
+    let t = cut ? 1 : Math.max(this.lastTick + (this.soft ? 0.5 : 0.8), this.time, this.now + 0.4);
     const taker = {};
     if (K.stop && K.holder >= 0 && K.ball) {                                                 // a set piece: the taker at its spot
       const c = middle(K.ball), top = K.ball[0] < 4.5, left = K.ball[1] < 6;
@@ -640,12 +640,19 @@ export class MatchPicture {
         const to = due ? n.event(due.event).tick - 1 : n.ticks - 1, far = to - this.next, can = due ? Math.max(0, Math.floor((BRIDGE - (this.wall - due.at) - P.ahead - 2.5) / 2)) : 5;
         let by = far > (due ? 1 : 8) ? Math.ceil(far / (can + 1)) : 0;
         for (let i = this.next; i < this.next + by; i++) if (n.tick(i).stop === 8 || (!due && n.tick(i + 1).firstEvent > this.told)) by = i - this.next;
+        // Of the later half of them the one that is the shortest way from here, and no set piece: its taker would have to run to the ball only for the picture.
+        if (by > 1) {
+          const at = this.play.tail()?.p ?? [LENGTH / 2, WIDTH / 2]; let best = by, least = Infinity;
+          for (let i = by; i > by / 2; i--) { const K = n.tick(this.next + i), c = K.ball && middle(K.ball), d = (c ? hyp(c[0] - at[0], c[1] - at[1]) : 30) + (K.stop ? 60 : 0) + (K.holder < 0 ? 15 : 0); if (d < least) { least = d; best = i; } }
+          if (!due) by = best;
+        }
         if (by > 0) { this.next += by; this.nextEvent = Math.max(this.nextEvent, n.tick(this.next).firstEvent); this.left_ = (this.left_ ?? 0) + by; P.tick(n.tick(this.next)); this.next++; continue; }
       }
-      // Of what had no line only the last touch before it.
-      if (due && !there && e && e.tick <= this.next && this.nextEvent < due.event - 1) { this.nextEvent = Math.min(due.event - 1, this.next < n.ticks ? Math.max(this.nextEvent + 1, n.tick(this.next).firstEvent) : due.event - 1); continue; }
+      // What had no line is left out when there is a way to go already.
+      if (due && !there && e && e.tick <= this.next && this.nextEvent < due.event && due.planned && P.time - P.now > 1) { this.nextEvent = Math.min(due.event, this.next < n.ticks ? Math.max(this.nextEvent + 1, n.tick(this.next).firstEvent) : due.event); continue; }
       if (e && e.tick <= this.next) this.place(e);
-      else if (this.next < n.ticks) { const K = n.tick(this.next++); P.tick(K); this.nextEvent = Math.max(this.nextEvent, K.firstEvent); } else break;
+      // On the way to a line the ball goes straight to the man it names, not first to whoever had it just before.
+      else if (this.next < n.ticks) { let K = n.tick(this.next++); if (due && !there && !K.stop && K.holder >= 0 && K.holder !== n.event(due.event).who) K = { ...K, holder: -1 }; P.tick(K); this.nextEvent = Math.max(this.nextEvent, K.firstEvent); } else break;
     }
   }
 
