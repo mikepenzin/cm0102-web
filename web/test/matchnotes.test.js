@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes } from '../matchnotes.js';
-import { MatchPicture } from '../matchplay.js';
+import { MatchPicture, Pace, FEWER } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
 import { kits, kicksHold, mainOnly } from '../matchview.js';
 
@@ -265,4 +265,15 @@ test('a goal whose moment goes on after its line (one more event of the same tic
   V.back(m.L.length);
   for (let i = 0; i < 60; i++) { m.add(ALL, [1, 0], i % 20); run(8); }
   assert.equal(V.goals, 1);
+});
+
+test('how often the pitch is drawn: a weak machine ten times a second, a good one and a screen of 30 a second as often as they can', () => {
+  const run = (P, s, f) => { let got = 0; for (let t = 0, i = 0; t < s * 1000; i++) { const ms = f(i); t += ms; got = P.frame(ms); } return got; };
+  const good = (i) => i % 40 ? 16.7 : 33, weak = (i) => [16.7, 33, 33, 50, 16.7, 117][i % 6], thirty = (i) => 33.3 + (i % 3 - 1);
+  assert.equal(run(new Pace(), 120, good), 0); assert.equal(run(new Pace(), 120, thirty), 0);
+  assert.equal(run(new Pace(), 2, weak), 0, 'a short trouble is none');
+  const P = new Pace(); P.frame(1e5); assert.equal(run(P, 4, weak), FEWER);
+  // Half a minute later the full rate again; still weak: fewer once more, for longer. Good by now: it stays.
+  assert.equal(run(P, 31, good), 0); assert.equal(run(P, 20, good), 0);
+  assert.equal(run(P, 5, weak), FEWER); assert.equal(run(P, 45, good), FEWER); assert.equal(run(P, 20, good), 0);
 });

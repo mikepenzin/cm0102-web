@@ -114,7 +114,7 @@ try {
   await said('script reached match');
   begun = true;
   // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
-  await p.evaluate(() => {
+  if (!flag('--time')) await p.evaluate(() => {
     const W = window.__watch = { early: 0, times: [], cuts: 0, goals: 0, linked: 0, told: 0, hidden: [], late: [], signs: [] };
     let was = 0, read = 0, open = null;
     (function look(now) {

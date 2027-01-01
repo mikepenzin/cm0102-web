@@ -7,7 +7,7 @@
 // penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no
 // notes. Nothing of the game's own picture is changed. Design: web/README.md, "The 2D match".
 import { MatchNotes } from './matchnotes.js';
-import { MatchPicture, LENGTH, WIDTH } from './matchplay.js';
+import { MatchPicture, Pace, LENGTH, WIDTH } from './matchplay.js';
 import { MatchFigures, matchRecord, kept } from './matchstats.js';
 
 // The screen that player slot 0 sees: the first word of the top screen is the function that builds it (managerstatus.js TOP).
@@ -107,8 +107,8 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 // The element's takes(x, y), for touch.js: whether a tap at this place of the page is ours.
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
-  const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d'), pace = new Pace();
+  let area = null, wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -120,7 +120,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (!on || !at) { notes = picture = figures = null; return Boolean(at); }
     notes = new MatchNotes(() => globalThis.wasmMemory, at >>> 0);
     if (!notes.right) { log('page: the match notes are of another version'); notes = null; return false; }
-    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = '';
+    picture = new MatchPicture(notes); figures = new MatchFigures(notes); names = 0; players = []; drawn = ''; area = null;
     return true;
   }
 
@@ -152,9 +152,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // The view between the game's tabs, or over the whole page; the button at the foot of the game's side bar, as wide as those over it.
   function lay(o) {
     const c = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect(), size = module()?._rt_web_picture?.() ?? 0, k = c.width / (size >>> 16 || 1280), q = c.height / (size & 0xffff || 800);
-    const key = [c.left, c.top, c.width, c.height, s.left, s.top, s.width, s.height, o.x1, o.x2, o.top, o.bottom, o.like.x1, o.like.x2, o.like.ink, full].map((n) => Math.round(n)).join();
+    const key = [c.left, c.top, c.width, c.height, s.left, s.top, s.width, s.height, devicePixelRatio * 100, o.x1, o.x2, o.top, o.bottom, o.like.x1, o.like.x2, o.like.ink, full].map((n) => Math.round(n)).join();
     if (key === place) return;
-    place = key;
+    place = key; area = null;
     const left = c.left - s.left, top = c.top - s.top, b = o.like, high = Math.max(44, (b.y2 - b.y1 + 1) * q), w = (o.x2 - o.x1) * k, h = (o.bottom - o.top) * q;
     style(box, full ? { left: 0, top: 0, width: s.width, height: s.height } : { left: left + o.x1 * k, top: top + o.top * q, width: w, height: h });
     const H = full ? s.height : h, W = full ? s.width : w, foot = Math.max(27, Math.min(full ? 44 : 62, H * (full ? 0.1 : 0.122)));
@@ -200,7 +200,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       box.hidden = !shown;
       words();
       if (o) lay(o);
-      if (shown) { was = 0; frame ||= requestAnimationFrame(tick); }
+      if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     if (shown) { speak(v); figure(); }
   }
@@ -239,13 +239,18 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function tick(now) {
     frame = 0;
     if (!shown || !picture) return;
-    const dt = was ? Math.min(0.1, (now - was) / 1000) : 0;
-    was = now;
+    const gap = seen ? pace.frame(now - seen) : pace.gap;
+    seen = now;
     const v = view(), menu = menuOpen(v), under = menu ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
     if (!onMatchScreen(module()) || v.getInt32(v.getUint32(TOP, true) + 0x14 + 16, true) !== OVERVIEW || (full && (menu || stopped(v)))) { look(); if (!shown) return; }       // another tab, at once
     speak(v);
+    // A weak machine: the line at once all the same, the pitch less often (matchplay.js Pace).
+    if (gap && was && now - was < gap - 8) { frame = requestAnimationFrame(tick); return; }
+    let dt = was ? Math.min(gap ? 0.25 : 0.1, (now - was) / 1000) : 0;
+    was = now;
     picture.brief = mainOnly(speed(v));
+    for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
@@ -334,7 +339,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   function draw() {
     if (!kit) return;
-    const [, w, h] = size(pitch), ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
+    area ??= size(pitch).slice(1);
+    const [w, h] = area, ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
     field(g, X, Y, kx, ky);
     const b = picture.ball, font = FONT, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));
     spread(men, r * 1.9, w, h, r);
@@ -394,5 +400,5 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     box.hidden = button.hidden = true;
   }
 
-  return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get line() { return shown ? line : null; } };
+  return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get pace() { return pace; }, get line() { return shown ? line : null; } };
 }

@@ -578,3 +578,23 @@ export class MatchPicture {
     this.pass(true);
   }
 }
+
+// How often the pitch is drawn. Each picture costs a weak machine time that the match needs as well (a friend waits for a host's match): there ten a second do, and
+// the men go on from where they were. Weak: three seconds in a row in which much of the time went on late frames. The full rate is tried again after half a minute,
+// then after one, two and so on. Frames that all come at the same slower beat are a screen's or a battery's choice (30 a second), not a weak machine.
+export const FEWER = 100;
+export class Pace {
+  constructor() { this.gap = 0; this.bad = 0; this.rest = 30000; this.left = 0; this.seen = []; this.sum = 0; }
+  // ms: how long since the last frame of the page, the pitch on screen in both.
+  frame(ms) {
+    if (!(ms > 0) || ms > 1000) return this.gap;
+    if (this.gap) { if ((this.left -= ms) <= 0) { this.gap = 0; this.bad = 0; this.seen = []; this.sum = 0; } return this.gap; }
+    this.seen.push(ms); this.sum += ms;
+    if (this.sum < 1000) return 0;
+    const late = this.seen.filter((n) => n > 25).reduce((a, n) => a + n, 0) / this.sum, same = this.seen.filter((n) => n > 29 && n < 38).length / this.seen.length;
+    this.bad = late > 0.3 && same < 0.9 ? this.bad + 1 : 0;
+    this.seen = []; this.sum = 0;
+    if (this.bad >= 3) { this.gap = FEWER; this.left = this.rest; this.rest = Math.min(this.rest * 2, 960000); }
+    return this.gap;
+  }
+}
