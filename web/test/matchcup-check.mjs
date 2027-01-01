@@ -313,11 +313,12 @@ try {
       mark(true); close(4);
       if (P.goals > W.goals) W.early++;
       if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }
-      // A man who is somewhere else at once, though the picture has not cut to another moment.
+      // A man who is somewhere else at once, though the picture has not cut to another moment. While the picture glides to one (P.left, seconds to go) he may go
+      // across the pitch in the second it takes, with a soft start and end: 105 m, at most 1.9 times the mean speed.
       if (!V.shown || P.dim > 0.1) { places.clear(); return; }
-      const cut = P.cuts !== cuts, dt = V.pace?.gap ? 0.1 : Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
-      if (!cut) for (const { id, x, y } of now2) { const o = places.get(id); if (o) { const d = Math.hypot(x - o[0], y - o[1]); W.far = Math.max(W.far, d); if (d > 0.5 + 26 * dt) W.jumps++; } }
-      places.clear(); for (const { id, x, y } of now2) places.set(id, [x, y]);
+      const glided = W.glided, cut = P.cuts !== cuts, dt = V.pace?.gap ? 0.1 : Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
+      if (!cut) for (const { id, x, y } of now2) { const o = places.get(id); if (o) { const d = Math.hypot(x - o[0], y - o[1]); W.far = Math.max(W.far, d); if (d > 0.5 + (P.left > 0 || glided ? 200 : 26) * dt) W.jumps++; } }
+      W.glided = P.left > 0; places.clear(); for (const { id, x, y } of now2) places.set(id, [x, y]);
     })(0);
   });
   if (value('--notes')) await p.evaluate(() => { window.__watch.notes = { t: 0, e: 0, l: 0, all: [] }; });          // the match as the page got it, frame by frame, to try the drawing without the game
