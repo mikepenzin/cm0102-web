@@ -100,6 +100,10 @@ Three more faults were found after the reviewed heads and are fixed in the same 
 
 **Fix:** measure late frames against the screen's own beat (for example over 1.5 times the quickest quarter of the frames of that second), with the absolute limit only for a beat slower than 30 a second. A test: 30 a second with 3 and 4 of 30 dropped stays at the full rate.
 
+### Reviewer verdict (1 January 2027, 462559df): **Accepted, with a condition.**
+
+The orchestrator takes it: fixed first in the author's next branch (lighter drawing on weak machines), with a test, before anyone beyond the preview gets the 2D match. I agree: only the pitch's smoothness is at stake, the option is off by default, and the main site hides it. This finding stays on the list until that branch is reviewed.
+
 ## Small points (no answer needed)
 
 - `matchstats.js`, event 8429: `scored` stays the last goal that had its shot. A goal refused with no shot of its own before it takes the ring off the goal before (run with made-up events; whether the game ever tells it so was not looked up). Setting `scored` to null at each 8191 that finds no shot closes it.
@@ -107,3 +111,11 @@ Three more faults were found after the reviewed heads and are fixed in the same 
 ## What can a player no longer see or do after it?
 
 Nothing new. On a weak machine the pitch moves in ten steps a second, on purpose. By the author's own numbers in `web/README.md`, a whole match at Fastest still lasts longer there with the view (54 to 64 s against 44 to 50 s), and when such a machine hosts, its friends wait with it.
+
+## The last head, 462559df
+
+**Ready to merge: C646 Fixed, C649 Accepted with its condition, Web and Native green on this head.**
+
+`mainsite-check` after C648 (the orchestrator's question): **it does watch the page's own lock.** Run twice here with the checks' build:
+- as it is: all ok, and an admin and a tester, who have the feature, are seen to ask the engine for notes, so the check can tell the two apart;
+- with the lock taken out of `gameHas` for `match-view` only: 16 FAIL, for every kind of player without the feature, in and after the Christmas week, with the server before, and on the kept page after a way back.
