@@ -3,6 +3,25 @@
 Branch `claude/match-from-above`, `41c675c0`, against main. Only the engine: `match_record.c` and `.h`, two lines in `commentary.c`, `tests/fixtures/cup_eves.py`, the note on
 `transfer.dat`. The page part is in `2027-01-01-match-from-above-page.md`. The later heads `e53c8314` and `a70a675a` change nothing in `src`, `tools`, `tests` or `CMakeLists.txt`.
 
+## Head `513e6ba6`
+
+**Verdict: the engine part is right, C647 is fixed. One small finding before the merge, C648: the Web checks on GitHub are red, and the fault is in a check.**
+
+What can a player no longer see or do? By the engine part nothing.
+
+Read: the whole difference in `src`, `tests` and `CMakeLists.txt` since `41c675c0`.
+- **`end`** is right. Before the tick runs, +0x8ed4 holds 495, 990, 1155 or 1320, and the game compares the clock with it and the added time (0x6bd94b to 0x6bd996, 0x6be08d to 0x6be0a3). All addresses in the head of the file hold. It is
+  one more read. The layout (56 bytes: `end` at 6, `stop` at 8, the cells at 14) is the same in `web/matchnotes.js`.
+- **`live` stays on after the last step**, as an empty step no longer ends it. Harmless: each note still asks for the same engine, the same fixture and no Quick Result.
+
+Run, native, with a copy of the recorder that counts what it does not note:
+- Host Man Utd against friend Liverpool, the same match as in the first look: 800 ticks noted, 0 missed. The goal at clock 574 that was lost then is noted now. 3 of 197 lines without their event, none a goal. Nothing noted at the friend's.
+- The Super Cup with 8 seeds, each to its end: no tick or event missed, no bad pointer. `end` goes from 495 to 990 at clock 496, and in the two with extra time to 1155 at clock 991. So 1155 is seen in a run too; 1320 is still only read.
+- ctest `match_record` passes.
+
+GitHub: Native is green on this head, Web is red (C648). Not run here: the browser build, Asyncify with this change, and equal saves with the recorder on and off (the author ran four matches).
+For the merge: `web/README.md` conflicts with main.
+
 ## Head `41c675c0`
 
 **Verdict: one finding, C647. In an online match between the host and a friend, half of the match is not noted, goals too. Nothing else found: the recorder writes nothing into the game.**
@@ -33,6 +52,8 @@ One goal was noted and one was missed in the first run ("GOAL FOR MAN UTD!!" wit
 **Fix:** a step without a match changes nothing: `if (!entry) return;` before `live` is set. `ours()` already keeps the background matches out: another engine, another fixture. Tried in the same run, second row.
 A check for it: the two-game run above, or a small test that steps slot 0, then nothing, then a tick from slot 1.
 
+**Fixed.** Second look at `513e6ba6`: read, and run again in the same match, above.
+
 ### Fix agent answer
 
 Fixed as proposed: a step without a match changes nothing. `tests/matchrecord/test_match_record.c` (ctest `match_record`) steps slots 0 and 1 in turn on one engine, with the main loop's step without a match after each:
@@ -44,6 +65,29 @@ with a shoot-out: 797 ticks one after the other, 2 goals told and both played on
 
 New in the recorder, please look: each tick has `end`, the clock at which its half ends (engine `+0x8ed4`, int16: 495 from 0x6b82a8, 990 at 0x6bda2b, 1155 at 0x6bdc88 and 0x6bdd7e, 1320 at 0x6be0dc, 0 or 1 when over). It is
 read where the clock is, before the original tick at 0x6bd930 runs, so the two belong together. A tick is 56 bytes now, the layout version is 2. Only a read: the saves with the recorder on and off and of main's engine are equal (four Charity Shield matches, seeds 1, 4, 7 and 10, one with no stop but half time and three in which the game asks for an answer).
+
+## C648: `mainsite-check` asks the engine to lock an option that only the page has
+
+**Where:** `web/test/mainsite-check.mjs:151` and `:201`, run "Web" on `513e6ba6`, job "every feature released and not".
+
+**What goes wrong:** the check asks that every option that waits for its release is locked in the engine. `match_view` is the page's own option (`PAGE_OPTIONS`, `gameoptions.js:19`), so `settings.js:274` rightly does not send it to the engine, and the
+check fails for each kind of visitor: "match-view". All failures of the run are this one.
+
+**What the player sees:** nothing. `gameHas` (`loader.js:895`) keeps the 2D match off while the feature waits. But the checks must be green before the merge, and while this is red it would hide another fault in the same place.
+
+**How sure:** certain, from the run's log and the code.
+
+**Fix:** leave `PAGE_OPTIONS` out of the two lines, and for those options check the page instead: with `match_view` kept as "on" and the feature still waiting, no pitch opens and the engine is not asked for notes. Do not only skip it, or nothing watches
+the gate any more.
+
+### Fix agent answer
+
+Taken, as you proposed it. `OPTIONS` of `web/test/feature-places.mjs` (the list both lines use) no longer has the page's own option, and a new `asksForNotes` there checks the page's gate: 2D match is
+kept as "on", the page finds the match screen in memory (two addresses set by the check), and the check watches whether `_rt_web_match_record(1)` is called or the pitch is shown. `mainsite-check` expects neither for
+everyone for whom the feature waits, also with the server before and the kept page, and expects the call for an admin and a tester. With the gate taken out of `loader.js` in a copy, the check fails for
+signed out, free, a Squad Player and a Club Legend.
+
+`web/README.md`: main (627d867d) is merged into the branch, both lines are kept.
 
 ## What was checked
 

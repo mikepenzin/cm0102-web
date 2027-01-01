@@ -43,6 +43,21 @@ const THIRD = ['pause-injury-levels', 'tactics-positions-only'];
 for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${THIRD.includes(key) ? ' option:nth-child(3)' : ''}`, id, key === 'tactics-positions-only' ? 2 : 1];
 PLACES['match-view'].length = 2;                         // the page's own option (gameoptions.js PAGE_OPTIONS): no lock of the engine, so not among the engine's OPTIONS either
 delete OPTIONS['match-view'];
+// Its own lock is the page's (loader.js gameHas): with 2D match kept as "on" and a match on the screen, whether the engine is asked for the match's notes (matchview.js
+// record). The checks' engine has no match, so this puts the match screen's two addresses into a memory of its own, and takes it away again.
+export const asksForNotes = (p) => p.evaluate(async () => {
+  const M = window.Module, asked = [], KEY = 'cm0102-game-options', me = await fetch('/api/me').then((r) => r.json()).catch(() => null), who = me?.user?.email;
+  const keys = [KEY, ...(who ? [`${KEY}-pending:${String(who).toLowerCase()}`] : [])], had = keys.map((k) => localStorage.getItem(k));
+  const own = ['_rt_web_in_game', '_rt_web_match_record'].map((k) => [k, M[k]]), memory = window.wasmMemory, v = new DataView(new ArrayBuffer(0x1000000));
+  v.setUint32(0xb74c32, 0xf00000, true); v.setUint32(0xf00000, 0x718e90, true);
+  for (const k of keys) localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), match_view: 'on' }));
+  window.wasmMemory = { buffer: v.buffer }; M._rt_web_in_game = () => 1; M._rt_web_match_record = (on) => { asked.push(on); return 0; };
+  await new Promise((r) => setTimeout(r, 1000));          // matchview.js looks each 300 ms
+  const shown = !document.getElementById('matchview').hidden;
+  for (const [k, f] of own) if (f) M[k] = f; else delete M[k];
+  window.wasmMemory = memory; keys.forEach((k, i) => { if (had[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, had[i]); });
+  return asked.includes(1) || shown;
+});
 
 // ---- The player's files, and the start. ----
 export const FILES = {
