@@ -164,7 +164,7 @@ int display_plain_joiner(void)
 
 /* 1 while the host builds the screen of a joiner laid out as Classic: a plain one, or a Bosman joiner in Classic mode
  * (nc_classic, its join block's display=classic, 2026-12-19). */
-static int display_classic_joiner(void)
+int display_classic_joiner(void)
 {
     uint32_t h = joiner_handle();
     return h && nc_classic(h);

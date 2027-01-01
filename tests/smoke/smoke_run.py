@@ -260,7 +260,7 @@ PATCH_OPTIONS = ("uncapped_attributes,school_wonderkids,no_club_best,any_club_fi
                  "clear_future_line,more_offer_amounts,tactics_positions,middle_scores,no_price_complaints,keep_notes,"
                  "no_bids_on_loan,"
                  "auto_save_own_file,"
-                 "any_squad_status,facilities_number")
+                 "any_squad_status,facilities_number,squad_selection_presets")
 SAME_SAVE_RUNS = [
     ("normal", {"faster_days": "off"}),
     ("again", {"faster_days": "off"}),
@@ -278,7 +278,7 @@ SAME_SAVE_RUNS = [
              "compare_without_asking": "off", "attribute_display": "numbers", "clear_future_line": "off",
              "more_offer_amounts": "off", "quick_result_button": "off",
              "tactics_positions": "off", "middle_scores": "off", "no_price_complaints": "off", "keep_notes": "off", "no_bids_on_loan": "off", "auto_save_own_file": "off",
-             "any_squad_status": "off", "facilities_number": "off"}),
+             "any_squad_status": "off", "facilities_number": "off", "squad_selection_presets": "off"}),
     ("foreign-on", {"faster_days": "off", "foreign_colours": "on"}),
     ("foreign-off", {"faster_days": "off", "foreign_colours": "off"}),
     ("any-finances-on", {"faster_days": "off", "any_club_finances": "on"}),
@@ -378,6 +378,8 @@ SAME_SAVE_RUNS = [
     ("squad-status-off", {"faster_days": "off", "any_squad_status": "off"}),
     ("facilities-on", {"faster_days": "off", "facilities_number": "on"}),
     ("facilities-off", {"faster_days": "off", "facilities_number": "off"}),
+    ("squad-selection-presets-on", {"faster_days": "off", "squad_selection_presets": "on"}),
+    ("squad-selection-presets-off", {"faster_days": "off", "squad_selection_presets": "off"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
@@ -619,6 +621,8 @@ MATCH_RUNS = [
     ("squad-status-off", {"any_squad_status": "off"}),
     ("facilities-on", {"facilities_number": "on"}),
     ("facilities-off", {"facilities_number": "off"}),
+    ("squad-selection-presets-on", {"squad_selection_presets": "on"}),
+    ("squad-selection-presets-off", {"squad_selection_presets": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),

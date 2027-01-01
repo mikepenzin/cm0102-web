@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Eventi partita",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Guarda le tue partite su un campo, con le due squadre come giocatori numerati. Attivala nelle Impostazioni.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Le tue partite si aprono su un campo con giocatori numerati. Un pulsante nella schermata della partita porta alla schermata solita e ritorno.",
+  "Squad selection presets": "Preset di formazione",
+  "On the squad screen, between Sort By and Assistant": "Nella schermata della rosa, tra Ordina per e Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Salva conserva la formazione sullo schermo con un nome: gli undici, la panchina, il capitano, i tiratori e la tattica. Fino a dieci per ogni rosa.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Scegline uno nella lista ed è subito in campo. Se qualcuno non può giocare, il gioco mette un altro giocatore e dice chi e perché.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "Un * dopo il nome: la formazione non è più quella del preset e Salva è di nuovo attivo. Rinomina, Elimina e Annulla sono nella stessa lista. Annulla resta finché non cambi la formazione o la tattica, o arriva il giorno dopo. I tuoi preset restano nel tuo salvataggio.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Salva fino a dieci formazioni per ogni rosa, con la tattica, e mettine una in campo da una lista nella schermata della rosa. Attivo di serie.",
 };

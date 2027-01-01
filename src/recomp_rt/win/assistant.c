@@ -11,11 +11,14 @@
  * The three pick items call picker_pick (below) and then return -0xb, as the original handlers do, so
  * the screen loop builds the screen again with the new selection.
  *
+ * The squad selection presets have their drop-down and Save left of it, in the same row (squad_presets.c).
+ *
  * With squad_views = on, the drop-down ends with Team views, which opens the Team views screen
  * (views.c). Another club's squad screen has no Clear Squad button (0x600c90 at 0x458a37), so it gets
  * an Assistant button with Team views only, in the same cell. */
 #include "win.h"
 #include "options.h"
+#include "squad_presets.h"
 
 #include <stdio.h>
 
@@ -127,14 +130,21 @@ RT_WRAP(008040a0, cell_button)
         return;
     }
     if (site != rt_site_squad_clear || rt_arg(9) != CLEAR_ID || (node_slot(7) & PENALTY_VIEW)) {
-        if (site == rt_site_squad_clear) clear_made = 1;
+        int row = site == rt_site_squad_clear;
+        uint32_t y = cpu.edi;                      /* the y of the row (0x4589f0) */
+        if (row) clear_made = 1;
         uint32_t star = star_players_before();     /* the staff record of a name that gets a star (star_players.c) */
         o_008040a0();
         if (star && !rt_unwinding) star_players_made((int16_t)cpu.eax, star);
+        if (row && !rt_unwinding) {                /* the Penalty Takers view: the shootout is a part of a preset too */
+            uint32_t made = cpu.eax;
+            squad_presets_row(node_slot(0), node_slot(1), (int)y);
+            cpu.eax = made;
+        }
         return;
     }
     clear_made = 1;
-    uint32_t undo = rt_arg(10);
+    uint32_t undo = rt_arg(10), y = cpu.edi;     /* the y of the row (0x4589f0) */
     wr32(g_mem, cpu.esp + 4 + 4 * 8, text(0));
     wr32(g_mem, cpu.esp + 4 + 4 * 9, 0);         /* id 0: the button only opens its popup (0x560490) */
     o_008040a0();
@@ -143,6 +153,7 @@ RT_WRAP(008040a0, cell_button)
     for (int i = 1; i <= 3; i++) popup_item(popup, text(i), PICK_ID, (uint32_t)i);
     popup_item(popup, text(undo ? 5 : 4), CLEAR_ID, undo);
     if (options_bool(OPT_SQUAD_VIEWS)) popup_item(popup, text(6), PICK_ID, VIEWS_KIND);
+    squad_presets_row(node_slot(0), node_slot(1), (int)y);
     cpu.eax = button;
 }
 
@@ -164,6 +175,10 @@ RT_WRAP(004671f0, squad_input)
     if (kind == VIEWS_KIND) {
         views_open(club, team);
         rt_ret_cdecl(NEW_SCREEN);
+        return;
+    }
+    if (kind >= PRESETS_KIND) {
+        rt_ret_cdecl(squad_presets_click(club, team, kind));
         return;
     }
     int n = picker_pick(club, team, kind);

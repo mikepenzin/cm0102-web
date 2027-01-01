@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Wedstrijdverloop",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Bekijk je wedstrijden op een veld, met beide teams als genummerde spelers. Zet het aan in Instellingen.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Je wedstrijden openen op een veld met genummerde spelers. Een knop op het wedstrijdscherm gaat naar het gewone scherm en terug.",
+  "Squad selection presets": "Opstellingspresets",
+  "On the squad screen, between Sort By and Assistant": "Op het selectiescherm, tussen Sorteren op en Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Opslaan bewaart de opstelling op het scherm onder een naam: de elf, de bank, de aanvoerder, de nemers en de tactiek. Tot tien per selectie.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Kies er een in de lijst en hij staat meteen. Kan iemand niet spelen, dan zet het spel een ander in en zegt het wie en waarom.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "Een * achter de naam: de opstelling is niet meer de preset en Opslaan kan weer. Hernoemen, Wissen en Ongedaan maken staan in dezelfde lijst. Ongedaan maken blijft tot je de opstelling of de tactiek verandert of de volgende dag komt. Je presets blijven in je opgeslagen spel.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Sla tot tien opstellingen per selectie op, met de tactiek, en zet er een in vanuit een lijst op het selectiescherm. Standaard aan.",
 };

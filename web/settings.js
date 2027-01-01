@@ -101,6 +101,11 @@ const GROUPS = () => [
     ['key_attributes', t('Key attributes'), t("The attributes that matter most for the player's position, on his profile")],
     ['clean_sheets', t('Clean sheets'), t('In the statistics of goalkeepers; counts from now on')],
     ['scout_rating', t('Last scout rating'), t("The stars of the last scout report, on the player's profile; kept from now on")],
+    // The manager's presets on his squad screen (src/recomp_rt/win/squad_presets.c). On from its first day.
+    ['squad_selection_presets', t('Squad selection presets'), t('On the squad screen, between Sort By and Assistant'), null, 'squad-selection-presets', undefined,
+      [t('Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.'),
+        t('Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.'),
+        t('A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.')]],
     ['plan_injured', t('Plan with injured'), t('Best XI counts injured players as fit')],
     ['hide_grey', t('Hide unavailable'), t('Best XI leaves out players who cannot play')],
     ['squad_columns', t('Squad columns'), t('In widescreen only; when a squad opens next'), [['two', t('Two')], ['three', t('Three')]]],

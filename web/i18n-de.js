@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Spielereignisse",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Sieh deine Spiele auf einem Spielfeld, mit beiden Mannschaften als nummerierten Spielern. Schalte es in den Einstellungen ein.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Deine Spiele öffnen auf einem Spielfeld mit nummerierten Spielern. Ein Knopf auf dem Spielbildschirm wechselt zum üblichen Bildschirm und zurück.",
+  "Squad selection presets": "Aufstellungsvorlagen",
+  "On the squad screen, between Sort By and Assistant": "In der Kaderansicht, zwischen Sortiert nach und Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Speichern legt die Aufstellung auf dem Bildschirm unter einem Namen ab: die Elf, die Bank, den Kapitän, die Schützen und die Taktik. Bis zu zehn je Kader.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Wähle eine in der Liste, und sie steht sofort. Kann jemand nicht spielen, stellt das Spiel einen anderen auf und sagt, wer und warum.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "Ein * hinter dem Namen: Die Aufstellung ist nicht mehr die Vorlage, und Speichern geht wieder. Umbenennen, Löschen und Rückgängig stehen in derselben Liste. Rückgängig gibt es, bis du die Aufstellung oder die Taktik änderst oder der nächste Tag kommt. Deine Vorlagen bleiben in deinem Spielstand.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Speichere bis zu zehn Aufstellungen je Kader, mit der Taktik, und setze eine aus einer Liste in der Kaderansicht ein. Standardmäßig an.",
 };

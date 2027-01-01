@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Matchhändelser",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se dina matcher på en plan, med båda lagen som numrerade spelare. Slå på det i Inställningar.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Dina matcher öppnas på en plan med numrerade spelare. En knapp på matchskärmen växlar till den vanliga skärmen och tillbaka.",
+  "Squad selection presets": "Laguttagningsmallar",
+  "On the squad screen, between Sort By and Assistant": "På truppskärmen, mellan Sortera efter och Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Spara behåller laguttagningen på skärmen under ett namn: de elva, bänken, kaptenen, skyttarna och taktiken. Upp till tio för varje trupp.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Välj en i listan, så är den på plats direkt. Kan någon inte spela sätter spelet in en annan och säger vem och varför.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "En * efter namnet: laguttagningen är inte längre mallens, och Spara går att använda igen. Byt namn, Radera och Ångra finns i samma lista. Ångra finns kvar tills du ändrar laguttagningen eller taktiken, eller nästa dag kommer. Dina mallar ligger kvar i ditt sparade spel.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Spara upp till tio laguttagningar för varje trupp, med taktiken, och sätt in en från en lista på truppskärmen. På från start.",
 };

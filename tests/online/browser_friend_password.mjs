@@ -5,6 +5,8 @@
 // in the box: the letters are in the field. Then Enter and Ok: the manager is back.
 // Before that, on the list of clubs, a host screen that the friend's click on Next opened: the wheel and the arrow key move the
 // list with no further click (review C398).
+// At the end the same for the box of a squad selection preset (src/recomp_rt/win/squad_presets.c): in the game, the friend presses
+// Save on the squad screen and types the name with no click in the box.
 //
 //   NODE_PATH=$(npm root -g) node tests/online/browser_friend_password.mjs <game folder> <build-web> [--link <ms>] [--asyncify] [--shots <folder>]
 //
@@ -44,7 +46,7 @@ async function context(name) {
   await ctx.addInitScript(() => { let m; Object.defineProperty(window, 'Module', { configurable: true, get: () => m, set: (v) => {
     for (const k of ['print', 'printErr']) { const f = v[k]; v[k] = (t) => { console.log(`[engine] ${t}`); f?.(t); }; } m = v; } }); });
   await ctx.route('**/api/me', async (r) => { const res = await r.fetch(), me = await res.json();
-    await r.fulfill({ response: res, json: { ...me, user: { email: `${name}@example.com`, level, cloud: level !== 'free' }, early: { ...(me.early ?? {}), legend: level === 'legend' } } }); });
+    await r.fulfill({ response: res, json: { ...me, user: { email: `${name}@example.com`, level, cloud: level !== 'free' }, early: { ...(me.early ?? {}), legend: level === 'legend', hidden: [] } } }); });
   await ctx.route('**/api/online/host-pass', (r) => r.fulfill({ json: { pass: signPass(SECRET, name), listPass: signListPass(SECRET, name), expireSeconds: 3600 } }));
   await ctx.route('**/files.json', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...await res.json(), online: relayBase } }); });
   if (name === 'friend' && link) await ctx.routeWebSocket(/\/relay/, (ws) => { const up = ws.connectToServer();
@@ -129,6 +131,18 @@ try {
   await click('friend', 705, 572, 3000 + link);
   check(await missing() === 0, 'Enter and Ok: the friend has their team back');
   await P.friend.page.screenshot({ path: resolve(shots, 'back.png') });
+  await click('host', 705, 572, 3000); await click('friend', 705, 572, 3000);
+  const play = async () => { for (let i = 0; i < 60 && !P.host.lines.some((l) => /game date .* at a human turn/.test(l)); i++) await wait(1000); await wait(12000); };
+  await play();
+  await click('friend', 45, 165, 2000); await click('friend', 150, 156, 3000);
+  await click('friend', 592, 135, 1500); await click('friend', 580, 154, 3000);       // Assistant, Pick best team
+  await P.friend.page.screenshot({ path: resolve(shots, 'preset-squad.png') });
+  await click('friend', 519, 135, 2500 + link, 100);
+  await type('friend', 'Friendly'); await wait(500 + link);
+  await P.friend.page.screenshot({ path: resolve(shots, 'preset-box.png') });
+  await click('friend', 600, 371, 2000 + link);
+  check(P.host.lines.some((l) => /preset Friendly kept/.test(l)), 'the name of a squad selection preset: the box takes the typing at once, and Save keeps it');
+  await P.friend.page.screenshot({ path: resolve(shots, 'preset-saved.png') });
 } finally {
   await browser.close(); relay.server.close(); site.close();
 }
