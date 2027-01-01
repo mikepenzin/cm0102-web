@@ -108,7 +108,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d'), pace = new Pace();
-  let area = null, wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  let area = null, barSize = null, parts = {}, wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -133,7 +133,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const w = v.getUint32(DISPLAY, true) + WIDGETS + k * WIDGET, flags = v.getUint32(w + 0x0c, true), back = v.getUint16(w + 0x72, true), fore = v.getUint16(w + 0x78, true);
     let e = w + 0x80;
     while (e < w + WIDGET && v.getUint8(e)) e++;
-    const text = flags & 1 ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', wide = bar.clientWidth, high = bar.clientHeight, now = [text, back, fore, flags & 0x1000, wide, high].join();
+    const text = flags & 1 ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, back, fore, flags & 0x1000, wide, high].join();
     if (now === sign) return;
     sign = now;
     if (text !== line) { if (line) last = line; line = text; }
@@ -154,7 +154,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const c = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect(), size = module()?._rt_web_picture?.() ?? 0, k = c.width / (size >>> 16 || 1280), q = c.height / (size & 0xffff || 800);
     const key = [c.left, c.top, c.width, c.height, s.left, s.top, s.width, s.height, devicePixelRatio * 100, o.x1, o.x2, o.top, o.bottom, o.like.x1, o.like.x2, o.like.ink, full].map((n) => Math.round(n)).join();
     if (key === place) return;
-    place = key; area = null;
+    place = key; area = barSize = null;
     const left = c.left - s.left, top = c.top - s.top, b = o.like, high = Math.max(44, (b.y2 - b.y1 + 1) * q), w = (o.x2 - o.x1) * k, h = (o.bottom - o.top) * q;
     style(box, full ? { left: 0, top: 0, width: s.width, height: s.height } : { left: left + o.x1 * k, top: top + o.top * q, width: w, height: h });
     const H = full ? s.height : h, W = full ? s.width : w, foot = Math.max(27, Math.min(full ? 44 : 62, H * (full ? 0.1 : 0.122)));
@@ -197,7 +197,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (show && !shown && heard.length) { const t = performance.now(), last = heard.findLast(([at]) => at < t - 1000); if (last) picture.back(last[1], t - heard[0][0] > 6000); heard = []; }
     if (show !== shown) {
       shown = show;
-      box.hidden = !shown;
+      box.hidden = !shown; barSize = null;
       words();
       if (o) lay(o);
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
@@ -275,15 +275,20 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function figure() {
     const r = figures?.record, r0 = side.getBoundingClientRect(), key = [figures?.sign, r?.five ? five : null, figures?.shots.length, r0.width, r0.height, full, kit?.map((k) => k.disc)].join();
     if (!r || key === drawn || !r0.width) return;
+    if (!drawn) parts = {};
     drawn = key;
+    // Each part when its own is another: the minute alone changes nothing of them, and a weak machine needs the time for the match.
+    const where = [r0.width, r0.height, full, kit.map((k) => k.disc)].join(), other = (part, ...of) => { const now = JSON.stringify([where, of]); if (parts[part] === now) return false; parts[part] = now; return true; };
     for (const [id, two, unit] of [['five', r.five ? five ?? r.five : null, '%'], ['tries', r.shots, '']]) {
       const el = $(`#matchview-${id}`), [a, b] = two ?? [0, 0], [home, both, away] = el.lastElementChild.children;
       el.style.visibility = two ? '' : 'hidden';
       set(home, `${a}${unit}`); set(away, `${b}${unit}`);
       [...both.children].forEach((s, i) => style(s, { width: `${a + b ? 100 * two[i] / (a + b) : 50}%`, background: kit[i].disc, opacity: a + b ? '1' : '0.25' }));
     }
-    events();
-    if (!full || box.classList.contains('tall')) { attacks(...size(charts[0])); shots(...size(charts[1])); }
+    if (other('events', figures.events)) events();
+    if (full && !box.classList.contains('tall')) return;
+    if (other('attacks', figures.bars)) attacks(...size(charts[0]));
+    if (other('shots', figures.shots)) shots(...size(charts[1]));
   }
 
   // As many as there is room for (matchstats.js kept), the newest first, and then how many more there are. A long name is cut short, never what stands after it.

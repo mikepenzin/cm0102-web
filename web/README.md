@@ -3017,7 +3017,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
 - *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
   three seconds, the pitch is drawn ten times a second instead of at every frame; the line stays as quick. Half a minute later the full rate is tried again, then less and
-  less often. Hidden, the view draws nothing. `matchview-check.mjs --time --slow 4`, with and without `--off`, says how long the same match lasts.
+  less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes. On a machine four times slower than ours, with no graphics card, a whole
+  match at Fastest still lasts longer with the view (54 to 64 s, and 44 to 50 s with the option off; measured 1 January 2027): still to be made lighter. `matchview-check.mjs --time --slow 4`, with and without `--off`, says how long the same match lasts.
 - *Away and back* (`back()`): what was told while the player was on the usual screen or another tab of the match is over and is not played on the pitch afterwards. A goal told on
   the pitch and not played out yet still is, unless the player was away for more than six seconds.
 - *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or

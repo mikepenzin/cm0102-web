@@ -23,7 +23,8 @@
  *                  +0x69 the staff member, +0x102 and +0x103 his part of the pitch, x 0..8 and y 0..11 (0x6f48de, 0x6f48e4)
  *          +0x8ea7, +0x8ea8 the ball's part (0x6bbf46), +0x8eb2 the stop in play, +0x8ed0 the tick (0x6b9ed8)
  *          +0x8ed4 the clock at which the period ends, added time (+0x8eb7) not counted: 495 at the start (0x6b82a8), 990 from half time on
- *          (0x6bda2b, when the clock has passed 495 and the added time, 0x6bd981..0x6bd996), then 1155 and 1320 (0x6bdc88, 0x6be0dc), 0 or 1 when over
+ *          (0x6bda2b, when the clock has passed 495 and the added time, 0x6bd981..0x6bd996), then 1155 and 1320 (0x6bdc88, 0x6be0dc), 0 (0x6bdb88, 0x6bddd5)
+ *          or 1 (0x6bdf99, 0x6be02b) once play is over
  *          +0x8f7a Match_Events, +0xf582 the player on the ball, +0xf5bd and +0xf5f3 the goals (0x6f4a4d, 0x6f4a5a)
  *
  * The shirt number is the one of the game's own match record, Match_Stats::fill_match_record 0x729ff0 (0x72a7d6..0x72a841):
@@ -55,7 +56,7 @@
 
 typedef struct {
     uint32_t first_event;             /* how many events there were before this tick */
-    uint16_t clock, end;              /* end: at which clock this period ends without its added time, 495, 990, 1155 or 1320; 0 or 1 in a shoot-out */
+    uint16_t clock, end;              /* end: at which clock this period ends without its added time, 495, 990, 1155 or 1320; 0 or 1 once play is over */
     uint8_t stop;
     int8_t holder, ball_x, ball_y;    /* holder: side * 20 + place on the team sheet, -1 none */
     uint8_t goals[2];

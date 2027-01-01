@@ -253,7 +253,7 @@ try {
       if (V.shown) { W.seen = (W.seen ?? 0) + 1; if (P.playing) W.played = (W.played ?? 0) + 1; if (!P.ball) W.noBall = (W.noBall ?? 0) + 1; }
       // A man who is somewhere else at once, though the picture has not cut to another moment.
       if (!V.shown || P.dim > 0.1) { places.clear(); return; }
-      const cut = P.cuts !== cuts, dt = Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
+      const cut = P.cuts !== cuts, dt = V.pace?.gap ? 0.1 : Math.min(0.1, Math.max(...W.times.slice(-2), 17) / 1000), now2 = P.places(); cuts = P.cuts; 
       if (!cut) for (const { id, x, y } of now2) { const o = places.get(id); if (o) { const d = Math.hypot(x - o[0], y - o[1]); W.far = Math.max(W.far, d); if (d > 0.5 + 26 * dt) W.jumps++; } }
       places.clear(); for (const { id, x, y } of now2) places.set(id, [x, y]);
     })(0);

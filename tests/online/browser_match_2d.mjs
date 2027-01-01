@@ -107,11 +107,13 @@ const watchHost = () => {
   let t = 0, l = 0, cuts = 0, was = 0, clock = -1, end = 0, match = 0; const places = new Map();
   (function look(now) {
     requestAnimationFrame(look);
-    const V = window.__matchView, N = V?.notes, P = V?.picture, dt = Math.min(0.1, (now - was) / 1000); was = now; W.frames++;
+    const V = window.__matchView, N = V?.notes, P = V?.picture, dt = Math.min(0.1, (now - was) / 1000); was = now;
     if (!N || !P) return;
     if (N.match !== match) { match = N.match; t = l = 0; clock = -1; }
     for (; t < N.ticks; t++) { const k = N.tick(t); if (clock >= 0 && k.end === end) W.steps[k.clock - clock] = (W.steps[k.clock - clock] ?? 0) + 1; clock = k.clock; end = k.end; W.score = k.goals; }
     for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
+    const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), m = v.getUint32(top, true) === 0x718e90 && v.getUint32(top + 0x14, true), r = m && v.getUint32(m + 0x5f, true);
+    if (r && v.getInt32(r + 0x53, true) === 0) W.frames++;    // on the match screen, and no penalty shoot-out, which is on the usual screen
     W.ticks = t; W.drawn = P.goals; if (P.goals > W.goals) W.early++;
     if (!V.shown) { places.clear(); return; }
     W.shown++; if (!P.ball) W.noBall++;
@@ -215,6 +217,7 @@ try {
     const on = await words(host);
     quiet = on.some(([t]) => /^(Pause|Kick Off|Re-start|Resume|Yes|Ok)/.test(t)) ? 0 : quiet + 1;
     over = quiet > 6 && on.some(([t]) => /^Match Overview/.test(t));          // no button to stop or start it: the last whistle
+    if (i % 60 === 59) console.log(`... ${Math.round((Date.now() - start) / 1000)} s, minute ${await friend.page.evaluate(() => window.__watch.minutes.at(-1)?.[0])}, the host can press: ${on.map(([t]) => t).filter(Boolean).slice(2, 8).join(', ')}`);
     if (i === 40) { await shot(host, '2-match'); await shot(friend, '2-match'); }
     await wait(400);
   }
@@ -224,7 +227,7 @@ try {
   check(over, 'the match came to its end');
   if (!off) { const e = await host.page.evaluate(edge); check(e[0] < e[1] + e[2] * 0.05, `nothing old stays painted beside the grass (${e})`); }
   const gaps = F.minutes.slice(1).map(([, t], i) => t - F.minutes[i][1]).sort((a, b) => a - b), q = (a, k) => a[Math.floor((a.length - 1) * k)];
-  console.log(`= ${JSON.stringify({ off, seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
+  console.log(`= ${JSON.stringify({ off, secondsPerLine: ((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000 / Math.max(1, F.lines.length)).toFixed(2), seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
   if (off) check(W.ticks === undefined && W.shown === 0, 'the option is off: nothing noted, no pitch');
   else {
     const late = [], left = [...F.lines];
@@ -236,7 +239,7 @@ try {
     check(W.score[0] + W.score[1] === W.goals - W.refused, `every goal has its moment: ${W.score.join(':')}, ${W.goals} told, ${W.refused} of them did not stand`);
     check(W.noEvent.length < 0.05 * W.lines.length && !W.noEvent.some((t) => /goal for/i.test(t)), `the lines have their moment (${W.lines.length}, without: ${W.noEvent.join(' / ')})`);
     check(W.drawn === W.goals && W.early === 0, `each is played on the pitch (${W.drawn}), none before its line`);
-    check(W.jumps === 0 && W.noBall < 5 && W.shown > 0.8 * W.frames, `no man jumps, the ball is there, the pitch is shown (${W.jumps}, ${W.noBall}, ${W.shown} of ${W.frames} frames)`);
+    check(W.jumps === 0 && W.noBall < 5 && W.shown > 0.9 * W.frames, `no man jumps, the ball is there, the pitch is shown (${W.jumps}, ${W.noBall}, ${W.shown} of ${W.frames} frames before the kicks)`);
     check(late.length > 0.8 * W.lines.length && q(late, 0.9) < 400, `the friend has the lines as the host does (${late.length} of ${W.lines.length}, half within ${q(late, 0.5)} ms, nine in ten within ${q(late, 0.9)} ms)`);
   }
 } finally {
