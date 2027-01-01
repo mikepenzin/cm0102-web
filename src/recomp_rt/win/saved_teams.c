@@ -83,32 +83,173 @@
 /* ---- the words, in the game's language ---- */
 
 enum {
-    L_ASSISTANT, L_PICK_BEST, L_PICK_FIT, L_PICK_U21, L_CLEAR, L_UNDO_CLEAR, L_VIEWS, L_SAVE_THIS, L_SAVED, L_LIST_TITLE, L_UNDO,
-    L_SAVE_TITLE, L_BIG, L_LEAGUE, L_CUP, L_WITH_TACTIC, L_YES, L_NO, L_SAVE, L_CANCEL, L_USE, L_REPLACE, L_RENAME,
-    L_DELETE, L_TACTIC, L_CLOSE, L_SURE, L_TAKEN, L_TYPE, L_FULL, L_EMPTY, L_MISSING, L_CHANGE, L_USE_TEAM, L_BACK, L_MORE,
-    L_NOBODY, L_CHOOSE, L_INJURED, L_AWAY, L_LOAN, L_BANNED, L_CUP_TIED, L_REGISTERED, L_ELIGIBLE, L_PERMIT, L_ABSENT,
-    L_CANNOT, L_LEFT, L_LIMIT, L_FORMER, L_TACTIC_NOTE, L_NO_KEEPER, LABELS
+    L_ASSISTANT, L_PICK_BEST, L_PICK_FIT, L_PICK_U21, L_CLEAR, L_UNDO_CLEAR, L_VIEWS, L_SAVE_THIS, L_SAVED,
+    L_LIST_TITLE, L_UNDO, L_SAVE_TITLE, L_RENAME_TITLE, L_BIG, L_LEAGUE, L_CUP, L_WITH_TACTIC, L_YES, L_NO, L_SAVE,
+    L_CANCEL, L_USE, L_REPLACE, L_RENAME, L_DELETE, L_TACTIC, L_CLOSE, L_SURE, L_TAKEN, L_TAKEN_ALREADY, L_TYPE,
+    L_FULL, L_EMPTY, L_MISSING, L_CHANGE, L_USE_TEAM, L_BACK, L_MORE, L_NOBODY, L_CHOOSE, L_INJURED, L_AWAY, L_LOAN,
+    L_BANNED, L_CUP_TIED, L_REGISTERED, L_ELIGIBLE, L_PERMIT, L_ABSENT, L_CANNOT, L_LEFT, L_LIMIT, L_FORMER,
+    L_TACTIC_NOTE, L_NO_KEEPER, LABELS
 };
 
-static const char *const labels[LABELS] = {
-    [L_ASSISTANT] = "Assistant", [L_PICK_BEST] = "Pick best team", [L_PICK_FIT] = "Pick most match-fit team",
-    [L_PICK_U21] = "Pick under-21 team", [L_CLEAR] = "Clear squad", [L_UNDO_CLEAR] = "Undo clear", [L_VIEWS] = "Team views",
-    [L_SAVE_THIS] = "Save this team...", [L_SAVED] = "Saved teams...", [L_LIST_TITLE] = "Saved teams", [L_UNDO] = "Undo team",
-    [L_SAVE_TITLE] = "Save this team", [L_BIG] = "Big matches", [L_LEAGUE] = "League", [L_CUP] = "Cup",
-    [L_WITH_TACTIC] = "Save the tactic with it", [L_YES] = "Yes", [L_NO] = "No", [L_SAVE] = "Save", [L_CANCEL] = "Cancel",
-    [L_USE] = "Use", [L_REPLACE] = "Replace", [L_RENAME] = "Rename", [L_DELETE] = "Delete", [L_TACTIC] = "Tactic",
-    [L_CLOSE] = "Close", [L_SURE] = "Sure?", [L_TAKEN] = "A team has this name. Save again to replace it.",
-    [L_TYPE] = "Type a name, or choose one:", [L_FULL] = "Six teams are saved. Replace or delete one.",
-    [L_EMPTY] = "There is no team to save.", [L_MISSING] = "Not everybody can play", [L_CHANGE] = "Change",
-    [L_USE_TEAM] = "Use this team", [L_BACK] = "Back", [L_MORE] = "More", [L_NOBODY] = "Nobody",
-    [L_CHOOSE] = "In place of", [L_INJURED] = "Injured", [L_AWAY] = "International duty", [L_LOAN] = "On loan",
-    [L_BANNED] = "Banned", [L_CUP_TIED] = "Cup-tied", [L_REGISTERED] = "Not registered", [L_ELIGIBLE] = "Not eligible",
-    [L_PERMIT] = "No work permit", [L_ABSENT] = "Absent", [L_CANNOT] = "Cannot play", [L_LEFT] = "Has left the club",
-    [L_LIMIT] = "Foreign player limit", [L_FORMER] = "A former player",
-    [L_TACTIC_NOTE] = "The saved tactic comes with the team.", [L_NO_KEEPER] = "No goalkeeper",
+#define LANGUAGES 10
+#define GAME_LANGUAGE 0x9eb2dcu     /* s32, what 0x66f4d0 returns: 1 English, 2 French and on in this order (0x535930) */
+
+static const char *const labels[LABELS][LANGUAGES] = {
+    [L_ASSISTANT] = {"Assistant", "Adjoint", "Assistent", "Assistente", "Asistente", "Assistent", "Assistent",
+        "Assistent", "Adjunto", "Assistent"},
+    [L_PICK_BEST] = {"Pick best team", "Meilleure équipe", "Beste Mannschaft", "Squadra migliore", "Mejor equipo",
+        "Bedste hold", "Beste team", "Beste lag", "Melhor equipa", "Bästa laget"},
+    [L_PICK_FIT] = {"Pick most match-fit team", "Équipe la plus en forme", "Fitteste Mannschaft",
+        "Squadra più in forma", "Equipo más en forma", "Hold i bedst form", "Fitste team", "Lag i best form",
+        "Equipa em melhor forma", "Laget i bäst form"},
+    [L_PICK_U21] = {"Pick under-21 team", "Équipe des moins de 21 ans", "U21-Mannschaft", "Squadra under 21",
+        "Equipo sub-21", "U21-hold", "Team onder 21", "U21-lag", "Equipa sub-21", "U21-laget"},
+    [L_CLEAR] = {"Clear squad", "Vider l'équipe", "Aufstellung leeren", "Svuota squadra", "Vaciar equipo",
+        "Ryd holdet", "Team leegmaken", "Tøm laget", "Limpar equipa", "Rensa laget"},
+    [L_UNDO_CLEAR] = {"Undo clear", "Annuler le vidage", "Leeren rückgängig", "Annulla svuotamento",
+        "Deshacer vaciado", "Fortryd rydning", "Leegmaken ongedaan", "Angre tømming", "Anular limpeza",
+        "Ångra rensning"},
+    [L_VIEWS] = {"Team views", "Vues de l'équipe", "Mannschaftsansichten", "Viste squadra", "Vistas del equipo",
+        "Holdvisninger", "Teamweergaven", "Lagvisninger", "Vistas da equipa", "Lagvyer"},
+    [L_SAVE_THIS] = {"Save this team...", "Enregistrer l'équipe...", "Team speichern...", "Salva squadra...",
+        "Guardar equipo...", "Gem dette hold...", "Team opslaan...", "Lagre dette laget...", "Guardar equipa...",
+        "Spara laget..."},
+    [L_SAVED] = {"Saved teams...", "Équipes enregistrées...", "Gespeicherte Teams...", "Squadre salvate...",
+        "Equipos guardados...", "Gemte hold...", "Opgeslagen teams...", "Lagrede lag...", "Equipas guardadas...",
+        "Sparade lag..."},
+    [L_LIST_TITLE] = {"Saved teams", "Équipes enregistrées", "Gespeicherte Teams", "Squadre salvate",
+        "Equipos guardados", "Gemte hold", "Opgeslagen teams", "Lagrede lag", "Equipas guardadas", "Sparade lag"},
+    [L_UNDO] = {"Undo team", "Annuler l'équipe", "Team rückgängig", "Annulla squadra", "Deshacer equipo",
+        "Fortryd hold", "Team ongedaan maken", "Angre lag", "Anular equipa", "Ångra lag"},
+    [L_SAVE_TITLE] = {"Save this team", "Enregistrer l'équipe", "Team speichern", "Salva squadra", "Guardar equipo",
+        "Gem dette hold", "Team opslaan", "Lagre dette laget", "Guardar equipa", "Spara laget"},
+    [L_RENAME_TITLE] = {"Rename team", "Renommer l'équipe", "Team umbenennen", "Rinomina squadra", "Renombrar equipo",
+        "Omdøb hold", "Team hernoemen", "Gi laget nytt navn", "Mudar nome da equipa", "Byt namn på laget"},
+    [L_BIG] = {"Big matches", "Grands matchs", "Topspiele", "Big match", "Grandes partidos", "Store kampe",
+        "Topwedstrijden", "Storkamper", "Grandes jogos", "Stora matcher"},
+    [L_LEAGUE] = {"League", "Championnat", "Liga", "Campionato", "Liga", "Liga", "Competitie", "Serie", "Campeonato",
+        "Liga"},
+    [L_CUP] = {"Cup", "Coupe", "Pokal", "Coppa", "Copa", "Pokal", "Beker", "Cup", "Taça", "Cup"},
+    [L_WITH_TACTIC] = {"Save the tactic with it", "Enregistrer aussi la tactique", "Taktik mitspeichern",
+        "Salva anche la tattica", "Guardar también la táctica", "Gem også taktikken", "Tactiek ook opslaan",
+        "Lagre også taktikken", "Guardar também a tática", "Spara även taktiken"},
+    [L_YES] = {"Yes", "Oui", "Ja", "Sì", "Sí", "Ja", "Ja", "Ja", "Sim", "Ja"},
+    [L_NO] = {"No", "Non", "Nein", "No", "No", "Nej", "Nee", "Nei", "Não", "Nej"},
+    [L_SAVE] = {"Save", "Enregistrer", "Speichern", "Salva", "Guardar", "Gem", "Opslaan", "Lagre", "Guardar",
+        "Spara"},
+    [L_CANCEL] = {"Cancel", "Annuler", "Abbrechen", "Annulla", "Cancelar", "Annuller", "Annuleren", "Avbryt",
+        "Cancelar", "Avbryt"},
+    [L_USE] = {"Use", "Choisir", "Nehmen", "Usa", "Usar", "Brug", "Kies", "Bruk", "Usar", "Använd"},
+    [L_REPLACE] = {"Replace", "Remplacer", "Ersetzen", "Sostituisci", "Sustituir", "Erstat", "Vervangen", "Erstatt",
+        "Substituir", "Ersätt"},
+    [L_RENAME] = {"Rename", "Renommer", "Umbenennen", "Rinomina", "Renombrar", "Omdøb", "Hernoemen", "Nytt navn",
+        "Mudar nome", "Byt namn"},
+    [L_DELETE] = {"Delete", "Supprimer", "Löschen", "Elimina", "Eliminar", "Slet", "Wissen", "Slett", "Apagar",
+        "Radera"},
+    [L_TACTIC] = {"Tactic", "Tactique", "Taktik", "Tattica", "Táctica", "Taktik", "Tactiek", "Taktikk", "Tática",
+        "Taktik"},
+    [L_CLOSE] = {"Close", "Fermer", "Schließen", "Chiudi", "Cerrar", "Luk", "Sluiten", "Lukk", "Fechar", "Stäng"},
+    [L_SURE] = {"Sure?", "Sûr ?", "Sicher?", "Sicuro?", "¿Seguro?", "Sikker?", "Zeker?", "Sikker?", "Certeza?",
+        "Säker?"},
+    [L_TAKEN] = {"A team has this name. Save again to replace it.",
+        "Ce nom existe déjà. Enregistrez encore pour remplacer l'équipe.",
+        "Der Name ist vergeben. Nochmals speichern ersetzt das Team.",
+        "Questo nome esiste già. Salva di nuovo per sostituirla.",
+        "Ese nombre ya existe. Guarda otra vez para sustituirlo.",
+        "Navnet findes allerede. Gem igen for at erstatte holdet.",
+        "Deze naam bestaat al. Sla nog eens op om te vervangen.",
+        "Navnet finnes allerede. Lagre igjen for å erstatte laget.",
+        "Esse nome já existe. Guarde outra vez para substituir.",
+        "Namnet finns redan. Spara igen för att ersätta laget."},
+    [L_TAKEN_ALREADY] = {"Another team has this name.", "Une autre équipe porte ce nom.",
+        "Ein anderes Team heißt so.", "Un'altra squadra ha questo nome.", "Otro equipo tiene ese nombre.",
+        "Et andet hold har dette navn.", "Een ander team heeft deze naam.", "Et annet lag har dette navnet.",
+        "Outra equipa tem esse nome.", "Ett annat lag har det namnet."},
+    [L_TYPE] = {"Type a name, or choose one:", "Tapez un nom ou choisissez-en un :", "Namen eingeben oder wählen:",
+        "Scrivi un nome o scegline uno:", "Escribe un nombre o elige uno:", "Skriv et navn, eller vælg et:",
+        "Typ een naam of kies er een:", "Skriv et navn, eller velg et:", "Escreva um nome ou escolha um:",
+        "Skriv ett namn eller välj ett:"},
+    [L_FULL] = {"Six teams are saved. Replace or delete one.",
+        "Six équipes sont enregistrées. Remplacez-en ou supprimez-en une.",
+        "Sechs Teams sind gespeichert. Ersetzen oder löschen Sie eines.",
+        "Sei squadre sono salvate. Sostituiscine o eliminane una.",
+        "Hay seis equipos guardados. Sustituye o elimina uno.", "Seks hold er gemt. Erstat eller slet et.",
+        "Er zijn zes teams opgeslagen. Vervang of wis er een.", "Seks lag er lagret. Erstatt eller slett et.",
+        "Há seis equipas guardadas. Substitua ou apague uma.", "Sex lag är sparade. Ersätt eller radera ett."},
+    [L_EMPTY] = {"There is no team to save.", "Il n'y a pas d'équipe à enregistrer.",
+        "Es gibt kein Team zum Speichern.", "Non c'è una squadra da salvare.", "No hay ningún equipo que guardar.",
+        "Der er intet hold at gemme.", "Er is geen team om op te slaan.", "Det er ikke noe lag å lagre.",
+        "Não há equipa para guardar.", "Det finns inget lag att spara."},
+    [L_MISSING] = {"Not everybody can play", "Des joueurs ne peuvent pas jouer", "Nicht alle können spielen",
+        "Non tutti possono giocare", "No todos pueden jugar", "Ikke alle kan spille", "Niet iedereen kan spelen",
+        "Ikke alle kan spille", "Nem todos podem jogar", "Alla kan inte spela"},
+    [L_CHANGE] = {"Change", "Changer", "Ändern", "Cambia", "Cambiar", "Skift", "Wijzigen", "Bytt", "Mudar", "Byt"},
+    [L_USE_TEAM] = {"Use this team", "Choisir cette équipe", "Dieses Team nehmen", "Usa questa squadra",
+        "Usar este equipo", "Brug dette hold", "Dit team kiezen", "Bruk dette laget", "Usar esta equipa",
+        "Använd laget"},
+    [L_BACK] = {"Back", "Retour", "Zurück", "Indietro", "Atrás", "Tilbage", "Terug", "Tilbake", "Voltar", "Tillbaka"},
+    [L_MORE] = {"More", "Suite", "Weitere", "Altri", "Más", "Flere", "Meer", "Flere", "Mais", "Fler"},
+    [L_NOBODY] = {"Nobody", "Personne", "Niemand", "Nessuno", "Nadie", "Ingen", "Niemand", "Ingen", "Ninguém",
+        "Ingen"},
+    [L_CHOOSE] = {"In place of", "À la place de", "Anstelle von", "Al posto di", "En lugar de", "I stedet for",
+        "In plaats van", "I stedet for", "Em vez de", "I stället för"},
+    [L_INJURED] = {"Injured", "Blessé", "Verletzt", "Infortunato", "Lesionado", "Skadet", "Geblesseerd", "Skadet",
+        "Lesionado", "Skadad"},
+    [L_AWAY] = {"International duty", "En sélection", "Bei der Nationalelf", "In nazionale", "Con la selección",
+        "På landshold", "Bij het nationale team", "På landslaget", "Na seleção", "Med landslaget"},
+    [L_LOAN] = {"On loan", "En prêt", "Ausgeliehen", "In prestito", "Cedido", "Udlejet", "Uitgeleend", "Utlånt",
+        "Emprestado", "Utlånad"},
+    [L_BANNED] = {"Banned", "Suspendu", "Gesperrt", "Squalificato", "Sancionado", "Karantæne", "Geschorst",
+        "Utestengt", "Suspenso", "Avstängd"},
+    [L_CUP_TIED] = {"Cup-tied", "Déjà joué la coupe", "Im Pokal gebunden", "Ha già giocato la coppa",
+        "Ya jugó esta copa", "Spillet for anden klub", "Speelde voor andere club", "Spilt for annen klubb",
+        "Já jogou nesta taça", "Spelat för annan klubb"},
+    [L_REGISTERED] = {"Not registered", "Pas inscrit", "Nicht gemeldet", "Non iscritto", "No inscrito",
+        "Ikke tilmeldt", "Niet ingeschreven", "Ikke påmeldt", "Não inscrito", "Inte anmäld"},
+    [L_ELIGIBLE] = {"Not eligible", "Non qualifié", "Nicht spielberechtigt", "Non schierabile", "No puede alinearse",
+        "Ikke spilleberettiget", "Niet speelgerechtigd", "Ikke spilleklar", "Não elegível", "Inte spelklar"},
+    [L_PERMIT] = {"No work permit", "Sans permis de travail", "Keine Arbeitserlaubnis", "Senza permesso di lavoro",
+        "Sin permiso de trabajo", "Ingen arbejdstilladelse", "Geen werkvergunning", "Ingen arbeidstillatelse",
+        "Sem visto de trabalho", "Inget arbetstillstånd"},
+    [L_ABSENT] = {"Absent", "Absent", "Abwesend", "Assente", "Ausente", "Fraværende", "Afwezig", "Fraværende",
+        "Ausente", "Frånvarande"},
+    [L_CANNOT] = {"Cannot play", "Ne peut pas jouer", "Kann nicht spielen", "Non può giocare", "No puede jugar",
+        "Kan ikke spille", "Kan niet spelen", "Kan ikke spille", "Não pode jogar", "Kan inte spela"},
+    [L_LEFT] = {"Has left the club", "A quitté le club", "Nicht mehr im Verein", "Ha lasciato il club",
+        "Ha dejado el club", "Har forladt klubben", "Heeft de club verlaten", "Har forlatt klubben", "Deixou o clube",
+        "Har lämnat klubben"},
+    [L_LIMIT] = {"Foreign player limit", "Limite d'étrangers", "Ausländerlimit", "Limite stranieri",
+        "Cupo de extranjeros", "Udlændingegrænse", "Limiet buitenlanders", "Utlendingsgrense",
+        "Limite de estrangeiros", "Utlänningsgräns"},
+    [L_FORMER] = {"A former player", "Un ancien joueur", "Ein früherer Spieler", "Un ex giocatore", "Un exjugador",
+        "En tidligere spiller", "Een oud-speler", "En tidligere spiller", "Um antigo jogador", "En tidigare spelare"},
+    [L_TACTIC_NOTE] = {"The saved tactic comes with the team.", "La tactique enregistrée vient avec l'équipe.",
+        "Die gespeicherte Taktik kommt mit.", "La tattica salvata arriva con la squadra.",
+        "La táctica guardada viene con el equipo.", "Den gemte taktik følger med holdet.",
+        "De opgeslagen tactiek komt mee.", "Den lagrede taktikken følger med.", "A tática guardada vem com a equipa.",
+        "Den sparade taktiken följer med."},
+    [L_NO_KEEPER] = {"No goalkeeper", "Pas de gardien", "Kein Torwart", "Nessun portiere", "Sin portero",
+        "Ingen målmand", "Geen keeper", "Ingen keeper", "Sem guarda-redes", "Ingen målvakt"},
 };
 
-static const char *label(int i) { return labels[i]; }
+/* The label in the game's language and its letters: cp1252 has the letters of the table at the number of Unicode. */
+static const char *label(int i)
+{
+    static char made[LABELS][72];
+    static uint8_t made_in[LABELS];
+    uint32_t language = rd32(g_mem, GAME_LANGUAGE);
+    if (language < 1 || language > LANGUAGES) language = 1;
+    if (made_in[i] == language) return made[i];
+    size_t n = 0;
+    for (const char *s = labels[i][language - 1]; *s && n < sizeof made[i] - 1; s++) {
+        uint8_t c = (uint8_t)*s;
+        made[i][n++] = (char)(c < 0x80 ? c : (c & 3) << 6 | ((uint8_t)*++s & 0x3f));
+    }
+    made[i][n] = 0;
+    made_in[i] = (uint8_t)language;
+    return made[i];
+}
+
 const char *saved_teams_label(int i) { return label(i); }
 
 /* ---- calls into the game ---- */
@@ -153,7 +294,7 @@ typedef enum { BOX_NONE, BOX_SAVE, BOX_LIST, BOX_RENAME, BOX_MISSING, BOX_CHANGE
 typedef struct {
     BoxKind kind;
     int from_list;                  /* the missing box came from Saved teams: Back goes there */
-    uint32_t club, team;
+    uint32_t club, team, date;
     int n;                          /* the team that the box is about */
     int with_tactic, taken;         /* Save this team: the tick, and the name that a second Save replaces */
     int sure, sure_n;               /* Saved teams: the button that waits for a second click, and its team */
@@ -314,6 +455,7 @@ static void apply(const Box *b, const SavedTeam *t, const TeamFill *f)
             else call_this(0x897bb0u, store, 5, a);
         }
     }
+    uint32_t placed = 0;
     for (int i = 0; i < TEAM_ELEVEN; i++) {
         int32_t id = t->shootout[i];
         int place = -1;
@@ -321,6 +463,8 @@ static void apply(const Box *b, const SavedTeam *t, const TeamFill *f)
             if (f->want[s] == id && f->why[s]) id = id_of(f->in[s]);
         for (int s = 0; s < f->slots && id >= 0; s++)
             if (f->staff[s] && id_of(f->staff[s]) == id) place = s;
+        if (place >= 0 && (placed >> place & 1)) place = -1;    /* a stand-in who takes one already */
+        if (place >= 0) placed |= 1u << place;
         uint32_t a[4] = {club, (uint32_t)i, (uint32_t)place, team};
         call_this(0x898150u, store, 4, a);
     }
@@ -334,6 +478,13 @@ static void apply(const Box *b, const SavedTeam *t, const TeamFill *f)
     memcpy(u->tactic_after, g_mem + tactic, TEAM_TACTIC_SIZE);
     fprintf(stderr, "recomp: saved team %s: %d players for club %#x team %u%s\n", t->name, players, club, team,
             t->tactic ? ", with its tactic" : "");
+}
+
+/* Another game: nothing of the one before can be undone. */
+void saved_teams_reset(void)
+{
+    teams_reset();
+    for (int i = 0; i < SLOTS_MAX; i++) undos[i].valid = 0;
 }
 
 /* Undo team stands while the team and the tactic are still the ones that the choice wrote, on the same day. */
@@ -459,7 +610,7 @@ static void save_build(const Box *b)
 {
     uint32_t light = colour16(TEXT_LIGHT);
     int save = b->kind == BOX_SAVE;
-    frame(175, 120, 714, save ? 479 : 400, label(save ? L_SAVE_TITLE : L_RENAME));
+    frame(175, 120, 714, save ? 479 : 400, label(save ? L_SAVE_TITLE : L_RENAME_TITLE));
     box_text(190, 178, 700, 204, 1, 0, 1, 2, b->note ? colour16(TEXT_YELLOW) : light, b->note ? b->note : label(L_TYPE));
     name_field(b, 190, 210, 699, 256);
     static const int ready[3] = {L_BIG, L_LEAGUE, L_CUP};
@@ -517,7 +668,9 @@ static void missing_build(Box *b)
         int a = area(125, y, 764, y + 38, 4, weights, 1, 0);
         staff_name(f.want[s], name, sizeof name);
         plain(a, 0, name, colour16(TEXT_LIGHT));
-        plain(a, 1, label(reason(b->club, &f, s)), colour16(TEXT_LIGHT));
+        int why = reason(b->club, &f, s);
+        plain(a, 1, label(why), colour16(TEXT_LIGHT));
+        fprintf(stderr, "recomp: saved team misses %d: %s, in %d\n", f.want[s], labels[why][0], id_of(f.in[s]));
         if (f.in[s]) staff_name(id_of(f.in[s]), name, sizeof name);
         else snprintf(name, sizeof name, "%s", label(s < TEAM_ELEVEN && (t.position[s] & 1) ? L_NO_KEEPER : L_NOBODY));
         plain(a, 2, name, colour16(TEXT_YELLOW));
@@ -609,7 +762,7 @@ static uint32_t save_click(Box *b)
     int n = teams_find(&squad, name);
     if (b->kind == BOX_RENAME) {
         if (n >= 0 && n != b->n) {
-            b->note = label(L_TAKEN);               /* renaming never replaces */
+            b->note = label(L_TAKEN_ALREADY);       /* renaming never replaces */
             return REBUILD;
         }
         if ((old = teams_at(&squad, b->n))) snprintf(old->name, TEAM_NAME, "%s", name);
@@ -716,7 +869,10 @@ static void box_input(void)
         return;
     }
     uint32_t at = slot_display() + WIDGETS + 8 + (uint32_t)w * WIDGET_SIZE, r = 0, data = rd32(g_mem, at + 0x40);
-    if ((uint16_t)rd32(g_mem, at) == BUTTON_ID) {
+    if ((uint16_t)rd32(g_mem, at) != BUTTON_ID) r = 0;
+    /* Online the days go on while a guest has the box open: the team of another day, or one in a match, is not touched. */
+    else if (b->date != rd32(g_mem, TODAY) || !saved_teams_offered(b->club, b->team)) r = CLOSE;
+    else {
         int action = (int)(data & 0xff), n = (int)(data >> 8);
         if (own_screen()) b->pressed = win_press_count();
         if (b->kind == BOX_MISSING || b->kind == BOX_CHANGE) r = missing_click(b, action, n);
@@ -746,9 +902,24 @@ static uint32_t open_box(Box *b)
 
 /* ---- the drop-down ---- */
 
+/* The club's match is under way: its engine has a copy of the team from its start (0x6b531c, 0x6b53ba to 0x6dbafc) to its
+ * end (0x6b549e), and then writes the copy over the team of the store (0x6dbb6c), so a team chosen now would be lost. The
+ * match day [0xb67a50] and its entries are there before that, when the game asks the manager for a team: [+0x19] the
+ * entries, 0x69 bytes each, [+0x21] how many; of an entry +0x20 and +0x24 the clubs (0x6b5a31..0x6b5a46) and +0x57 the
+ * engine (0x6b5332, 0x6b54ac). */
+static int in_match(uint32_t club)
+{
+    uint32_t day = rd32(g_mem, MATCH_DAY);
+    if (!day) return 0;
+    uint32_t entry = rd32(g_mem, day + 0x19), count = rd32(g_mem, day + 0x21);
+    for (uint32_t i = 0; entry && i < count; i++, entry += 0x69)
+        if (rd32(g_mem, entry + 0x57) && (rd32(g_mem, entry + 0x20) == club || rd32(g_mem, entry + 0x24) == club)) return 1;
+    return 0;
+}
+
 int saved_teams_offered(uint32_t club, uint32_t team)
 {
-    return options_bool(OPT_SAVED_TEAMS) && !teams_locked() && !rd32(g_mem, MATCH_DAY) && row_at(club, team) &&
+    return options_bool(OPT_SAVED_TEAMS) && !teams_locked() && club && !in_match(club) && row_at(club, team) &&
            tactic_at(club, team);
 }
 
@@ -781,6 +952,7 @@ uint32_t saved_teams_click(uint32_t club, uint32_t team, int kind)
     b->field = field;
     b->club = club;
     b->team = team;
+    b->date = rd32(g_mem, TODAY);
     b->taken = -1;
     b->with_tactic = 1;
     memset(g_mem + field, 0, NAME_MAX_LEN + 8);

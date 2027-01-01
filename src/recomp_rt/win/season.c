@@ -46,6 +46,7 @@
 #include "game_marks.h"
 #include "season_sco_pyramid.h"
 #include "player_log.h"
+#include "saved_teams.h"
 #include "teams_store.h"
 #include "save_part.h"
 #include "season_shape.h"
@@ -712,7 +713,7 @@ RT_WRAP(0082a9c0, load_game)
         rules_reset();
         real_players_reset();
         player_log_reset();
-        teams_reset();
+        saved_teams_reset();
         squad_size_reset();
         game_marks_reset();
         o_0082a9c0();
@@ -814,8 +815,8 @@ RT_WRAP(0082a9c0, load_game)
         fprintf(stderr, "cm0102_recomp: the clean sheets and scout ratings of the save %s are damaged and left "
                 "out.\n", path);
     int teams = 0;
-    if (!found) teams_reset();
-    else if ((teams = teams_read(host)) < 0)     /* as the player log: the game loads without them, and a box says so */
+    saved_teams_reset();
+    if (found && (teams = teams_read(host)) < 0)    /* as the player log: the game loads without them, and a box says so */
         fprintf(stderr, "cm0102_recomp: the saved teams of the save %s are damaged and left out.\n", path);
     if (year != SEASON_FIRST_YEAR || rules)
         fprintf(stderr, "recomp: the save is a game of %d/%02d with changing rules %s\n", year, (year + 1) % 100,
@@ -843,7 +844,7 @@ RT_WRAP(0082a9c0, load_game)
         rules_reset();
         real_players_reset();
         player_log_reset();
-        teams_reset();
+        saved_teams_reset();
         squad_size_reset();
         game_marks_reset();
         season_change_reset();
@@ -863,7 +864,7 @@ RT_WRAP(00828110, create_game)
     else rules_reset();
     real_players_reset();
     player_log_reset();
-    teams_reset();
+    saved_teams_reset();
     squad_size_reset();
     game_marks_new_game(rules_now);
     auto_save_made = 0;
@@ -901,7 +902,7 @@ RT_WRAP(0082ff40, free_game)
     rules_reset();
     real_players_reset();
     player_log_reset();
-    teams_reset();
+    saved_teams_reset();
     squad_size_reset();
     game_marks_reset();
     season_change_reset();

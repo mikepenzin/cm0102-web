@@ -283,9 +283,10 @@ static void hungarian(int rows, int cols, long long w[][COLUMNS], int *col_of)
         if (p[j]) col_of[p[j] - 1] = j - 1;
 }
 
-/* Fills the places row_slot[0..rows) of the team (at most SLOTS) with the best assignment of the candidates not taken. limit: the most players with counted[] in
- * the whole team, those taken before included, or -1. Each such player over it goes to a row of his own that takes only
- * such players, so exactly the rest are free for the slots, and the assignment stays the best one inside the limit. */
+/* Fills the places row_slot[0..rows) of the team (at most SLOTS) with the best assignment of the candidates not taken.
+ * limit: the most players with counted[] in the whole team, those taken before included, or -1. Each such player over it
+ * goes to a row of his own that takes only such players, so exactly the rest are free for the slots, and the assignment
+ * stays the best one inside the limit. */
 static void assign_rows(const Candidate *c, int n, const int *first, const uint16_t *masks, const int *row_slot, int rows,
                         const int *counted, int limit, int *taken, int *team)
 {

@@ -8,6 +8,8 @@
 /* The kinds (data) of the items that the drop-down gets, beside the picks 1 to 3 and Team views 4 (assistant.c). */
 enum { TEAMS_SAVE = 8, TEAMS_LIST, TEAMS_UNDO, TEAMS_USE = 16 /* + the n of the team */ };
 
+/* A new game, or before a load: no team, and nothing to undo. */
+void saved_teams_reset(void);
 /* 1 when this squad's drop-down has saved teams: the option is on, and no match is being played. */
 int saved_teams_offered(uint32_t club, uint32_t team);
 /* The items between the picks and Clear squad, and those after: each item's text and kind. Returns the count. */

@@ -147,15 +147,15 @@ RT_WRAP(008040a0, cell_button)
     }
     clear_made = 1;
     uint32_t undo = rt_arg(10), club = node_slot(0), team = node_slot(1);
-    /* With saved teams the whole drop-down is in the game's language; without, it is the one of before. The blocks of
-     * text() are made in both. */
-    int teams = text(0) && saved_teams_offered(club, team);
-    wr32(g_mem, cpu.esp + 4 + 4 * 8, teams ? own_text(saved_teams_label(0)) : text(0));
+    /* With saved teams the whole drop-down is in the game's language, in a match too; without, it is the one of before.
+     * The blocks of text() are made in both. */
+    int words = text(0) && options_bool(OPT_SAVED_TEAMS), teams = words && saved_teams_offered(club, team);
+    wr32(g_mem, cpu.esp + 4 + 4 * 8, words ? own_text(saved_teams_label(0)) : text(0));
     wr32(g_mem, cpu.esp + 4 + 4 * 9, 0);         /* id 0: the button only opens its popup (0x560490) */
     o_008040a0();
     uint32_t button = (uint32_t)(int32_t)(int16_t)cpu.eax;
     uint32_t popup = popup_of(button);
-#define WORD(i) (teams ? own_text(saved_teams_label(i)) : text(i))
+#define WORD(i) (words ? own_text(saved_teams_label(i)) : text(i))
     for (int i = 1; i <= 3; i++) popup_item(popup, WORD(i), PICK_ID, (uint32_t)i);
     if (teams) {
         const char *item[16];
