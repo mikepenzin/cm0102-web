@@ -2,7 +2,7 @@
 """Saved teams in an online game: one manager's teams never show on, or reach, another manager's computer.
 
 Usage:
-    python3 tests/online/saved_teams_net_run.py <cm0102_recomp> <game folder> --dir <folder with start.sav> [--keep <folder>]
+    python3 tests/online/squad_presets_net_run.py <cm0102_recomp> <game folder> --dir <folder with start.sav> [--keep <folder>]
 
 A host restores start.sav (Arsenal) as a network game, and a joiner comes in with a new manager (Barnsley), over this
 computer's own address. The joiner saves a team, then the host saves one, and each opens his drop-down and his list again.
@@ -23,7 +23,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "smoke")]
 import season_net_run as snr  # noqa: E402
-import teams_part as parts  # noqa: E402
+import presets_part as parts  # noqa: E402
 
 HOST, JOINER = "HostEleven", "JoinEleven"
 MENU = "click 592 135"

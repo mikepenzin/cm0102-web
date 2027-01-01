@@ -194,8 +194,8 @@ static const OptionDef defs[OPT_COUNT] = {
     [OPT_AUTO_SAVE_OWN_FILE] = {"auto_save_own_file", KIND_SWITCH, "off", NULL,
         "auto_save_own_file = on makes the game's Auto Save (Game Options, Game Settings) write a file of its own, <name> (auto).sav, in place of the one before it (<name> (auto 2).sav when a save of your own has that name); the save you made yourself stays as you saved it, and Exit Game asks to save as long as it is behind. The auto file takes the room of one more save, and save_backups keeps no copies of it. off saves over the save you play, as the original. Auto Save itself is off until you choose how often. The game itself plays the same."},
     /* On from the start for everyone who has it (the owner). Its early access must not open it, so locked it is off. */
-    [OPT_SAVED_TEAMS] = {"saved_teams", KIND_SWITCH, "on", NULL,
-        "saved_teams = on adds your own saved teams to the Assistant drop-down of your squad: save up to six teams for each squad, with the captain, the takers and the tactic, and choose one with a click.", 0, "off"},
+    [OPT_SQUAD_SELECTION_PRESETS] = {"squad_selection_presets", KIND_SWITCH, "on", NULL,
+        "squad_selection_presets = on adds a drop-down and a Save button to the squad screen of your own squads: save the selection on the screen (the eleven, the bench, the captain, the takers and the tactic) as a preset, up to ten for each squad, and put a preset in place with a click. off takes them away; the presets stay in the saved game.", 0, "off"},
     /* Read at each build of a club's General Info view (facilities_number.c, facilities_number.py). */
     [OPT_FACILITIES_NUMBER] = {"facilities_number", KIND_SWITCH, "off", NULL,
         "facilities_number = on shows a club's training facilities also as a number out of 20 on its General Info, after the words, as in Good facilities (15/20). The words go by the size of the club, the number does not. off shows the words only, as the original. The game itself plays the same. In an online game it works on the host's own screens only: a guest sees the original's."},

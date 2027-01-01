@@ -165,12 +165,12 @@ if(NOT WIN32)
         src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
     target_include_directories(player_log_test PRIVATE src/recomp_rt/win)
     add_test(NAME player_log COMMAND player_log_test "${CMAKE_BINARY_DIR}/player-log-test.sav")
-    # Saved teams: the list and its save part.
-    add_executable(teams_store_test tests/rules/test_teams_store.c src/recomp_rt/win/teams_store.c
+    # Squad selection presets: the list and its save part.
+    add_executable(presets_store_test tests/rules/test_presets_store.c src/recomp_rt/win/presets_store.c
         src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
-    target_include_directories(teams_store_test PRIVATE src/recomp_rt/win)
-    add_test(NAME teams_store COMMAND teams_store_test "${CMAKE_BINARY_DIR}/teams-store-test.sav")
-    # Saved teams: who stands in for a missing player, his own choices and the limit on foreign players.
+    target_include_directories(presets_store_test PRIVATE src/recomp_rt/win)
+    add_test(NAME presets_store COMMAND presets_store_test "${CMAKE_BINARY_DIR}/presets-store-test.sav")
+    # Squad selection presets: who stands in for a missing player and the limit on foreign players.
     add_executable(team_fill_test tests/rules/test_team_fill.c src/recomp_rt/win/team_fill.c)
     target_include_directories(team_fill_test PRIVATE src/recomp_rt/win)
     add_test(NAME team_fill COMMAND team_fill_test)

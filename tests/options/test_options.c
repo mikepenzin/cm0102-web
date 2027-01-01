@@ -102,8 +102,8 @@ static void check_defaults(void)
     CHECK(options_bool(OPT_FACILITIES_NUMBER) == 0);
     /* The Quick Result button of the match screen (0.8.0 slice 14): on by default, as before the option. */
     CHECK(options_bool(OPT_QUICK_RESULT_BUTTON) == 1);
-    /* Saved teams in the Assistant menu: on by default, from its first day. */
-    CHECK(options_bool(OPT_SAVED_TEAMS) == 1);
+    /* Squad selection presets: on by default, from its first day. */
+    CHECK(options_bool(OPT_SQUAD_SELECTION_PRESETS) == 1);
     /* Player History's appearances: the original's starts (subs) by default. */
     CHECK(options_enum(OPT_HISTORY_APPEARANCES) == HISTORY_APPS_SPLIT && !strcmp(options_string(OPT_HISTORY_APPEARANCES), "split"));
     CHECK(options_check(OPT_HISTORY_APPEARANCES, "league") == 1 && options_check(OPT_HISTORY_APPEARANCES, "on") == 0);
@@ -468,11 +468,11 @@ int main(void)
         options_load(path);
         CHECK(options_bool(OPT_UNCAPPED_ATTRIBUTES) == 0 && !strcmp(kept, get()));
         CHECK(options_lock(OPT_UNCAPPED_ATTRIBUTES, 0) == 1 && options_bool(OPT_UNCAPPED_ATTRIBUTES) == 1);
-        /* Saved teams is on by default, which would open it before its day: locked it is off, unlocked on again. */
-        CHECK(options_bool(OPT_SAVED_TEAMS) == 1);
-        CHECK(options_lock(OPT_SAVED_TEAMS, 1) == 1 && options_locked(OPT_SAVED_TEAMS) && options_bool(OPT_SAVED_TEAMS) == 0);
-        CHECK(options_set(OPT_SAVED_TEAMS, "on") == 0 && options_bool(OPT_SAVED_TEAMS) == 0);
-        CHECK(options_lock(OPT_SAVED_TEAMS, 0) == 1 && options_bool(OPT_SAVED_TEAMS) == 1);
+        /* Squad selection presets is on by default, which would open it before its day: locked it is off, unlocked on again. */
+        CHECK(options_bool(OPT_SQUAD_SELECTION_PRESETS) == 1);
+        CHECK(options_lock(OPT_SQUAD_SELECTION_PRESETS, 1) == 1 && options_locked(OPT_SQUAD_SELECTION_PRESETS) && options_bool(OPT_SQUAD_SELECTION_PRESETS) == 0);
+        CHECK(options_set(OPT_SQUAD_SELECTION_PRESETS, "on") == 0 && options_bool(OPT_SQUAD_SELECTION_PRESETS) == 0);
+        CHECK(options_lock(OPT_SQUAD_SELECTION_PRESETS, 0) == 1 && options_bool(OPT_SQUAD_SELECTION_PRESETS) == 1);
         CHECK(options_set(OPT_UNCAPPED_ATTRIBUTES, "off") == 1);
     }
     /* restricted_tactics: off and on, with the words of a switch, as before its third value. Two keys of early access: the

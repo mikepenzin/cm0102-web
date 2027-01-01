@@ -459,7 +459,7 @@ static int load(uint32_t club, uint32_t fixture, uint32_t viewer, Candidate *c, 
 static int match_limit(uint32_t club, uint32_t fixture, const Candidate *c, int n, int *counted)
 {
     int limit = -1;
-    /* tests/smoke/saved_teams_run.py limit: RECOMP_PICK_COUNTED=,<staff id>,<staff id>, are the players that count, at most
+    /* tests/smoke/squad_presets_run.py limit: RECOMP_PICK_COUNTED=,<staff id>,<staff id>, are the players that count, at most
      * RECOMP_PICK_LIMIT of them, for a next match without such a rule. */
     const char *ids = getenv("RECOMP_PICK_COUNTED"), *most = getenv("RECOMP_PICK_LIMIT");
     if (ids && most) {
@@ -709,10 +709,10 @@ int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, 
     return n;
 }
 
-/* Saved teams (saved_teams.c): a team of the player's own in place of a pick. The candidates, the scores, the bench and
+/* Squad selection presets (squad_presets.c): a team of the player's own in place of a pick. The candidates, the scores, the bench and
  * the limit are the Assistant's. */
 
-/* The squad as a saved team sees it: every real player, and why he cannot play the next match (0: he can). */
+/* The squad as a preset sees it: every real player, and why he cannot play the next match (0: he can). */
 typedef struct {
     Candidate c[PICK_MAX];
     int cannot[PICK_MAX], counted[PICK_MAX];
@@ -721,13 +721,18 @@ typedef struct {
     FillTeam team;
 } Squad;
 
+static int bench_of(uint32_t fixture)
+{
+    int subs = fixture ? (int)(rd8(g_mem, fixture + 0x4d) & 0xf) : DEFAULT_SUBS;
+    return subs > MAX_SUBS ? MAX_SUBS : subs;
+}
+
 static void squad_load(uint32_t club, uint32_t team_index, Squad *q)
 {
     memset(q, 0, sizeof *q);
     q->fixture = team_index ? 0 : next_fixture(club);
-    int subs = q->fixture ? (int)(rd8(g_mem, q->fixture + 0x4d) & 0xf) : DEFAULT_SUBS;
     FillTeam *f = &q->team;
-    f->slots = SLOTS + (subs > MAX_SUBS ? MAX_SUBS : subs);
+    f->slots = SLOTS + bench_of(q->fixture);
     f->n = load(club, q->fixture, 0, q->c, q->cannot);
     for (int i = 0; i < f->n; i++)          /* without a fixture 0x45cbe0 does not run: the loan is tested here */
         if (!q->cannot[i] && !q->fixture && loaned_out(club, q->c[i].staff)) q->cannot[i] = FILL_MATCH;
@@ -770,7 +775,7 @@ static uint32_t staff_of(int32_t id)
     return id >= 0 && (uint32_t)id < rd32(g_mem, STAFF_COUNT) ? rd32(g_mem, 0xae23bcu) + (uint32_t)id * 0x6eu : 0;
 }
 
-/* The squad and the saved team t in it, for team_fill.c: who stands where, who stands in, and each place's position. */
+/* The squad and the preset t in it, for team_fill.c: who stands where, who stands in, and each place's position. */
 static void squad_team(uint32_t club, uint32_t team_index, TeamFill *t, Squad *q)
 {
     squad_load(club, team_index, q);
@@ -781,7 +786,6 @@ static void squad_team(uint32_t club, uint32_t team_index, TeamFill *t, Squad *q
         t->masks[s] = s < SLOTS ? t->was[s] : own ? own : sub_masks[s - SLOTS];
         int i = squad_find(q, t->want[s]);
         q->team.want[s] = t->want[s] == FILL_GONE || (t->want[s] >= 0 && i < 0) ? TF_LEFT : i;
-        q->team.swap[s] = squad_find(q, t->swap[s]);
     }
 }
 
@@ -816,25 +820,13 @@ void picker_fill(uint32_t club, uint32_t team_index, const uint16_t *formation, 
     picking = 0;
 }
 
-/* The players who can take the place s of the saved team, with the other choices as they are: the best for it first. Each
- * of them, once chosen, stands in the team of picker_fill (team_fill.c has the one rule of both). */
-int picker_fill_options(uint32_t club, uint32_t team_index, TeamFill *t, int s, uint32_t *staff, int max)
+/* How many places the team of the next match has: the eleven and its bench. */
+int picker_slots(uint32_t club, uint32_t team_index)
 {
-    static Squad q;
-    int order[PICK_MAX];
     picking = 1;
-    squad_team(club, team_index, t, &q);
-    int k = tf_options(&q.team, s, order);
-    for (int i = 1; i < k; i++)                 /* insertion sort: the weight, then the staff address */
-        for (int j = i; j > 0; j--) {
-            long long a = weight_at(&q.weights, order[j], 1, s), b = weight_at(&q.weights, order[j - 1], 1, s);
-            if (a < b || (a == b && q.c[order[j]].staff > q.c[order[j - 1]].staff)) break;
-            int o = order[j]; order[j] = order[j - 1]; order[j - 1] = o;
-        }
+    uint32_t fixture = team_index ? 0 : next_fixture(club);
     picking = 0;
-    if (k > max) k = max;
-    for (int i = 0; i < k; i++) staff[i] = q.c[order[i]].staff;
-    return k;
+    return SLOTS + bench_of(fixture);
 }
 
 /* kind 1: best team, 2: most match-fit, 3: under-21. Returns the number of players picked. */

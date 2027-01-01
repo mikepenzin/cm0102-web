@@ -78,7 +78,7 @@ PARTS = {
     "player stats history.tmp": None, "human events*.tmp": None, "computer events*.tmp": None, "bosman_season.dat": None,
     "bosman_rules.dat": None, "bosman_marks.dat": None, "bosman_player_log.dat": None,         # our own parts (season.c add_parts): no national team in them
     "bosman_real_players.dat": None, "bosman_squads.dat": None,
-    "bosman_teams.dat": None,             # the saved teams: a national side is there by its place among them (teams_store.h)
+    "bosman_teams.dat": None,             # the squad selection presets: a national side is there by its place among them (presets_store.h)
     "*.lng": None, "Friendly Cup_*.tmp": None, "Friendly League_*.tmp": None,
 }
 

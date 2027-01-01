@@ -1,10 +1,10 @@
 # Saved teams: the plan
 
-31 December 2026; built on 1 January 2027 (saved_teams.c, teams_store.c, picker.c `picker_fill`). "As built" at the end says what
+31 December 2026; built on 1 January 2027 (squad_presets.c, presets_store.c, picker.c `picker_fill`). "As built" at the end says what
 was read for it and where it differs from the plan. The owner wants several teams of the player's own (Big matches, League, Cup),
-chosen before a match. Key `saved-teams`, Club Legends first.
+chosen before a match. Key `squad-selection-presets`, Club Legends first.
 
-Sketches: [desktop](2026-12-31-saved-teams/desktop.svg), [phone](2026-12-31-saved-teams/phone.svg). Own drawings, invented names.
+Sketches: [desktop](2026-12-31-squad-selection-presets/desktop.svg), [phone](2026-12-31-squad-selection-presets/phone.svg). Own drawings, invented names.
 
 Read in the clean `cm0102.exe` 3.9.68 (SHA-256 0c78e7da…ff86) unless marked **map** (a name of the function map only) or **unknown**.
 Nothing was run for this plan.
@@ -104,7 +104,7 @@ A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_
   language. The reasons use the original's own sentences through 0x66f4e0, in the game's language where its file has them. Page texts: skill `web-languages`.
 - Names: letters the game can draw (cp1252), 1 to 24. The original's text entry (0x55f990 with flag 0x10018, as Send Message 0x789aa2); the page's "Tap to type" serves it on a phone.
 - Phone: Saved teams and the box have rows of double height. The drop-down's rows are the game's; if they are too small to tap, the same list is one tap further, in Saved teams.
-- Option `saved_teams`, a row in Settings, Patches with the key `saved-teams`. **Trap:** a locked option runs at its **default** (web_options.c). On by default would open it to everybody before its day, so
+- Option `squad_selection_presets`, a row in Settings, Patches with the key `squad-selection-presets`. **Trap:** a locked option runs at its **default** (web_options.c). On by default would open it to everybody before its day, so
   either it is off by default, or the lock learns to force it off. See the owner's questions.
 - GLOSSARY: **Saved team**. README: its section, and its line in Features and their checks. `PLACES` in feature-places.mjs.
 
@@ -161,7 +161,7 @@ A smaller first version (first team only, ready names only, no Change button) is
 ## As built (1 January 2027)
 
 The owner's answers: up to 6 teams for each squad; the tactic ticked, and it can be left out; the box only when somebody is missing;
-on from the start; the whole feature. So that "on" does not open it before its day, a locked `saved_teams` runs at off (the
+on from the start; the whole feature. So that "on" does not open it before its day, a locked `squad_selection_presets` runs at off (the
 `locked` field in options.c).
 
 **Differences from the plan**
@@ -193,5 +193,5 @@ on from the start; the whole feature. So that "on" does not open it before its d
   game's heap, and a game without one saved team then goes on differently from main's. The same save comes first.
 - A part with the same player twice in a team is a damaged part.
 
-**Shown by** `ctest -R 'teams_store|team_fill'` (team_fill: 3000 made-up squads, every player that the box offers), `tests/smoke/saved_teams_run.py` (the real game, every case above), `tests/online/saved_teams_net_run.py` (online: a team never reaches another manager's screen, memory or files) and
-`web/test/savedteams-check.mjs` (a phone and a computer; its pictures in a folder).
+**Shown by** `ctest -R 'presets_store|team_fill'` (team_fill: 3000 made-up squads, every player that the box offers), `tests/smoke/squad_presets_run.py` (the real game, every case above), `tests/online/squad_presets_net_run.py` (online: a team never reaches another manager's screen, memory or files) and
+`web/test/squadpresets-check.mjs` (a phone and a computer; its pictures in a folder).

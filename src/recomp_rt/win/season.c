@@ -46,8 +46,8 @@
 #include "game_marks.h"
 #include "season_sco_pyramid.h"
 #include "player_log.h"
-#include "saved_teams.h"
-#include "teams_store.h"
+#include "squad_presets.h"
+#include "presets_store.h"
 #include "save_part.h"
 #include "season_shape.h"
 #include "../host.h"
@@ -191,13 +191,13 @@ static int part_needed(void)
  * real new players (real_players.c) and the player log (player_log.c). */
 static int parts_needed(void)
 {
-    return part_needed() || rules_part_needed() || real_players_part_needed() || player_log_needed() || teams_needed() ||
+    return part_needed() || rules_part_needed() || real_players_part_needed() || player_log_needed() || presets_needed() ||
            squad_size_part_needed() || game_marks_part_needed();
 }
 static int add_part(const char *host);
 /* 0 on success, 1 when the season part could not be added, 2 when the rule options part could not, 3 when the part
  * of the real new players could not, 4 when the player log could not, 5 when the extra squad slots (squad_size.c)
- * could not, 6 when the saved teams (teams_store.c) could not. */
+ * could not, 6 when the squad selection presets (presets_store.c) could not. */
 static int add_parts(const char *host)
 {
     if (part_needed() && add_part(host)) return 1;
@@ -206,7 +206,7 @@ static int add_parts(const char *host)
     if (real_players_part_needed() && real_players_write(host)) return 3;
     if (squad_size_part_needed() && squad_size_write(host)) return 5;
     if (player_log_needed() && player_log_write(host)) return 4;
-    return teams_needed() && teams_write(host) ? 6 : 0;
+    return presets_needed() && presets_write(host) ? 6 : 0;
 }
 
 static int read_at(int fd, int64_t at, void *buf, uint32_t n)
@@ -359,8 +359,8 @@ static void save_game_body(void)
         return;
     }
     if (failed == 6) {                          /* the save is whole without them */
-        fprintf(stderr, "cm0102_recomp: the saved teams could not be added to the save %s.\n", path);
-        season_box("Save Game", "The game is saved, but your saved teams could not be written into it.");
+        fprintf(stderr, "cm0102_recomp: the squad selection presets could not be added to the save %s.\n", path);
+        season_box("Save Game", "The game is saved, but your squad selection presets could not be written into it.");
         if (!rt_unwinding) cpu.eax = 1;
         return;
     }
@@ -713,7 +713,7 @@ RT_WRAP(0082a9c0, load_game)
         rules_reset();
         real_players_reset();
         player_log_reset();
-        saved_teams_reset();
+        squad_presets_reset();
         squad_size_reset();
         game_marks_reset();
         o_0082a9c0();
@@ -815,9 +815,9 @@ RT_WRAP(0082a9c0, load_game)
         fprintf(stderr, "cm0102_recomp: the clean sheets and scout ratings of the save %s are damaged and left "
                 "out.\n", path);
     int teams = 0;
-    saved_teams_reset();
-    if (found && (teams = teams_read(host)) < 0)    /* as the player log: the game loads without them, and a box says so */
-        fprintf(stderr, "cm0102_recomp: the saved teams of the save %s are damaged and left out.\n", path);
+    squad_presets_reset();
+    if (found && (teams = presets_read(host)) < 0)    /* as the player log: the game loads without them, and a box says so */
+        fprintf(stderr, "cm0102_recomp: the squad selection presets of the save %s are damaged and left out.\n", path);
     if (year != SEASON_FIRST_YEAR || rules)
         fprintf(stderr, "recomp: the save is a game of %d/%02d with changing rules %s\n", year, (year + 1) % 100,
                 rules ? "on" : "off");
@@ -831,10 +831,10 @@ RT_WRAP(0082a9c0, load_game)
         season_calendar_log_entry("load");
         season_move_log_entries("load");
         auto_save_loaded(1);
-        if (teams < 0 || teams_locked()) {
+        if (teams < 0 || presets_locked()) {
             uint32_t loaded = cpu.eax;          /* the box goes through rt_callback */
-            season_box("Load Game", teams < 0 ? "The game is loaded, but its saved teams are damaged. They are left out." :
-                       "The game is loaded. Its saved teams come from a newer version of the game: this version keeps them "
+            season_box("Load Game", teams < 0 ? "The game is loaded, but its squad selection presets are damaged. They are left out." :
+                       "The game is loaded. Its squad selection presets come from a newer version of the game: this version keeps them "
                        "in the save, but cannot show them.");
             if (!rt_unwinding) cpu.eax = loaded;
         }
@@ -844,7 +844,7 @@ RT_WRAP(0082a9c0, load_game)
         rules_reset();
         real_players_reset();
         player_log_reset();
-        saved_teams_reset();
+        squad_presets_reset();
         squad_size_reset();
         game_marks_reset();
         season_change_reset();
@@ -864,7 +864,7 @@ RT_WRAP(00828110, create_game)
     else rules_reset();
     real_players_reset();
     player_log_reset();
-    saved_teams_reset();
+    squad_presets_reset();
     squad_size_reset();
     game_marks_new_game(rules_now);
     auto_save_made = 0;
@@ -902,7 +902,7 @@ RT_WRAP(0082ff40, free_game)
     rules_reset();
     real_players_reset();
     player_log_reset();
-    saved_teams_reset();
+    squad_presets_reset();
     squad_size_reset();
     game_marks_reset();
     season_change_reset();

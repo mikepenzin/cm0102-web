@@ -1,4 +1,4 @@
-/* Saved teams: who stands in for the players that are missing (team_fill.c). Players are their places 0 to n - 1 in the
+/* Squad selection presets: who stands in for the players that are missing (team_fill.c). Players are their places 0 to n - 1 in the
  * squad's list; nothing here reads the game's memory, so tests/rules/test_team_fill.c plays it over made-up squads. */
 #ifndef RECOMP_TEAM_FILL_H
 #define RECOMP_TEAM_FILL_H
@@ -23,8 +23,7 @@ typedef struct {
     const int *cannot, *counted;    /* for each player: FILL_*, or 0; 1 when the limit counts him */
     TfWeight weight;
     const void *ctx;
-    int want[TF_PLACES];            /* the saved team: a player, -1 a place saved empty, or TF_LEFT */
-    int swap[TF_PLACES];            /* whom the manager chose for a missing one, or -1 */
+    int want[TF_PLACES];            /* the preset: a player, -1 a place saved empty, which stays empty, or TF_LEFT */
 } FillTeam;
 
 /* Fills the places place[0..rows) of the team (at most 11) with the best assignment of the players not taken.
@@ -33,10 +32,8 @@ typedef struct {
  * stays the best one inside the limit. */
 void tf_assign(TfWeight weight, const void *ctx, int n, const int *first, const int *place, int rows, const int *counted,
                int limit, int *taken, int *team);
-/* The team with its gaps filled: team[s] a player or -1, why[s] FILL_* when the saved player of s is missing. */
+/* The preset with a stand-in for each missing player: team[s] a player or -1, why[s] FILL_* when the saved player of s is
+ * missing. First who is out by the limit, then the stand-ins in the room that is left: they never put out a saved player. */
 void tf_fill(const FillTeam *t, int *team, int *why);
-/* The players that the manager can choose for the place s of a missing one, in the order of the squad. Returns their
- * count. Each of them, once chosen, is in the team of tf_fill. */
-int tf_options(const FillTeam *t, int s, int *who);
 
 #endif

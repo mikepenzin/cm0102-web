@@ -1,9 +1,10 @@
-// Saved teams with the real engine, on a phone (real touches) and on a computer (the mouse) (src/recomp_rt/win/saved_teams.c): a new
-// game, the squad, Assistant > Pick best team, Save this team, the name typed, the team in the drop-down, chosen again, Undo team,
-// Saved teams...; then a team with an injured player: the box that says who is missing, Change, and Use this team.
-// In <picture folder>: every step on both sizes (phone-*.png, computer-*.png; the boxes: *-list, *-missing, *-change).
+// Squad selection presets with the real engine, on a phone (real touches) and on a computer (the mouse)
+// (src/recomp_rt/win/squad_presets.c): a new game, the squad, Assistant > Pick best team, Save, the name typed, a change, a second
+// preset, the first chosen again, Undo, Rename, Delete; then a preset with an injured player: the box that says who plays for him.
+// In <picture folder>, on both sizes (phone-*.png, computer-*.png): list-empty, save-live, save-box, save-grey, list, changed,
+// rename, delete, missing, replaced.
 //
-//   NODE_PATH=$(npm root -g) node web/test/savedteams-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify] [--phone | --computer]
+//   NODE_PATH=$(npm root -g) node web/test/squadpresets-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify] [--phone | --computer]
 //
 // --asyncify: the engine in <build-web>-asyncify. By hand (it needs the game files and an engine build).
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ import { createApp } from '../server.mjs';
 const { chromium } = createRequire(`${process.env.NODE_PATH ?? ''}/`)('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), asyncify = args.includes('--asyncify');
 const [build, game, shots] = args.filter((a) => !a.startsWith('--')).map((a) => resolve(a));
-if (!build || !game) { console.error('usage: savedteams-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify]'); process.exit(2); }
+if (!build || !game) { console.error('usage: squadpresets-check.mjs <build-web folder> <game folder> [picture folder] [--asyncify]'); process.exit(2); }
 if (shots) mkdirSync(shots, { recursive: true });
 let ok = true;
 const report = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
@@ -64,7 +65,7 @@ async function run(size) {
       const w = D + 0xba95e + i * 0x18c, area = s(w + 0x7a);
       let text = '';
       for (let k = 0, c; k < 60 && (c = v.getUint8(w + 0x80 + k)); k++) text += String.fromCharCode(c);
-      if ((u(w + 0xc) & 2) && u(w + 0x18)) rows.push({ text: text.trim().replace(/\s+/g, ' '), area, menu: menus.has(area), popup: s(w + 0x7c), action: u(w + 8), at: [0x10, 0x14, 0x18, 0x1c].map((o) => u(w + o)) });
+      if ((u(w + 0xc) & 2) && u(w + 0x18)) rows.push({ text: text.trim().replace(/\s+/g, ' '), area, menu: menus.has(area), live: u(w + 8) !== 0, popup: s(w + 0x7c), action: u(w + 8), at: [0x10, 0x14, 0x18, 0x1c].map((o) => u(w + o)) });
     }
     return { mode: u(D), top: u(u(0xb74c32)), menus: [...menus], rows };
   });
@@ -83,70 +84,98 @@ async function run(size) {
   };
   const tap = async (text, kind, ms, then) => tapAt(middle(await row(text, kind)), ms, then);
 
-  const has = async (text) => (await screen()).rows.some((r) => r.menu && r.text === text);
-  await picture('0-news');
-  await tap(/^Test Smoke$/, 'menu');
-  await tap('Arsenal Squad', 'item', 70, 2500);
-  await tap('Assistant', 'menu');
-  await tap('Pick best team', 'item', 70, 1500);
-  await tap('Assistant', 'menu');
-  check('the drop-down offers Save this team', await has('Save this team...'));
-  check('... and no Undo or list while there is nothing', !await has('Undo team') && !await has('Saved teams...'));
-  await picture('1-menu');
-  await tap('Save this team...', 'item', 70, 1500);
-  await picture('2-box');
-  const type = async (name) => {
+  const LABEL = 'Squad selection presets', rowsNow = async () => (await screen()).rows;
+  // The label of the drop-down left of Save, and Save itself: live or grey.
+  const now = async () => {
+    const rows = (await rowsNow()).filter((r) => !r.menu), save = rows.find((r) => r.text === 'Save'), sort = rows.find((r) => r.text === 'Sort By');
+    const at = save && sort && rows.find((r) => r.at[1] === save.at[1] && r.at[0] > sort.at[0] && r.at[2] <= save.at[0] + 2);
+    return `${at?.text}, ${save?.live ? 'live' : 'grey'}`;
+  };
+  const is = async (what, want) => { let got; for (let k = 0; k < 12 && got !== want; k++) { if (k) await wait(250); got = await now(); } check(what, got === want, got === want ? '' : got); };
+  const list = async () => (await rowsNow()).filter((r) => r.menu).map((r) => r.text);
+  const open = (label) => tap(new RegExp(`^${label}( \\*)?$`), 'menu');
+  const type = async (name, before = 0) => {
     const chip = p.locator('#type-chip'), there = phone && await chip.isVisible().catch(() => false);
-    if (phone) check('the page offers its keyboard for the name', there);
+    if (phone) check(`the page offers its keyboard for the name ${name}`, there);
     if (there) await chip.tap();
     await wait(400);
+    for (let k = 0; k < before; k++) { await p.keyboard.press('Backspace'); await wait(60); }
     await p.keyboard.type(name, { delay: 90 });
     await wait(800);
   };
-  await type('Gunners');
-  if (shots) await p.screenshot({ path: join(shots, `${asyncify ? 'asyncify-' : ''}${size}-page-typing.png`) });
-  await picture('3-typed');
-  await tap('Save', 'button', 70, 1500);
-  await picture('4-saved');
-  await tap('Assistant', 'menu');
-  check('the typed name stands in the drop-down', await has('Gunners'));
-  await picture('5-menu');
-  await tap('Gunners', 'item', 70, 1500);
-  // A new game without a match in the next 30 days: Pick best team takes a player who is out on loan too, and the team's box says so.
-  if ((await screen()).rows.some((r) => r.text === 'Use this team')) await tap('Use this team', 'button', 70, 1500);
-  await tap('Assistant', 'menu');
-  check('a chosen team can be undone', await has('Undo team'));
-  await tap('Saved teams...', 'item', 70, 1500);
-  await picture('6-list');
-  await tap('Close', 'button', 70, 1000);
+  // A player's place left of his name: a click takes him out of it, or puts him into the first free one.
+  const drop = async (position) => { const r = (await rowsNow()).filter((a) => !a.menu && a.at[1] > 340).find((a) => a.text === position); if (!r) throw new Error(`nobody at ${position}`); await tapAt(middle(r), 70, 1200); };
+  const pickBest = async () => { await tap('Assistant', 'menu'); await tap('Pick best team', 'item', 70, 1500); };
+  const ready = async () => { if ((await rowsNow()).some((r) => r.text === 'Ok')) await tap('Ok', 'button', 70, 1200); };
 
-  // An injured player in the place of a fit one, by hand: his position's box is left of the sign Inj.
-  await tap('Assistant', 'menu');
-  await tap('Pick best team', 'item', 70, 1500);
-  const list = (await screen()).rows.filter((r) => !r.menu && r.at[1] > 340), out = list.find((r) => r.text === 'DC'), inj = list.find((r) => r.text === 'Inj');
-  if (!out || !inj) { await picture('stopped'); throw new Error('no DC or no injured player in the squad list'); }
-  await tapAt(middle(out), 70, 1200);
-  const sign = (await screen()).rows.find((r) => !r.menu && r.text === 'Inj'), at = middle(sign);
-  await tapAt({ x: at.x - 1.5 * (sign.at[2] - sign.at[0]) * box.width / 1280, y: at.y }, 70, 1200);
-  await picture('7-injured');
-  await tap('Assistant', 'menu');
-  await tap('Save this team...', 'item', 70, 1500);
+  await tap(/^Test Smoke$/, 'menu');
+  await tap('Arsenal Squad', 'item', 70, 2500);
+  await is('no preset and nobody picked', `${LABEL}, grey`);
+  await pickBest();
+  await is('a selection that is no preset: Save is live', `${LABEL}, live`);
+  await picture('save-live');
+  await open(LABEL);
+  check('the list of no presets is Save... alone', (await list()).join() === 'Save...', (await list()).join());
+  await picture('list-empty');
+  await tap('Save...', 'item', 70, 1500);
+  check('the box', (await rowsNow()).some((r) => r.text === 'Cancel'));
+  await type('Big matches');
+  await picture('save-box');
+  if (shots) await p.screenshot({ path: join(shots, `${asyncify ? 'asyncify-' : ''}${size}-page-typing.png`) });
+  await tap('Save', 'button', 70, 1500);
+  await is('the typed name is the label, and Save is grey', 'Big matches, grey');
+  await picture('save-grey');
+  await drop('DC');
+  await is('a change: the mark, and Save is live', 'Big matches *, live');
+  await picture('changed');
+  await tap('Save', 'button', 70, 1500);
+  await type('Ten men', 11);
+  await tap('Save', 'button', 70, 1500);
+  await is('another name makes a new one', 'Ten men, grey');
+  await open('Ten men');
+  check('the list: the presets, the line, Save..., Rename..., Delete', (await list()).join() === 'Big matches,Ten men,Save...,Rename...,Delete', (await list()).join());
+  await picture('list');
+  await tap('Big matches', 'item', 70, 1500);
+  await ready();
+  check('the preset is in place', /^Big matches/.test(await now()), await now());
+  await open('Big matches');
+  await tap('Undo', 'item', 70, 1500);
+  await is('Undo: the selection from before', 'Ten men, grey');
+  await open('Ten men');
+  await tap('Rename...', 'item', 70, 1500);
+  await picture('rename');
+  await type('Ten', 7);
+  await tap('Save', 'button', 70, 1500);
+  await is('renamed', 'Ten, grey');
+  await open('Ten');
+  await tap('Delete', 'item', 70, 1500);
+  await picture('delete');
+  await tap('Yes', 'button', 70, 1500);
+  await is('deleted: no preset is in use', `${LABEL}, live`);
+
+  // Two injured players in the places of fit ones: a player's place is left of the sign Inj. The last two of the list, as one with a
+  // light injury (the amber sign) can play.
+  await pickBest();
+  await drop('DC');
+  await drop('ML');
+  const signs = (await rowsNow()).filter((r) => !r.menu && r.text === 'Inj');
+  if (signs.length < 2) { await picture('stopped'); throw new Error('no two injured players in the squad list'); }
+  for (const sign of signs.slice(-2)) {
+    const at = middle(sign);
+    await tapAt({ x: at.x - 1.5 * (sign.at[2] - sign.at[0]) * box.width / 1280, y: at.y }, 70, 1200);
+  }
+  await tap('Save', 'button', 70, 1500);
   await type('Cup');
   await tap('Save', 'button', 70, 1500);
-  await tap('Assistant', 'menu');
+  await is('saved with two injured players', 'Cup, grey');
+  await open('Cup');
   await tap('Cup', 'item', 70, 1500);
-  await picture('8-missing');
-  const shown = async (text) => (await screen()).rows.some((r) => r.text === text);
-  check('somebody is missing: the box asks', await shown('Use this team') && await shown('Change'));
-  await tap('Change', 'button', 70, 1500);
-  await picture('9-change');
-  const other = (await screen()).rows.filter((r) => !r.menu && r.at[1] > 190 && !/^(Back|More)/.test(r.text) && r.text && r.at[3] < 660 && r.at[0] > 180)[0];
-  await tapAt(middle(other), 70, 1500);
-  await picture('10-chosen');
-  await tap('Use this team', 'button', 70, 2000);
-  await picture('11-used');
-  await tap('Assistant', 'menu');
-  check('the team is used, with the manager\'s own man', await has('Undo team'));
+  const said = (await p.evaluate(() => document.getElementById('log')?.textContent ?? '')).match(/preset misses \d+: [^\n]*/g) ?? [];
+  check('somebody is missing: the box says who, and who plays', said.some((l) => /: Injured, in \d+/.test(l)) && (await rowsNow()).some((r) => r.text === 'Ok'), said.join(' | '));
+  await picture('missing');
+  await tap('Ok', 'button', 70, 1500);
+  await is('another player stands in: Save is live', 'Cup *, live');
+  await picture('replaced');
   check('no page errors', errors.length === 0, errors.join('; '));
   await ctx.close();
 }
@@ -156,5 +185,5 @@ try {
   await browser.close();
   server.close();
 }
-console.log(ok ? 'saved teams check: all ok' : 'saved teams check: FAILED');
+console.log(ok ? 'squad presets check: all ok' : 'squad presets check: FAILED');
 process.exit(ok ? 0 : 1);

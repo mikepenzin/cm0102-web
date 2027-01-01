@@ -82,7 +82,7 @@ typedef enum {
     OPT_ANY_SQUAD_STATUS,      /* switch, off: the squad status of a computer club's player on his profile (any_squad_status.c) */
     OPT_FACILITIES_NUMBER,     /* switch, off: a club's training facilities also as a number, 1 to 20 (facilities_number.c) */
     OPT_AUTO_SAVE_OWN_FILE,    /* switch, off: the game's Auto Save writes "<name> (auto).sav" (auto_save.c) */
-    OPT_SAVED_TEAMS,           /* switch, on (off while it is locked): teams of the player's own in the Assistant menu (saved_teams.c) */
+    OPT_SQUAD_SELECTION_PRESETS, /* switch, on (off while it is locked): the drop-down and Save of the squad screen (squad_presets.c) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
 #define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
     RULE_LIST(X)
@@ -154,7 +154,7 @@ int web_option_lock(const char *name, int locked);
  * option as it is (0), and the options box leaves its row out. The settings file is never changed by a lock. Returns 1
  * when the lock changed. locked: 0, LOCK_WHOLE, or LOCK_NEW for an option that gained values with a key of their own
  * (restricted_tactics), when only those wait. An engine without LOCK_NEW takes it as a whole lock. A new option that is
- * on by default (saved_teams) runs at off while it is locked: its default would open it before its day. */
+ * on by default (squad_selection_presets) runs at off while it is locked: its default would open it before its day. */
 enum { LOCK_WHOLE = 1, LOCK_NEW = 2 };
 int options_lock(OptionId id, int locked);
 int options_locked(OptionId id);

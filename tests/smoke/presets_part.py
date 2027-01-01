@@ -1,4 +1,4 @@
-"""The saved teams of a save (its part bosman_teams.dat, src/recomp_rt/win/teams_store.h), for the tests."""
+"""The squad selection presets of a save (its part bosman_teams.dat, src/recomp_rt/win/presets_store.h), for the tests."""
 import os
 import struct
 import sys
@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import savfile  # noqa: E402
 
 PART = "bosman_teams.dat"
-ROW = 240
+ROW = 252
 TACTIC = 0x18E3
 NUMBERS = struct.Struct("<20i i 2i 10i 11i 11H H")
 FIELDS = ("player", 20), ("captain", 1), ("playmaker", 2), ("piece", 10), ("shootout", 11), ("position", 11)
@@ -20,7 +20,7 @@ def unpack(data):
     for _ in range(count):
         human, reserves, national, flags, club = struct.unpack_from("<4BI", data, at)
         team = {"human": human, "reserves": reserves, "national": national, "flags": flags, "club": club,
-                "name": data[at + 8:at + 40].split(b"\0")[0].decode("latin-1"), "tactic": b""}
+                "name": data[at + 8:at + 40].split(b"\0")[0].decode("latin-1"), "tactic": b"", "made": list(data[at + 240:at + 251])}
         numbers, n = NUMBERS.unpack_from(data, at + 40), 0
         for field, k in FIELDS:
             team[field] = list(numbers[n:n + k])
@@ -40,6 +40,7 @@ def pack(teams, version=1):
         body += struct.pack("<4BI32s", t["human"], t["reserves"], t["national"], t["flags"], t["club"],
                             t["name"].encode("latin-1"))
         body += NUMBERS.pack(*[v for field, _ in FIELDS for v in t[field]], 0)
+        body += bytes(t.get("made", [0xFE] * 11)) + b"\0"
         body += t["tactic"] if t["flags"] & 1 else b""
     return struct.pack("<4I", version, 16 + len(body), len(teams), 0) + body
 

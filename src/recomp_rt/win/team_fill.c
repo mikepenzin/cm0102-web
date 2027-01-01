@@ -1,4 +1,4 @@
-/* Saved teams: the stand-ins for missing players, and the best assignment of players to places for every pick
+/* Squad selection presets: the stand-ins for missing players, and the best assignment of players to places for every pick
  * (picker.c). No game memory here. */
 #include "team_fill.h"
 
@@ -68,8 +68,6 @@ void tf_assign(TfWeight weight, const void *ctx, int n, const int *first, const 
 }
 
 
-static int able(const FillTeam *t, int i, int s) { return t->weight(t->ctx, i, 1, s) > -W_EMPTY; }
-
 static int find(const int *team, int from, int to, int i)
 {
     for (int s = from; s < to; s++)
@@ -77,55 +75,36 @@ static int find(const int *team, int from, int to, int i)
     return -1;
 }
 
-static int counted_in(const FillTeam *t, const int *team)
+/* The saved players who can play, in their places; then the last counted ones over the limit stay out, the bench first. */
+static void settle(const FillTeam *t, int *team, int *why)
 {
-    int n = 0;
-    for (int s = 0; s < t->slots; s++) n += team[s] >= 0 && t->counted[team[s]];
-    return n;
-}
-
-/* The players whose places are settled before anybody is found for the others, in this order:
- * 1. the saved players who can play;
- * 2. the limit: the last counted ones over it stay out, the bench first. So it is known who is missing before a choice;
- * 3. the manager's choices (but not the one for the place skip), place by place. One of the bench leaves his place there,
- *    and he still counts, so that makes no room: who is out by the limit stays out. A choice from outside that the limit
- *    has no room for is none; tf_options never offers such a one.
- * chosen[s]: the player of s is the manager's choice. */
-static void settle(const FillTeam *t, int skip, int *team, int *why, int *chosen)
-{
+    int room = t->limit;
     for (int s = 0; s < TF_PLACES; s++) {
         int i = s < t->slots ? t->want[s] : -1;
         team[s] = -1;
-        why[s] = chosen[s] = 0;
+        why[s] = 0;
         if (i == TF_LEFT) why[s] = FILL_LEFT;
         else if (i >= 0 && t->cannot[i]) why[s] = t->cannot[i];
-        else if (i >= 0 && find(team, 0, s, i) < 0) team[s] = i;
+        else if (i >= 0 && find(team, 0, s, i) < 0) {
+            team[s] = i;
+            room -= t->counted[i];
+        }
     }
-    int room = t->limit - counted_in(t, team);
     for (int s = t->slots - 1; s >= 0 && t->limit >= 0 && room < 0; s--) {
         if (team[s] < 0 || !t->counted[team[s]]) continue;
         why[s] = FILL_LIMIT;
         team[s] = -1;
         room++;
     }
-    for (int s = 0; s < t->slots; s++) {
-        int i = t->swap[s];
-        if (!why[s] || s == skip || i < 0 || t->cannot[i] || !able(t, i, s)) continue;
-        int at = find(team, 0, t->slots, i), costs = at < 0 && t->limit >= 0 && t->counted[i];
-        if ((at >= 0 && (at < TF_ELEVEN || s >= TF_ELEVEN)) || (costs && room < 1)) continue;
-        if (at >= 0) team[at] = -1;
-        team[s] = i;
-        chosen[s] = 1;
-        room -= costs;
-    }
 }
 
-/* The best assignment for the empty places from..to - 1. movable[i]: he has a place on the bench, and may come up from it. */
+/* The best assignment for the empty places from..to - 1 that had a player in the preset. movable[i]: he has a place on the
+ * bench, and may come up from it. */
 static void complete(const FillTeam *t, int from, int to, const int *first, const int *movable, int *team)
 {
     int place[TF_PLACES], rows = 0, taken[TF_PLAYERS], counted[TF_PLAYERS], limit = t->limit;
     for (int s = from; s < to; s++)
-        if (team[s] < 0) place[rows++] = s;
+        if (team[s] < 0 && t->want[s] != -1) place[rows++] = s;
     /* tf_assign takes every counted player for one who is in the team or free. So who cannot play is no counted one here,
      * and one of the bench, who counts wherever he stands, takes his room before. */
     for (int i = 0; i < t->n; i++) {
@@ -139,37 +118,16 @@ static void complete(const FillTeam *t, int from, int to, const int *first, cons
 
 void tf_fill(const FillTeam *t, int *team, int *why)
 {
-    int chosen[TF_PLACES], first[TF_PLAYERS] = {0}, movable[TF_PLAYERS] = {0};
-    settle(t, -1, team, why, chosen);
+    int first[TF_PLAYERS] = {0}, movable[TF_PLAYERS] = {0};
+    settle(t, team, why);
     /* The eleven: the saved bench first, then the squad. */
     for (int s = TF_ELEVEN; s < t->slots; s++) {
         if (t->want[s] >= 0) first[t->want[s]] = 1;
-        if (team[s] >= 0 && !chosen[s]) movable[team[s]] = 1;
+        if (team[s] >= 0) movable[team[s]] = 1;
     }
     complete(t, 0, TF_ELEVEN, first, movable, team);
     for (int s = TF_ELEVEN; s < t->slots; s++)
         if (team[s] >= 0 && find(team, 0, TF_ELEVEN, team[s]) >= 0) team[s] = -1;
     for (int i = 0; i < t->n; i++) { first[i] = 1; movable[i] = 0; }
     complete(t, TF_ELEVEN, t->slots, first, movable, team);
-}
-
-int tf_options(const FillTeam *t, int s, int *who)
-{
-    int now[TF_PLACES], why[TF_PLACES], settled[TF_PLACES], chosen[TF_PLACES], n = 0, count = 0;
-    tf_fill(t, now, why);
-    settle(t, s, settled, why, chosen);
-    if (!why[s]) return 0;
-    /* What is under the limit already: the settled ones, and the stand-ins in the rest of the eleven, so that a choice never
-     * costs another place its only man. The bench's stand-ins give way. */
-    for (int i = 0; i < t->n; i++)
-        count += t->counted[i] && (find(settled, 0, t->slots, i) >= 0 || (find(now, 0, TF_ELEVEN, i) >= 0 && now[s] != i));
-    for (int i = 0; i < t->n; i++) {
-        int bench = find(settled, TF_ELEVEN, t->slots, i) >= 0;
-        if (t->cannot[i] || now[s] == i || !able(t, i, s)) continue;
-        if (find(now, 0, TF_ELEVEN, i) >= 0 || find(settled, 0, TF_ELEVEN, i) >= 0) continue;
-        if (s >= TF_ELEVEN && (bench || find(now, TF_ELEVEN, t->slots, i) >= 0)) continue;
-        if (t->limit >= 0 && t->counted[i] && !bench && count >= t->limit) continue;
-        who[n++] = i;
-    }
-    return n;
 }

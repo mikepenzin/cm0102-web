@@ -1,4 +1,4 @@
-/* Saved teams: who stands in for a missing player, the manager's own choices, and the limit on foreign, non-EU or older
+/* Squad selection presets: who stands in for a missing player, and the limit on foreign, non-EU or older
  * players (src/recomp_rt/win/team_fill.c). Usage: team_fill_test */
 #include "team_fill.h"
 
@@ -10,7 +10,7 @@ static int bad;
 #define CHECK(c) do { if (!(c)) { if (bad++ < 40) printf("line %d: %s\n", __LINE__, #c); } } while (0)
 
 static int rating[TF_PLAYERS], keeper[TF_PLAYERS], cannot[TF_PLAYERS], counted[TF_PLAYERS];
-static int team[TF_PLACES], why[TF_PLACES], who[TF_PLAYERS];
+static int team[TF_PLACES], why[TF_PLACES];
 
 static long long weigh(const void *ctx, int i, int first, int s)
 {
@@ -29,15 +29,8 @@ static FillTeam squad(int n, int limit)
     keeper[0] = keeper[11] = 1;
     for (int i = 0; i < n; i++) rating[i] = 1000 - i;
     rating[11] = 1;                                         /* the second goalkeeper: nobody's first choice in the field */
-    for (int s = 0; s < TF_PLACES; s++) { t.want[s] = s < 16 ? s : -1; t.swap[s] = -1; }
+    for (int s = 0; s < TF_PLACES; s++) t.want[s] = s < 16 ? s : -1;
     return t;
-}
-
-static int offered(const FillTeam *t, int s, int i)
-{
-    for (int k = tf_options(t, s, who) - 1; k >= 0; k--)
-        if (who[k] == i) return 1;
-    return 0;
 }
 
 static int place_of(const FillTeam *t, int i)
@@ -58,45 +51,30 @@ static void one_too_many(void)
 {
     FillTeam t = squad(24, 2);
     counted[3] = counted[5] = counted[9] = counted[20] = 1;
-    tf_fill(&t, team, why);                                 /* no choice: the last of them is out, one from the bench plays */
+    tf_fill(&t, team, why);                                 /* the last of them is out, one from the bench plays */
     CHECK(why[9] == FILL_LIMIT && team[9] == 12 && team[3] == 3 && team[5] == 5 && team[12] == 16 && many(&t) == 2);
-    CHECK(offered(&t, 9, 17) && offered(&t, 9, 13) && !offered(&t, 9, 20) && !offered(&t, 9, 9) && !offered(&t, 9, 4));
-    t.swap[9] = 17;                                         /* another free player */
-    tf_fill(&t, team, why);
-    CHECK(team[9] == 17 && team[12] == 12 && why[9] == FILL_LIMIT && many(&t) == 2);
-    t.swap[9] = 13;                                         /* one of the bench */
-    tf_fill(&t, team, why);
-    CHECK(team[9] == 13 && team[13] == 16 && why[9] == FILL_LIMIT && !why[13] && many(&t) == 2);
-    t.swap[9] = 9;                                          /* the one who is over the limit, and another counted one */
-    tf_fill(&t, team, why);
-    CHECK(team[9] == 12 && many(&t) == 2);
-    t.swap[9] = 20;
-    tf_fill(&t, team, why);
-    CHECK(team[9] == 12 && many(&t) == 2);
 }
 
-static void two_too_many(void)
+/* A place saved empty stays empty: nobody was taken away there. */
+static void empty_stays_empty(void)
 {
-    FillTeam t = squad(24, 1);
-    counted[3] = counted[5] = counted[9] = 1;
-    t.swap[5] = 18;
-    t.swap[9] = 19;
-    tf_fill(&t, team, why);
-    CHECK(why[5] == FILL_LIMIT && why[9] == FILL_LIMIT && team[5] == 18 && team[9] == 19 && many(&t) == 1);
-}
-
-static void room_for_one(void)
-{
-    FillTeam t = squad(24, 3);
-    counted[3] = counted[5] = counted[20] = counted[16] = 1;
+    FillTeam t = squad(24, -1);
+    t.want[7] = t.want[13] = -1;
     cannot[4] = FILL_INJURED;
-    t.want[15] = -1;                                        /* the free place of the bench takes 16, the best: he counts */
     tf_fill(&t, team, why);
-    CHECK(why[4] == FILL_INJURED && place_of(&t, 16) >= TF_ELEVEN && many(&t) == 3);
-    CHECK(offered(&t, 4, 20));                              /* the manager's choice comes before the bench's fill */
-    t.swap[4] = 20;
+    CHECK(team[7] < 0 && team[13] < 0 && !why[7] && !why[13] && team[4] == 12 && team[12] == 7);
+    for (int s = TF_ELEVEN; s < 16; s++) t.want[s] = -1;
     tf_fill(&t, team, why);
-    CHECK(team[4] == 20 && place_of(&t, 16) < 0 && many(&t) == 3);
+    CHECK(team[4] == 7 && team[7] < 0 && team[11] < 0);
+}
+
+/* Nobody can keep goal: the place stays empty. */
+static void no_keeper(void)
+{
+    FillTeam t = squad(24, -1);
+    cannot[0] = cannot[11] = FILL_INJURED;
+    tf_fill(&t, team, why);
+    CHECK(why[0] == FILL_INJURED && team[0] < 0 && why[11] == FILL_INJURED && team[11] == 16);
 }
 
 /* A player who cannot play takes no room under the limit. */
@@ -105,8 +83,8 @@ static void injured_take_no_room(void)
     FillTeam t = squad(24, 2);
     counted[3] = counted[4] = counted[5] = counted[16] = 1;
     cannot[4] = cannot[5] = FILL_INJURED;
-    for (int s = TF_ELEVEN; s < 16; s++) t.want[s] = -1;
     rating[16] = 2000;
+    for (int s = TF_ELEVEN; s < 16; s++) cannot[t.want[s]] = FILL_AWAY;
     tf_fill(&t, team, why);
     CHECK(many(&t) == 2 && place_of(&t, 16) >= 0 && place_of(&t, 16) < TF_ELEVEN);
 }
@@ -120,17 +98,10 @@ static void bench_keeps_its_place(void)
     for (int s = TF_ELEVEN; s < 16; s++) rating[s] = 10;
     rating[16] = 2000;
     for (int s = TF_ELEVEN; s < 16; s++)
-        if (s != 14) t.want[s] = -1;
+        if (s != 14) t.want[s] = TF_LEFT;
     keeper[17] = 1;
     tf_fill(&t, team, why);
     CHECK(!why[14] && place_of(&t, 14) >= 0 && place_of(&t, 16) < 0 && many(&t) == 2);
-}
-
-static int holes(void)
-{
-    int n = 0;
-    for (int s = 0; s < TF_ELEVEN; s++) n += team[s] < 0;
-    return n;
 }
 
 static void sound(const FillTeam *t)
@@ -141,13 +112,13 @@ static void sound(const FillTeam *t)
         CHECK(team[s] < 0 || !cannot[team[s]]);
         for (int k = 0; k < s; k++) CHECK(team[s] < 0 || team[k] != team[s]);
         if (i >= 0 && !why[s]) CHECK(place_of(t, i) >= 0);
+        if (i == -1) CHECK(team[s] < 0 && !why[s]);
         if (i >= 0 && why[s] != FILL_LIMIT) CHECK(why[s] == cannot[i]);
         if (i >= 0 && why[s] == FILL_LIMIT) CHECK(t->limit >= 0 && counted[i] && place_of(t, i) < 0);
     }
 }
 
-/* Made-up squads: everybody whom the box offers is in the team once chosen, in the place he was chosen for, and so are
- * the ones chosen before him; the team is never over the limit, and no choice leaves a hole in the eleven. */
+/* Made-up squads: nobody twice, nobody who cannot play, never over the limit, every saved player who can play is there. */
 static void any_squad(unsigned seed)
 {
     srand(seed);
@@ -169,32 +140,13 @@ static void any_squad(unsigned seed)
     }
     tf_fill(&t, team, why);
     sound(&t);
-    for (int step = 0; step < 4; step++) {
-        int missing[TF_PLACES], m = 0;
-        tf_fill(&t, team, why);
-        for (int s = 0; s < t.slots; s++)
-            if (why[s]) missing[m++] = s;
-        if (!m) return;
-        int s = missing[rand() % m], all[TF_PLAYERS], gaps = holes();
-        int k = tf_options(&t, s, all), before = t.swap[s];
-        for (int j = 0; j < k; j++) {
-            t.swap[s] = all[j];
-            tf_fill(&t, team, why);
-            CHECK(team[s] == all[j]);
-            CHECK(holes() <= gaps);
-            for (int p = 0; p < t.slots; p++)
-                if (t.swap[p] >= 0) CHECK(place_of(&t, t.swap[p]) >= 0);
-            sound(&t);
-        }
-        t.swap[s] = k ? all[rand() % k] : before;
-    }
 }
 
 int main(void)
 {
     one_too_many();
-    two_too_many();
-    room_for_one();
+    empty_stays_empty();
+    no_keeper();
     injured_take_no_room();
     bench_keeps_its_place();
     for (unsigned seed = 1; seed <= 3000; seed++) any_squad(seed);
