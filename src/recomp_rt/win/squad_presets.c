@@ -14,8 +14,11 @@
  * who and why. 0x896a90 drops the game's own undo copy (0x896b9c..0x896bd4), which has no tactic either, so Undo has a
  * copy here.
  *
- * Not while a match day exists ([0xb67a50], set at 0x5cd2e9 and cleared at 0x5cd37c): each side of a match writes its own
- * copy of the row back when it is taken away (0x6dbb10 from 0x6b9863).
+ * Not while the club's match is under way: each side of a match writes its own copy of the row back when it is taken away
+ * (0x6dbb10 from 0x6b9863; in_match).
+ *
+ * "Changed" (Save live, the star): differs(). The tactics screen makes the order of the shootout again whenever it is opened
+ * (0x8a9370, called at 0x8a7bfc), so the order that the game made is kept with the preset and counts as its own (takers_made).
  *
  * The boxes are screens of the runtime on the game's stack, pushed with flag 1 as Game Settings (0x8238bb). The host of an
  * online game builds the screens of its guests too, so what a box knows is kept for each player slot, and the presets are
@@ -694,7 +697,7 @@ static int use(Box *b, int n)
         b->miss[i].why = (uint8_t)why;
         b->miss[i].bench = s >= TEAM_ELEVEN;
         b->miss[i].in = f.in[s] ? id_of(f.in[s]) : s < TEAM_ELEVEN && (t.position[s] & 1) ? -2 : -1;
-        fprintf(stderr, "recomp: preset misses %d: %s, in %d\n", f.want[s], labels[why][0], id_of(f.in[s]));
+        fprintf(stderr, "recomp: preset misses %d: %s, in %d\n", f.want[s], labels[why][0], (int)b->miss[i].in);
     }
     snprintf(undos[slot()].used, TEAM_NAME, "%s", before ? before->name : "");
     apply(b->club, b->team, &t, &f);

@@ -18,6 +18,11 @@ logs (RECOMP_SCREEN_LOG), and the presets from the save of the next day.
     left     a player sold, and one whose number went to another person: each is out with his reason, each place has
              another player, nobody plays twice
     limit    one counted player over the limit of the next match: who stands in
+    foreign  the same by the game's own rule (0x8cf7e0), before a league match: five from outside the EU, where three may play; and five made
+             Nigerians in the save, who have no work permit
+    keeper   the goalkeeper of a preset gone and nobody in the squad who can keep: his place stays empty, and the box says so
+    club     a manager who changes his club: the presets of the old one are not offered, and are there when he comes back
+    managers two managers in one game: each sees and chooses his own alone
     bench    nine on the bench: no more come than the next match allows, and Save stays grey; places saved empty stay empty
     others   the presets of another manager, of the reserves and of another club are not offered and stay in the save
     locked   the feature locked or off: the screen is the one of before (--ref-build: the same picture as main's), and
@@ -330,6 +335,99 @@ def case_limit(a, base):
             ("the limit holds", p[9] not in one["player"], "")]
 
 
+def changed(source, path, staff=None, player=None):
+    """The save with some of its people changed: staff(id, row of staff.dat), player(id, row of player.dat), each a bytearray."""
+    sav = parts.savfile.Sav(source)
+    people, data = bytearray(sav.read_member("staff.dat")), bytearray(sav.read_member("player.dat"))
+    for at in range(0, len(people), 0x6E):
+        who, k = struct.unpack_from("<i", people, at)[0], struct.unpack_from("<i", people, at + 0x61)[0]
+        for table, start, size, change in ((people, at, 0x6E, staff), (data, k * 70, 70, player if k >= 0 else None)):
+            if change:
+                row = table[start:start + size]
+                change(who, row)
+                table[start:start + size] = row
+    sav.write_member("staff.dat", bytes(people))
+    sav.write_member("player.dat", bytes(data))
+    sav.save(path)
+    return path
+
+
+def case_foreign(a, base):
+    """16 August: the next match is a league one, where three from outside the EU may be in the squad."""
+    made = Run(a, "foreign-made", a.start, [], days=33, limit=600)
+    best = Run(a, "foreign-best", made.save, [item(0), save_as("Best")], ready=BACK, days=12).named("Best")
+    if not best:
+        return [("Pick best team, saved", False, "")]
+    nigeria = best["player"][1:6]
+
+    def abroad(who, row):                                                    # the nation +0x1a (137 is Nigeria), the second nationality +0x1e
+        if who in nigeria:
+            struct.pack_into("<2i", row, 0x1A, 137, -1)
+    path = changed(written(a, "permit", [dict(best, flags=1)], source=made.save), os.path.join(a.keep, "permit-5.sav"), staff=abroad)
+    r = Run(a, "permit", path, [preset(0) + ["6000 dump {d}/missing.bmp"], OK], ready=BACK, days=12)
+    out = [("five made Nigerians, without a permit: none of them plays", r.pick(0) and {w: r.misses[w][0] for w in r.misses} ==
+            {w: "No work permit" for w in nigeria} and sound(best, r.pick(0), r.misses), (nigeria, r.misses))]
+    # Gilberto Silva, Luzhny, Toure, Kanu and Stepanovs are from outside the EU and have their permits.
+    five = [8716, 8552, 623, 856, 7872]
+    rest = [v for v in best["player"] if v >= 0 and v not in five]
+    t = dict(copy.deepcopy(best), name="Five", flags=0, tactic=b"", captain=[rest[0]], playmaker=[-1, -1], piece=[-1] * 10, shootout=[-1] * 11,
+             player=rest[:1] + five + rest[1:6] + [-1] * 9)
+    r = Run(a, "foreign", written(a, "foreign", [t], source=made.save), [preset(0) + ["6000 dump {d}/missing.bmp"], OK], ready=BACK, days=12,
+            env={"RECOMP_FOREIGN_LOG": "1"})
+    now = r.pick(0)
+    rule = re.search(r"foreign rule club 362 .* non-eu 3 foreign -1", r.log)
+    fit = [w for w in five if "limit" in r.misses.get(w, ("limit",))[0].lower()]
+    over = [w for w in five if "limit" in r.misses.get(w, ("",))[0].lower()]
+    return out + [("the next match has the rule: three from outside the EU", bool(now and rule), r.log[-300:]),
+                  ("the first three who can play stay, the others are out by the limit", now and len(fit) > 3 and over == fit[3:] and
+                   all(w in now["player"] for w in fit[:3]) and sum(w in five for w in now["player"]) == 3, (r.misses, now and now["player"])),
+                  ("every place has a player", now and all(v >= 0 for v in now["player"][:11]), now and now["player"])]
+
+
+def case_keeper(a, base):
+    other = next(p for c in range(CLUB + 1, CLUB + 60) for p in parts.squad(a.start, c))
+    squad = set(parts.squad(a.start, CLUB))
+
+    def no_hands(who, row):                                                  # the rating as a goalkeeper, +0x0f
+        if who in squad:
+            row[0x0F] = 1
+    t = copy.deepcopy(base)
+    t["player"][0] = other
+    path = changed(written(a, "keeper", [t]), os.path.join(a.keep, "keeper-none.sav"), player=no_hands)
+    r = Run(a, "keeper", path, [preset(0) + ["6000 dump {d}/missing.bmp"], OK])
+    now = r.pick(0)
+    return [("nobody goes in goal, and the box says that there is no goalkeeper", r.misses.get(other) == ("Has left the club", -2), r.misses),
+            ("his place is empty, the other ten are in theirs", now and now["player"][0] == -1 and now["player"][1:11] == base["player"][1:11],
+             now and now["player"])]
+
+
+def case_club(a, base):
+    move = lambda club: {"RECOMP_TEST_CLUB_JOB": club}  # noqa: E731
+    there = Run(a, "club-there", written(a, "club", [dict(base, name="Old")]), [item(0), line(0, 0), name_it("New")], env=move("Barnsley"))
+    both = [there.named(n) for n in ("Old", "New")]
+    out = [("the presets of the old club are not offered: Save... is the only line", "manages Barnsley" in there.log and all(both), there.states()),
+           ("each stays under its own club", all(both) and both[0]["club"] == CLUB != both[1]["club"], "")]
+    if not all(both):
+        return out
+    home = Run(a, "club-home", there.save, [preset(0)], env=move("Arsenal"), ready=BACK, days=12)
+    return out + [("back at the old club: its preset is there, and only that", home.pick(0) and home.pick(0)["label"] == "Old" and
+                   not differs(base, home.pick(0)), home.states())]
+
+
+def case_managers(a, base):
+    add = [["500 click 45 342", "2500 click 140 354", "5000 click 560 246", "5500 type Second", "7000 click 560 310", "7500 type Man",
+            "9500 click 705 572", "14000 click 705 572", "18500 click 155 187", "23000 click 722 14", "27500 click 705 572", "32000 move 400 560"]]
+    mine = ["500 click 45 165", "3000 click 150 156", "6000 move 400 560"]
+    r = Run(a, "managers", written(a, "managers", [dict(base, name="First's")]), [
+        *add, mine, item(0), line(0, 0), name_it("Second's"), item(3), preset(0),                        # Barnsley
+        ["500 click 45 337", "2500 click 164 354", "5000 move 400 560"], mine, preset(0)], days=0)
+    kept = re.findall(r"recomp: preset (.*) kept", r.log)
+    one, two = r.pick(0), r.pick(1)
+    return [("the second manager's list has Save... alone, then his own", kept == ["Second's"] and one and one["label"] == "Second's", r.states()),
+            ("the first manager's has his own, and it comes back", two and two["label"] == "First's" and not differs(base, two), r.states()),
+            ("they are two selections", one and two and not {*one["player"]} & {*two["player"]} - {-1}, "")]
+
+
 def case_bench(a, base):
     squad = [p for p in parts.squad(a.start, CLUB) if p not in base["player"][:11]]
     t = copy.deepcopy(base)
@@ -495,14 +593,16 @@ def case_match(a, base):
     steps = quick.steps("{d}/x.bmp")
     steps = steps[:steps.index("wait match")]
     k = steps.index("3000 click 540 159 | 928 205")                        # Pick best team, where the game asks for a team
-    chosen = ["4000 click 400 135 | 680 173", "5500 click 420 159 | 720 205", "7500 dump {d}/missing.bmp"]
-    steps = steps[:k] + chosen + steps[k + 1:] + ["wait match", "wait label:Kick Off"] + quick.MATCH_TO_END
+    # ... in the Assistant menu, which the step before opens: the presets in place of both
+    chosen = ["1500 click 400 135 | 680 173", "3000 click 420 159 | 720 205", "5000 dump {d}/missing.bmp",
+              *(f"{5500 + 500 * i} click 725 {375 + 9 * i} | 1160 {463 + 12 * i}" for i in range(5))]           # Ok, one to three missing
+    steps = steps[:k - 1] + chosen + steps[k + 1:] + ["wait match", "wait label:Kick Off"] + quick.MATCH_TO_END
     t = full(base)
     r = Run(a, "match", written(a, "match", [t]), [], mode="widescreen", steps=steps, days=quick.MATCH_DAYS, limit=900,
             env={"RECOMP_SCRIPT_SOFT_WAIT": "1"})
     return [("the preset is offered where the game asks for one before the match", "recomp: preset Full:" in r.log, r.log[-300:]),
             ("the match is played with it to the end", "script reached label:Continue" in r.log and os.path.exists(r.save), ""),
-            ("the preset is the same after the match", r.presets == [t], "")]
+            ("the preset is the same after the match, and the one in use", r.presets == [dict(t, flags=t["flags"] | 2)], "")]
 
 
 CASES = {n[5:]: f for n, f in list(globals().items()) if n.startswith("case_")}

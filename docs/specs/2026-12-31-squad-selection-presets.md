@@ -1,25 +1,30 @@
-# Saved teams: the plan
+# Squad selection presets
 
-31 December 2026; built on 1 January 2027 (squad_presets.c, presets_store.c, picker.c `picker_fill`). "As built" at the end says what
-was read for it and where it differs from the plan. The owner wants several teams of the player's own (Big matches, League, Cup),
-chosen before a match. Key `squad-selection-presets`, Club Legends first.
+Built on 1 January 2027 (squad_presets.c, presets_store.c, team_fill.c, picker.c `picker_fill`). The owner wants the squad selection
+of today kept under a name, several of them (Big matches, League, Cup), and chosen from a drop-down as a tactic is. Key and option
+`squad-selection-presets`, Club Legends first. This text says what was built; an earlier plan (saved teams in the Assistant menu, with a
+box to manage them) was replaced by the owner's decision of 1 January 2027 before any release.
 
-Sketches: [desktop](2026-12-31-squad-selection-presets/desktop.svg), [phone](2026-12-31-squad-selection-presets/phone.svg). Own drawings, invented names.
-
-Read in the clean `cm0102.exe` 3.9.68 (SHA-256 0c78e7da…ff86) unless marked **map** (a name of the function map only) or **unknown**.
-Nothing was run for this plan.
+Read in the clean `cm0102.exe` 3.9.68 (SHA-256 0c78e7da…ff86) unless marked **map** (a name of the function map only).
 
 ## What the player gets
 
-- Squad, Assistant: the saved teams stand in the drop-down by name, under the three picks. One click on the name, as Pick best team.
-- **Save this team...** keeps the eleven, the bench, the captain, the takers and, if wanted, the tactic. Names: Big matches, League and
-  Cup are ready to choose, or the player types one. At most 6 for each squad.
-- **Saved teams...** (there once one is saved): use, replace with today's, rename, delete, tactic yes or no.
-- Everybody can play: the team is set at once. Somebody cannot: a box says who, why and who comes in. Change picks another. Use this team or Back.
-- **Undo team** stands in the drop-down until the manager changes the team or the tactic, or the next day comes; leaving the squad screen does not end it. It gives back the team and the tactic from before.
-- Everything of today stays: Pick best, most match-fit, under-21, Clear squad, Team views.
+The squad screen of every squad the manager has (first team, reserves, national, B, under-21), in the row View | Sort By | … | Assistant |
+Filter, at the free place between x 0x169 and 0x211 of the classic picture:
 
-## How the game keeps a team
+- **A drop-down.** Its label is the name of the preset in use, with " *" once the selection differs from it, and "Squad selection presets" when
+  none is in use. Its list: the presets, the one in use ticked; a line; Save..., Rename..., Delete; Undo while there is something to
+  take back. Rename... and Delete are there for the one in use only. With no preset yet: Save... alone.
+- **Save** beside it, live as soon as the selection differs from the preset in use or none is in use; grey while it equals it, and while
+  nobody is selected. Save... in the list is the same, grey at the same times.
+- **The box of Save**: the name, filled with the one in use, Cancel, Save. The same name replaces, another makes a new one, and a line says so.
+  Ten for each squad; then only an old name can be saved, and the line says that. Rename: the same box. Delete: a question, Yes / No.
+- **Choosing one** sets it at once: the eleven, the bench, captain, playmakers, set pieces, shootout and tactic. Whoever cannot play is
+  replaced, and one box with Ok says who, why and who plays. The preset keeps the man it was saved with for the next time; the
+  selection differs from it now, so Save is live.
+- The Assistant menu is as it was. With the option off, or locked before its day, so is the whole row.
+
+## How the game keeps a selection
 
 The store is `[0xde1d08]`, its rows at +0x601, 0x91 bytes each, the row number from 0x8982b0 (club, team).
 
@@ -43,155 +48,84 @@ The tactics screen writes it back as one plain copy of the whole block (0x8a80f7
 **The original does this once already.** Holiday's "use current team" stores 16 players and their positions (0x5feb60, from 0x5fec51). On return it clears the
 team and puts back each player who is still at the club (0x762600 to 0x76267b). It leaves holes; ours does not.
 
-## Choosing a team, step by step
+**The shootout order changes by itself.** The tactics screen of the manager's own club makes it again each time it is opened (0x8a9370, called from the
+screen's constructor 0x8a7440 at 0x8a7bfc; it writes with the setter 0x898150), also when it is left with Cancel.
 
-1. Find each saved player in the club's squad now (`rt_squad_slots`, squad_size.c, the extra places too). A place saved as empty is
-   filled by the rule of step 4, and nobody is called missing for it.
-2. Can he play the next match? The tests of picker.c `load`: injured 0x62c400, away 0x7757d0, then the squad screen's own 0x45cbe0 (loaned out, banned,
-   not eligible, no work permit). Run them inside `picking`, so that no daily update runs and no random number is drawn.
-3. The reason, in the order and words of the original's check before a match (0x7260f0): international duty, loan, cup-tied, not registered for Europe, banned,
-   injured, no work permit. A player who is not in the squad: "has left the club". Which code gives which text there is still to be read (step A).
-4. Replacement: first the saved bench, then the rest of the squad, by the Assistant's own rule and inside the limit on foreign players (`match_limit`, 0x8cf880). The
-   others keep their places. No keeper left: the place stays empty, as Pick best team does, and the box says so.
-5. The bench is as long as the next match allows (fixture +0x4d, low 4 bits; 5 with no match in 30 days, at most 9, as picker.c). Longer saved bench: the first
-   ones. Shorter: filled by the same rule, and the box says so only when somebody is missing.
-6. The tactic, if saved with the team. If not, today's tactic stays; when its positions (+0x12d) differ from those at the save, the same eleven are placed again by the Assistant's rule.
-7. Write with the original's functions, **every field, the empty ones too**: the clear 0x896fe0 empties only the 20 players, so without this the takers of the team before would stay.
-   In this order:
-   - clear 0x896fe0, then the players 0x896a90;
-   - captain 0x897880, never without a player (it opens the game's error box). Captain missing: the original's best choice (0x6e1cf0, as picker.c);
-   - playmakers 0x897ee0 and set pieces 0x897bb0. A first choice who is missing: the second moves up. Empty places: the second choice first, then the first, since emptying the first
-     moves the second up (0x897fab, 0x897c83);
-   - shootout 0x898150, last: for each of the 11 saved **players**, the place where he stands now. One who is missing: the place of his replacement. Not in the eleven: -1, empty.
+## "Differs": what lights Save
 
-**Restricted tactics** (the rule of the game, restricted_tactics.c) still holds. On: no tactic can be loaded, so a saved team brings the players only and the tick is not shown.
-`positions_only`: a saved tactic gets the same treatment as a loaded one. A tactic kept before the rule was changed must not be a way round it: a check of its own.
+Compared with the preset in use: the players and their places, as far as the next match has places on the bench; the captain, the
+playmakers, the set pieces, the shootout; of the tactic the positions, arrows, places and instructions (+0x12d up to +0x5eb). Not compared:
 
-Undo: 0x896a90 throws the game's own undo copy away (0x896b9c to 0x896bd4), so the runtime keeps its own row and tactic.
+- the rest of the tactic (+0x5eb up to +0x187b), a lookup that the game makes from the places (0x5b7160);
+- a shootout order that the game made itself. The preset keeps the last such order beside its own (`made`, the wrap of 0x8a9370), and a
+  selection with either is the preset's. An order that the player sets is a change;
+- the tactic, while the rule Restricted tactics is on, as then no preset brings one, and for a preset that has none.
+
+So a day that passes, a game saved and loaded, and the tactics screen opened and left with Cancel or Ok do not light Save (case `quiet`).
+Which preset is in use is kept in the save.
+
+## Choosing one, step by step
+
+1. Each saved player is looked up in the squad of now (`rt_squad_slots`, the extra places too). A place that was saved empty stays empty.
+2. Can he play the next match? The tests of picker.c `load`: injured 0x62c400, away 0x7757d0, then the squad screen's own 0x45cbe0.
+   They run inside `picking`, so no daily update runs and no random number is drawn.
+3. The reasons, short ones of our own, as the original's are whole sentences. The codes of 0x8cf5e0, read from their sentences in 0x7260f0: 1 cup-tied, 2 not
+   eligible, 3 a trialist, 4 a second club, 5 to 7 signed too late, 8 not registered for Europe, 9 absent without permission, 10 and 11 his loan. On loan 0x4cf6d0 with
+   0x4cf5a0, banned 0x55d270, work permit 0x8c7560, left the club: not in the squad.
+4. The limit on foreign, non-EU or older players (`match_limit`, the game's own check 0x8cf880): the last counted ones over it go out, the bench first.
+5. Who stands in: first the saved bench, then the rest of the squad, by the Assistant's rule and inside the limit. He never puts out a saved player.
+   No goalkeeper left: the place stays empty, as Pick best team leaves it, and the box says so.
+6. The bench is as long as the next match allows (fixture +0x4d, low 4 bits; 5 with no match in 30 days, at most 9). Of a longer saved bench the first ones come.
+7. Written with the original's functions, **every field, the empty ones too**, as the clear 0x896fe0 empties only the 20 players: the clear, the players 0x896a90, the captain
+   0x897880 (never without a player: it opens the game's error box; the original's best choice 0x6e1cf0 when he is missing), the playmakers 0x897ee0 and set pieces 0x897bb0
+   (a missing first choice: the second moves up), the shootout 0x898150 last, for each saved **player** the place where he stands now.
+8. The tactic: the whole block, as the tactics screen writes it back. Restricted tactics on: none comes, and a preset saved again under the rule keeps the tactic it had.
+   `positions_only`: a tactic saved before the rule is treated in the match as a loaded one.
+
+**Undo** gives back the selection, the roles, the tactic and which preset was in use. The game's own undo (0x897250, 0x896fe0) has only the 20
+players, and 0x896a90 throws it away (0x896b9c to 0x896bd4), so the runtime has a copy. It is offered on the same day, until the selection
+or the tactic is changed; opening the tactics screen does not take it away.
+
+**Not offered while the club's match is under way.** The match keeps a copy of the row from its start (0x6b531c, 0x6dbafc) and writes it back at its end
+(0x6dbb6c, from 0x6b549e). What holds the copy is the engine at +0x57 of the club's entry in the match day `[0xb67a50]` (entries at `[+0x19]`, 0x69 bytes each, `[+0x21]` of them, the clubs at
++0x20 and +0x24, 0x6b5a31 to 0x6b5a46). Before that, when the game asks for a team (0x7260f0), they are offered: that is the moment to choose one.
 
 ## Where it is stored
 
-A part of the save of our own, `bosman_teams.dat`, as `bosman_rules.dat` (`save_part.h`; the order of the writes in season.c `add_parts`). Written only when a team is saved.
+A part of the save of our own, `bosman_teams.dat` (presets_store.h has its layout), written only once a preset is saved. One entry: the manager, first team
+or reserves, club or nation, flags (one: in use), the name (1 to 24 letters of cp1252), the ids, the 11 positions, `made`, and the tactic block: 252 bytes, about 6.6 KB with the tactic.
 
-- One entry: the human's number, first team or not, club or nation, name (32 bytes), flags, the ids above, the 11 positions, and the tactic block if wanted.
-  About 6.6 KB with a tactic, under 0.3 without.
-- **The shootout order is kept as 11 player ids**, not as the game's places: step 6 can put the same eleven in other places.
-- **A temporary grey player** (staff id at or above the staff count `[0xae2364]`) is never saved: his place, and any role he has, is saved as empty. His id is used again for others.
-- **In memory** the teams go with each new game, each load without the part and each failed load, at the places in season.c where `player_log_reset` stands. A failed write of the part counts as the
-  player log's: the save is whole without it. It comes last in `add_parts`.
-- **The human's number** is counted back from the end of the staff list, never his staff id: Add leagues puts new people in before the humans (leaguesmerge.js 332). **A national
-  team** is kept by its nation: its club id moves too when clubs are added.
-- **A player's id can be used again** by a new youngster after he retires (0x7abac0). The hook exists: `PlayerStats::reset_player` 0x7c6650 (clean_sheets.c). There the id leaves every saved team.
-- A new human in the same place: `player_log_forget_manager`'s site (scout_rating.c) empties his teams.
-- A damaged part or a later version: the game loads without saved teams and says so; a later version's bytes are kept and written back.
+- The manager is counted back from the end of the staff list: Add leagues puts new people in before the managers. A national side is kept by its nation.
+- A temporary grey player (staff id at or above `[0xae2364]`) is saved as an empty place. A player's number that goes to another person (0x7c6650, when he retires, 0x7a59e0 and 0x7abac0)
+  leaves a mark: the box then says "A former player, has left the club".
+- A new manager in an old one's slot gets none of his. A damaged part: the game loads without presets and says so. A newer part goes back as it was.
 
 | Case | What happens |
 |---|---|
-| Save, load, save backup, Cloud Saves, another device | It travels inside the save |
-| PC game 3.9.68, or an edition without this | It loads and skips our part. Its next save has none: the saved teams are gone, the team picked at that moment stays. No wrong value anywhere |
-| Download for the PC game (pcsave.js) | The part is copied as it is |
-| Add leagues | Needs its row in `leaguessites.js`, and a look at `moveManager`, which searches every part for the manager's id |
+| Save, load, backup, Cloud Saves, another device | It travels inside the save |
+| PC game 3.9.68, or an edition without this | It loads and skips the part. Its next save has none: the presets are gone, the selection of that moment stays |
+| Add leagues | Its row in `leaguessites.js`: the clubs' and players' new numbers |
 | More managers in one game | Each has his own |
-| Change of club | The teams of the old club are not shown at the new one. They are there again if he comes back; players who left count as missing |
-| National team, B team, reserves | Lists of their own. A player not called up is missing |
-| Network, host | As alone |
-| Network, joiner | The host's game builds his screens and keeps his teams, in the host's save. He has it when the host has it. Typing a name on his screen is to be tried in step A |
-| During a match | Not offered while the match exists, whatever screen is open: the match writes its copy of the row back when it is taken away (0x6dbb10, from 0x6b9863), over any team chosen before that. The tactics screen is as today |
+| Change of club | The presets of the old club are not shown at the new one, and are there again when the manager comes back |
+| Online | The host's game keeps the presets of all, in the host's save; nobody's reach another's computer. The option and the early access are the host's, as for every option of the game |
 
-## Texts, phone, gate
+## Width
 
-- The Assistant's labels are plain English in the code today (assistant.c). The new ones, and the old ones beside them, get a table in the ten languages (about 25 short lines), so that one drop-down has one
-  language. The reasons use the original's own sentences through 0x66f4e0, in the game's language where its file has them. Page texts: skill `web-languages`.
-- Names: letters the game can draw (cp1252), 1 to 24. The original's text entry (0x55f990 with flag 0x10018, as Send Message 0x789aa2); the page's "Tap to type" serves it on a phone.
-- Phone: Saved teams and the box have rows of double height. The drop-down's rows are the game's; if they are too small to tap, the same list is one tap further, in Saved teams.
-- Option `squad_selection_presets`, a row in Settings, Patches with the key `squad-selection-presets`. **Trap:** a locked option runs at its **default** (web_options.c). On by default would open it to everybody before its day, so
-  either it is off by default, or the lock learns to force it off. See the owner's questions.
-- GLOSSARY: **Saved team**. README: its section, and its line in Features and their checks. `PLACES` in feature-places.mjs.
+168 points of the classic picture for both. Save is as wide as its word, the drop-down has the rest. "Squad selection presets" fits in all
+ten languages in widescreen, and in the classic picture in English, Italian, Danish, Dutch, Norwegian and Swedish. In French, German,
+Spanish and Portuguese the words need 170 to 188 points there, so a shorter one stands in the drop-down: Présélections, Vorlagen, Alineaciones,
+Predefinições. A long name is cut with a point at its end.
 
-## Same save
+## The same save
 
-- Unused, no part is written and nothing is read.
-- **Trap:** a new text on the game's heap moves later blocks and changes days (assistant.c `text`). Make all labels at the first use with the option on and off alike, and show with `--ref-build` whether the new build differs from main.
-  Better: keep the new labels out of the game's heap.
-- Compare the same clicks: Pick best team, against a saved copy of that same team chosen from the drop-down. The later days must be equal but for the parts the skill `same-save-check` lists.
+With no preset saved nothing is written, and all texts are in the runtime's own memory: another length on the game's heap would move later
+blocks and change later days (assistant.c `text`). For the same reason the Assistant's words stay English beside ours.
 
 ## Checks
 
-1. Unit tests: the part (empty, full, damaged, later version, 16 humans), the replacement rule, a used-again id, a grey player, the shootout order after
-   the eleven moved, a second career in the same run, bench 5, 7 and 9.
-2. Game run: save three teams, one of them with no takers. Start from a row with every field filled, choose each, compare all 0x91 bytes but the first two and the tactic; save, load, compare again; play a match and compare.
-3. One run for each reason: injured, banned, sold, loaned out, away, not registered for Europe, no keeper, foreign limit.
-4. Reserves, national team, two managers, change of club, Add leagues, the PC game's file.
-5. Network: host and joiner each save and choose; the joiner reconnects.
-6. Same-save, off, on and unused; page checks (gate, locked line, "it is there"), ten languages, phone and desktop pictures.
-7. Restricted tactics, all three values, with a tactic saved before the change.
-8. Nothing taken away: the drop-down with the option off is today's.
-
-## Steps and hours (agent hours, estimates)
-
-| Step | Hours |
-|---|---|
-| A. Trial first: save and choose one team in memory, type a name, on a phone and as a joiner; read the reason codes | 4–6 |
-| B. The save part, ids, managers, Add leagues | 6–9 |
-| C. Choosing: tests, replacements, bench, takers, tactic, undo | 8–12 |
-| D. Drop-down, Saved teams, the box, the table of labels | 8–13 |
-| E. Option, gate, page texts, README, GLOSSARY | 3–5 |
-| F. Checks and one review round | 6–10 |
-| **All** | **35–55** |
-
-More than the 15–30 of the idea list: that figure had no tactic, no replacements with reasons, no reserves or national teams and no network.
-A smaller first version (first team only, ready names only, no Change button) is about 22–32.
-
-**Later, not now:** the game suggests the team by competition: 6–10 hours more. The next match gives the competition (fixture +0x14).
-
-## Risks
-
-- A saved tactic replaces the one in use, and changes to it that were not saved are gone. Hence Undo team, and the box names the tactic.
-- Saves: medium. It is our own part and the original's functions write the team, but a wrong id would pick a wrong player: hence the test that he is in the squad now, and the hook at 0x7c6650.
-- Network and national teams: medium, little tested so far with our own screens.
-- Results: nothing changes but the team the player chose.
-
-## Only the owner can decide
-
-1. **Tactic with the team:** ticked or not when saving? Proposed: ticked.
-2. **Somebody missing:** ask first with the box, or set the team at once and only tell? Proposed: ask, only when somebody is missing.
-3. **On from the start** for everybody who has the feature, or to be switched on in Settings? Proposed: on (the lock then needs a small change).
-4. **The whole thing at once, or the smaller first version?** Proposed: the whole, since the save part is the same work.
-
-## As built (1 January 2027)
-
-The owner's answers: up to 6 teams for each squad; the tactic ticked, and it can be left out; the box only when somebody is missing;
-on from the start; the whole feature. So that "on" does not open it before its day, a locked `squad_selection_presets` runs at off (the
-`locked` field in options.c).
-
-**Differences from the plan**
-
-- **When it is offered.** The plan said "not while the match exists". The match day `[0xb67a50]` and its entry for the club are there
-  before the match, when the game asks the manager for a team (0x7260f0), which is the moment to choose one. What holds a copy of
-  the team is the entry's engine at +0x57, made at 0x6b531c once every manager has gone on, its sides filled at 0x6dbafc and
-  written back at 0x6dbb6c when it is taken away (0x6b549e). So saved teams are offered until the club's own entry has its engine.
-  The entries: `[+0x19]`, 0x69 bytes each, `[+0x21]` of them, the clubs at +0x20 and +0x24 (0x6b5a31 to 0x6b5a46).
-- **Reasons**: short ones of our own in ten languages, as the original's are whole sentences too long for a row. The codes of
-  0x8cf5e0, read from their sentences in 0x7260f0: 1 cup-tied, 2 not eligible, 3 a trialist, 4 a second club, 5 to 7 signed too
-  late, 8 not registered for Europe, 9 absent without permission, 10 and 11 his loan. The others: away 0x7757d0, on loan 0x4cf6d0
-  with 0x4cf5a0, banned 0x55d270, injured 0x62c400 == 2, work permit 0x8c7560.
-- **A number that goes to another person** (0x7c6650, called when a player retires, 0x7a59e0, and for the new one in his place,
-  0x7abac0) leaves a mark in the team, not an empty place: the box then says "A former player, has left the club".
-- **Undo team** stands while the team and the tactic are still those that the choice wrote, on the same day; leaving the squad
-  screen does not take it away.
-- **No** on the tactic of a saved team keeps the saved tactic aside, so Yes brings the same one back.
-- **Another formation than at the save**: the eleven are first completed on the saved positions, then placed again on today's.
-- **Who is out by the limit on foreign, non-EU or older players** is settled before the manager's choices (team_fill.c `settle`): the saved
-  players who can play, then the last counted ones over the limit go out, the bench first, then the choices of Change. A man who
-  comes up from the bench by a choice is still in the team and still counts, so he makes no room: who is out by the limit stays out.
-  The stand-ins that the game takes come last, inside the room that is left; they never put out a saved player or a choice.
-- **What the box offers** and what a choice does are one rule in one file. Everybody in the list, once chosen, plays in that place.
-  The list leaves out who already plays in the eleven, and a counted man when the saved players, the choices and the eleven's other
-  stand-ins fill the limit, so that no choice costs another place its only man. The bench's stand-ins give way to a choice.
-- **The drop-down's old words** (Assistant, the three picks, Clear squad, Team views) stay in English beside ours in the game's language. The plan
-  wanted a table for them too. Built and measured: in Dutch or any language where they have another length, their copies move the
-  game's heap, and a game without one saved team then goes on differently from main's. The same save comes first.
-- A part with the same player twice in a team is a damaged part.
-
-**Shown by** `ctest -R 'presets_store|team_fill'` (team_fill: 3000 made-up squads, every player that the box offers), `tests/smoke/squad_presets_run.py` (the real game, every case above), `tests/online/squad_presets_net_run.py` (online: a team never reaches another manager's screen, memory or files) and
-`web/test/squadpresets-check.mjs` (a phone and a computer; its pictures in a folder).
+- `ctest -R 'presets_store|team_fill'`: the part, and who stands in, over made-up squads.
+- `tests/smoke/squad_presets_run.py`, the real game; its head says what each case shows. Real situations there: injured, away, on loan, not registered, no work permit, over the
+  limit of a league match, sold, no goalkeeper. **Only in the code, not seen in a run:** cup-tied, banned, absent without permission, signed too late.
+- `tests/online/squad_presets_net_run.py` (two computers), `tests/online/browser_friend_password.mjs` (two browsers: a guest types the name at once).
+- `web/test/squadpresets-check.mjs`: a phone and a computer, both engines, its pictures in a folder.
+- `smoke_run.py --same-save`, runs `squad-selection-presets-on` and `-off`.
