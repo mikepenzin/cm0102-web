@@ -6,8 +6,10 @@
  * random number, and puts nothing on the game's heap or stack. (The original's own snapshot of the pitch, 0x6d1770, scatters the
  * players with random numbers: never call it.) Nothing is noted until the page asks (rt_web_match_record).
  *
- * Which match: the one that player slot 0 steps, the player at this computer. A friend's match on the same host and
- * the background matches have other engines. MATCH_DAY::step_live_match 0x6b55c0 (entry) steps the engine [entry+0x57]
+ * Which match: the one that player slot 0 steps, the player at this computer. A friend's match against another club and the
+ * background matches have other engines. When the two managers of a network game meet, they have one engine, and the friend's
+ * pass (slot 1) steps it too: those ticks are noted as well. The main loop calls the step once more after each pass without a
+ * match (0x7fd561, 0x5d61bc): that changes nothing here. MATCH_DAY::step_live_match 0x6b55c0 (entry) steps the engine [entry+0x57]
  * (0x6b55f5), one tick, and only when no line waits (0x6b56b9..0x6b56c4, 0x6b572c..0x6b5736): so the events here are
  * those of the newest tick at most ahead of the line on the screen, and the page draws none before its line.
  *
@@ -20,6 +22,8 @@
  *          +0x4796 MATCH_PLAYER[2][20], 0x1be bytes each: +0x19 his place in the team (below 0: not on the pitch),
  *                  +0x69 the staff member, +0x102 and +0x103 his part of the pitch, x 0..8 and y 0..11 (0x6f48de, 0x6f48e4)
  *          +0x8ea7, +0x8ea8 the ball's part (0x6bbf46), +0x8eb2 the stop in play, +0x8ed0 the tick (0x6b9ed8)
+ *          +0x8ed4 the clock at which the period ends, added time (+0x8eb7) not counted: 495 at the start (0x6b82a8), 990 from half time on
+ *          (0x6bda2b, when the clock has passed 495 and the added time, 0x6bd981..0x6bd996), then 1155 and 1320 (0x6bdc88, 0x6be0dc), 0 or 1 when over
  *          +0x8f7a Match_Events, +0xf582 the player on the ball, +0xf5bd and +0xf5f3 the goals (0x6f4a4d, 0x6f4a5a)
  *
  * The shirt number is the one of the game's own match record, Match_Stats::fill_match_record 0x729ff0 (0x72a7d6..0x72a841):
@@ -44,14 +48,14 @@
 
 #define GOAL 8191                      /* the event "GOAL FOR ..." */
 
-#define VERSION 1
+#define VERSION 2
 #define TICKS 256                     /* rings: the page reads many times a second */
 #define EVENTS 512
 #define LINES 32
 
 typedef struct {
     uint32_t first_event;             /* how many events there were before this tick */
-    uint16_t clock;
+    uint16_t clock, end;              /* end: at which clock this period ends without its added time, 495, 990, 1155 or 1320; 0 or 1 in a shoot-out */
     uint8_t stop;
     int8_t holder, ball_x, ball_y;    /* holder: side * 20 + place on the team sheet, -1 none */
     uint8_t goals[2];
@@ -168,8 +172,8 @@ static void compare_numbers(uint32_t entry)
 
 void match_record_step(uint32_t entry)
 {
-    if (!noting() || rd16(g_mem, PLAYER_SLOT)) return;
-    uint32_t e = entry ? rd32(g_mem, entry + 0x57) : 0, f = e ? rd32(g_mem, e + FIXTURE) : 0;
+    if (!noting() || !entry || rd16(g_mem, PLAYER_SLOT)) return;
+    uint32_t e = rd32(g_mem, entry + 0x57), f = e ? rd32(g_mem, e + FIXTURE) : 0;
     live = f != 0;
     if (live && (e != engine || f != fixture)) start(e, f);
     if (live && testing) compare_numbers(entry);
@@ -187,6 +191,7 @@ static void note_tick(void)
     uint32_t holder = rd32(g_mem, engine + 0xf582) - engine - PLAYERS;
     t->first_event = notes.events;
     t->clock = (uint16_t)clock;
+    t->end = rd16(g_mem, engine + 0x8ed4);
     t->stop = g_mem[engine + 0x8eb2];
     t->holder = holder < 40 * PLAYER_SIZE ? (int8_t)(holder / PLAYER_SIZE) : -1;
     t->ball_x = sign((int8_t)g_mem[engine + 0x8ea7], 9);

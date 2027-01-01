@@ -38,7 +38,6 @@ export function kept(events, room) {
   return { rows: events.filter((e) => stay.has(e)), more: events.length - stay.size };
 }
 
-const ENDS = [45, 90, 105, 120];                           // the minutes at which a part of the match ends
 export class MatchFigures {
   constructor(notes) { this.notes = notes; this.restart(); }
 
@@ -46,7 +45,7 @@ export class MatchFigures {
     this.match = this.notes.match; this.record = null; this.nextTick = this.nextEvent = 0; this.sign = '';
     this.attacks = [];                                       // a tick with the ball at a man in the last third: [minute, side]
     this.tries = [];                                         // shots of the notes that the record has not counted: { side, x, y, rank, goal }
-    this.shots = []; this.counted = [0, 0]; this.last = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.part = this.clock = 0; this.from = this.notes.ticks > 200 ? null : 0;
+    this.shots = []; this.counted = [0, 0]; this.last = null; this.booked = new Map(); this.cards = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
   }
 
   // Whether anything has changed.
@@ -69,11 +68,10 @@ export class MatchFigures {
     const n = this.notes;
     for (this.nextTick = Math.max(this.nextTick, n.ticks - 250); this.nextTick < n.ticks; this.nextTick++) {
       const K = n.tick(this.nextTick), y = K.ball?.[1] ?? 5, side = K.holder < 0 ? -1 : K.holder < 20 ? 0 : 1;
-      // The minute of the tick as the game writes one: in added time that of the end of the half (the clock goes back at each break).
-      if (K.clock < this.clock) this.part++;
-      while (this.part < 3 && K.clock > ENDS[this.part] * 11 + 165) this.part++;
-      this.clock = K.clock; this.minutes[this.nextTick] = Math.min(ENDS[this.part] ?? 120, Math.floor(K.clock / 11) + 1);
-      if ((side === 0 && y >= 8) || (side === 1 && y <= 3)) this.attacks.push([K.clock / 11, side]);
+      // The minute of the tick as the game writes one: in added time that of the end of the half. Where the half ends the engine knows (11 to a minute; 0 or 1 in a shoot-out).
+      if (K.end > 1) this.end = K.end;
+      this.minutes[this.nextTick] = Math.min(this.end / 11, Math.floor(K.clock / 11) + 1);
+      if ((side === 0 && y >= 8) || (side === 1 && y <= 3)) this.attacks.push([Math.min(K.clock, this.end - 1) / 11, side]);
     }
     for (this.nextEvent = Math.max(this.nextEvent, n.events - 500); this.nextEvent < n.events; this.nextEvent++) {
       const e = n.event(this.nextEvent), k = kindOf(e.id), was = this.last;

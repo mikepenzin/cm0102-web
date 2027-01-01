@@ -11,28 +11,28 @@ import { kits, kicksHold, mainOnly } from '../matchview.js';
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
   assert.deepEqual([n('VERSION'), n('TICKS'), n('EVENTS'), n('LINES')], [LAYOUT.version, LAYOUT.ticks, LAYOUT.events, LAYOUT.lines]);
-  assert.match(c, /char club\[2\]\[52\]/); assert.match(c, /char name\[30\]/); assert.match(c, /char text\[236\]/); assert.match(c, /uint8_t cell\[40\]/);
-  assert.equal(SIZE, 20 + 104 + 40 * 32 + 256 * 52 + 512 * 12 + 32 * 240);
+  assert.match(c, /char club\[2\]\[52\]/); assert.match(c, /char name\[30\]/); assert.match(c, /char text\[236\]/); assert.match(c, /uint8_t cell\[40\]/); assert.match(c, /uint16_t clock, end;/);
+  assert.equal(SIZE, 20 + 104 + 40 * 32 + 256 * 56 + 512 * 12 + 32 * 240);
 });
 
 test('a tick, an event, a player and a line are read back', () => {
   const memory = { buffer: new ArrayBuffer(65536) }, at = 64, v = new DataView(memory.buffer), b = new Uint8Array(memory.buffer), N = new MatchNotes(() => memory, at);
-  [1, 7, 1, 1, 1].forEach((x, i) => v.setUint32(at + 4 * i, x, true));
+  [2, 7, 1, 1, 1].forEach((x, i) => v.setUint32(at + 4 * i, x, true));
   b.set([0x4f, 0x64, 0x64], at + 20);
   b.set([22, 0, 0x4c, 0x75, 0xe9], at + 124 + 21 * 32);
-  const tick = at + 124 + 1280; v.setUint32(tick, 0, true); v.setUint16(tick + 4, 33, true); b.set([3, 21, 4, 5, 0, 2], tick + 6); b.fill(255, tick + 12, tick + 52); b[tick + 12 + 21] = 5 * 9 + 4;
+  const tick = at + 124 + 1280; v.setUint32(tick, 0, true); v.setUint16(tick + 4, 33, true); v.setUint16(tick + 6, 495, true); b.set([3, 21, 4, 5, 0, 2], tick + 8); b.fill(255, tick + 14, tick + 54); b[tick + 14 + 21] = 5 * 9 + 4;
   const line = at + SIZE - 32 * 240; v.setUint32(line, 1, true); b.set([...'Goal !'].map((c) => c.charCodeAt(0)), line + 4);
   assert.ok(N.right); assert.equal(N.match, 7); assert.equal(N.club(0), 'Odd');
   assert.deepEqual(N.player(21), { number: 22, keeper: false, name: 'Lué' });
   const t = N.tick(0);
-  assert.deepEqual([t.clock, t.stop, t.holder, t.ball, t.goals, [...t.cells]], [33, 3, 21, [4, 5], [0, 2], [[21, [4, 5]]]]);
+  assert.equal(t.end, 495); assert.deepEqual([t.clock, t.stop, t.holder, t.ball, t.goals, [...t.cells]], [33, 3, 21, [4, 5], [0, 2], [[21, [4, 5]]]]);
   assert.deepEqual(N.line(0), { event: 1, text: 'Goal!' });
 });
 
 // A match as match_record.c would note it: 22 men, a tick each quarter of a second.
 function made() {
   const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i] };
-  const add = (ids, goals, clock) => T.push({ firstEvent: E.length, clock, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
+  const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
 }
@@ -98,7 +98,7 @@ test('the figures come from the game\'s record: shots counted there, cards, subs
   man(24, 0x2d, 1); man(24, 0x34, 70); [1, 4, 5, 70].forEach((x, i) => b(0x5f + i, x)); b(0x63, -1); man(7, 0x30, 60); man(12, 0x32, 60); v.setInt16(R + 0x4d, 70, true); read();
   assert.deepEqual(what(), ['71,red,24,1,', '61,sub,12,0,7', '31,yellow,24,1,', '30,own,23,0,', '12,goal,9,0,']);
   // At the fastest speed the record has a card some minutes late: its minute is that of the card in the notes.
-  m.add(ALL, [1, 0], 75 * 11 + 3); m.E.push({ tick: m.n.ticks, id: 8185, who: 3, other: -1, ball: null }); m.add(ALL, [1, 0], 78 * 11); man(3, 0x2c, 1); v.setInt16(R + 0x4d, 79, true); read(); assert.equal(what()[0], '76,yellow,3,0,');
+  m.add(ALL, [1, 0], 75 * 11 + 3, 990); m.E.push({ tick: m.n.ticks, id: 8185, who: 3, other: -1, ball: null }); m.add(ALL, [1, 0], 78 * 11, 990); man(3, 0x2c, 1); v.setInt16(R + 0x4d, 79, true); read(); assert.equal(what()[0], '76,yellow,3,0,');
   // His second yellow card, which the record has a minute after the red one, is no row of its own.
   const before = what(); man(24, 0x2c, 2); v.setInt16(R + 0x4d, 72, true); assert.ok(read()); assert.deepEqual(what(), before);
   b(0x53, 1); assert.equal(matchRecord(v, 64).five, null, 'no possession in a shoot-out, as on the game\'s screen');
@@ -210,8 +210,8 @@ test('a goal owed when the kicks begin: the pitch waits out the other screen, st
 
 test('a card in added time has the minute the game gives a goal there: 45 or 90, and a card just after the break its own', () => {
   const m = made(), F = new MatchFigures(m.n), R = { minute: 99, end: 990, shots: [0, 0], five: null, incidents: [], men: [3, 4, 5, 6].map((id) => ({ id, yellow: 1, red: 0, on: -1, replaced: -1, off: -1, hurt: -1 })) };
-  const card = (clock, who) => { m.add(ALL, [0, 0], clock); m.E.push({ tick: m.n.ticks, id: 8185, who, other: -1, ball: null }); };
-  card(30 * 11, 3); card(47 * 11, 4); m.add(ALL, [0, 0], 496); card(47 * 11, 5); card(92 * 11, 6); F.read(R);
+  const card = (clock, who, end = 495) => { m.add(ALL, [0, 0], clock, end); m.E.push({ tick: m.n.ticks, id: 8185, who, other: -1, ball: null }); };
+  card(30 * 11, 3); card(47 * 11, 4); card(47 * 11, 5, 990); card(92 * 11, 6, 990); F.read(R);
   assert.deepEqual(F.events.map((e) => [e.id, e.minute]), [[6, 90], [5, 48], [4, 45], [3, 31]]);
 });
 
@@ -276,4 +276,21 @@ test('how often the pitch is drawn: a weak machine ten times a second, a good on
   // Half a minute later the full rate again; still weak: fewer once more, for longer. Good by now: it stays.
   assert.equal(run(P, 31, good), 0); assert.equal(run(P, 20, good), 0);
   assert.equal(run(P, 5, weak), FEWER); assert.equal(run(P, 45, good), FEWER); assert.equal(run(P, 20, good), 0);
+});
+
+test('the notes start in the middle of a match: a card has the minute of the half the game is in', () => {
+  // clock, the end of the half as the game has it (engine +0x8ed4), the minute to show. Extra time: 990 to 1155 to 1320.
+  for (const [minute, end, want] of [[55, 990, 56], [46, 990, 47], [46, 495, 45], [94, 1155, 95], [91, 990, 90], [106, 1155, 105], [106, 1320, 107], [121, 1320, 120]]) {
+    const m = made(), F = new MatchFigures(m.n);
+    m.add(ALL, [0, 0], minute * 11 - 5, end); m.add(ALL, [0, 0], minute * 11, end); m.E.push({ tick: m.n.ticks, id: 8185, who: 4, other: -1, ball: null });
+    F.read({ minute: 125, end, shots: [0, 0], five: null, incidents: [], men: [{ id: 4, yellow: 1, red: 0, on: -1, replaced: -1, off: -1, hurt: -1 }] });
+    assert.deepEqual(F.events.map((e) => e.minute), [want], `${minute}' on the clock, the half to ${end / 11}'`);
+  }
+});
+
+test('an attack in the added time of the first half is in the bar of its last minutes, not in the second half\'s', () => {
+  const m = made(), F = new MatchFigures(m.n);
+  for (let i = 0; i < 9; i++) { m.add(ALL, [0, 0], 48 * 11 + i, 495); m.n.tick(i).ball = [4, 10]; }
+  F.read({ minute: 60, end: 990, shots: [0, 0], five: null, incidents: [], men: [] });
+  assert.deepEqual([F.bars[14], F.bars[15], F.bars[16]], [9, 0, 0]);
 });

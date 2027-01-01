@@ -169,6 +169,10 @@ if(NOT WIN32)
     add_executable(rule_transfers_test tests/rules/test_transfers_loans.c src/recomp_rt/win/rule_loan_text.c)
     target_include_directories(rule_transfers_test PRIVATE src/recomp_rt/win)
     add_test(NAME rule_transfers COMMAND rule_transfers_test)
+    # The notes on the match of the match screen, for the page's 2D match: which ticks they have.
+    add_executable(match_record_test tests/matchrecord/test_match_record.c)
+    target_include_directories(match_record_test PRIVATE src/recomp_rt/win src/recomp_rt include src)
+    add_test(NAME match_record COMMAND match_record_test)
     # Load every player (0.8.0 slice 9): the copy order of the trim and the spare rows.
     add_executable(load_all_test tests/rules/test_load_all.c src/recomp_rt/win/load_all.c)
     target_include_directories(load_all_test PRIVATE src/recomp_rt/win src/recomp_rt src)
