@@ -218,3 +218,51 @@ test('a card in added time has the minute the game gives a goal there: 45 or 90,
 test('Commentary Speed: at Fastest and Faster only the main moments are played out, from Very Fast on the whole match', () => {
   assert.deepEqual([10, 15, 20, 55, 90, 125, 150].map(mainOnly), [true, true, false, false, false, false, false]);
 });
+
+test('back from the usual screen or another tab: what was told there is not played again, and the next goal is', () => {
+  for (const brief of [true, false]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    V.brief = brief;
+    const attack = () => { for (const id of [8283, 8070, 8191]) { m.add(ALL, [0, 0], 50); m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); } }, tell = () => { while (m.L.length < m.E.length) m.L.push({ event: m.L.length + 1, text: '' }); };
+    for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+    attack(); tell(); for (let i = 0; i < 30; i++) m.add(ALL, [1, 0], 52);          // all of it while the pitch is away
+    V.back(m.L.length); run(300); assert.equal(V.goals, 0, `brief ${brief}: told elsewhere`); assert.ok(!V.owes && V.ball);
+    attack(); tell(); for (let i = 0; i < 40; i++) { m.add(ALL, [2, 0], i % 20); run(8); }
+    assert.equal(V.goals, 1, `brief ${brief}: the next one`);
+    // Told in the last moment before the pitch came back: it is still played.
+    attack(); const until = m.L.length; tell(); V.back(until); for (let i = 0; i < 40; i++) { m.add(ALL, [3, 0], i % 20); run(8); }
+    assert.equal(V.goals, 2, `brief ${brief}: the one just told`);
+    // Told on the pitch, and then a short look at the usual screen: still owed. A long one: over.
+    for (const long of [false, true]) { attack(); tell(); run(3); assert.ok(V.owes); const was = V.goals; V.back(m.L.length, long); for (let i = 0; i < 40; i++) { m.add(ALL, [3, 0], i % 20); run(8); } assert.equal(V.goals - was, long ? 0 : 1, `brief ${brief}, long ${long}`); }
+  }
+});
+
+test('a short look at the usual screen loses no goal told on the pitch, at whatever moment it comes', () => {
+  for (const brief of [true, false]) for (let wait = 1; wait < 200; wait += 3) for (const gone of [3, 30]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    V.brief = brief;
+    const tell = () => { while (m.L.length < m.E.length) m.L.push({ event: m.L.length + 1, text: '' }); };
+    for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+    for (const id of [8283, 8070, 8191]) { m.add(ALL, [0, 0], 50); m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); }
+    tell();
+    for (let f = 0; f < wait; f++) { if (f % 8 === 0) m.add(ALL, [1, 0], 50 + f % 5); run(1); }
+    for (let i = 0; i < gone; i++) { m.add(ALL, [1, 0], 45); if (i % 3 === 0) { m.E.push({ tick: m.n.ticks - 1, id: 8283, who: 9, other: -1, ball: [4, 11], goals: [1, 0] }); tell(); } }
+    V.back(m.L.length);
+    for (let i = 0; i < 60; i++) { m.add(ALL, [1, 0], i % 20); run(8); }
+    assert.equal(V.goals, 1, `brief ${brief}, ${wait} frames after the line, ${gone} ticks away`);
+  }
+});
+
+test('a goal whose moment goes on after its line (one more event of the same tick), and the usual screen right after the line: still owed', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  V.brief = true;
+  for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+  for (const [i, id] of [8283, 8070, 8191, 8070].entries()) { if (i < 3) m.add(ALL, [0, 0], 50); m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); }
+  while (m.L.length < m.E.length - 1) m.L.push({ event: m.L.length + 1, text: '' });      // up to the goal; what came after it is not told yet
+  run(2);
+  m.L.push({ event: m.E.length, text: '' });
+  for (let i = 0; i < 12; i++) { m.add(ALL, [1, 0], 45); m.E.push({ tick: m.n.ticks - 1, id: 8283, who: 9, other: -1, ball: [4, 11], goals: [1, 0] }); m.L.push({ event: m.E.length, text: '' }); }
+  V.back(m.L.length);
+  for (let i = 0; i < 60; i++) { m.add(ALL, [1, 0], i % 20); run(8); }
+  assert.equal(V.goals, 1);
+});

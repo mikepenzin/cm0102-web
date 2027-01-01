@@ -108,7 +108,7 @@ const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // 
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
   const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d');
-  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null;
+  let wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -180,7 +180,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; hold = spot = null; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = false; hold = spot = null; heard = []; line = last = sign = ''; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
     const v = now ? view() : null, state = now ? v.getInt32(v.getUint32(TOP, true) + 0x1c, true) : 0;
     if (now && !kicks && notes.ticks > 0 && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
@@ -192,6 +192,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
     if (now) figures.read(matchRecord(v, entry(v)));
     const show = there && wanted;
+    // Away by the player's own wish (the usual screen, another tab): how many lines had been told by when. What was told there is not played again on the way back.
+    if (now && !show && notes.ticks && (!wanted || v.getInt32(v.getUint32(TOP, true) + 0x24, true) !== OVERVIEW)) { picture.notes.read(); heard.push([performance.now(), notes.lines]); }
+    if (show && !shown && heard.length) { const t = performance.now(), last = heard.findLast(([at]) => at < t - 1000); if (last) picture.back(last[1], t - heard[0][0] > 6000); heard = []; }
     if (show !== shown) {
       shown = show;
       box.hidden = !shown;

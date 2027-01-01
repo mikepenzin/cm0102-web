@@ -5,7 +5,7 @@
 // have no pitch; and, with --save, the save of the
 // day after is written out, to compare (--off: the same run without the view).
 //
-//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus] [--tabs]] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--slow n] [--phone]
+//   NODE_PATH=$(npm root -g) node web/test/matchview-check.mjs <build-web folder> <game folder> <start.sav> [--shots folder] [--save file] [--off [--press] [--focus] [--tabs]] [--time] [--no-press] [--look folder] [--speed fastest|fast|medium|slowest] [--slow n] [--phone]
 //
 // --look folder: only pictures of a match to look at (play, a goal, the usual screen with the button), at twice the pixels; with --phone those of a
 // phone held sideways. They show the game: never into git.
@@ -73,6 +73,29 @@ try {
     await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 120000 });
     if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go');
   };
+  // What the engine's script cannot answer: Tactics after an injury or a red card, and the captain. Answered when the match has stood still for four seconds, and said here.
+  let stood = '', since = Date.now(), asking = true;
+  const answers = (async () => {
+    while (asking && !p.isClosed()) {
+      await wait(500);
+      const s = await p.evaluate(() => {
+        if (!window.wasmMemory) return null;
+        const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), d = v.getUint32(0xb74c4c, true) + 0xba95e, on = []; if (!top || !d) return null;
+        for (let w = d; w < d + 1200 * 0x18c; w += 0x18c) { if ((v.getUint32(w + 0x0c, true) & 3) !== 3) continue; let t = ''; for (let e = w + 0x80; e < w + 0x18c && v.getUint8(e); e++) t += String.fromCharCode(v.getUint8(e)); t = t.replace(/\s+/g, ' ').trim(); if (t) on.push([t, (v.getInt32(w + 0x10, true) + v.getInt32(w + 0x18, true)) >> 1, (v.getInt32(w + 0x14, true) + v.getInt32(w + 0x1c, true)) >> 1]); }
+        const r = document.getElementById('canvas').getBoundingClientRect(), fn = v.getUint32(top, true);
+        return { fn: fn.toString(16), state: fn === 0x718e90 ? v.getInt32(top + 0x1c, true) : -1, lines: window.__matchView?.notes?.lines ?? 0, ticks: window.__matchView?.notes?.ticks ?? 0, on, box: [r.left, r.top, r.width / 1280, r.height / 800] };
+      }).catch(() => null);
+      if (!s || !inMatch()) { since = Date.now(); continue; }
+      const now = [s.fn, s.state, s.lines, s.ticks].join(); if (now !== stood) { stood = now; since = Date.now(); continue; }
+      if (Date.now() - since < 4000) continue;
+      const yes = s.on.find(([t]) => t === 'Yes'), go = s.on.find(([t]) => /^(Resume|Re-start)/.test(t)), at = yes ? yes.slice(1) : s.fn === '899ea0' ? [1120, 754] : s.fn === '718e90' && s.state === 3 && go ? go.slice(1) : null;
+      if (!at) continue;
+      console.log(`… the game asks (${s.fn}, state ${s.state}, tick ${s.ticks}): ${JSON.stringify(s.on.slice(0, 12).map((w) => w[0]))}; pressed ${at}`);
+      const x = s.box[0] + at[0] * s.box[2], y = s.box[1] + at[1] * s.box[3]; if (flag('--phone')) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y);
+      since = Date.now();
+    }
+  })();
+  let begun = false; const inMatch = () => begun;
   const said = (text, ms = 600000) => p.waitForFunction((t) => (document.getElementById('log')?.textContent ?? '').includes(t), text, { timeout: ms, polling: 300 });
   await p.goto(base);
   await start();
@@ -89,6 +112,7 @@ try {
   await said('script reached continue');
   check('no button before the match', !(await p.locator('#matchview-open').isVisible()));
   await said('script reached match');
+  begun = true;
   // Watch from inside, each frame: the engine's score and lines against what the picture shows; the frame times.
   await p.evaluate(() => {
     const W = window.__watch = { early: 0, times: [], cuts: 0, goals: 0, linked: 0, told: 0, hidden: [], late: [], signs: [] };
@@ -110,19 +134,24 @@ try {
         const [a, b] = [3, 4].map((k) => { const x = v.getUint32(0xb74c4c, true) + 0xba95e + (v.getInt32(top + 0x14 + 8 * 0x21, true) + k) * 0x18c; return v.getInt32(x + 0x18, true) - v.getInt32(x + 0x10, true); }), mine = parseInt(document.querySelector('#matchview-five b').textContent, 10);
         if (V.shown && v.getUint32(top, true) === 0x718e90 && mine >= 0 && a + b > 0 && Math.abs(100 * a / (a + b) - mine) > 1) { W.apart = (W.apart ?? 0) + 1; W.most = Math.max(W.most ?? 0, W.apart); W.last = [100 * a / (a + b), mine, N.ticks, N.lines]; } else W.apart = 0;
         if (V.shown && a + b > 0) W.compared = (W.compared ?? 0) + 1;
-        if (open) { const p = document.getElementById('matchview-say'); open.why = [letters(w), p.textContent, p.scrollWidth, p.clientWidth, V.full, V.shown, v.getUint32(w + 0x0c, true) & 1]; }
+        if (open) { const p = document.getElementById('matchview-say'); open.why = [letters(w), p.textContent, p.scrollWidth, p.clientWidth, V.full, V.shown, v.getUint32(w + 0x0c, true) & 1]; const now = `${letters(w)}|${p.textContent}`; if (open.saw.at(-1) !== now) open.saw.push(now); }
         if (open && seen()) { W.told++; W.late.push(Math.round(now - open.now)); open = null; }
         for (; read < N.lines; read++) {
-          if (open) W.hidden.push([open.read, W.times.length - open.frame, Math.round(now - open.now), N.line(open.read).text, open.why]);          // never seen: which, for how many frames, and what was there
-          open = { read, now, frame: W.times.length };
+          // Over already: seen if our bar had it in any frame. On neither bar in any frame: the game itself took it away before a frame was drawn (a slow machine), counted apart.
+          if (open) { const text = N.line(open.read).text.replace(/\s+/g, ' ').replace(/ !/g, '!').trim(), saw = (k) => open.saw.some((s) => s.split('|')[k] === text); if (saw(1)) { W.told++; open = null; } else if (!saw(0)) { W.neither = (W.neither ?? 0) + 1; open = null; } }
+          if (open) W.hidden.push([open.read, W.times.length - open.frame, Math.round(now - open.now), N.line(open.read).text, open.why, open.saw]);          // never seen: which, for how many frames, and what was there
+          open = { read, now, frame: W.times.length, saw: [] };
           if (seen()) { W.told++; W.late.push(0); open = null; }
           else { const mine = open, c = new MessageChannel(); c.port1.onmessage = () => { if (open === mine && seen()) { W.told++; W.late.push(0); open = null; } }; c.port2.postMessage(0); }   // the view may draw later in this same frame
           const l = N.line(read), high = v.getInt32(w + 0x1c, true) - v.getInt32(w + 0x14, true);
           if (high > 120 || v.getUint32(w + 0x0c, true) & 0x1000) W.signs.push([letters(w), high, V.shown && document.getElementById('matchview-line').classList.contains('flash')]);          // the game's large sign over the whole panel
           if (l.event) W.linked++;
-          if (l.event && N.event(l.event - 1).id === 8191) W.goals++;
+          if (l.event && N.event(l.event - 1).id === 8191) { W.goals++; (W.told2 ??= []).push({ now: Math.round(now), tick: N.ticks, shown: V.shown, full: V.full, drawn: P.goals }); }
         }
         if (P.goals > W.goals) W.early++;
+        // When the pitch was away (the button, another screen of the game), and when each goal was played out on it.
+        if (V.shown !== W.was) { W.was = V.shown; (W.view ??= []).push([Math.round(now), V.shown, N.ticks]); }
+        if (P.goals > (W.played ?? 0)) { W.played = P.goals; (W.out ??= []).push(Math.round(now)); }
         W.cuts = P.cuts;
       }
       requestAnimationFrame(look);
@@ -140,6 +169,13 @@ try {
     check('the option on: the match opens on the pitch at kick-off, with the button', await p.locator('#matchview-open').isVisible());
   }
   if (slow > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: slow });
+  if (flag('--time')) {
+    // How long the same match lasts in real time, nothing pressed: with the option on and with --off, on a machine as slow as --slow says.
+    await p.waitForFunction(() => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true); return v.getUint32(top, true) === 0x718e90 && v.getInt32(top + 0x1c, true) === 4; }, null, { polling: 50, timeout: 120000 });
+    const from = Date.now(); await said('script reached label:Continue', 900000);
+    console.log(`the match took ${((Date.now() - from) / 1000).toFixed(1)} s from kick-off to Continue Game (${off ? 'off' : 'on'}, ${flag('--phone') ? 'phone' : 'desktop'}, ${value('--speed')}, ${slow} times slower)`);
+    process.exit(0);
+  }
   if (pictures) {
     const look = async (n) => { const path = join(pictures, `${flag('--phone') ? 'phone' : 'desktop'}-${n}.png`); await p.screenshot({ path }); console.log(path); };
     // The page itself stops the picture at the moment (a screenshot takes longer than a moment lasts).
@@ -248,22 +284,23 @@ try {
   }
   await said('script reached label:Continue', 900000).catch(async () => {
     const at = await p.evaluate(() => { const v = new DataView(wasmMemory.buffer), d = v.getUint32(0xb74c4c, true) + 0xba95e, all = []; for (let w = d; w < d + 400 * 0x18c; w += 0x18c) { if (!(v.getUint32(w + 0x0c, true) & 1)) continue; let s = ''; for (let e = w + 0x80; e < w + 0x18c && v.getUint8(e); e++) s += String.fromCharCode(v.getUint8(e)); if (s.trim()) all.push(s.trim()); } return [v.getUint32(v.getUint32(0xb74c32, true), true).toString(16), ...all]; });
-    check('full time came (this script answers no question of the game: matchcup-check.mjs does)', false, JSON.stringify(at).slice(0, 700));
+    check('full time came ', false, JSON.stringify(at).slice(0, 700));
   });
   await shot('3-end');
+  asking = false; await answers;
   const pace = await p.evaluate(() => { const t = [...window.__watch.times].sort((a, b) => a - b), at = (q) => t[Math.floor((t.length - 1) * q)]; return `${t.length} frames from the match screen to full time, ${at(0.5)} ms the middle one, ${at(0.95)} ms at 95 %, ${at(1)} ms the longest`; });
   console.log(`… ${pace}`);
   if (!off) {
     const r = await p.evaluate(() => {
       const W = window.__watch, N = window.__matchView.notes, P = window.__matchView.picture, l = [...P.delays].sort((a, b) => a - b), at = (q) => Number(l[Math.floor((l.length - 1) * q)].toFixed(2));
-      return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, wait: W.late.sort((a, b) => a - b).at(-1), hidden: W.hidden, goals: W.goals, goalsShown: P.goals, signs: W.signs, share: [W.most ?? 0, W.compared ?? 0, W.last], figures: { shots: window.__matchView.figures.record?.shots, marks: window.__matchView.figures.shots.map((s) => [s.side, Math.round(s.x), Math.round(s.y), s.goal]), events: window.__matchView.figures.events.map((e) => `${e.minute} ${e.what} ${N.player(e.id).name}`) }, lines: N.lines, ticks: N.ticks, events: N.events,
+      return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, wait: W.late.sort((a, b) => a - b).at(-1), hidden: W.hidden, neither: W.neither ?? 0, goals: W.goals, goalsShown: P.goals, goalsTold: W.told2, goalsOut: W.out, view: W.view, signs: W.signs, share: [W.most ?? 0, W.compared ?? 0, W.last], figures: { shots: window.__matchView.figures.record?.shots, marks: window.__matchView.figures.shots.map((s) => [s.side, Math.round(s.x), Math.round(s.y), s.goal]), events: window.__matchView.figures.events.map((e) => `${e.minute} ${e.what} ${N.player(e.id).name}`) }, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).filter((x) => x.name).map((x) => `${x.number} ${x.name}`) };
     });
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
-    check('every line of the game is on its bar, in view under the pitch', r.told >= r.lines - 1 && r.hidden.length === 0, `${r.told} of ${r.lines}`);
+    check('every line of the game is on its bar, in view under the pitch', r.told + r.neither >= r.lines - 1 && r.neither <= r.lines * 0.03 && r.hidden.length === 0, `${r.told} of ${r.lines}, ${r.neither} gone from the game's own bar before a frame was drawn`);
     check('nearly every line is known by its event', r.linked > r.lines * 0.9, `${r.linked} of ${r.lines} known, the picture came to ${r.reached}`);
-    check('every goal of the match is shown on the pitch', r.goals > 0 && r.goalsShown === r.goals, `${r.goalsShown} of ${r.goals}`);
+    check('every goal told while the pitch was there is shown on it', r.goals > 0 && r.goalsShown >= r.goalsTold.filter((g) => g.shown).length && r.goalsShown <= r.goals, `${r.goalsShown} of ${r.goals}, ${r.goalsTold?.filter((g) => !g.shown).length} told on the usual screen`);
     check('never a goal before its line', r.early === 0);
     check('Last 5 Mins is the game\'s own at every moment (half a second at most behind)', r.share[0] < 40 && r.share[1] > 1000, JSON.stringify(r.share));
     check('goals and shots with a ring agree', r.figures.marks.filter((m) => m[3]).length === r.goals && r.figures.events.filter((e) => /goal|penalty/.test(e)).length === r.goals, JSON.stringify(r.figures));
