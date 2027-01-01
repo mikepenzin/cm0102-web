@@ -285,6 +285,7 @@ typedef struct {
     int valid;
     uint32_t club, team, date;
     char used[TEAM_NAME];           /* the preset that was in use before, or "" */
+    uint8_t made[TEAM_ELEVEN];      /* its order of the shootout by the game */
     uint8_t row[ROW_SIZE], after[ROW_SIZE], tactic[TEAM_TACTIC_SIZE], tactic_after[TEAM_TACTIC_SIZE];
 } Undo;
 static Undo undos[SLOTS_MAX];
@@ -469,7 +470,8 @@ static void apply(uint32_t club, uint32_t team, const Preset *t, const TeamFill 
     for (int i = 0; i < TEAM_ELEVEN; i++) {
         int32_t id = t->shootout[i];
         int place = -1;
-        for (int s = 0; s < f->slots && id >= 0; s++)           /* a missing taker: the one who stands in for him */
+        if (id <= TEAM_GONE) id = TEAM_GONE - id < f->slots ? id_of(f->in[TEAM_GONE - id]) : -1;    /* his number is another man's: his place */
+        else for (int s = 0; s < f->slots && id >= 0; s++)      /* a missing taker: the one who stands in for him */
             if (f->want[s] == id && f->why[s]) id = id_of(f->in[s]);
         for (int s = 0; s < f->slots && id >= 0; s++)
             if (f->staff[s] && id_of(f->staff[s]) == id) place = s;
@@ -517,6 +519,8 @@ static void undo(uint32_t club, uint32_t team)
     u->valid = 0;
     PresetSquad squad = squad_of(club, team);
     presets_use(&squad, *u->used ? presets_find(&squad, u->used) : -1);
+    Preset *t = presets_at(&squad, presets_used(&squad));
+    if (t) memcpy(t->made, u->made, TEAM_ELEVEN);
     fprintf(stderr, "recomp: preset undone\n");
 }
 
@@ -700,6 +704,7 @@ static int use(Box *b, int n)
         fprintf(stderr, "recomp: preset misses %d: %s, in %d\n", f.want[s], labels[why][0], (int)b->miss[i].in);
     }
     snprintf(undos[slot()].used, TEAM_NAME, "%s", before ? before->name : "");
+    if (before) memcpy(undos[slot()].made, before->made, TEAM_ELEVEN);
     apply(b->club, b->team, &t, &f);
     presets_use(&squad, n);
     b->kind = BOX_MISSING;

@@ -82,7 +82,7 @@ Which preset is in use is kept in the save.
 8. The tactic: the whole block, as the tactics screen writes it back. Restricted tactics on: none comes, and a preset saved again under the rule keeps the tactic it had.
    `positions_only`: a tactic saved before the rule is treated in the match as a loaded one.
 
-**Undo** gives back the selection, the roles, the tactic and which preset was in use. The game's own undo (0x897250, 0x896fe0) has only the 20
+**Undo** gives back the selection, the roles, the tactic which preset was in use, and its order of the shootout by the game. The game's own undo (0x897250, 0x896fe0) has only the 20
 players, and 0x896a90 throws it away (0x896b9c to 0x896bd4), so the runtime has a copy. It is offered on the same day, until the selection
 or the tactic is changed; opening the tactics screen does not take it away.
 
@@ -97,7 +97,8 @@ or reserves, club or nation, flags (one: in use), the name (1 to 24 letters of c
 
 - The manager is counted back from the end of the staff list: Add leagues puts new people in before the managers. A national side is kept by its nation.
 - A temporary grey player (staff id at or above `[0xae2364]`) is saved as an empty place. A player's number that goes to another person (0x7c6650, when he retires, 0x7a59e0 and 0x7abac0)
-  leaves a mark: the box then says "A former player, has left the club".
+  leaves a mark: the box then says "A former player, has left the club". In his roles the mark says which place he had, so that they go on as
+  for a player who was sold: the best captain, the second corner taker, the stand-in's penalty.
 - A new manager in an old one's slot gets none of his. A damaged part: the game loads without presets and says so. A newer part goes back as it was.
 
 | Case | What happens |

@@ -18,7 +18,8 @@
  *        +40  i32 x 20 the staff ids of the eleven and the bench; TEAM_EMPTY, or TEAM_GONE for a player whose id went to
  *             somebody else
  *        +120 i32 the captain, i32 x 2 the playmakers, i32 x 10 the set pieces (5 kinds, first and second choice),
- *             i32 x 11 the shootout takers, as players and not as the game's places
+ *             i32 x 11 the shootout takers, as players and not as the game's places. TEAM_EMPTY: saved with nobody.
+ *             TEAM_GONE - n: the player whose id went to somebody else, n his place at +40, or TEAM_PLAYERS when he had none
  *        +216 u16 x 11 the positions of the tactic at the save
  *        +238 u16 0
  *        +240 u8 x 11 the order of the shootout that the game itself put in place of +172 since the preset was saved or

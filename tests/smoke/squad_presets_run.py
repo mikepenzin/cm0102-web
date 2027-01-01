@@ -275,10 +275,12 @@ def case_quiet(a, base):
     r = Run(a, "quiet", written(a, "quiet", [one]), [preset(0), look(350), look(704)])
     again = Run(a, "quiet-again", r.save, [["500 move 400 560"]], days=0, ready=BACK) if os.path.exists(r.save) else None
     grey = [("Full", "grey")]
+    undone = Run(a, "quiet-undo", written(a, "quiet-undo", [one]), [preset(0), look(350), preset(0), line(3, 1)])
     takers = [t["shootout"] for t in r.rows[1:]]
     return [("the tactics screen opened and left with Cancel, then with Ok: Save is grey", r.states()[-1:] == grey and
              r.log.count("screen 0x899ea0") >= 2, r.states()),
             ("... though the game made the order of the shootout again", len(takers) == 3 and takers[0] != takers[1], takers),
+            ("chosen again, and that taken back: still grey", undone.pick(2) and undone.states()[-1:] == grey, undone.states()),
             ("a day on, saved and loaded: the same men, and Save is grey", again and again.states()[-1:] == grey and
              again.rows[-1]["player"] == r.rows[-1]["player"], again and again.states())]
 
@@ -302,18 +304,33 @@ def sound(asked, got, misses):
         g == w for w, g in zip(asked["player"][:11], got["player"][:11]) if w >= 0 and w not in misses)
 
 
+def gone(t, who):
+    """The preset after the number of one of its players went to another person, as presets_forget_player leaves it."""
+    place = t["player"].index(who)
+    return dict(t, **{field: [(-2 if field == "player" else -2 - place) if v == who else v for v in t[field]] for field, _ in parts.FIELDS[:-1]})
+
+
 def case_left(a, base):
     other = next(p for c in range(CLUB + 1, CLUB + 60) for p in parts.squad(a.start, c))      # a player of another club
     t, p = full(base), base["player"]
-    for field, _ in parts.FIELDS[:-1]:                                       # as presets_forget_player leaves it: gone in the team, empty in a role
-        t[field] = [other if v == p[5] else (-2 if field == "player" else -1) if v == p[6] else v for v in t[field]]
+    roles = []
+    for name, leave in (("sold", lambda q: dict(q, **{f: [other if v == p[5] else v for v in q[f]] for f, _ in parts.FIELDS[:-1]})),
+                        ("retired", lambda q: gone(q, p[5]))):               # the captain, who takes a penalty too: C652
+        q = leave(dict(copy.deepcopy(t), name="Captain", captain=[p[5]]))
+        r = Run(a, f"left-{name}", written(a, f"left-{name}", [q]), [preset(0), OK])
+        roles.append(r.pick(0))
+    for field, _ in parts.FIELDS[:-1]:
+        t[field] = [other if v == p[5] else v for v in t[field]]
+    t = gone(t, p[6])
     t.update(name="Left", captain=[other])
     r = Run(a, "left", written(a, "left", [t]), [preset(0) + ["6000 dump {d}/missing.bmp"], OK])
     now = r.pick(0)
     if not now:
         return [("the preset is chosen", False, r.log[-300:])]
     eleven = now["player"][:11]
-    return [("the one of another club is out, with the reason", r.misses.get(other, ("",))[0] == "Has left the club", r.misses),
+    return [("a retired captain is replaced as a sold one is, and so he is in the other roles and the shootout", bool(roles[0]) and
+             roles[0] == roles[1] and roles[0]["captain"][0] in roles[0]["player"][:11], roles),
+            ("the one of another club is out, with the reason", r.misses.get(other, ("",))[0] == "Has left the club", r.misses),
             ("so is the one whose number went to another person", r.misses.get(-2, ("",))[0] == "Has left the club", r.misses),
             ("the others are in their places", sound(t, now, r.misses), now["player"]),
             ("every place has a player of the club", len(set(eleven)) == 11 and set(eleven) <= set(parts.squad(a.start, CLUB)), eleven),

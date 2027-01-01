@@ -167,9 +167,12 @@ static int32_t *id_at(Preset *t, int k)
 void presets_forget_player(int32_t staff)
 {
     if (staff < 0) return;
-    for (int i = 0; i < ts.n; i++)
-        for (int k = 0; k < IDS; k++)
-            if (*id_at(&ts.team[i], k) == staff) *id_at(&ts.team[i], k) = k < TEAM_PLAYERS ? TEAM_GONE : TEAM_EMPTY;
+    for (int i = 0; i < ts.n; i++) {
+        int place = 0;
+        while (place < TEAM_PLAYERS && ts.team[i].player[place] != staff) place++;
+        for (int k = 0; k < IDS; k++)               /* a role keeps his place: he is missing there, not "nobody", and it tells his stand-in */
+            if (*id_at(&ts.team[i], k) == staff) *id_at(&ts.team[i], k) = k < TEAM_PLAYERS ? TEAM_GONE : TEAM_GONE - place;
+    }
 }
 
 static uint32_t get16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
@@ -220,7 +223,7 @@ static int team_from(const uint8_t *p, Preset *t)
     memcpy(t->name, p + 8, TEAM_NAME);
     for (int k = 0; k < IDS; k++) {
         int32_t id = (int32_t)get32(p + 40 + 4 * k);
-        if (id < (k < TEAM_PLAYERS ? TEAM_GONE : TEAM_EMPTY)) return 0;
+        if (id < (k < TEAM_PLAYERS ? TEAM_GONE : TEAM_GONE - TEAM_PLAYERS)) return 0;
         *id_at(t, k) = id;
     }
     for (int k = 0; k < TEAM_PLAYERS; k++)

@@ -97,9 +97,19 @@ int main(int argc, char **argv)
     CHECK(b->position[10] == 3000 && b->player[16] == TEAM_EMPTY);
     CHECK(!presets_at(&first, 0)->tactic && presets_at(&first, 1)->tactic);
 
-    /* a retired player's id goes to somebody else: his place says so, and he takes no corner */
+    /* a retired player's id goes to somebody else: his place says so, and each role of his says which place it was. A role
+     * that was saved empty stays empty, and one of a man who was not selected says that he is gone (C652) */
+    b->piece[2] = 9999;
     presets_forget_player(7);
-    CHECK(b->player[1] == TEAM_GONE && b->captain == TEAM_EMPTY && b->playmaker[0] == TEAM_EMPTY && b->shootout[9] == TEAM_EMPTY);
+    presets_forget_player(9999);
+    CHECK(b->player[1] == TEAM_GONE && b->captain == TEAM_GONE - 1 && b->playmaker[0] == TEAM_GONE - 1 && b->shootout[9] == TEAM_GONE - 1);
+    CHECK(b->playmaker[1] == TEAM_EMPTY && b->piece[1] == TEAM_EMPTY && b->piece[2] == TEAM_GONE - TEAM_PLAYERS);
+    make_save(save);
+    CHECK(presets_write(save) == 0);
+    presets_reset();
+    CHECK(presets_read(save) == 1);
+    b = presets_at(&first, 2);
+    CHECK(b->player[1] == TEAM_GONE && b->captain == TEAM_GONE - 1 && b->shootout[9] == TEAM_GONE - 1 && b->piece[2] == TEAM_GONE - TEAM_PLAYERS);
     CHECK(presets_at(&other, 0)->player[1] == TEAM_GONE && b->player[0] == 2);
     presets_forget_player(-1);
     CHECK(b->player[16] == TEAM_EMPTY);
