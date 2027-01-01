@@ -12,6 +12,9 @@ uint32_t rt_heap_top(void) { return sizeof memory; }
 void o_006bd930(void) {}
 void o_006d6f70(void) {}
 void o_00801c70(void) {}
+static int online;
+int net_session_joined(void) { return online == 1; }
+int net_session_hosting(void) { return online == 2; }
 
 enum { ENTRY = 0xc00000, OTHER_ENTRY = 0xc00100, ENGINE = 0xc01000, OTHER = 0xc11000, FIX = 0xc30000, OTHER_FIX = 0xc30100, STACK = 0xc31000 };
 static void put32(uint32_t a, uint32_t v) { memcpy(memory + a, &v, 4); }
@@ -49,5 +52,16 @@ int main(void)
     pass(0, ENTRY, ENGINE, 496);
     CHECK(notes.ticks == 51 && notes.match == 1 && notes.tick[50].end == 990);
     printf(failed ? "match record: FAILED\n" : "match record: all ok\n");
+    /* The hold: the pause after the line on the bar (+0x109 of the state [entry+0x5b]) is ours while it is asked for, 0 again after. */
+    enum { STATE = 0xc32000 };
+    put32(ENTRY + 0x5b, STATE); memory[STATE] = 8;
+    setenv("RECOMP_MATCH_HOLD", "1", 1);
+    online = 1; match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 0);
+    online = 2; match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 0);
+    online = 0; put16(PLAYER_SLOT, 1); match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 0);
+    put16(PLAYER_SLOT, 0); match_hold_step(0); match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == HOLD_MOST);
+    online = 2; match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 0);      /* let go at once */
+    online = 0; put32(STATE + 0x109, 250); match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 250);      /* the game's own pause stays */
+    put32(STATE + 0x109, 0); memory[STATE] = 0; match_hold_step(ENTRY); CHECK(rd32(g_mem, STATE + 0x109) == 0);      /* no line on the bar */
     return failed;
 }

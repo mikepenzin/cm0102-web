@@ -3016,16 +3016,21 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *Where a man looks, and the ball's way*: a small point at the edge of each disc, under all the discs so that it covers no number, towards where he runs, or standing towards the ball
   (`facing()`); he turns no quicker than a man can. A line runs from the kick to the ball and fades when it has come, broken where the ball is in the air; it goes on to the receiver, with an arrow,
   only when that touch is told, and never for a shot (`way()`).
-- *While the match stands at a line* the men off the ball shift a little about their places (`idle()`): only for the eye, the paths stay. Not with less motion.
+- *While the match stands at a line* nobody stands still (`idle()`): the men walk about their places, each within his part of the pitch, the taker of a free kick steps back
+  from the ball, and near the goal the nearest four go towards the wall's place. Only for the eye: the paths stay. Not with less motion.
 - *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
   not get there before its line is on the match screen.
-- *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
-  line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
+- *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
+  line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
+  (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
+- *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar, four seconds
+  after that one at most. It is the original's own pause between two lines, only longer, so the match is the same (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card
+  that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
 - *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
-  three seconds, the pitch is drawn ten times a second instead of at every frame; the line stays as quick. Late is against the screen's own beat, so a
+  three seconds, the pitch is drawn ten times a second at Fastest and Faster, 30 times at the other speeds, instead of at every frame (the log says so); the line stays as quick. Late is against the screen's own beat, so a
   screen of 30 a second (an iPhone in Low Power Mode) keeps its full rate, also with a few dropped. Half a minute later the full rate is tried again, then less and
   less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes.
 - *SVG, no canvas*: Chromium hands every canvas on the page over again with each picture of the page, drawn on or not, on the thread the match runs on. Pitch and charts are SVG

@@ -92,7 +92,10 @@ export function kits(clubs) {
 
 // Up to this Commentary Speed (Fastest 10, Faster 15) only the main moments are played out: a line stands too short there for the men to play it.
 const BRIEF = 15;
+const CALM = 33;                                          // ms: the least often the pitch is drawn while the lines have their time (Fast and slower): the match does not wait for the processor then, and ten a second look like jumps
 export const mainOnly = (speed) => speed <= BRIEF;
+// At Medium 90, Slow 125 and Very Slow 150 the next line waits until the pitch has played the one on the bar, at Fastest and Faster until a goal is played out (src/recomp_rt/win/match_record.c, rt_web_match_hold).
+export const waitsFor = (speed) => speed >= 90 || mainOnly(speed);
 
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
@@ -158,7 +161,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     return { at: c, root: document.createElementNS(SVG, 'svg') };
   };
   const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], g = document.createElement('canvas').getContext('2d'), pace = new Pace();
-  let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, holding = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
   const grass = node('g', sheet), play = node('g', sheet), past = node('path', play, TRAIL), next = node('path', play, TRAIL), looks = node('g', play), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
   const dark = node('rect', sheet, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', sheet), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
@@ -306,8 +309,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function tick(now) {
     frame = 0;
     if (!shown || !picture) return;
-    const had = pace.gap, gap = seen ? pace.frame(now - seen) : pace.gap;
-    if (gap !== had) log(`page: the 2D match is drawn ${gap ? 'ten times a second: late frames (a busy or slow machine)' : 'at the full rate again'}`);
+    const had = pace.gap, less = seen ? pace.frame(now - seen) : pace.gap, gap = picture.brief ? less : Math.min(less, CALM);
+    if (less !== had) log(`page: the 2D match is drawn ${less ? `every ${gap} ms: late frames (a busy or slow machine)` : 'at the full rate again'}`);
     seen = now;
     const v = view(), menu = menuOpen(v), under = menu ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
@@ -320,6 +323,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     picture.brief = mainOnly(speed(v)); picture.calmly = calm();
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
+    const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;
+    if (waits || holding) module()._rt_web_match_hold?.(waits ? 1 : 0);
+    holding = waits;
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
     const lines = picture.delays.length + picture.skipped;

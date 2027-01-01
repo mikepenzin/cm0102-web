@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes, standing } from '../matchnotes.js';
 import { MatchPicture, MatchPlay, Pace, FEWER } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
-import { flatTest, kits, kicksHold, mainOnly } from '../matchview.js';
+import { flatTest, kits, kicksHold, mainOnly, waitsFor } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -287,6 +287,8 @@ test('a screen of 30 pictures a second (an iPhone in Low Power Mode) with a few 
   for (const n of [0, 1, 2, 3, 4]) assert.equal(run(new Pace(), 300, dropped(33.3, n)), 0, `30 a second, ${n} of 30 dropped`);
   for (const n of [0, 4, 8]) assert.equal(run(new Pace(), 300, dropped(16.7, n, 60)), 0, `60 a second, ${n} of 60 dropped`);
   // One that does fall behind still gets fewer: 60 that falls to 20, 30 with a third of them late, a beat below 30.
+  for (const n of [0, 12, 40]) assert.equal(run(new Pace(), 300, dropped(8.3, n, 120)), 0, `120 a second, ${n} of 120 dropped`);
+  assert.equal(run(new Pace(), 300, (i) => i % 25 ? 8.3 : 110), 0, '120 a second and the 110 ms of a game step each third of a second');
   for (const [what, ms] of [['60 that falls to 20', (i) => i < 600 ? 16.7 : 50], ['30, and 10 of 30 dropped', dropped(33.3, 10)], ['60, and 20 of 60 dropped', dropped(16.7, 20, 60)], ['20 a second', () => 50]]) assert.ok(run(new Pace(), 60, ms) > 0.4, what);
   const P = new Pace(); run(P, 10, () => 16.7); assert.equal(P.gap, 0); run(P, 6, () => 50); assert.equal(P.gap, FEWER); run(P, 45, () => 16.7); assert.equal(P.gap, 0, 'and comes back');
 });
@@ -334,13 +336,13 @@ test('a man looks where he runs to, standing to the ball, with it to the goal he
   // All of them three parts up the pitch: they look the way they run.
   const T = m.n.tick(0), far = new Map([...T.cells].map(([id, [x, y]]) => [id, [x, Math.min(11, y + 3)]]));
   T.cells = far; m.add(ALL, [0, 0], 40); m.n.tick(m.n.ticks - 1).cells = far; for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], 41); m.n.tick(m.n.ticks - 1).cells = far; }
-  let was = new Map(V.places().map((p) => [p.id, p])), ran = 0;
+  let was = new Map(V.places().map((p) => [p.id, p])), ran = 0, wrong = 0;
   for (let k = 0; k < 300; k++) {
     V.frame(1 / 60); const now = new Map(V.places().map((p) => [p.id, p]));
-    for (const [id, p] of now) { const o = was.get(id), v = Math.hypot(p.x - o.x, p.y - o.y) * 60; assert.ok(off(p.a, o.a) < 0.13, 'no man spins'); if (v > 4) { ran++; if (k > 60) assert.ok(off(p.a, Math.atan2(p.y - o.y, p.x - o.x)) < 1.2, `man ${id} runs`); } }
+    for (const [id, p] of now) { const o = was.get(id), v = Math.hypot(p.x - o.x, p.y - o.y) * 60; assert.ok(off(p.a, o.a) < 0.13, 'no man spins'); if (v > 4) { ran++; if (off(p.a, Math.atan2(p.y - o.y, p.x - o.x)) > 1.2) wrong++; } }
     was = now;
   }
-  assert.ok(ran > 100);
+  assert.ok(ran > 100 && wrong < ran * 0.08, `${ran} pictures of a man who runs, in ${wrong} of them he looks elsewhere (he is turning)`);
   V.brief = true; for (let k = 0; k < 120; k++) V.frame(1 / 60);
   assert.ok(V.places().every((p) => Number.isFinite(p.a)));
 });
@@ -379,19 +381,69 @@ test('nothing noted yet, in a pause: the men stand where the engine has them, wi
   for (const p of V.places()) assert.ok(Math.hypot(p.x - before.get(p.id).x, p.y - before.get(p.id).y) < 1, `man ${p.id} stays`);
 });
 
-test('while the match stands at a line the men off the ball go on moving a little, about their places, and with less motion they do not', () => {
+test('while the match stands at a line the men walk about their places, each within his part of the pitch, and with less motion they do not', () => {
   for (const calmly of [false, true]) {
     const m = made(), V = new MatchPicture(m.n); V.calmly = calmly;
     for (let i = 0; i < 12; i++) { m.add(ALL, [0, 0], 11 + i); for (let k = 0; k < 15; k++) V.frame(1 / 60); }
     for (let k = 0; k < 400; k++) V.frame(1 / 60);
     const at = () => new Map(V.places().map((p) => [p.id, p])), a = at(), b = V.ball, far = (q, id) => Math.hypot(q.get(id).x - a.get(id).x, q.get(id).y - a.get(id).y); let was = a, most = 0, step = 0;
     for (let k = 0; k < 300; k++) { V.frame(1 / 60); const now = at(); for (const id of ALL) { most = Math.max(most, far(now, id)); step = Math.max(step, Math.hypot(now.get(id).x - was.get(id).x, now.get(id).y - was.get(id).y)); } was = now; }
-    assert.ok(far(was, 5) < 0.02, 'the man with the ball'); assert.ok(Math.hypot(V.ball.x - b.x, V.ball.y - b.y) < 0.05, 'the ball lies still');
-    if (calmly) assert.ok(most < 0.02); else { assert.ok(most > 0.6 && most < 2.6, `${most} m`); assert.ok(step < 0.04, 'at a walk'); }
+    assert.ok(far(was, 5) < 1.3 && Math.hypot(V.ball.x - b.x, V.ball.y - b.y) < 1.5, 'the man with the ball, and it, hardly move');
+    if (calmly) assert.ok(most < 0.02); else { assert.ok(most > 1 && most < 5.5, `${most} m`); assert.ok(step < 0.05, `at a walk: ${step * 60} m/s`);
+      for (const p of was.values()) { const c = m.n.tick(m.n.ticks - 1).cells.get(p.id); assert.ok(Math.abs(p.x / 105 * 12 - c[1] - 0.5) < 0.62 && Math.abs(p.y / 68 * 9 - c[0] - 0.5) < 0.62, `man ${p.id} is in his part`); } }
   }
 });
 
 test('the canvas drawing: on the preview only, by the address, and kept in the browser', () => {
   const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }, on = (search, channel = 'preview') => flatTest({ search, channel, storage });
   assert.deepEqual([on(''), on('?pitch=canvas', 'live'), on(''), on('?pitch=canvas'), on(''), on('', 'live'), on('?pitch=svg'), on('')], [false, false, false, true, true, false, false, false]);
+});
+
+test('a quiet minute the match runs through: the men and the ball glide to the next moment, nobody jumps and nothing goes dark; only a kick-off is a break', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, see) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); see?.(); } };
+  const put = (shift, clock, stop = 0) => { m.add(ALL, [0, 0], clock); const T = m.n.tick(m.n.ticks - 1); T.stop = stop; T.cells = new Map(ALL.map((id) => [id, [id % 20 % 9, Math.max(0, Math.min(11, (id < 20 ? 2 + (id % 7) : 9 - (id % 7)) + shift))]])); };
+  const say = (text) => { m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 7, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: m.E.length, text }); };
+  for (let i = 0; i < 4; i++) { put(0, i); run(60); }
+  let was = new Map(), ball = null, most = 0, far = 0, dark = 0;
+  const see = () => { const now = new Map(V.places().map((p) => [p.id, p])), b = V.ball; for (const [id, p] of now) { const q = was.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } if (ball) far = Math.max(far, Math.hypot(b.x - ball.x, b.y - ball.y)); was = now; ball = b; dark = Math.max(dark, V.shade); };
+  for (let i = 0; i < 44; i++) put(Math.round(3 * Math.sin(i / 6)), 4 + i);
+  say('a pass'); run(240, see);
+  assert.ok(V.glides >= 1 && V.cuts === 0 && dark === 0, JSON.stringify([V.glides, V.cuts, dark]));
+  assert.ok(most < 1.2 && far < 2.2, `in one picture a man went ${most} m, the ball ${far} m`);
+  for (let i = 0; i < 30; i++) put(i % 3, 50 + i, i === 20 ? 8 : 0);
+  say('after the kick-off'); run(240);
+  assert.equal(V.cuts, 1, 'the kick-off is a break');
+});
+
+test('a second line of an event that the pitch is past waits for nothing', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+  m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 7, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: 1, text: 'a pass' }); run(1); assert.ok(V.behind >= 0 && V.lines.length === 1);
+  run(240); assert.equal(V.lines.length, 0, 'played');
+  m.L.push({ event: 1, text: 'and it was a good one' }); run(2); assert.equal(V.behind, 0);
+});
+
+test('the next line waits for the pitch from Medium on, and for a goal where only the main moments are played', () => {
+  assert.deepEqual([10, 15, 20, 55, 90, 125, 150].map(waitsFor), [true, true, false, false, true, true, true]);
+});
+
+test('the line on the bar is played before the next one: the picture says so until the ball is nearly at the next touch', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { let k = 0; for (; k < n; k++) V.frame(1 / 60); };
+  for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+  run(200); assert.equal(V.plays, false, 'nothing told');
+  m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 9, ball: [5, 6], goals: [0, 0] }, { tick: m.n.ticks, id: 8283, who: 9, other: 7, ball: [0, 7], goals: [0, 0] });
+  m.L.push({ event: 1, text: 'a long pass' }); run(1); assert.equal(V.plays, true);
+  let took = 0; while (V.plays && took < 400) { run(1); took++; }
+  assert.ok(took > 20 && took < 240, `${took / 60} s`);
+  const ball = V.ball; assert.ok(ball.who !== 9, 'the next man has no line yet'); run(200); assert.equal(V.plays, false); assert.ok(V.marks.length === 1, 'and waits for it');
+});
+
+test('a free kick near the goal: the taker steps back, a wall goes towards its place, and nobody leaves his part of the pitch', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  const cells = new Map(ALL.map((id) => [id, id === 5 ? [4, 9] : id < 20 ? [id % 9, 7] : id === 20 ? [4, 11] : [3 + id % 3, 10]]));
+  for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], i); Object.assign(m.n.tick(i), { cells, ball: [4, 9], holder: 5, stop: i === 3 ? 6 : 0 }); run(70); }
+  const at = (id) => V.places().find((p) => p.id === id);
+  run(120); const P = V.play.players.get(5), [x] = V.play.at(P, V.play.now);
+  run(200); assert.ok(at(5).x < x - 1.5, `the taker is ${x - at(5).x} m behind the ball`);
+  for (const p of V.places()) { const c = cells.get(p.id); if (p.id !== 5) assert.ok(Math.abs(p.x / 105 * 12 - c[1] - 0.5) < 0.62 && Math.abs(p.y / 68 * 9 - c[0] - 0.5) < 0.62, `man ${p.id}`); }
 });

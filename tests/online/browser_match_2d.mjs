@@ -230,6 +230,9 @@ try {
   const shared = (of, n) => { const late = [], left = [...F.lines]; for (const [text, when] of of) { const k = left.findIndex(([t, w]) => t.slice(-n) === text.slice(-n) && Math.abs(w - when) < 5000); if (k >= 0) late.push(left.splice(k, 1)[0][1] - when); } return late.sort((a, b) => a - b); };
   const share = (of, n) => `${shared(of, n).length} of ${of.length}`;
   console.log(`= the friend's lines: of the host's screen ${share(H.lines, 12)} (12 letters), ${share(H.lines, 6)} (6)${off ? '' : `; of the host's notes ${share(W.lines, 12)}, ${share(W.lines, 6)}`}`);
+  // Which lines of the host's the friend's screen did not show, and what it showed meanwhile.
+  { const left = [...F.lines], lost = H.lines.map(([text, when], i) => { const k = left.findIndex(([x, w]) => x.slice(-6) === text.slice(-6) && Math.abs(w - when) < 5000); if (k >= 0) { left.splice(k, 1); return null; } return `${i + 1} of ${H.lines.length} "${text}"`; }).filter(Boolean);
+    if (lost.length) console.log(`= not at the friend: ${lost.slice(0, 6).join(', ')}; only at the friend: ${left.slice(0, 6).map(([x]) => `"${x}"`).join(', ') || 'none'}`); }
   if (off) check(W.ticks === undefined && W.shown === 0, 'the option is off: nothing noted, no pitch');
   else {
     // Most of a match's ticks are one step of the clock apart (the others are after a goal, a goal kick, a foul): with every second one missing none would be.
