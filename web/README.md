@@ -3028,6 +3028,8 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   after that one at most. It is the original's own pause between two lines, only longer, so the match is the same: the save differs only in leftover heap addresses, as it does between two of the
   original's own Commentary Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card
   that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
+  How long it makes a match, at Medium, two recorded matches played again with and without it: 8.5 minutes for 7.1 (435 lines) and 7.1 for 5.8 (334). On a machine four times slower a line takes 1.46 s with it
+  (two matches, 250 and 210 lines) and 1.28 s without (one, 323 lines): about as much more as on ours, for where the pitch is behind the next line waits four seconds at most (1 January 2027).
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
