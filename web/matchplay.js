@@ -321,9 +321,11 @@ export class MatchPicture {
   get brief() { return this.short ?? false; }
   set brief(on) {
     if (on === this.brief) return;
-    const n = this.notes;
-    if (on) { const b = n.ticks ? this.ball : null; this.calm = b && { x: b.x, y: b.y, z: 0, who: -1 }; this.men = new Map(this.places().map((m) => [m.id, m])); this.moments = []; this.moment = null; this.scanned = Math.min(this.told, n.events); this.skipped += this.lines.length; this.lines = []; this.leaving = 0; this.shade = 0; this.restAt = -9; }
-    else if (n.ticks) { this.moment = null; this.dim = 0; this.lines = []; this.leaving = FADE; this.to = { tick: Math.max(0, n.ticks - 2) }; }
+    // A goal that is told and not drawn yet goes over to the other way of drawing.
+    const n = this.notes, goal = this.lines.find((l) => l.goal), left = this.lines.filter((l) => l.goal);
+    this.skipped += this.lines.length - left.length; this.lines = left;
+    if (on) { const b = n.ticks ? this.ball : null; this.calm = b && { x: b.x, y: b.y, z: 0, who: -1 }; this.men = new Map(this.places().map((m) => [m.id, m])); this.moments = []; this.moment = null; this.scanned = goal ? Math.max(0, goal.event - 3) : Math.min(this.told, n.events); this.leaving = 0; this.shade = 0; this.restAt = -9; }
+    else if (n.ticks) { this.moment = null; this.dim = 0; this.leaving = FADE; this.to = { tick: Math.max(0, goal ? n.event(goal.event).tick - 1 : n.ticks - 2) }; }
     this.short = on;
   }
 

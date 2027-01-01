@@ -164,3 +164,17 @@ test('a goal whose notes are all read is played out, however far the match has g
   for (let i = 0; i < 250; i++) m.add(ALL, [1, 0], i % 20);
   run(240); assert.equal(V.goals, 1); assert.ok(!V.owes);
 });
+
+test('Commentary Speed changed while a goal is told and not drawn yet: it is played out all the same, both ways', () => {
+  for (const [from, after] of [[true, 1], [true, 30], [true, 70], [false, 1], [false, 20]]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    V.brief = from;
+    for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+    for (const id of [8283, 8283, 8283, 8070, 8191]) { m.add(ALL, [0, 0], 50); m.E.push({ tick: m.n.ticks - 1, id, who: 9, other: -1, ball: [4, 11], goals: [0, 0] }); }
+    for (let i = 1; i <= m.E.length; i++) m.L.push({ event: i, text: String(i) });
+    run(after); assert.ok(V.owes && !V.goals, `${from} ${after}: on its way`);
+    V.brief = !from;
+    for (let i = 0; i < 40; i++) { m.add(ALL, [1, 0], i % 20); run(8); }
+    assert.equal(V.goals, 1, `brief ${from} to ${!from} after ${after} frames`); assert.ok(!V.owes);
+  }
+});

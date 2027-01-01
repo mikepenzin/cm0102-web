@@ -3,10 +3,11 @@
 // luck, so --seed takes another match of the same save (and --want extra|kicks|penalty|missed|red says whether this one had it: exit code 2 when it had not).
 //
 //   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large]
-//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late]
+//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n] [--film file] [--late] [--pace]
 // --tries n: with --want, on with the next seed until a match has it, at most n matches. Two runs of one seed are not the same match: the presses come at other moments.
 // --film: the page is filmed from the kick-off to half time, and when each line was told and each goal was drawn is written beside it (matchfilm.mjs uses it, with --whole:
 // the whole match played out at any speed, as it was before the main moments alone were).
+// --pace: Commentary Speed changed during the match, both ways and while a goal is on its way, Pause Match and on, the large view at the fastest and the slowest, Quick Result.
 // --late: at the kicks the picture says it still owes a goal: the pitch has to stay for it, and go after six seconds all the same.
 // --hands: presses, drags, the wheel and two fingers on the pitch and across its edge (the game may get none of what began there), the option off and on again in Settings
 // during the match, and the page's end. --no-webgl: the canvas gives the game no WebGL, so that it is drawn on the page's second canvas (drawing.js).
@@ -157,6 +158,29 @@ try {
       if (flag('--no-webgl')) { const r = await p.evaluate(() => { const a = document.getElementById('canvas-2d')?.getBoundingClientRect(), b = document.getElementById('canvas').getBoundingClientRect(), v = document.getElementById('matchview').getBoundingClientRect(); return a && [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height, (v.left - a.left) / a.width, (v.top - a.top) / a.height].map((n) => Number(n.toFixed(3))); }); check('without WebGL: the second canvas exactly over the first, the 2D match at its place on it', r && r.slice(0, 4).every((n) => Math.abs(n) < 1) && Math.abs(r[4] - 0.13) < 0.02, JSON.stringify(r)); }
     }
   };
+  // --pace.
+  const PACE = [10, 15, 20, 55, 90, 125, 150];
+  const pace = async () => {
+    const now = () => p.evaluate(() => { const V = window.__matchView, P = V.picture, W = window.__watch; return { shown: V.shown, full: V.full, brief: P.brief, goals: P.goals, told: W.goals, lines: V.notes.lines, jumps: W.jumps, early: W.early, frames: W.times.length, owes: P.owes, at: (() => { const v = new DataView(wasmMemory.buffer), e = v.getUint32(v.getUint32(v.getUint32(0xb74c32, true) + 0x14, true) + 0x57, true); return v.getUint8(v.getUint32(e + 0x8f7a, true) + 0x2db0); })(), men: P.places().length, ball: Boolean(P.ball) }; });
+    const runs = async () => { for (let i = 0; i < 80; i++) { const s = await screen(); const yes = find(s, /^Yes$/); if (yes) await press(yes[1], yes[2]); else if (s.fn === '899ea0') await press(1120, 754); else if (s.fn === '718e90' && (s.st === 3 || (s.st === 4 && !s.on.some(([t]) => /^Pause/.test(t))))) await press(72, 160); else if (s.fn === '718e90' && [4, 5].includes(s.st)) return s.st === 4; await wait(700); } throw new Error('the match does not go on'); };
+    const to = async (n) => { if (!await runs()) return null; for (let i = 0; i < 3; i++) { await speed(n); await wait(2500); if (!await runs()) return null; if ((await now()).at === PACE[n - 1]) break; console.log(`… the menu once more for ${PACE[n - 1]}`); } return now(); };
+    for (const [n, what] of [[1, 'Fastest'], [7, 'Very Slow'], [1, 'Fastest'], [4, 'Fast'], [2, 'Faster'], [5, 'Medium']]) { const r = await to(n); if (!r) break; check(`changed to ${what} (${PACE[n - 1]}): the match goes on in 2D`, r.shown && r.at === PACE[n - 1] && r.brief === (n === 1) && r.ball && r.men > 12 && r.early === 0 && r.jumps === 0, JSON.stringify(r)); }
+    // The pause: nothing goes on, and then it does.
+    if (await runs()) {
+      await press(72, 160); await wait(4000); const a = await now(), s = await screen(); await wait(4000); const b = await now();
+      check('Pause Match: the picture stays, no line comes', b.shown && a.lines === b.lines && s.on.some(([t]) => /^Resume/.test(t)), JSON.stringify([a.lines, b.lines, s.on.slice(4, 10).map((w) => w[0])]));
+      await shot('pause'); await press(72, 160); await wait(1500); console.log(`… ${(await screen()).on.slice(4, 5).map((w) => w[0])}`); await wait(4500); await runs(); await wait(2500); const c = await now(); check('and on again', c.shown && c.lines > b.lines, `${b.lines}, ${c.lines}`);
+    }
+    for (const [n, what] of [[7, 'Very Slow'], [1, 'Fastest']]) { const r = await to(n); if (!r) break; if (!r.full) await pitch(); await wait(300); const a = await now(); await wait(6000); const b = await now(), s = await screen(); await shot(`large-${what.replace(' ', '-')}`); check(`the large view at ${what}`, a.full && (b.full || s.st !== 4) && b.jumps === 0, `${((b.frames - a.frames) / 6).toFixed(0)} frames a second, ${b.lines - a.lines} lines in six seconds`); if (b.full) await pitch(); await wait(400); }
+    // A goal on its way when the speed is changed: from the fastest to a slow one, and the other way.
+    for (const [a, b] of [[1, 5], [4, 1]]) {
+      if (!await to(a)) break;
+      const due = await (async () => { for (const until = Date.now() + 240000; Date.now() < until;) { const s = await screen(); if (s.fn === '899ea0' || s.st === 3 || find(s, /^Yes$/) || (s.st === 4 && !s.on.some(([t]) => /^Pause/.test(t)))) await runs(); if (s.st === 5) return null; const r = await now().catch(() => null); if (r?.owes || (r && r.told > r.goals)) return r; await wait(20); } return null; })();
+      if (!due) { console.log(`… no goal came for the change from ${PACE[a - 1]} to ${PACE[b - 1]}`); continue; }
+      await speed(b); await wait(9000); const r = await now(); check(`a goal on its way while the speed changes from ${PACE[a - 1]} to ${PACE[b - 1]}: it is played out, and not before its line`, r.goals === due.told && r.early === 0 || r.goals > due.goals, JSON.stringify([due.goals, due.told, r.goals, r.told]));
+    }
+    await to(1);
+  };
   // The page goes with the pitch open: nothing of the 2D match runs on or keeps the engine's memory.
   const leave = async () => {
     const r = await p.evaluate(async () => {
@@ -262,9 +286,11 @@ try {
     // Two pictures of the pitch where only the main moments are played out: between two of them, and in one.
     if (look && s.shown && s.st === 4 && minute > 8) for (const [k, n] of [[false, 'between'], [true, 'moment']]) if (!had[n] && await p.evaluate((k) => { const P = window.__matchView.picture; return P.brief && P.playing === k && (k ? P.dim === 0 : P.dim > 0.2); }, k)) { had[n] = true; await shot(n); }
     if (flag('--hands') && s.shown && s.st === 4 && minute > 3) { await hands(); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {}); await leave(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
+    if (flag('--pace') && !had.pace && s.shown && s.st === 4 && minute > 2) { had.pace = true; await pace(); continue; }
+    if (s.st === 3 && !had.stops) { had.stops = true; console.log(`… the buttons at a stop: ${JSON.stringify(s.on.slice(4, 10).map((w) => w[0]))}`); }
     if (s.st === 3) large = false;
     if (minute > 92 && !had.extra && s.st === 4 && s.bars >= 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
-    if (kicks && !had.kicks) { had.kicks = true; for (let i = 0; i < 40 && (await screen()).shown; i++) await wait(200); await wait(300); const k = await screen(); if (flag('--late')) { const o = await p.evaluate(() => window.__owed); check('a goal owed at the kicks: the pitch stays for it, six seconds at most', o > 5.5 && o < 7, String(o)); } if (!off) check('the shoot-out is on the usual screen, no pitch, no large view, no button', !k.shown && !k.full && !k.button, JSON.stringify([k.shown, k.full, k.button])); }
+    if (kicks && !had.kicks) { had.kicks = true; await wait(800); for (let i = 0; i < 40 && (await screen()).shown; i++) await wait(200); await wait(300); const k = await screen(); if (flag('--late')) { const o = await p.evaluate(() => window.__owed); check('a goal owed at the kicks: the pitch stays for it, six seconds at most', o > 5.5 && o < 7, String(o)); } if (!off) check('the shoot-out is on the usual screen, no pitch, no large view, no button', !k.shown && !k.full && !k.button, JSON.stringify([k.shown, k.full, k.button])); }
     if (kicks && s.st === 4) { had.shoot = true; if (look && Math.random() < 0.2) await shot('kicks'); }
     for (const [k, re] of [['penalty', / penalty /], ['missed', / missed /], ['red', / red /]]) if (!had[k] && s.events.some((e) => re.test(e))) { had[k] = true; await shot(k); console.log(`… ${k}: ${s.events.filter((e) => re.test(e)).join(', ')}`); if (k === 'red' && s.men) console.log(`… men on the pitch: ${s.men}`); }
     if (s.st !== 4 && find(s, /^Kick/) && !started) { started = true; await wait(600); await press(72, 160); }
