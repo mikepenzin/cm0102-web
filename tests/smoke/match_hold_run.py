@@ -13,7 +13,7 @@ Held against plain, and the control, may differ in one thing only. While a line 
 and the game's heap is filled in another order; and the game saves a few records with addresses of its heap left in them (club history.tmp, staff history.tmp). So each byte
 that differs must lie in a word that is a heap address in both saves, and these words must have moved by a few distances only. The control differs in the saved Commentary
 Speed too (one byte of human_manager.dat). Any other byte fails. Measured on 1 January 2027: held against plain 51 words; the original by itself, very slow against medium, more.
-By hand, up to 30 minutes: it needs the game files and a native program.
+By hand, up to two hours (a held line stays 15 seconds): it needs the game files and a native program.
 """
 import concurrent.futures
 import os
@@ -88,7 +88,7 @@ def play(program, game, save, name, out):
                    RECOMP_MATCH_RECORD="1", RECOMP_SCRIPT_SOFT_WAIT="1", RECOMP_SAVE_AFTER_DAYS="3", RECOMP_SCRIPT="; ".join(LOAD + (MATCH[:16] + MENU(ROWS[name]) + MATCH[16:] if name in ROWS else MATCH)), **({"RECOMP_MATCH_HOLD": "1"} if name == "held" else {}))
         start, log = time.time(), os.path.join(out, name + ".txt")
         with open(log, "w") as err:
-            code = subprocess.run([program, "--game", game, "-seed", "1"], env=env, stdout=subprocess.DEVNULL, stderr=err, timeout=3000).returncode
+            code = subprocess.run([program, "--game", game, "-seed", "1"], env=env, stdout=subprocess.DEVNULL, stderr=err, timeout=6900).returncode
         made, kept = os.path.join(user, smoke_run.SAVE_NAME), os.path.join(out, name + ".sav")
         if os.path.exists(made):
             shutil.copyfile(made, kept)
