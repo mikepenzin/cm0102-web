@@ -103,12 +103,23 @@ const MARKS = {
 MARKS.own = MARKS.penalty = MARKS.goal;
 const WORDS = { own: ' (og)', penalty: ' (pen)', missed: ' (m/pen)' };       // as the game's own panel has them, in every language
 
+// The pitch and the two charts are SVG, not canvases: Chromium hands each canvas that is on the page over again with every picture of the page, drawn on or not, on the thread the
+// match runs on (4 to 15 ms each time on a slow machine; measured 1 January 2027). Of an SVG it paints what changed, and on other threads.
+const SVG = 'http://www.w3.org/2000/svg';
+const node = (tag, to, o = {}) => { const e = document.createElementNS(SVG, tag); put(e, o); to?.append(e); return e; };
+// Attributes, set only when they are another: each one set is work for the browser.
+const put = (e, o) => { const had = e.had ??= {}; for (const k in o) { const v = typeof o[k] === 'number' ? Math.round(o[k] * 100) / 100 : o[k]; if (had[k] !== v) { had[k] = v; if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } } };
+
 // module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion.
 // The element's takes(x, y), for touch.js: whether a tap at this place of the page is ours.
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches }) {
   const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), pitch = $('#matchview-pitch'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
-  const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = pitch.getContext('2d'), pace = new Pace();
+  const charts = [$('#matchview-attacks'), $('#matchview-shots')], g = document.createElement('canvas').getContext('2d'), pace = new Pace();
   let area = null, barSize = null, parts = {}, wanted = true, full = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
+  const grass = node('g', pitch), play = node('g', pitch), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
+  const dark = node('rect', pitch, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', pitch), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
+  const discs = new Map();
   const view = () => new DataView(globalThis.wasmMemory.buffer);
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const style = (el, o) => Object.assign(el.style, Object.fromEntries(Object.entries(o).map(([k, n]) => [k, typeof n === 'number' ? `${n}px` : n])));
@@ -307,69 +318,68 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     list.replaceChildren(...rows(few.rows, few.more));
   }
 
-  function size(c) {
-    const r = c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2.5), w = Math.round(r.width * d), h = Math.round(r.height * d), x = c.getContext('2d');
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, r.width, r.height);
-    return [x, r.width, r.height];
-  }
+  const size = (c) => { const q = c.getBoundingClientRect(); return [c, q.width, q.height]; };
 
   function attacks(x, w, h) {
     if (!w) return;
+    x.replaceChildren();
     const bars = figures.bars, px = Math.max(8, Math.min(11, h * 0.16)), y = (h - px - 2) / 2, one = w / bars.length, most = Math.max(8, ...bars.map(Math.abs));
-    bars.forEach((d, i) => { if (!d) return; const n = Math.max(1.5, Math.abs(d) / most * (y - 1)), k = kit[d > 0 ? 0 : 1]; x.fillStyle = k.disc; x.fillRect(i * one + 0.5, d > 0 ? y - n : y, one - 1, n); if (k.dark) { x.strokeStyle = GREY; x.lineWidth = 0.75; x.strokeRect(i * one + 0.9, (d > 0 ? y - n : y) + 0.4, one - 1.8, n - 0.8); } });
-    x.fillStyle = GREY; x.fillRect(0, y - 0.5, w, 1); x.font = `${px}px ${FONT}`; x.textBaseline = 'bottom';
-    for (const m of [0, 45, 90, 120]) if (m <= bars.length * 3) { x.textAlign = m ? m === bars.length * 3 ? 'right' : 'center' : 'left'; x.fillText(String(m), m / 3 * one, h); }
+    bars.forEach((d, i) => { if (!d) return; const n = Math.max(1.5, Math.abs(d) / most * (y - 1)), k = kit[d > 0 ? 0 : 1], top = d > 0 ? y - n : y; node('rect', x, { x: i * one + 0.5, y: top, width: one - 1, height: n, fill: k.disc }); if (k.dark) node('rect', x, { x: i * one + 0.9, y: top + 0.4, width: one - 1.8, height: Math.max(0, n - 0.8), fill: 'none', stroke: GREY, 'stroke-width': 0.75 }); });
+    node('rect', x, { y: y - 0.5, width: w, height: 1, fill: GREY });
+    for (const m of [0, 45, 90, 120]) if (m <= bars.length * 3) node('text', x, { text: m, x: m / 3 * one, y: h - px * 0.2, fill: GREY, 'font-family': FONT, 'font-size': px, 'text-anchor': m ? m === bars.length * 3 ? 'end' : 'middle' : 'start' });
   }
 
   function shots(x, w, h) {
     if (!w || !h) return;
+    x.replaceChildren();
     const k = Math.min(w / (LENGTH + 5), h / (WIDTH + 2)), ox = (w - LENGTH * k) / 2, oy = (h - WIDTH * k) / 2, X = (v) => ox + v * k, Y = (v) => oy + v * k, r = Math.max(2.5, Math.min(4.5, k * 1.5));
     field(x, X, Y, k, k);
     for (const s of figures.shots) {
-      const c = kit[s.side];
-      x.beginPath(); x.arc(X(s.x), Y(s.y), r, 0, 7); x.fillStyle = c.disc; x.fill(); x.lineWidth = 1; x.strokeStyle = c.dark ? '#cfd6d2' : INK; x.stroke();
-      if (s.goal) { x.beginPath(); x.arc(X(s.x), Y(s.y), r + 2.5, 0, 7); x.lineWidth = 1.8; x.strokeStyle = '#fff'; x.stroke(); }
+      const c = kit[s.side], at = { cx: X(s.x), cy: Y(s.y) };
+      node('circle', x, { ...at, r, fill: c.disc, stroke: c.dark ? '#cfd6d2' : INK });
+      if (s.goal) node('circle', x, { ...at, r: r + 2.5, fill: 'none', stroke: '#fff', 'stroke-width': 1.8 });
     }
   }
 
   // The pitch is a little longer than it is where there is room for it (kx > ky); its circles stay round.
-  function field(g, X, Y, kx, ky) {
-    for (let i = 0; i < 12; i++) { g.fillStyle = STRIPES[i % 2]; g.fillRect(X(i * 8.75), Y(0), 8.75 * kx + 1, WIDTH * ky); }
-    g.strokeStyle = LINES; g.lineWidth = Math.max(1, ky * 0.2);
-    const R = (x, y, w, h) => g.strokeRect(X(x), Y(y), w * kx, h * ky), C = (x, r, s = 0, e = 7) => { g.beginPath(); g.arc(x, Y(34), r * ky, s, e); g.stroke(); };
+  function field(to, X, Y, kx, ky) {
+    for (let i = 0; i < 12; i++) node('rect', to, { x: X(i * 8.75), y: Y(0), width: 8.75 * kx + 1, height: WIDTH * ky, fill: STRIPES[i % 2] });
+    const lines = node('g', to, { fill: 'none', stroke: LINES, 'stroke-width': Math.max(1, ky * 0.2) }), R = (x, y, w, h) => node('rect', lines, { x: X(x), y: Y(y), width: w * kx, height: h * ky });
+    const arc = (x, r, s, e) => node('path', lines, { d: `M${x + r * Math.cos(s)} ${Y(34) + r * Math.sin(s)}A${r} ${r} 0 0 1 ${x + r * Math.cos(e)} ${Y(34) + r * Math.sin(e)}` });
     R(0, 0, LENGTH, WIDTH); R(0, 0, LENGTH / 2, WIDTH); R(0, 13.85, 16.5, 40.3); R(88.5, 13.85, 16.5, 40.3); R(0, 24.85, 5.5, 18.3); R(99.5, 24.85, 5.5, 18.3);
-    C(X(52.5), 9.15); C(X(16.5) - 5.5 * ky, 9.15, -0.925, 0.925); C(X(88.5) + 5.5 * ky, 9.15, 2.217, 4.066); R(-1.6, 30.34, 1.6, 7.32); R(LENGTH, 30.34, 1.6, 7.32);
+    node('circle', lines, { cx: X(52.5), cy: Y(34), r: 9.15 * ky }); arc(X(16.5) - 5.5 * ky, 9.15 * ky, -0.925, 0.925); arc(X(88.5) + 5.5 * ky, 9.15 * ky, 2.217, 4.066); R(-1.6, 30.34, 1.6, 7.32); R(LENGTH, 30.34, 1.6, 7.32);
   }
 
   function draw() {
     if (!kit) return;
-    if (area) g.clearRect(0, 0, ...area); else area = size(pitch).slice(1);          // the edge beside the grass too
+    const fresh = !area; area ??= size(pitch).slice(1);
     const [w, h] = area, ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
-    field(g, X, Y, kx, ky);
-    const b = picture.ball, font = FONT, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));
+    if (fresh) { grass.replaceChildren(); field(grass, X, Y, kx, ky); }
+    const b = picture.ball, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));
     spread(men, r * 1.9, w, h, r);
-    men.sort((a, c) => a.has - c.has);
-    g.globalAlpha = 1 - picture.shade; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    put(play, { opacity: 1 - picture.shade });
     for (const m of men) {
-      const c = kit[m.id < 20 ? 0 : 1], keeper = m.info.keeper, n = String(m.info.number || '');
-      g.beginPath(); g.arc(m.x, m.y, r, 0, 7); g.fillStyle = c.disc; g.fill(); g.lineWidth = 1; g.strokeStyle = c.dark ? '#cfd6d2' : INK; g.stroke();
-      if (keeper) { g.beginPath(); g.arc(m.x, m.y, r + 1.5, 0, 7); g.lineWidth = 2.5; g.strokeStyle = '#3ddc97'; g.stroke(); }          // a keeper: a ring
-      if (m.has) { g.beginPath(); g.arc(m.x, m.y, r + 2.5, 0, 7); g.strokeStyle = '#ffe14d'; g.lineWidth = 2; g.stroke(); }
-      g.fillStyle = c.ink; g.font = `700 ${r * (n.length > 1 ? 1.15 : 1.35)}px ${font}`; g.fillText(n, m.x, m.y + r * 0.06);
+      const c = kit[m.id < 20 ? 0 : 1], n = String(m.info.number || '');
+      let d = discs.get(m.id);
+      if (!d) { const e = node('g', team); discs.set(m.id, d = { e, disc: node('circle', e), keeper: node('circle', e, { fill: 'none', stroke: '#3ddc97', 'stroke-width': 2.5 }), ring: node('circle', e, { fill: 'none', stroke: '#ffe14d', 'stroke-width': 2 }), number: node('text', e, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 700 }) }); }
+      put(d.disc, { r, fill: c.disc, stroke: c.dark ? '#cfd6d2' : INK });
+      put(d.keeper, { r: r + 1.5, visibility: m.info.keeper ? 'inherit' : 'hidden' }); put(d.ring, { r: r + 2.5, visibility: m.has ? 'inherit' : 'hidden' });
+      put(d.number, { text: n, fill: c.ink, 'font-size': r * (n.length > 1 ? 1.15 : 1.35) });
+      put(d.e, { transform: `translate(${m.x.toFixed(2)} ${m.y.toFixed(2)})` });
+      if (m.has && team.lastChild !== d.e) team.append(d.e);          // over the others
     }
+    if (discs.size > men.length) { const now = new Set(men.map((m) => m.id)); for (const [id, d] of discs) if (!now.has(id)) { d.e.remove(); discs.delete(id); } }
     const holder = men.find((m) => m.has), s = Math.max(2.6, r * 0.36), from = holder ?? { x: 0, y: 0, x0: 0, y0: 0 };
     // At his feet the ball keeps clear of his number, whatever the pitch's shape.
     let bx = b ? X(b.x) + from.x - from.x0 : 0, by = b ? Y(b.y) + from.y - from.y0 : 0;
     if (holder && b) { const dx = bx - holder.x, dy = by - holder.y, d = Math.hypot(dx, dy) || 1, k = (r + s * 0.6) / d; bx = holder.x + (d > 0.1 ? dx : 1) * k; by = holder.y + dy * k; }
-    if (holder) name(holder, b && { x: bx, y: by }, men, r, Math.max(10, r * 1.15), w, h, font);
-    if (picture.dim > 0.01) { g.globalAlpha = 1; g.fillStyle = `rgba(5,12,10,${picture.dim})`; g.fillRect(0, 0, w, h); }          // between the main moments (matchplay.js brief); the ball stays bright
+    if (holder) name(holder, b && { x: bx, y: by }, men, r, Math.max(10, r * 1.15), w, h); else put(label, { text: '' });
+    put(dark, { opacity: picture.dim > 0.01 ? picture.dim : 0 });          // between the main moments (matchplay.js brief); the ball stays bright
+    put(ball, { visibility: b ? 'visible' : 'hidden', opacity: picture.dim > 0.01 ? 1 : 1 - picture.shade });
     if (b) {
       const up = b.z * ky * 0.75, q = s * (1 + Math.min(0.5, b.z * 0.06));
-      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(bx + up * 0.25, by + 1.5, q, q * 0.6, 0, 0, 7); g.fill();
-      g.beginPath(); g.arc(bx, by - up, q, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke();
+      put(shade, { cx: bx + up * 0.25, cy: by + 1.5, rx: q, ry: q * 0.6 }); put(disc, { cx: bx, cy: by - up, r: q });
     }
-    g.globalAlpha = 1;
   }
 
   // Men who are near each other move a little apart, so that each number can be read.
@@ -384,8 +394,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   }
 
   // The name of the man on the ball, on the side of him where it covers the fewest others and not the ball.
-  function name(m, ball, men, r, px, w, h, font) {
-    g.font = `650 ${px}px ${font}`;
+  function name(m, ball, men, r, px, w, h) {
+    g.font = `650 ${px}px ${FONT}`;
     const half = g.measureText(m.info.name).width / 2 + 3, gap = r + px * 0.75 + 3;
     let best = null;
     for (const [x, y] of [[m.x, m.y - gap], [m.x, m.y + gap], [m.x + r + half + 4, m.y], [m.x - r - half - 4, m.y]]) {
@@ -394,7 +404,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       if (ball && Math.abs(ball.x - x) < half + 4 && Math.abs(ball.y - y) < px / 2 + 4) bad++;
       if (!best || bad < best.bad - (best.at === m.nameAt ? 0 : 0.5)) best = { x, y, bad };
     }
-    g.lineWidth = 3.5; g.strokeStyle = INK; g.strokeText(m.info.name, best.x, best.y); g.fillStyle = '#fff'; g.fillText(m.info.name, best.x, best.y);
+    put(label, { text: m.info.name, x: best.x, y: best.y, 'font-size': px });
   }
 
   // The page goes, or the game has ended (loader.js letPageGo): nothing here runs on, and nothing keeps the engine's memory.

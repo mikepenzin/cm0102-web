@@ -35,12 +35,10 @@ const speed = value('--speed') ?? (pictures ? 'medium' : 'fast');
 STEPS[STEPS.indexOf('1000 click 192 365')] = `1000 click 192 ${{ fastest: 327, fast: 365, medium: 403, slowest: 460 }[speed]}`;
 STEPS.splice(kick + 1, 0, '15000 move 400 30');              // time to open the view before kick-off
 
-// The edge beside the grass: how much is painted there now, and after the canvas was wiped by hand and drawn on. Much less after the wipe: old discs and nets stay there.
-const edge = async () => {
-  const c = document.getElementById('matchview-pitch'), g = c.getContext('2d'), frames = (n) => new Promise((r) => { (function f() { if (n-- > 0) requestAnimationFrame(f); else r(); })(); });
-  const painted = () => { const { width: w, height: h } = c, a = g.getImageData(0, 0, w, h).data, d = Math.round(w * 0.02); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < d || x >= w - d) && a[(y * w + x) * 4 + 3]) n++; return n; };
-  const before = painted(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); await frames(20);
-  return [before, painted(), Math.round(c.width * 0.04 * c.height)];
+// What is on the pitch: a disc for each man of the picture and no other (one sent off or taken off leaves none behind), each with his number, and the grass drawn once.
+const discs = () => {
+  const V = window.__matchView, q = document.getElementById('matchview-pitch'), men = [...q.querySelectorAll('g[transform]')];
+  return { men: men.length, places: V.picture.places().length, numbers: men.filter((m) => /^\d+$/.test(m.querySelector('text').textContent)).length, stripes: q.firstChild.querySelectorAll(':scope > rect').length };
 };
 process.env.CM_WEB_SKIP_VERIFY = '1';
 const server = createApp({ yearInvite: false, gameDir: game, buildDir: build, asyncifyDir: `${build}-asyncify`, log: () => {}, manifestPath: join(ROOT, 'tools', 'clean_files', 'manifest.tsv') });
@@ -303,7 +301,7 @@ try {
       return { early: W.early, lag: [at(0.5), at(0.9), at(1)], reached: l.length, skipped: P.skipped, cuts: W.cuts, linked: W.linked, told: W.told, wait: W.late.sort((a, b) => a - b).at(-1), hidden: W.hidden, neither: W.neither ?? 0, goals: W.goals, goalsShown: P.goals, goalsTold: W.told2, goalsOut: W.out, view: W.view, signs: W.signs, share: [W.most ?? 0, W.compared ?? 0, W.last], figures: { shots: window.__matchView.figures.record?.shots, marks: window.__matchView.figures.shots.map((s) => [s.side, Math.round(s.x), Math.round(s.y), s.goal]), events: window.__matchView.figures.events.map((e) => `${e.minute} ${e.what} ${N.player(e.id).name}`) }, lines: N.lines, ticks: N.ticks, events: N.events,
         numbers: Array.from({ length: 40 }, (_, i) => N.player(i)).filter((x) => x.name).map((x) => `${x.number} ${x.name}`) };
     });
-    r.edge = await p.evaluate(edge);
+    r.discs = await p.evaluate(discs);
     console.log(JSON.stringify(r));
     check('a match was noted', r.ticks > 500 && r.lines > 50, `${r.ticks} ticks, ${r.lines} lines`);
     check('every line of the game is on its bar, in view under the pitch', r.told + r.neither >= r.lines - 1 && r.neither <= r.lines * 0.03 && r.hidden.length === 0, `${r.told} of ${r.lines}, ${r.neither} gone from the game's own bar before a frame was drawn`);
@@ -315,7 +313,7 @@ try {
     check('Last 5 Mins is the game\'s own at every moment (half a second at most behind)', r.share[0] < 40 && r.share[1] > 1000, JSON.stringify(r.share));
     // A goal that does not stand is told too ("GOAL FOR ...!!", "But the goal won't stand!").
     { const rings = r.figures.marks.filter((m) => m[3]).length, stood = r.figures.events.filter((e) => /goal|penalty/.test(e)).length; check('goals and shots with a ring agree', rings === stood && stood <= r.goals, JSON.stringify(r.figures)); }
-    check('nothing old stays painted beside the grass', r.edge[0] < r.edge[1] + r.edge[2] * 0.05, r.edge.join());
+    check('a disc with its number for each man on the pitch, and no other', r.discs.men === r.discs.places && r.discs.men > 12 && r.discs.numbers === r.discs.men && r.discs.stripes === 12, JSON.stringify(r.discs));
   }
   for (const until = Date.now() + 600000; !exit && Date.now() < until;) await wait(1000);
   check('the game went on and saved the day after', Boolean(exit?.save), `code ${exit?.code}`);

@@ -138,12 +138,10 @@ const watchScreen = () => {
   })();
 };
 
-// The edge beside the grass: how much is painted there now, and after the canvas was wiped by hand and drawn on. Much less after the wipe: old discs and nets stay there.
-const edge = async () => {
-  const c = document.getElementById('matchview-pitch'), g = c.getContext('2d'), frames = (n) => new Promise((r) => { (function f() { if (n-- > 0) requestAnimationFrame(f); else r(); })(); });
-  const painted = () => { const { width: w, height: h } = c, a = g.getImageData(0, 0, w, h).data, d = Math.round(w * 0.02); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x < d || x >= w - d) && a[(y * w + x) * 4 + 3]) n++; return n; };
-  const before = painted(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); await frames(20);
-  return [before, painted(), Math.round(c.width * 0.04 * c.height)];
+// What is on the pitch: a disc for each man of the picture and no other (one sent off or taken off leaves none behind), each with his number, and the grass drawn once.
+const discs = () => {
+  const V = window.__matchView, q = document.getElementById('matchview-pitch'), men = [...q.querySelectorAll('g[transform]')];
+  return { men: men.length, places: V.picture.places().length, numbers: men.filter((m) => /^\d+$/.test(m.querySelector('text').textContent)).length, stripes: q.firstChild.querySelectorAll(':scope > rect').length };
 };
 
 // What can be pressed on a page's screen, with its words (the friend's too: its screen comes from the host's packets), and a press at the game's 1280x800.
@@ -225,7 +223,7 @@ try {
   await shot(host, '3-end'); await shot(friend, '3-end');
   const W = await host.page.evaluate(() => window.__watch), F = await friend.page.evaluate(() => window.__screen), H = await host.page.evaluate(() => window.__screen);
   check(over, 'the match came to its end');
-  if (!off) { const e = await host.page.evaluate(edge); check(e[0] < e[1] + e[2] * 0.05, `nothing old stays painted beside the grass (${e})`); }
+  if (!off) { const e = await host.page.evaluate(discs); check(e.men === e.places && e.numbers === e.men && e.stripes === 12, `a disc with its number for each man on the pitch, and no other (${JSON.stringify(e)})`); }
   const gaps = F.minutes.slice(1).map(([, t], i) => t - F.minutes[i][1]).sort((a, b) => a - b), q = (a, k) => a[Math.floor((a.length - 1) * k)];
   console.log(`= ${JSON.stringify({ off, secondsPerLine: ((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000 / Math.max(1, F.lines.length)).toFixed(2), seconds: Math.round((F.minutes.at(-1)[1] - F.minutes[0][1]) / 1000), friendLines: F.lines.length, minuteMs: [q(gaps, 0.5), q(gaps, 0.9)], ...W, lines: W.lines.length })}`);
   // How many of `of`'s lines the friend's screen had too (the last n letters the same, within five seconds), and how much later each came.
