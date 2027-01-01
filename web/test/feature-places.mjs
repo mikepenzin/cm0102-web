@@ -41,7 +41,8 @@ export const PLACES = {
 // third choice has a key of its own. The last: the engine's lock while the key alone waits (settings.js applyLocks).
 const THIRD = ['pause-injury-levels', 'tactics-positions-only'];
 for (const [key, id] of Object.entries(OPTIONS)) PLACES[key] = ['patches', `#settings-patches [data-option="${id}"]${THIRD.includes(key) ? ' option:nth-child(3)' : ''}`, id, key === 'tactics-positions-only' ? 2 : 1];
-PLACES['match-view'].length = 2;                         // the page's own option: no lock of the engine
+PLACES['match-view'].length = 2;                         // the page's own option (gameoptions.js PAGE_OPTIONS): no lock of the engine, so not among the engine's OPTIONS either
+delete OPTIONS['match-view'];
 
 // ---- The player's files, and the start. ----
 export const FILES = {
