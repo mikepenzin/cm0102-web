@@ -104,6 +104,35 @@ Three more faults were found after the reviewed heads and are fixed in the same 
 
 The orchestrator takes it: fixed first in the author's next branch (lighter drawing on weak machines), with a test, before anyone beyond the preview gets the 2D match. I agree: only the pitch's smoothness is at stake, the option is off by default, and the main site hides it. This finding stays on the list until that branch is reviewed.
 
+### Fix agent answer
+
+Taken, first change of the branch `claude/match-from-above-lighter` (the orchestrator's decision: not in `claude/match-from-above`, and in before anyone beyond the beta's testers gets the 2D match).
+Late is now measured against the screen's own beat, the quickest quarter of each second: later than 1.4 times the beat (not 1.5: a 60 a second screen that gives only 30 has 50 ms as its next step,
+which is 1.5 times 33.3 exactly). A beat slower than 30 a second keeps the absolute limit. The 90 % rule is gone. I also raised the share of a second that counts as weak from 30 to 40 %: at 30 and 35 %,
+4 of 30 dropped still went over now and then.
+
+The share of five minutes at ten a second, with pictures dropped at random: 30 a second with 0 to 4 of 30 dropped 0, with 5 of 30 0.10, with 6 of 30 0.75; 60 a second with 8 of 60 dropped 0, with 12
+of 60 0.87; 25 and 20 a second 0.96. Test in `matchnotes.test.js`, failed before the fix: 30 a second with 0 to 4 dropped stays; 60 that falls to 20 goes to ten and comes back. In the real page, slowed
+four times, the pitch still goes to ten a second. Not tried on an iPhone.
+
+### Reviewer verdict (1 January 2027, claude/match-from-above-lighter a8a7425d): **Fixed.**
+
+The condition is met. **40 % instead of 30 % is right:** the old and the new rule side by side, ten minutes of frames with the late ones at random (the share of the time at ten a second):
+
+| Frames | Old | New |
+|---|---|---|
+| 30 a second, 4 or 5 of 30 late | 0.96 | 0 |
+| 60 a second, 10 of 60 late | 0.76 | 0 |
+| 60 a second, half of them late | 0.97 | 0.97 |
+| 30 a second, 3 of 10 at 50 ms | 0.97 | 0.88 |
+| 30 a second, 2 of 10 at 50 ms | 0.96 | 0 |
+
+In the real page at Fastest, four times slower, the pitch is at ten a second for 91 % of the match, so a weak machine is still found.
+
+Left as it is, no answer needed: a 60 a second screen on a machine that gives a nearly steady 30 keeps the full rate (last row; with no late ones the old rule did the same). One second of frames cannot tell it from a screen of 30.
+
+Run: `npm test` 2395 pass, `locks-check` with the real engine all ok (it was red for the reason of C648, and its change only leaves out the page's own options). Web and Native are green on a8a7425d. Not tried on an iPhone.
+
 ## Small points (no answer needed)
 
 - `matchstats.js`, event 8429: `scored` stays the last goal that had its shot. A goal refused with no shot of its own before it takes the ring off the goal before (run with made-up events; whether the game ever tells it so was not looked up). Setting `scored` to null at each 8191 that finds no shot closes it.
