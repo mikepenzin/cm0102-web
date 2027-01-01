@@ -595,3 +595,10 @@ test('the match waits no more (another speed, a menu): what was kept back is tol
   const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 30; i++) put(3 + Math.floor(i / 4)); put(10, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'x' }); run(0.2); assert.equal(V.said, 0);
   const before = new Map(V.places().map((p) => [p.id, p])); V.patient = false; assert.equal(V.said, 1); assert.equal(V.due.length, 0); for (const p of V.places()) { const q = before.get(p.id); if (q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 3, 'nobody jumps'); }
 });
+
+test('the match waits, and the player goes to the usual screen: a line kept back then is told there, and not once more on the pitch', () => {
+  const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 30; i++) put(3 + Math.floor(i / 4));
+  put(10, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'kept back' }); run(0.2); assert.deepEqual([V.said, V.due.length], [0, 1]);
+  for (let i = 0; i < 6; i++) put(9); V.back(m.L.length); assert.deepEqual([V.said, V.due.length], [1, 0]); run(0.5); assert.equal(V.delays.length, 0, 'not played'); assert.ok(!V.plays, 'the match is not held for it');
+  put(8, { event: { id: 8311 } }); m.L.push({ event: 2, text: 'the next' }); run(12); assert.equal(V.said, 2); assert.equal(V.delays.length, 1);
+});

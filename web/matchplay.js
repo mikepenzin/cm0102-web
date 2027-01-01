@@ -663,7 +663,8 @@ export class MatchPicture {
     if (n.match !== this.match) return;
     let told = this.told;
     for (let i = Math.max(this.seen, lines - 30); i < lines; i++) told = Math.max(told, n.line(i).event);
-    this.seen = Math.max(this.seen, lines); this.told = told; this.scanned = Math.max(this.scanned, told);
+    this.due = this.due.filter((d) => d.line >= lines); this.seen = Math.max(this.seen, lines); this.said = this.due.length ? Math.max(this.said, lines) : this.seen;          // kept back from the pitch, told there
+    this.told = told; this.scanned = Math.max(this.scanned, told);
     const left = this.lines.filter((l) => l.event >= told || (l.goal && !long)); this.skipped += this.lines.length - left.length; this.lines = left;
     this.moments = this.moments.filter((m) => m.end >= told || (m.sure && !long && (m.at || left.some((l) => l.goal && l.event >= m.from && l.event <= m.end))));
     if (this.moment && !this.moments.includes(this.moment)) { this.moment = null; this.restAt = -9; if (n.ticks) this.start(n.ticks - 1); }
