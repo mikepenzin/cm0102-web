@@ -108,3 +108,31 @@ test('where the events are too many for the place, goals and red cards stay, yel
   assert.deepEqual(what('gggggg', 3), ['gg', 4]);
   assert.deepEqual(kept([], 0), { rows: [], more: 0 });
 });
+
+test('at the fastest speed only the main moments are played out, whole, no goal before its line, and no man jumps', () => {
+  const m = made(), V = new MatchPicture(m.n), shown = [], at = {};
+  V.brief = true;
+  let wall = 0, far = 0, goals = 0, was = new Map(), on = 0, frames = 0;
+  const run = (n) => { for (let k = 0; k < n; k++) {
+    V.frame(1 / 60); wall += 1 / 60; frames++; if (V.playing) on++; if (m.n.ticks) assert.ok(V.ball, 'the ball is always there');
+    if (V.goals > shown.length) shown.push(wall);
+    const now = new Map(V.places().map((p) => [p.id, [p.x, p.y]]));
+    if (!V.dim) for (const [id, [x, y]] of now) if (was.has(id)) far = Math.max(far, Math.hypot(x - was.get(id)[0], y - was.get(id)[1]));
+    was = now;
+  } };
+  const say = (id, who, ball, text) => { m.E.push({ tick: m.n.ticks - 1, id, who, other: -1, ball, goals: [goals, 0] }); return [m.E.length, text]; };
+  for (let i = 0; i < 20; i++) { m.add(ALL, [0, 0], i); run(6); }
+  assert.ok(!V.playing && V.ball.who < 0 && V.dim > 0.4, 'nothing is played: nobody has the ball, the pitch darker'); assert.equal(V.places().length, 22);
+  for (let a = 1; a <= 4; a++) {
+    // An attack as the engine works it out: whole at once, then told, eight lines a second. The first two end in a goal, the third in a save, the last is only passes.
+    const lines = [];
+    for (let i = 0; i < 8; i++) { m.add(ALL, [goals, 0], a * 25 + i); lines.push(say(8283, i % 2 ? 9 : 3, [i % 2 ? 3 : 5, 3 + i], `pass ${a} ${i}`)); }
+    if (a < 4) { m.add(ALL, [goals, 0], a * 25 + 9); lines.push(say(8070, 9, [4, 11], `shot ${a}`)); lines.push(a < 3 ? (goals++, say(8191, 9, [4, 11], `goal ${a}`)) : say(8162, 20, [4, 11], `saved ${a}`)); }
+    for (const [event, text] of lines) { run(8); assert.ok(V.goals <= Object.keys(at).filter((k) => k.startsWith('goal')).length, 'a goal without its line'); m.L.push({ event, text }); at[text] = wall; }
+    for (let i = 0; i < 24; i++) { m.add(ALL, [goals, 0], a * 25 + 12 + (i >> 1)); run(12); }
+  }
+  assert.equal(V.drawn, 3, 'two goals and a save'); assert.equal(V.goals, 2);
+  shown.forEach((s, i) => assert.ok(s >= at[`goal ${i + 1}`] && s - at[`goal ${i + 1}`] < 3, `goal ${i + 1}: ${s - at[`goal ${i + 1}`]} s after its line`));
+  assert.ok(on / frames < 0.6 && far < 1, `played in ${on} of ${frames} frames, a man moved ${far} m in one`);
+  V.brief = false; run(60); assert.ok(V.ball && !V.dim, 'another speed: the whole match again');
+});

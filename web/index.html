@@ -317,7 +317,7 @@
   /* The 2D match (matchview.js): between the tabs of the game's Match Overview, or over the whole page (full), and its button in the game's side bar, which looks like
      the game's own there: the bar's blue goes through, a light edge at the top and the left, a dark one below and at the right. */
   #matchview { position: absolute; z-index: 2; display: grid; gap: 5px; background: #0a0f14; color: #fff; pointer-events: none; line-height: 1.25; user-select: none; -webkit-user-select: none;
-    will-change: transform; }      /* a drawing layer of its own: without it the browser once left a black strip of the game's canvas beside its edge */
+    opacity: .999; }      /* not quite opaque: else Chromium's software drawing leaves out the game's canvas under it and shows a strip of plain colour beside its edge */
   #matchview[hidden], #matchview-open[hidden] { display: none; }
   #matchview p, #matchview ul { margin: 0; padding: 0; list-style: none; }
   #matchview-field { position: relative; grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; background: #12291e; }

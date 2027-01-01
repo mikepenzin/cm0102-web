@@ -78,6 +78,8 @@ export function kits(clubs) {
   return kit.map((k) => ({ disc: css(k.disc), ink: css(k.ink), dark: light(k.disc) < 70 }));
 }
 
+const BRIEF = 10;          // at this Commentary Speed only the main moments are played out: a line stands for a tenth of a second there
+
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
   yellow: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#ffd21f"/>', red: '<rect x="4" y="2" width="8.5" height="12" rx="1" fill="#e5322d"/><path d="m6 6 4.5 4M10.5 6 6 10" stroke="#fff" stroke-width="1.5"/>',
@@ -156,6 +158,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // A penalty shoot-out (engine +0x8eb3, run_match_steps 0x6b9b0a; the engine at the entry's +0x57) takes about one step a kick, too few
   // to draw: from its start on the usual screen has the rest of the match.
   const shootOut = () => { const v = view(), e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && v.getUint8(e + 0x8eb3) !== 0; };
+  // Commentary Speed as the match has it: a byte at +0x2db0 of the match object, which is the engine's +0x8f7a (0x6b55f5, 0x6d8bc7): Fastest 10, Faster 15, Very Fast 20.
+  const speed = (v) => { const e = v.getUint32(entry(v) + 0x57, true), m = e && v.getUint32(e + 0x8f7a, true); return m ? v.getUint8(m + 0x2db0) : 100; };
   const stopped = (v) => [3, 5].includes(v.getInt32(v.getUint32(TOP, true) + 0x1c, true));
 
   function look() {
@@ -213,6 +217,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (box.style.visibility !== under) box.style.visibility = under;
     if (!onMatchScreen(module()) || v.getInt32(v.getUint32(TOP, true) + 0x14 + 16, true) !== OVERVIEW || (full && (menu || stopped(v)))) { look(); if (!shown) return; }       // another tab, at once
     speak(v);
+    picture.brief = speed(v) <= BRIEF;
     picture.frame(dt);
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
@@ -301,14 +306,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
 
   function draw() {
     if (!kit) return;
-    const [, w, h] = size(pitch), ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky, P = picture.play, now = P.now;
+    const [, w, h] = size(pitch), ky = Math.min(h / 71, w / (LENGTH + 4.5)), kx = Math.min((w - 2) / (LENGTH + 4), ky * 1.08), r = Math.max(6.6, Math.min(13, 1.7 * ky)), ox = (w - LENGTH * kx) / 2, oy = (h - WIDTH * ky) / 2, X = (v) => ox + v * kx, Y = (v) => oy + v * ky;
     field(g, X, Y, kx, ky);
-    const b = P.ballAt(now), font = FONT, men = [];
-    for (const p of P.players.values()) {
-      if (now < (p.since ?? 0) || (!p.on && now >= p.off)) continue;
-      const [x, y] = P.at(p, now), info = man(p.id);
-      men.push({ id: p.id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info, has: b?.who === p.id });
-    }
+    const b = picture.ball, font = FONT, men = picture.places().map(({ id, x, y }) => ({ id, x: X(x), y: Y(y), x0: X(x), y0: Y(y), info: man(id), has: b?.who === id }));
     spread(men, r * 1.9, w, h, r);
     men.sort((a, c) => a.has - c.has);
     g.globalAlpha = 1 - picture.shade; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -324,6 +324,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     let bx = b ? X(b.x) + from.x - from.x0 : 0, by = b ? Y(b.y) + from.y - from.y0 : 0;
     if (holder && b) { const dx = bx - holder.x, dy = by - holder.y, d = Math.hypot(dx, dy) || 1, k = (r + s * 0.6) / d; bx = holder.x + (d > 0.1 ? dx : 1) * k; by = holder.y + dy * k; }
     if (holder) name(holder, b && { x: bx, y: by }, men, r, Math.max(10, r * 1.15), w, h, font);
+    if (picture.dim > 0.01) { g.globalAlpha = 1; g.fillStyle = `rgba(5,12,10,${picture.dim})`; g.fillRect(0, 0, w, h); }          // between the main moments (matchplay.js brief); the ball stays bright
     if (b) {
       const up = b.z * ky * 0.75, q = s * (1 + Math.min(0.5, b.z * 0.06));
       g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(bx + up * 0.25, by + 1.5, q, q * 0.6, 0, 0, 7); g.fill();
