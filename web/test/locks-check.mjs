@@ -17,6 +17,7 @@ import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.mjs';
 import { FEATURES, RELEASED_BEFORE } from '../features.js';
+import { PAGE_OPTIONS } from '../gameoptions.js';
 
 const require = createRequire(`${process.env.NODE_PATH ?? ''}/`);
 const { chromium } = require('playwright');
@@ -67,9 +68,11 @@ try {
   }
 
   const hidden = FEATURES.map((f) => f.key).filter((k) => !RELEASED_BEFORE.includes(k));
-  // The rows of settings.js GROUPS, as release-check.mjs reads them: an option's name first, its key in it.
+  // The rows of settings.js GROUPS, as release-check.mjs reads them: an option's name first, its key in it. Without the page's own
+  // options (gameoptions.js PAGE_OPTIONS): the engine does not know them, and mainsite-check watches the page's lock.
   const src = readFileSync(join(HERE, '..', 'settings.js'), 'utf8'), groups = src.slice(src.indexOf('const GROUPS'), src.indexOf('export function mountSettings'));
-  const names = groups.split(/\n(?=    \[')/).slice(1).filter((row) => [...row.matchAll(/'([a-z0-9-]+)'/g)].some((m) => hidden.includes(m[1]))).map((row) => /^\s*\['(\w+)'/.exec(row)[1]), KEPT = 'tactics_positions';
+  const names = groups.split(/\n(?=    \[')/).slice(1).filter((row) => [...row.matchAll(/'([a-z0-9-]+)'/g)].some((m) => hidden.includes(m[1]))).map((row) => /^\s*\['(\w+)'/.exec(row)[1])
+    .filter((n) => !PAGE_OPTIONS.includes(n)), KEPT = 'tactics_positions';
   const legend = { ...me, user: { ...me.user, level: 'legend' }, early: { legend: true, features: {}, opened: {}, released: {}, hidden } };
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.route('**/api/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(legend) }));

@@ -40,6 +40,10 @@ Three more faults were found after the reviewed heads and are fixed in the same 
   `matchview-check` and `browser_match_2d.mjs` look at that edge now.
 - **A goal that does not stand** ("GOAL FOR ...!!", "But the goal won't stand!", event 8429) kept its goal ring on the map of the shots. The score, the events and the pitch were right. A test that failed first.
 
+### Reviewer verdict (1 January 2027, 462559df): **Fixed.**
+
+`stopsave-check` is all ok here. The three other faults are fixed as the answer says; I read them, and the edge beside the grass is clean in `matchview-check` and in the online match.
+
 ## What was asked
 
 - **Option off:** no pitch, no button, no notes in the engine. The page reads the option 3 times a second, about 1 ms in 6 seconds in all.
@@ -60,3 +64,57 @@ Three more faults were found after the reviewed heads and are fixed in the same 
 
 - **The card with the newest save after a stop: gone, by mistake (C646).**
 - With the option on, Match Overview's usual middle (date, referee, attendance, weather, the scorers to click) is behind the pitch; the button 2D Match brings it back. Off by default, nothing changes there.
+
+---
+
+# Second look: a70a675a to 462559df
+
+1 January 2027, reviewer 2. Read: every change under `web/` since a70a675a, and `end` in `match_record.c` as far as the page relies on it. The page's code is the same from 513e6ba6 on, but for main's own changes.
+
+**Verdict: C646 fixed. C649 (P3) is new and does not hold up the preview. Ready when C649 has its answer and Web is green on the head that is merged.**
+
+**Run on 513e6ba6, both engines built here again with layout 2:**
+- `matchview-check`: all ok at Fast (JSPI), and at Fastest with `--phone` on the Asyncify engine, which the author had not run.
+- `tests/online/browser_match_2d.mjs`, also not run by the author in its last form: all ok. 2:1, three goals told and played, no man jumps, half of the friend's lines within 68 ms of the host's.
+- `matchcup-check --hands --phone` all ok, `npm test` 2393 pass.
+
+**CI:** Web was red on 513e6ba6 (`mainsite-check`, reviewer 4's C648), cancelled on 4b077eed by the next push, and had not finished on 462559df when this was written.
+
+## C649: on a screen of 30 pictures a second, a few late ones take the pitch down to ten
+
+**Where:** `web/matchplay.js`, `Pace.frame`: `late` counts every frame over 25 ms, and only `same < 0.9` keeps a screen of 30 a second out.
+
+**What goes wrong:** at 30 a second every frame is over 25 ms, so `late` is always 1 and the 90 % alone decides. Three late frames of 30 in each of three seconds are enough: the pitch goes to ten a second for 30 s, then 60 s, up to 16 minutes, on a machine that is not weak. An iPhone in Low Power Mode gives a page 30 a second. At 60 a second, 8 late frames of 60 change nothing.
+
+**Run** (`Pace` alone, five minutes of made-up frames; the share of the time at ten a second):
+
+| Frames | Share |
+|---|---|
+| 30 a second, 2 of 30 dropped | 0 |
+| 30 a second, 3 of 30 dropped | 0.95 |
+| 60 a second, 8 of 60 dropped | 0 |
+| 60 a second, 12 of 60 dropped | 0.93 |
+| 25 a second, none dropped | 0.96 |
+
+**Severity:** P3: the men move in steps; the line, the goals and the match are not touched. **How sure:** certain for the rule; how often an iPhone in Low Power Mode drops that many was not measured. In the real page my machine shows nothing about it: with no graphics card it counts as weak at 60 a second too.
+
+**Fix:** measure late frames against the screen's own beat (for example over 1.5 times the quickest quarter of the frames of that second), with the absolute limit only for a beat slower than 30 a second. A test: 30 a second with 3 and 4 of 30 dropped stays at the full rate.
+
+### Fix agent answer
+
+Taken, first change of the branch `claude/match-from-above-lighter` (the orchestrator's decision: not in `claude/match-from-above`, and in before anyone beyond the beta's testers gets the 2D match).
+Late is now measured against the screen's own beat, the quickest quarter of each second: later than 1.4 times the beat (not 1.5: a 60 a second screen that gives only 30 has 50 ms as its next step,
+which is 1.5 times 33.3 exactly). A beat slower than 30 a second keeps the absolute limit. The 90 % rule is gone. I also raised the share of a second that counts as weak from 30 to 40 %: at 30 and 35 %,
+4 of 30 dropped still went over now and then.
+
+The share of five minutes at ten a second, with pictures dropped at random: 30 a second with 0 to 4 of 30 dropped 0, with 5 of 30 0.10, with 6 of 30 0.75; 60 a second with 8 of 60 dropped 0, with 12
+of 60 0.87; 25 and 20 a second 0.96. Test in `matchnotes.test.js`, failed before the fix: 30 a second with 0 to 4 dropped stays; 60 that falls to 20 goes to ten and comes back. In the real page, slowed
+four times, the pitch still goes to ten a second. Not tried on an iPhone.
+
+## Small points (no answer needed)
+
+- `matchstats.js`, event 8429: `scored` stays the last goal that had its shot. A goal refused with no shot of its own before it takes the ring off the goal before (run with made-up events; whether the game ever tells it so was not looked up). Setting `scored` to null at each 8191 that finds no shot closes it.
+
+## What can a player no longer see or do after it?
+
+Nothing new. On a weak machine the pitch moves in ten steps a second, on purpose. By the author's own numbers in `web/README.md`, a whole match at Fastest still lasts longer there with the view (54 to 64 s against 44 to 50 s), and when such a machine hosts, its friends wait with it.

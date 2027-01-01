@@ -581,7 +581,7 @@ export class MatchPicture {
 
 // How often the pitch is drawn. Each picture costs a weak machine time that the match needs as well (a friend waits for a host's match): there ten a second do, and
 // the men go on from where they were. Weak: three seconds in a row in which much of the time went on late frames. The full rate is tried again after half a minute,
-// then after one, two and so on. Frames that all come at the same slower beat are a screen's or a battery's choice (30 a second), not a weak machine.
+// then after one, two and so on. Late is against the screen's own beat: 30 a second is a screen's or a battery's choice, not a weak machine.
 export const FEWER = 100;
 export class Pace {
   constructor() { this.gap = 0; this.bad = 0; this.rest = 30000; this.left = 0; this.seen = []; this.sum = 0; }
@@ -591,8 +591,9 @@ export class Pace {
     if (this.gap) { if ((this.left -= ms) <= 0) { this.gap = 0; this.bad = 0; this.seen = []; this.sum = 0; } return this.gap; }
     this.seen.push(ms); this.sum += ms;
     if (this.sum < 1000) return 0;
-    const late = this.seen.filter((n) => n > 25).reduce((a, n) => a + n, 0) / this.sum, same = this.seen.filter((n) => n > 29 && n < 38).length / this.seen.length;
-    this.bad = late > 0.3 && same < 0.9 ? this.bad + 1 : 0;
+    // The screen's own beat, by the quickest quarter: 30 a second is a beat too, and only what comes well after it is late (1.4: 50 ms is, on a 60 a second screen that gives 30). Slower is no screen's.
+    const beat = [...this.seen].sort((a, b) => a - b)[this.seen.length >> 2], from = beat < 38 ? Math.max(25, beat * 1.4) : 25;
+    this.bad = this.seen.filter((n) => n > from).reduce((a, n) => a + n, 0) / this.sum > 0.4 ? this.bad + 1 : 0;
     this.seen = []; this.sum = 0;
     if (this.bad >= 3) { this.gap = FEWER; this.left = this.rest; this.rest = Math.min(this.rest * 2, 960000); }
     return this.gap;
