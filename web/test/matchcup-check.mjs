@@ -3,11 +3,13 @@
 // luck, so --seed takes another match of the same save (and --want extra|kicks|penalty|red says whether this one had it: exit code 2 when it had not).
 //
 //   NODE_PATH=$(npm root -g) node web/test/matchcup-check.mjs <build-web folder> <game folder> <save> [--seed n] [--speed n] [--phone] [--off] [--large]
-//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl]
+//       [--look folder] [--save file] [--want what] [--slow n] [--steps file] [--notes file] [--hands] [--no-webgl] [--tries n]
+// --tries n: with --want, on with the next seed until a match has it, at most n matches. Two runs of one seed are not the same match: the presses come at other moments.
 // --hands: presses, drags, the wheel and two fingers on the pitch and across its edge (the game may get none of what began there), the option off and on again in Settings
 // during the match, and the page's end. --no-webgl: the canvas gives the game no WebGL, so that it is drawn on the page's second canvas (drawing.js).
 //
 // The saves of the eve of a cup tie: tests/fixtures/cup_eves.py. By hand (it needs the game files, a browser build of the engine and the save).
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
@@ -19,6 +21,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), args = p
 const flag = (n) => args.includes(n), value = (n) => (flag(n) ? args[args.indexOf(n) + 1] : null);
 const [build, game, save] = args.slice(0, 3).map((a) => resolve(a)), look = value('--look'), off = flag('--off'), phone = flag('--phone'), seed = value('--seed') ?? '1', slow = Number(value('--slow') ?? 1);
 if (look) mkdirSync(look, { recursive: true });
+if (value('--tries')) {
+  const at = args.indexOf('--tries'), rest = args.filter((_, i) => i !== at && i !== at + 1 && !(flag('--seed') && [args.indexOf('--seed'), args.indexOf('--seed') + 1].includes(i)));
+  let code = 2;
+  for (let i = 0; i < Number(value('--tries')) && code === 2; i++) { console.log(`== match ${i + 1}, seed ${Number(seed) + i}`); code = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--seed', String(Number(seed) + i)], { stdio: 'inherit' }).status; }
+  process.exit(code);
+}
 let ok = true;
 const check = (what, cond, detail = '') => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`); ok &&= Boolean(cond); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -236,7 +244,7 @@ try {
     if (look && s.shown && s.st === 4 && minute > 8) for (const [k, n] of [[false, 'between'], [true, 'moment']]) if (!had[n] && await p.evaluate((k) => { const P = window.__matchView.picture; return P.brief && P.playing === k && (k ? P.dim === 0 : P.dim > 0.4); }, k)) { had[n] = true; await shot(n); }
     if (flag('--hands') && s.shown && s.st === 4 && minute > 3) { await hands(); await p.waitForFunction(() => window.__matchView.shown, null, { timeout: 30000 }).catch(() => {}); await leave(); check('no page errors', errors.length === 0, errors.join('; ')); throw 0; }
     if (s.st === 3) large = false;
-    if (minute > 92 && !had.extra && s.st === 4 && s.bars === 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
+    if (minute > 92 && !had.extra && s.st === 4 && s.bars >= 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
     if (kicks && !had.kicks) { had.kicks = true; await wait(700); const k = await screen(); if (!off) check('the shoot-out is on the usual screen, no pitch, no large view, no button', !k.shown && !k.full && !k.button, JSON.stringify([k.shown, k.full, k.button])); }
     if (kicks && s.st === 4) { had.shoot = true; if (look && Math.random() < 0.2) await shot('kicks'); }
     for (const [k, re] of [['penalty', / (penalty|missed) /], ['red', / red /]]) if (!had[k] && s.events.some((e) => re.test(e))) { had[k] = true; await shot(k); console.log(`… ${k}: ${s.events.filter((e) => re.test(e)).join(', ')}`); if (k === 'red' && s.men) console.log(`… men on the pitch: ${s.men}`); }
@@ -247,6 +255,9 @@ try {
     if (Date.now() - since > 10000) { since = Date.now(); console.log(`… it waits: ${s.minute}' state ${s.st}, tab ${s.tab}, menu ${s.menu}, ${JSON.stringify(s.on.slice(0, 14).map((w) => w[0]))}`); await shot('waits'); if (s.menu) await strike('Escape'); else if (!s.on.some(([t]) => /^Pause/.test(t))) await press(72, 160); }
     await wait(200);
   }
+  // The picture is a little behind the lines: a goal that ends the match (a golden goal) is still to be played out on the pitch, which stays after the last whistle.
+  const late = await p.evaluate(async () => { const at = performance.now(); while (performance.now() - at < 9000 && window.__matchView?.picture && window.__matchView.shown && window.__matchView.picture.goals < window.__watch.goals) await new Promise((r) => setTimeout(r, 50)); return Math.round(performance.now() - at); });
+  if (late > 100) console.log(`… after the last whistle the picture played on for ${late} ms to the last goal`);
   if (!steps) await wait(1200);
   { const now = await screen(); if (now.fn === '718e90') s = now; }
   await shot('end');
@@ -262,6 +273,7 @@ try {
     check('the ball is on the pitch all the time', r.noBall <= 2, `${r.noBall} frames without`);
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn === r.goals, `${r.goalsDrawn} of ${r.goals}`);
   }
+  if (value('--want') && !value('--want').split(',').every((w) => had[w])) throw 0;          // not this match
   // Continue Game, and on: the game goes on, and is saved three days after the load.
   await press(72, 160); await wait(1500);
   for (const until = Date.now() + 300000; !exit && Date.now() < until;) { const q = await screen().catch(() => null); if (!q || exit) { await wait(500); continue; } if (q.fn === '7260f0' || q.fn === '591b70') await press(1128, 764); else if (find(q, /^Continue/)) await strike('Space'); await wait(q.fn === '7881e0' ? 160 : 700); }
