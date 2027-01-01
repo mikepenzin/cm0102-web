@@ -410,3 +410,15 @@ test('the game works out an attack over several pictures of the page: further ti
   // Events without a line are over when no line is to come.
   m.n.held = null; m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 6], goals: [1, 0] }); m.n.held = false; run(10); assert.equal(V.told, 3);
 });
+
+test('a foul: the ball is at the man who is fouled before the next line, not still with the one who passed to him', () => {
+  for (const id of [8169, 8170, 8171, 8172, 8174, 8178, 8179]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+    run(120);
+    // 5 passes to 9, 24 fouls 9: the lines come one after the other.
+    for (const [e, text] of [[{ id: 8311, who: 5, other: 9, ball: [5, 6] }, 'a pass to 9'], [{ id, who: 24, other: 9, ball: [1, 8] }, '24 fouls 9']]) { m.E.push({ tick: m.n.ticks, goals: [0, 0], ...e }); m.L.push({ event: m.E.length, text }); run(300); }
+    const b = V.ball, p = V.places().find((q) => q.id === 9);
+    assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < 2.5, `${id}: the ball is ${Math.hypot(b.x - p.x, b.y - p.y).toFixed(1)} m from him`);
+  }
+});

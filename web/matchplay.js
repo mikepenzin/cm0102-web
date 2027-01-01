@@ -22,12 +22,12 @@ const spot = (x, y) => [x, x, y, y];
 // What an event of the engine is (its id less 8000, the lines of the original's events file), as a letter:
 // g, m a pass along the ground, c a chipped one, k a long ball or clearance, h a header, x, X a low and a high cross, s a shot, b a shot off
 // a leg, T, C, F, K, P the taker of a throw-in, corner, free kick, goal kick, penalty, p he gets the ball, r he runs with it, t a tackle won,
-// v a save, G a goal, R a red card, W, w, o, O past or over the goal (just, well), B the post or the bar, 1, 2, 3 out for a throw-in, corner, goal kick, 0, 4 a restart.
+// v a save, f a foul (who on other, the ball with the other), G a goal, R a red card, W, w, o, O past or over the goal (just, well), B the post or the bar, 1, 2, 3 out for a throw-in, corner, goal kick, 0, 4 a restart.
 const KINDS = {
-  r: '0 2 8-13 15 17-19 401-403 534 538-546 557 562-563 572-574 577-579 581-582 584 640 670', p: '3-4 6-7 16 29 32 467 510-511 527 548 558 583 651-652 667-668',
-  t: '34 528 599', g: '39-44 46 50 225 282-309 366-372 522 524 526 590-591 636 676', h: '45 47 49 373-376 461 519 635 661', k: '48 338-365 500 535 549',
+  r: '0 2 8-13 15 17-19 401-403 534 538-546 557 562-563 572-574 577-579 581-582 584 640 670', p: '3-4 6-7 16 29-33 168 462 467 510-511 527 548 558 583 651-652 667-668',
+  t: '34-35 528 599', g: '39-44 46 50 225 282-309 366-372 522 524 526 590-591 636 676', h: '45 47 49 373-376 461 519 635 661', k: '48 338-365 500 535 549',
   x: '51 389-400', X: '377-388', c: '226-281', m: '310-337 592-594', 0: '52 495', 1: '54', 2: '53', 3: '55', 4: '56-58 430 432 674', T: '59-60', F: '61', K: '62', P: '63', C: '64',
-  s: '66-67 70-126 565-566 585-588 596', b: '68', w: '127 131 486', O: '128-130 132-133 485', W: '134', o: '135', B: '136-139 483-484', v: '162 164 463-464 482 513', G: '191', R: '181-184',
+  s: '66-67 70-126 565-566 585-588 596', b: '68-69 167 189-190 662 664', f: '169-180', w: '127 131 486', O: '128-130 132-133 485', W: '134', o: '135', B: '136-139 483-484', v: '162-166 463-466 482 513', G: '191', R: '181-184',
 };
 const KIND = new Map();
 for (const [k, list] of Object.entries(KINDS)) for (const part of list.split(' ')) { const [a, b = a] = part.split('-').map(Number); for (let i = a; i <= b; i++) KIND.set(i, k); }
@@ -192,9 +192,10 @@ export class MatchPlay {
     if (aim) return this.touch({ ...base, who: -1, by: e.who, p: aim });
     if (k === '1') return this.touch({ ...base, who: -1, p: [clamp(m[0], 2, LENGTH - 2), cell[0] < 4.5 ? -0.8 : WIDTH + 0.8] });
     if (k === '2' || k === '3') return this.touch({ ...base, who: -1, p: [g - out, 34 + up * (6 + 8 * r)] });
-    if (e.who < 0 || !this.players.get(e.who)?.on) return null;
-    const at = k === 'P' ? [left ? 11 : LENGTH - 11, 34] : 'TCFK'.includes(k) ? this.taker[e.who] : null;
-    const o = this.touch({ ...base, who: e.who, to: e.other, p: at ?? m, b: at ? spot(...at) : box(cell), set: at });
+    const who = k === 'f' ? e.other : e.who;
+    if (who < 0 || !this.players.get(who)?.on) return null;
+    const at = k === 'P' ? [left ? 11 : LENGTH - 11, 34] : 'TCFK'.includes(k) ? this.taker[who] : null;
+    const o = this.touch({ ...base, who, to: k === 'f' ? -1 : e.other, p: at ?? m, b: at ? spot(...at) : box(cell), set: at });
     this.settle(6);
     return o;
   }
