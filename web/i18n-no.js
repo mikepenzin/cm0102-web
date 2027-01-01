@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Kamphendelser",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se kampene dine på en bane, med begge lag som nummererte spillere. Slå det på i Innstillinger.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Kampene dine åpnes på en bane med nummererte spillere. En knapp på kampskjermen går til den vanlige skjermen og tilbake.",
+  "Squad selection presets": "Lagoppstillingsmaler",
+  "On the squad screen, between Sort By and Assistant": "På troppsskjermen, mellom Sorter Etter og Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Lagre tar vare på oppstillingen på skjermen under et navn: de elleve, benken, kapteinen, skytterne og taktikken. Opptil ti for hver tropp.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Velg en i listen, og den er på plass med en gang. Kan noen ikke spille, setter spillet inn en annen og sier hvem og hvorfor.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "En * etter navnet: oppstillingen er ikke lenger malens, og Lagre kan brukes igjen. Nytt navn, Slett og Angre er i samme liste. Angre er der til du endrer oppstillingen eller taktikken, eller neste dag kommer. Malene dine blir i det lagrede spillet ditt.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Lagre opptil ti oppstillinger for hver tropp, med taktikken, og sett inn en fra en liste på troppsskjermen. På fra start.",
 };

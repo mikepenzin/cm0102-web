@@ -213,6 +213,9 @@ export const FEATURES = [
   { key: 'match-view', name: '2D match',
     title: '2D match', where: 'patches',
     line: 'Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.' },   // the page's own option (gameoptions.js PAGE_OPTIONS), off by default; matchview.js (the owner, 31 December 2026)
+  { key: 'squad-selection-presets', name: 'Option: squad selection presets',
+    title: 'Squad selection presets', where: 'patches',
+    line: 'Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.' },   // the game's option squad_selection_presets (squad_presets.c)
   { key: 'pinch-zoom', name: 'Pinch to zoom',
     title: 'Pinch to zoom', where: 'pinch',
     line: 'On a touch screen, pinch the game to zoom in and look around.' },                // A touch screen: a pinch zooms the game's picture (touch.js); its row in Help's touch table

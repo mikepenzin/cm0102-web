@@ -36,6 +36,16 @@ test('the last scout ratings stay with the manager, whose number moves; the clea
   assert.deepEqual([16, 32, 36, 48, 52].map((o) => b.i4(o)), [900, 1234, 55, 12, 900], 'only the manager of a rating');
 });
 
+test('the squad selection presets stay as they are, byte for byte: the manager is there by his place from the end, the players keep their numbers', () => {
+  const part = new Uint8Array(16 + 252), b = bytesOf(part), ME = 900;                     // presets_store.h
+  [1, part.length, 1, 0, 0, 362].forEach((v, k) => b.put4(4 * k, v));
+  for (let k = 0; k < 34; k++) b.put4(16 + 40 + 4 * k, k === 3 ? ME : 100 + k);            // bytes that read as the manager's number by chance
+  const before = Buffer.from(part), parts = new Map([['bosman_teams.dat', part], ['player stats.dat', new Uint8Array(12)]]);
+  const A = { get names() { return [...parts.keys()]; }, has: (n) => parts.has(n), get: (n) => parts.get(n), put: (n, x) => parts.set(n, x) };
+  moveManager(A, ME, 1234, new Uint8Array(16));
+  assert.deepEqual(Buffer.from(parts.get('bosman_teams.dat')), before);
+});
+
 test('a merged part goes back together as it was taken apart', () => {
   const files = [{ name: 'news1.tmp', data: Uint8Array.of(1, 2, 3) }, { name: 'news22.tmp', data: new Uint8Array(0) }], split = splitMerged('news#.tmp.parts', joinMerged(files));
   assert.deepEqual(split.map((f) => [f.name, [...f.data]]), files.map((f) => [f.name, [...f.data]]));

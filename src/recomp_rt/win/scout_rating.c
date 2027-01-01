@@ -12,6 +12,7 @@
 #include "win.h"
 #include "options.h"
 #include "player_log.h"
+#include "presets_store.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -53,6 +54,9 @@ RT_WRAP(005fb810, reset_human_record)
 {
     uint32_t ret = rd32(g_mem, cpu.esp), staff = rt_arg(0);
     if (!staff) staff = rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
-    if (staff && (ret < 0x5fb430u || ret >= 0x5fb690u)) player_log_forget_manager(rd32(g_mem, staff));
+    if (staff && (ret < 0x5fb430u || ret >= 0x5fb690u)) {
+        player_log_forget_manager(rd32(g_mem, staff));
+        presets_forget_human((int)(rd32(g_mem, 0xae2364u) - 1 - rd32(g_mem, staff)));     /* the last 16 staff rows */
+    }
     o_005fb810();
 }

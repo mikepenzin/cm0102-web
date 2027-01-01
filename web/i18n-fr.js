@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Faits du match",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Regardez vos matchs sur un terrain, avec les deux équipes en joueurs numérotés. Activez-le dans Paramètres.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Vos matchs s'ouvrent sur un terrain avec des joueurs numérotés. Un bouton sur l'écran du match passe à l'écran habituel et revient.",
+  "Squad selection presets": "Présélections d'équipe",
+  "On the squad screen, between Sort By and Assistant": "Dans l'écran de l'effectif, entre Trier par et Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Enregistrer garde la sélection à l'écran sous un nom : le onze, le banc, le capitaine, les tireurs et la tactique. Jusqu'à dix par effectif.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Choisissez-en une dans la liste, elle est en place aussitôt. Si quelqu'un ne peut pas jouer, le jeu met un autre joueur et dit qui et pourquoi.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "Un * après le nom : la sélection n'est plus la présélection, et Enregistrer est de nouveau actif. Renommer, Supprimer et Annuler sont dans la même liste. Annuler reste jusqu'à ce que vous changiez la sélection ou la tactique, ou jusqu'au lendemain. Vos présélections sont gardées dans votre partie.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Enregistrez jusqu'à dix sélections par effectif, avec la tactique, et mettez-en une en place depuis une liste dans l'écran de l'effectif. Activé par défaut.",
 };

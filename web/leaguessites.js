@@ -77,6 +77,7 @@ export const PARTS = [
   ['bosman_player_log.dat', null],
   ['bosman_real_players.dat', null],
   ['bosman_squads.dat', null],
+  ['bosman_teams.dat', null],
   ['*.lng', null],
   ['Friendly Cup_*.tmp', null],
   ['Friendly League_*.tmp', null],

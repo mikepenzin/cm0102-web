@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Lances da partida",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Veja suas partidas em um campo, com os dois times como jogadores numerados. Ative em Ajustes.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Suas partidas abrem em um campo com jogadores numerados. Um botão na tela da partida leva à tela de sempre e volta.",
+  "Squad selection presets": "Predefinições de time",
+  "On the squad screen, between Sort By and Assistant": "Na tela do elenco, entre Critério e Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Guardar mantém o time da tela com um nome: os onze, o banco, o capitão, os cobradores e a tática. Até dez por elenco.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Escolha uma na lista e ela entra em campo na hora. Se alguém não puder jogar, o jogo põe outro jogador e diz quem e por quê.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "Um * depois do nome: o time já não é o da predefinição, e Guardar volta a ficar ativo. Mudar nome, Apagar e Anular estão na mesma lista. Anular fica até você mudar o time ou a tática, ou chegar o dia seguinte. Suas predefinições ficam no seu jogo salvo.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Salve até dez times por elenco, com a tática, e ponha um em campo por uma lista na tela do elenco. Ligado por padrão.",
 };

@@ -2762,4 +2762,10 @@ export default {
   "Match events": "Kampens hændelser",
   "Watch your matches on a pitch, with both sides as numbered players. Turn it on in Settings.": "Se dine kampe på en bane, med begge hold som nummererede spillere. Slå det til i Indstillinger.",
   "Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.": "Dine kampe åbner på en bane med nummererede spillere. En knap på kampskærmen skifter til den sædvanlige skærm og tilbage.",
+  "Squad selection presets": "Skabeloner til holdet",
+  "On the squad screen, between Sort By and Assistant": "På trupskærmen, mellem Sortér efter og Assistant",
+  "Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.": "Gem beholder holdet på skærmen under et navn: de elleve, bænken, anføreren, skytterne og taktikken. Op til ti for hver trup.",
+  "Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.": "Vælg en på listen, og holdet er sat med det samme. Kan en spiller ikke spille, sætter spillet en anden ind og siger hvem og hvorfor.",
+  "A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.": "En * efter navnet: holdet er ikke længere skabelonens, og Gem kan bruges igen. Omdøb, Slet og Fortryd er på samme liste. Fortryd er der, indtil du ændrer holdet eller taktikken, eller næste dag kommer. Dine skabeloner bliver i dit gemte spil.",
+  "Save up to ten selections for each squad, with the tactic, and put one in place from a list on the squad screen. On by default.": "Gem op til ti hold for hver trup, med taktikken, og sæt et af dem fra en liste på trupskærmen. Slået til fra start.",
 };

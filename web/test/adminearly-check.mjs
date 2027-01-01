@@ -131,7 +131,7 @@ async function run(label, viewport, phone) {
 
     // The preview: a server of its own on the same store. Its list is the main site's, group for group, and nothing changes a day there.
     const groups = () => a.evaluate(() => Object.fromEntries(['hidden', 'legends', 'open'].map((g) => [g, [...document.querySelectorAll(`[data-group="${g}"] [data-early-row^="f:"]`)].map((r) => r.dataset.earlyRow)])));
-    const odd = () => a.locator('[data-early-row^="f:"]').evaluateAll((l) => l.filter((r) => !r.querySelector('input')).filter((r) => { const x = r.textContent, no = /Not released/.test(x.replace(/not on the main site yet/g, '')); return no !== (r.dataset.state === 'hidden' && !/from \w/.test(x)) || (no && /no day for everyone/.test(x)); }).map((r) => r.dataset.earlyRow));
+    const odd = () => a.locator('[data-early-row^="f:"]').evaluateAll((l) => l.filter((r) => !r.querySelector('input')).filter((r) => { const x = r.textContent, no = /Not released/.test(x.replace(/not on the main site yet/g, '')); return no !== (r.dataset.state === 'hidden' && !/from \w{3},? \d/.test(x)) || (no && /no day for everyone/.test(x)); }).map((r) => r.dataset.earlyRow));
     const asPreview = async (s3) => {
       const early = createEarly({ s3, features: FEATURES, starts: false });
       await a.unroute('**/api/admin/early');

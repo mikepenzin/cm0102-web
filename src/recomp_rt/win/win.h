@@ -5,6 +5,7 @@
 
 #include "rt.h"
 #include "rt_host.h"
+#include "team_fill.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -116,6 +117,7 @@ void text_size_init(void);
 void text_size_normal(int on);
 /* 1 while the host builds the screen of a plain joiner, the standard PC game through CM01/02.app Link (display.c). */
 int display_plain_joiner(void);
+int display_classic_joiner(void);          /* 1 while the host builds a screen that is laid out in classic numbers for its joiner */
 /* The option database changed: the next file open finds the data set folder again (files.c). */
 void win_data_set_changed(void);
 const char *win_data_set_dir(void);     /* the host folder of the data set, "" for the game's own Data */
@@ -273,6 +275,21 @@ typedef struct {
 int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, uint32_t viewer, const Pick *xi,
                  const int *row_of, int rows, Depth *out);
 int picker_pick(uint32_t club, uint32_t team_index, int kind);
+/* Squad selection presets (picker.c, for squad_presets.c): a preset, its missing players replaced by the Assistant's
+ * rule. why: team_fill.h. */
+#define FILL_GONE (-2)
+typedef struct {
+    int32_t want[PICK_SLOTS];      /* in: the staff ids, -1 a place saved empty, FILL_GONE a player who left the game */
+    const uint16_t *was;           /* in: the 11 positions of the save */
+    int slots;                     /* out: 11 and the subs of the next match */
+    uint32_t fixture;              /* out: the next match, or 0 */
+    int why[PICK_SLOTS];           /* out: why the saved player of this place is missing, 0 when he is not */
+    uint32_t in[PICK_SLOTS];       /* out: who stands in for the saved place (0 nobody) */
+    uint32_t staff[PICK_SLOTS];    /* out: the team, in the places of the formation of now */
+    uint16_t masks[PICK_SLOTS];
+} TeamFill;
+void picker_fill(uint32_t club, uint32_t team_index, const uint16_t *formation, TeamFill *t);
+int picker_slots(uint32_t club, uint32_t team_index);     /* 11 and the subs of the next match */
 /* The rating of each player of a club's squad for the star players (picker.c): reads only, no allocation. */
 int picker_ratings(uint32_t club, const uint16_t *formation, uint32_t viewer, uint32_t *ids, int *rating, int max);
 /* Planning views (best_xi.c, issue 79): count an injured player as fit, leave out a player who cannot play for
