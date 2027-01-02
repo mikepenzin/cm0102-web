@@ -745,6 +745,21 @@ report names (`days[day].by`, at most 20 engines a day), so the page sends nothi
 of players who allowed statistics only; the reports count the sent ones too, as the days before do.
 A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
+**Data sent, on Overview** (`#data-sent`; `sentbytes.mjs`, `stats.mjs` `bytesSent`; 2 January 2027): the bytes the server sent a day, by kind (game sounds,
+game pictures, other game files, engine, page, saves through the server, other) and by the region of Fly's edge where the request came in
+(its header `Fly-Region`; without one: "not told"). Totals only (`days[day].sent`, 'fra sounds' -> bytes, 90 days, 60 regions a day): no address,
+account, file name or time of a request. Counted at the connection when an answer ends: headers and packed bytes, without TLS; of a download that was cut off, what left
+the server (at most what the system's buffers held, more than the browser got). Fly's health check is not counted. They wait in memory and go with the next write of the object, or in
+one of their own after 10 minutes, and when the server stops, so a server that is killed loses 10 minutes at most; two machines add up (`mergeStats`). The page shows
+what is written, so its own refresh stays a 304. Not in it: what the store sends straight to browsers (most cloud saves), and the relay's app. Tests: `test/sentbytes.test.js`, early-check.mjs.
+
+**Requests to the store, on Overview** (`#store-asked`; `storeasked.mjs`, counted in `s3.mjs` `requestOnce`; 2 January 2027): how often the server itself asked its store a day, in two
+classes, writes (PUT, a copy and a move too, and each page of a list) and reads (GET, HEAD), by the part that asked: `cloud` (sign-in, accounts, cloud saves), `cloudend`, `christmas`,
+`draw`, `backups` (the hourly purge), `mails`, `stats`, `admin` (the admin page and its MCP), `other`. A job counts as its own all it asks, through any module (`asking`, an
+`AsyncLocalStorage`, kept in its timers; the outermost part counts); what no job is around counts as its client's part (`s3FromEnv`'s second argument, `askedAs`). Each try counts; a deletion does not. Totals only
+(`days[day].asked`, 'cloudend reads' -> n, 90 days): no key, account or name. They go with the next write of the statistics and make none of their own, but when the server stops, so an idle server writes nothing for them;
+one that is killed loses what was not written. Both machines and the preview add up in the one object. Not in it: what browsers ask with a presigned link. A new job of the server: `asking('<its part>', ...)` around its start, and
+its name in `ASKED_PARTS` (admin.html). Tests: `test/storeasked.test.js`, early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only, and `store`, what the cloud's store does with a move; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
