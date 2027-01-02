@@ -9,7 +9,7 @@ All checks run here, not at GitHub (the owner, 2 January 2027). One command, fro
 
 | Command | What it runs |
 |---|---|
-| `node web/test/run-all.mjs` | the full set: the parts the branch changes against origin/main, each whole. **web** (unit tests, Angular, every browser check; ~35 min), **native** (ctest; ~2 min), **link** (Rust and end to end; ~1 min) |
+| `node web/test/run-all.mjs` | the full set: the parts the branch changes against origin/main, each whole. **web** (unit tests, Angular, every browser check; ~35 min), **native** (ctest; ~2 min), **link** (Rust and end to end; ~1 min). The page's unit tests alone (~4 min) for the files outside web/ that they read: src/, tools/, tests/, server/, skills/, a few docs (`PARTS.unit`) |
 | `… --touched` | while you work: the unit tests, and the browser checks for what changed (all of them for a file used everywhere) |
 | `… scout-check tour-check`, `… native` | the checks or parts named |
 | `… --all`, `… --list` | all three parts; only say what would run |

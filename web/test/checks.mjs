@@ -95,10 +95,13 @@ export const CHECKS = [
   { file: 'webkit-process-check.mjs', why: 'needs WebKit' },
 ];
 
-// The three parts of the full run, each with the files whose change calls for it (what GitHub's workflows had as `paths`).
+// The parts of the full run, each with the files whose change calls for it (what GitHub's workflows had as `paths`).
 // `not` takes files out again: the research notes, but for the two folders whose pages the native tests read.
+// `unit` alone is for files outside web/ that its unit tests read or run: checks.test.js fails for one that a test names and this
+// leaves out (review C705).
 export const PARTS = {
   web: { paths: ['web/', 'tools/clean_files/manifest.tsv', 'tests/online/pc_e2e.mjs', 'tests/online/fake_game.mjs', 'tests/online/vectors/', 'docs/web-port/bosman-base.txt', '.github/workflows/'] },
+  unit: { paths: ['src/', 'tools/', 'tests/', 'server/', 'skills/', 'docs/admin-mcp.md', 'docs/admin-mcp-coverage.md', 'docs/research/rules-0.6.0/', 'docs/web-port/bosman-base.txt', 'LICENSE', '.gitignore', 'CMakeLists.txt'] },
   native: { paths: ['src/', 'include/', 'tests/', 'tools/', 'docs/research/', 'site/', 'CMakeLists.txt', '*.cmake', 'web/web.cmake'], not: /^docs\/research\/(?!function-map\/|data-map\/).*\.md$/ },
   link: { paths: ['desktop/', 'web/online.mjs', 'web/onlinepass.mjs', 'tests/online/link_*.mjs', 'tests/online/fake_game.mjs', 'tests/online/vectors/'] },
 };
@@ -114,7 +117,8 @@ export const matches = (file, pattern) => (pattern.endsWith('/') ? file.startsWi
 export const RUN = CHECKS.filter((c) => !c.why);
 
 export const partsOf = (changed) => Object.entries(PARTS)
-  .filter(([, { paths, not }]) => changed.some((f) => paths.some((p) => matches(f, p)) && !not?.test(f))).map(([name]) => name);
+  .filter(([, { paths, not }]) => changed.some((f) => paths.some((p) => matches(f, p)) && !not?.test(f))).map(([name]) => name)
+  .filter((name, i, all) => name !== 'unit' || !all.includes('web'));     // web has them
 
 // The browser checks for these changed files: every one, when a file of the page is named by no line. `helpers(file)` gives
 // the files of web/test that a check loads, so a changed helper runs the checks that use it.

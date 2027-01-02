@@ -1,8 +1,8 @@
 // Every check of this project on this machine, with one command (web/README.md, "Tests"; the owner, 2 January 2027: "All tests
 // do here and not in GitHub"). The list, with each check's time and what it is for: checks.mjs. Linux, as root or with sudo.
 //
-//   node web/test/run-all.mjs                  the parts this branch changes (web, native, link), each whole. What a handoff needs
-//   node web/test/run-all.mjs --all            all three parts, whatever changed
+//   node web/test/run-all.mjs                  the parts this branch changes (web or only its unit tests, native, link), each whole. What a handoff needs
+//   node web/test/run-all.mjs --all            everything, whatever changed
 //   node web/test/run-all.mjs native           one part or several: web (or its halves unit, angular, browser), native, link
 //   node web/test/run-all.mjs scout-check.mjs vault-check     the checks named, or parts of names
 //   node web/test/run-all.mjs --touched        while you work: the unit tests, and the browser checks for what changed
@@ -114,6 +114,16 @@ export function helpersOf(file, seen = new Set()) {
   return seen;
 }
 
+// The environment of a browser check: a BROWSER of the shell does not reach the runs that are named as Chromium's.
+export const envOf = (env, browser) => ({ ...env, BROWSER: browser });
+
+// The result, in the one line that a handoff gives (CLAUDE.md): so what was left out is in it too.
+export function lastLine(results, { say, commit, took, logs, missing = [], moved = false }) {
+  const good = results.filter((r) => r.ok).length, second = results.filter((r) => r.second).length;
+  return `run-all: ${good < results.length || moved ? 'FAILED' : 'PASSED'}, ${good} of ${results.length} ok${second ? `, ${second} at the second try` : ''}${missing.length ? ', without Firefox and WebKit' : ''}; ${say}; `
+    + `commit ${commit}${moved ? ' (the files changed during the run: run it again)' : ''}; ${Math.floor(took / 60)} min ${took % 60} s; logs in ${logs}`;
+}
+
 const HALVES = ['unit', 'angular', 'browser'];
 // What the arguments ask for: { parts: Set of unit, angular, browser, native, link; checks: [lines of checks.mjs]; say }
 export function plan({ words = [], all = false, touched = false, changed = [] }) {
@@ -182,10 +192,10 @@ async function main() {
   }
   const missing = alone ? p.checks.flatMap((c) => (c.browsers ?? []).map((b) => `${c.file} in ${b}`)) : [];
   const env = { NODE_PATH: npmRoot }, OLD = resolve(process.env.CM_OLD_BROWSERS ?? join(homedir(), '.cache/cm-old-browsers'));
-  const checks = p.checks.flatMap((c) => [{}, ...(alone ? [] : c.browsers ?? []).map((b) => ({ BROWSER: b }))].map((e) => ({
-    name: `${c.file}${e.BROWSER ? ` ${e.BROWSER}` : ''}`, cmd: ['node', '--require', join(TEST, 'ended.cjs'), join(TEST, c.file)], again: true, weight: c.weight,
-    ...timesOf(c.time, e.BROWSER), group: c.browsers && c.file,     // one check in two browsers has the same ports
-    env: { ...env, CM_OLD_BROWSERS: OLD, ...e },
+  const checks = p.checks.flatMap((c) => [undefined, ...(alone ? [] : c.browsers ?? [])].map((b) => ({
+    name: `${c.file}${b ? ` ${b}` : ''}`, cmd: ['node', '--require', join(TEST, 'ended.cjs'), join(TEST, c.file)], again: true, weight: c.weight,
+    ...timesOf(c.time, b), group: c.browsers && c.file,     // one check in two browsers has the same ports
+    env: envOf({ ...env, CM_OLD_BROWSERS: OLD }, b),
   }))).sort((a, b) => b.time - a.time);
   if (list) { for (const c of checks) console.log(`  ${c.name}`); for (const m of missing) console.log(`  not run: ${m}`); return 0; }
 
@@ -232,9 +242,10 @@ async function main() {
   if (!ready) console.log('The checks did not start: what they need is not ready.');
   for (const r of second) console.log(`second try: ${r.task.name} failed once beside the others and passed alone; the first try: ${failLines(readFileSync(r.log, 'utf8'), 2).map((l) => l.trim()).join(' | ')}`);
   if (missing.length) console.log(`not run (--chromium-only): ${missing.join(', ')}`);
-  const now = state() === before ? '' : ' (the files changed during the run: run it again)';
-  console.log(`run-all: ${failed.length || now ? 'FAILED' : 'PASSED'}, ${results.length - failed.length} of ${results.length} ok${second.length ? `, ${second.length} at the second try` : ''}; ${p.say}; commit ${commit}${now}; ${Math.floor(took / 60)} min ${took % 60} s; logs in ${logs}`);
-  return failed.length || now ? 1 : 0;
+  if (has('link')) console.log('not run: the Windows build of CM01/02.app Link and its Rust tests there (link-app.yml, started by hand)');
+  const moved = state() !== before;
+  console.log(lastLine(results, { say: p.say, commit, took, logs, missing, moved }));
+  return failed.length || moved ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

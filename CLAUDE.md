@@ -57,7 +57,7 @@ Keeping sessions and reviews cheap (the owner's decision of 7 December 2026, fro
   reviewer and for risky work: the engine and game code, save format and sync, payments, sign-in, deletion.
 - The author runs the full set here on the final head, `node web/test/run-all.mjs`, and gives its last line in the handoff (the
   result, the commit, the time, any check that passed only at the second try). It runs the parts the branch changes, each whole;
-  for a docs-only branch it has nothing to run. While working, `--touched` is enough. The checks it does not have (same-save,
+  for most docs-only branches it has nothing to run (a few docs are read by unit tests, and it runs those). While working, `--touched` is enough. The checks it does not have (same-save,
   engine builds, real-data tests; for game code `same-save-check`) the author runs beside it and names.
 - A handoff that touches saves, the browser's storage, downloads or the start names its Firefox and WebKit run, or says there
   was none: Safari and iPhone players meet faults that only WebKit shows.

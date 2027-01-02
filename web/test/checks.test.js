@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKS, RUN, UNIT_ONLY, matches, partsOf, touchedBy } from './checks.mjs';
-import { failLines, helpersOf, limitOf, plan, runPool, runTask } from './run-all.mjs';
+import { envOf, failLines, helpersOf, lastLine, limitOf, plan, runPool, runTask } from './run-all.mjs';
 
 const TEST = dirname(fileURLToPath(import.meta.url)), ROOT = join(TEST, '../..'), FLOWS = join(ROOT, '.github/workflows');
 const files = (names) => names.map((c) => c.file ?? c).sort();
@@ -34,15 +34,50 @@ test('the workflow for an emergency runs the same checks', () => {
   assert.deepEqual(vault.sort(), files(RUN.filter((c) => c.browsers)));
 });
 test('no test run starts by itself at GitHub (the owner, 2 January 2027)', () => {
-  for (const f of ['web.yml', 'native.yml', 'vault-browsers.yml', 'link-app.yml']) {
-    const on = /^on:\n((?: .*\n|\n)+)/m.exec(readFileSync(join(FLOWS, f), 'utf8'))[1];
-    assert.deepEqual([...on.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]), ['workflow_dispatch'], f);
+  // These two do: the site's pages, and the join of an online game at a push to a branch kept for it.
+  const alone = ['online-release-join.yml', 'pages.yml'], own = [];
+  for (const f of readdirSync(FLOWS).filter((n) => /\.ya?ml$/.test(n))) {
+    const on = /^on:\n((?: .*\n|\n)+)/m.exec(readFileSync(join(FLOWS, f), 'utf8'))?.[1] ?? '';
+    const starts = [...on.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+    if (starts.join() !== 'workflow_dispatch') own.push(f);
   }
+  assert.deepEqual(own.sort(), alone);
 });
+
+// The files outside web/ that a text names: what is in quotes, a folder for a name that is put together.
+const outside = (text) => [...text.replace(/^\s*\/\/.*$/gm, '').matchAll(/['"`](?:\.\.\/)*([\w.-]+(?:\/[\w.-]+)*\/?)/g)].map((m) => m[1])
+  .map((p) => (existsSync(join(ROOT, p)) ? p : p.includes('/') ? `${dirname(p)}/` : '')).filter((p) => p && !p.includes('..') && /^(?!web\/|\.)[\w-]+\//.test(p) && existsSync(join(ROOT, p)));
+test('a change of a file outside web/ that a unit test reads runs the unit tests (review C705)', () => {
+  const calls = (f) => plan({ changed: [f] }).parts.has('unit');
+  // Read by the tests on 2 January 2027, as the system saw it (strace): also by the tools they start, which no text here names.
+  for (const f of ['src/recomp_rt/win/options_screen.c', 'src/recomp_rt/win/rules_list.h', 'src/recomp_rt/host/web.c', 'src/recomp_rt/rt_layout.h', 'src/cm3/key_ids_table.c',
+    'docs/admin-mcp.md', 'docs/admin-mcp-coverage.md', 'docs/research/rules-0.6.0/eng.tsv', 'docs/web-port/bosman-base.txt', 'skills/cm0102-admin-stats/SKILL.md', 'server/src/filter.ts',
+    'tools/research/merge_leagues/save_sites.py', 'tools/seasons/a.py', 'tools/clean_files/manifest.tsv', 'tests/smoke/a_run.py', 'tests/online/vectors/game-packets.json', 'LICENSE', '.gitignore']) assert.ok(calls(f), f);
+  const tests = readdirSync(TEST).filter((f) => f.endsWith('.test.js') && f !== 'checks.test.js');
+  const named = new Map(tests.flatMap((f) => [f, ...helpersOf(f)]).flatMap((f) => outside(readFileSync(join(TEST, f), 'latin1')).map((p) => [p, f])));
+  assert.ok(named.size >= 12 && named.has('src/recomp_rt/win/options_screen.c') && named.has('skills/'), [...named.keys()].join(' '));
+  for (const [p, f] of named) assert.ok(calls(p.endsWith('/') ? `${p}x` : p) || calls(`${p}/x`), `${f} reads ${p}: it needs its place in PARTS.unit (checks.mjs)`);
+  assert.deepEqual([...plan({ changed: ['src/a.c'] }).parts], ['unit', 'native']);
+  assert.deepEqual(plan({ touched: true, changed: ['src/a.c'] }).checks, []);
+});
+test('the last line says what was left out (review C706)', () => {
+  const r = { ok: true, task: { name: 'a' } }, more = { say: 'the parts this branch changes: web', commit: 'abc', took: 61, logs: '/l' };
+  assert.equal(lastLine([r, r], more), 'run-all: PASSED, 2 of 2 ok; the parts this branch changes: web; commit abc; 1 min 1 s; logs in /l');
+  assert.match(lastLine([r, { ...r, second: true }], { ...more, missing: ['x in webkit'] }), /^run-all: PASSED, 2 of 2 ok, 1 at the second try, without Firefox and WebKit; /);
+  assert.match(lastLine([r, { ...r, ok: false }], more), /^run-all: FAILED, 1 of 2 ok; /);
+  assert.match(lastLine([r], { ...more, moved: true }), /^run-all: FAILED, .*the files changed during the run/);
+});
+test('a BROWSER of the shell does not reach the runs named as Chromium\'s', () => inFolder(async (d) => {
+  process.env.BROWSER = 'firefox';
+  try {
+    const run = async (b) => { const r = await runTask(node(`b${b}`, 'console.log(String(process.env.BROWSER))', { env: envOf({}, b) }), d); return readFileSync(r.log, 'utf8').trim(); };
+    assert.deepEqual([await run(), await run('webkit')], ['undefined', 'webkit']);
+  } finally { delete process.env.BROWSER; }
+}));
 
 test('the parts a change calls for', () => {
   assert.deepEqual(partsOf(['web/vault.js']), ['web']);
-  assert.deepEqual(partsOf(['src/recomp_rt/host/net.c']), ['native']);
+  assert.deepEqual(partsOf(['src/recomp_rt/host/net.c']), ['unit', 'native']);
   assert.deepEqual(partsOf(['web/online.mjs']), ['web', 'link']);
   assert.deepEqual(partsOf(['web/web.cmake', 'desktop/Cargo.toml']), ['web', 'native', 'link']);
   assert.deepEqual(partsOf(['docs/research/a-note.md', 'docs/codereview/x.md', 'CLAUDE.md']), []);
