@@ -1,10 +1,12 @@
-# Review: claude/email-queue @ b76eeeec
+# Review: claude/email-queue @ cae930ef
 
-2 January 2027, by the second reviewer. Base: main 0510023f.
+2 January 2027, by the second reviewer. Base: main 0510023f. First read at b76eeeec; cae930ef took the catch-up
+out and put counts on the admin page while this was being written. mailbudget.mjs and mailqueue.mjs are the same in both.
 
-**Verdict: not ready yet.** C399 first (emails lost after a short fault of Resend), then C700. C701 is small.
+**Verdict: not ready yet.** C399 (emails lost after a short fault of Resend) and C702 (a deletion could start without an accepted email)
+first. C701 and C703 are small. C700 went with the catch-up.
 
-**Read:** mailbudget.mjs, mailqueue.mjs, welcomemails.mjs, mailcatchup.mjs whole; the diff of mail.mjs, draw.mjs, christmas.mjs, cloudend.mjs,
+**Read:** mailbudget.mjs, mailqueue.mjs, welcomemails.mjs whole; the diff of mail.mjs, draw.mjs, christmas.mjs, cloudend.mjs,
 server.mjs, admin.html and the README; sharedfile.mjs, s3.mjs `put`, cloud.mjs (the sign-in, the membership webhook), answermail.mjs, the
 deletion steps; Resend's docs (rate limit, errors, idempotency keys, list emails, pagination, quotas).
 
@@ -39,24 +41,13 @@ How often Resend fails just then, I can't say.
 
 **Fix:** two things, either alone leaves half of it. (1) `drain` stops at the first "maybe" of a round, so one entry is marked and not 70.
 (2) A place does not stay taken by a request that got no answer: give it back (a 429 for the quota still stops everything), or let
-Resend's figure for the day lower the count as it does for the month. For the one entry that is still unsure after 23 hours, `sentSince` can
-tell whether it went, when the key may read; only if it cannot, drop it.
+Resend's figure for the day lower the count as it does for the month. The one entry that is still unsure after 23 hours may then be
+dropped as now.
 
-## C700: the catch-up trusts that Resend's list comes newest first, and would queue everything again if it does not
+## C700: the catch-up trusted that Resend's list comes newest first
 
-**Where:** `web/mail.mjs` `sentSince` (`out.at(-1).at < since` ends the reading), `web/mailcatchup.mjs` `run`.
-
-**What goes wrong:** The reading ends at the first page whose last email is older than what is looked for. Resend's page on the list does not
-say its order; its page on pagination only speaks of going from newer to older items. If the order were another one, the first page would
-end it, the list would look whole, and each email sent after that page would count as missing. It runs by itself 11 minutes after the start,
-on real players, and the `Idempotency-Key` does not help: the December emails went without one.
-
-**Seen:** 100 old emails and 60 news that did go, the list oldest first: "news 150 of 150 missing", the 60 among them queued again.
-
-**Severity:** medium: up to all the players of the December draw get the news a second time, and it can't be taken back. **How sure:** the
-code certain; that the real order differs, unlikely.
-
-**Fix:** in `sentSince`, throw when an email is newer than the one before it. Then the catch-up says "cannot" and queues nothing.
+On b76eeeec only: with the list in another order, emails that did go would have been queued again. **Gone in cae930ef** with mailcatchup.mjs and
+`sentSince`. Nothing to answer.
 
 ## C701: with the count's file not written, what somebody waits for does not go
 
@@ -71,35 +62,68 @@ read and for a write beaten three times. A write the store refuses (a 5xx) throw
 
 **Fix:** in `take`, a `catch` that counts as not written.
 
-## The author's three questions
+## C702: a 409 counts as "sent" for the emails that start a deletion, without a sign that Resend accepted one
 
-- **A second email after a crash:** I found no way to one. Claim, `tried`, the key and the drop after 23 hours hold together; the price of the
-  drop is C399. A 409 `invalid_idempotent_request` counted as sent is right for a first request that Resend took. Its docs do not say
-  whether a request it refused or failed (5xx) also uses up the key; if it does, a news email (its stop link is new each time) would count as
-  sent without having gone. That errs on the side of no second email, so no finding.
-- **The match by address and subject:** right for all four kinds: the winner's and the thank-you's subjects have no name in them, the news has
-  the winner and the month in each language, the welcome is matched with any name. An account whose email changed since gets it again.
+**Where:** `web/mail.mjs` `send` (409 `invalid_idempotent_request`: `return true`); used by `web/cloudend.mjs` (the goodbye), `web/christmas.mjs`
+`remind` and the prize's end in `web/draw.mjs`, which write `deleteAfter` on that answer.
+
+**What goes wrong:** That 409 says that the key came before with another text. It does not say that the first one was accepted. Resend's docs
+leave open whether a request that it failed (5xx) uses up the key. If it does: the goodbye gets a 500 at 23:30; an hour later its text
+has another date (or another count of saves), the answer is 409, the site takes the player as told, and two weeks later deletes their cloud
+saves. No email was ever accepted. On main a goodbye that got a 500 was simply tried again.
+
+**Seen** (a stand-in that keeps the key of a request it answered with 500): second look: `told` and `deleteAfter` written, Resend took 0 emails; 15
+days later `dropCloudFiles` ran for the account, emails taken still 0.
+
+**Severity:** medium: a player's cloud saves deleted without the promised email, if it happens. **How sure:** the code certain; whether Resend
+keeps the key of a failed request, not known: its docs are silent.
+
+**Fix:** for the three kinds that start a deletion, a 409 is not "sent": leave the record as it is and try again each hour. Once the key has lapsed
+(24 hours) the email goes, at worst a second time, which is better than a deletion nobody was told of. Or keep the text the same at each try
+(the time of the first try in the record), so that Resend's own answer to the repeat is the proof. For the queue's emails the 409 may stay.
+
+## C703: "with cloud files and not found yet" will count members whose membership ended
+
+**Where:** `web/christmas.mjs` `view` (`missed`), `web/admin.html` `reminderText`.
+
+**What goes wrong:** An account that had Cloud Saves of its own over Christmas and loses them later has files, no Christmas record and is not in the
+list of before. It counts as `missed`, and the tab warns "1 with cloud files and not found yet", though the goodbye has it and
+Christmas will never look for it (the two days are over). Each membership that ends adds one.
+
+**Seen:** an account told by the goodbye, files of 5 January, on 20 January: `missed: 1`.
+
+**Severity:** low: only the admin sees it, but it reads as players forgotten. **How sure:** certain.
+
+**Fix:** an account with a `cloudend/` record, or any once the two days are over, under a name of its own ("the goodbye's rule").
+
+## What was asked to be looked at hardest
+
+- **Nobody gets an email twice:** I found no way to it in the queue: the claim (If-Match), `tried`, the key and the drop after 23 hours hold
+  together with two machines and with a stop after Resend took the email. The price of that drop is C399.
+- **Nothing deleted before its email was accepted:** holds for Christmas, the prize and the goodbye when there is no room, on a refusal and
+  on a fault; the one hole is C702.
+- **A stop, a leave, a deletion while waiting:** each is read again as the email is made, and Delete Account clears the queue, on the preview too.
+- **Address or name:** none in the queue, the count, the log lines or the new admin numbers. The log names the account's id, where main had the
+  address. Resend gets the key as a hash.
 - **News held back too long by the dated kinds:** no. A kind that failed to look stops holding it at 03:00 UTC, a refusal that is not for room is
   not counted, and 14 days at 70 a day is far more than what waits.
 
 ## Small points (no answer needed)
 
-- "31 of 120 missing" on the admin page counts players who were never to get the news (paying Club Legends, admins, testers): they are left out
-  only when the email is made. So the number can look worse than it was.
 - If a deletion on the preview leaves the step `mails` undone, the live site's present code does not know it, and that player's new sign-in
   there fails until the step is done (`finishPending`). This is so for each new step, and needs the store to fail at that moment.
-- Time matters: the catch-up runs on the main site only, not on the preview, and takes welcomes and thank-yous of the last 7 days and the
-  December news until 15 January. Each day before the live deploy, the oldest welcomes and thank-yous fall out.
+- 4e1cfd4b (tests only) is in the branch; if it changes on its own branch, this one should take the final form.
 
 ## What can a player no longer see or do after it?
 
 Nothing is taken away. Emails may come later than before, as the author says; the news may be dropped after 14 days and a welcome or thank-you
-after 7. With C399 open, some news are also lost after a short fault, which before hit only those sent in those minutes.
+after 7. With C399 open, a short fault loses more news than before, when it hit only those sent in those minutes.
 
 ## Run here
 
-- `npm test` in web on this head: 2430 tests, 2423 passed, 0 failed, 7 skipped. The two CI runs named in the handoff (53228714978, 53228717100)
-  were **cancelled**, all 13 jobs, so no CI run covers this head.
-- Simulations over the branch's own stand-in for Resend (above). No email went out, and the real Resend was not asked.
-- It merges with main b70df532 without a conflict.
+- `npm test` in web on b76eeeec: 2430 tests, 2423 passed, 0 failed, 7 skipped. On cae930ef: the tests of the queue, the draw, Christmas, the goodbye
+  and the answers: 110 passed, 0 failed.
+- CI on cae930ef (Web 53229442265, Native 53229444123): 2 jobs passed, 11 still running when this was written. The two runs on b76eeeec were cancelled.
+- The simulations above, over the branch's own stand-in for Resend, on cae930ef. No email went out, and the real Resend was not asked.
+- Main is still 0510023f, the base of the branch, so there is nothing to merge yet.
 - Not run: draw-check.mjs (the author's is green), the real Resend, a real race on the store.
