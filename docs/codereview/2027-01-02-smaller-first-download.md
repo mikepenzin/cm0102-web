@@ -30,6 +30,16 @@ Before this branch the same network did no harm: the stage packed all files itse
 
 **Fix, an idea:** take the packed copies only when `cm0102.exe` came with `br`; else unpack nothing, keep no `.none`, and let the stage pack.
 
+## Second look (2 January 2027, fb53650d)
+
+One new commit: the server still serves the 15 files, and no list names them; the stage and `cloud-deploy.sh` carry them on. Nothing wrong found. This is the orchestrator's choice, against my advice below; it does no harm.
+
+- Run: Add leagues' run with the list of the release before (764 files) and nothing in the browser's cache, on the real engine and the real folder: now right, before "Data/Cpuinf32.dll: HTTP 404". `smallerdownload.test.js`: all ok. Vault green; Web was still running.
+- The part in `cloud-deploy.sh`: a 404 is passed over, every other failure stops the deploy, also the one where curl gives no answer at all. The live site has the files now, so the next deploy has them too.
+- Small, no answer needed: a 404 is passed over without a word. If the last printed line said how many of the 15 came, a deploy that loses them would show it.
+
+**C657 is still open**: this commit does not touch it, and no answer is here yet.
+
 ## The orchestrator's questions
 
 - **Is any of the 15 files used?** No. The game's own code names only `cpuinf32.dll`, and the runtime loads no library but KERNEL32. Squad Hub and Create club read `/game/Data` and `cm0102.exe`; databases and PC saves read the player's files; Add leagues takes the whole list, and its run is right without them. The PC packages are made from the clean folder with `manifest.tsv`, which did not change.

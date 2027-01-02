@@ -55,6 +55,16 @@ What it could do: add objects to the public bucket and list it, until it is dele
 
 **Fix, an idea:** say "before it goes on anywhere, the preview too, unless that is for admins only".
 
+### Reviewer verdict on C663 (2 January 2027, 4bc3b43d): **Fixed.**
+
+66467f81 and 4bc3b43d were written before this review was sent. The note now says that the preview counts too while every signed-in player may play there, and that until the text is live the setting is used only with `_admins`.
+
+## Second look (2 January 2027, 4bc3b43d)
+
+`_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
+
+**C659 and C661 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
+
 ## The orchestrator's questions
 
 - **The setting off:** nothing changes (above). The offline copy holds one page file more.
