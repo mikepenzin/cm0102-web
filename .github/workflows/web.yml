@@ -83,7 +83,7 @@ jobs:
             checks: page-check.cjs
           - name: Angular screens, old browsers, add leagues, poll, phone host, invite card
             timeout: 20
-            checks: app-check.mjs oldbrowsers-check.mjs addleagues-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs oldbrowsers-check.mjs packed-check.mjs addleagues-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: christmas, install
             timeout: 20
             checks: christmas-check.mjs install-check.mjs

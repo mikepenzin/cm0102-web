@@ -14,7 +14,7 @@
 //              the page of a browser without JSPI (Safari, every iPad browser) runs that one (web/engine.js)
 // PORT, HOST   default 8080 and 127.0.0.1
 //
-// The page gets exactly the files of tools/clean_files/manifest.tsv, each checked for its size, and the season
+// The page gets the files of tools/clean_files/manifest.tsv but for the programs it never opens (gamefiles.js), each checked for its size, and the season
 // tables that the build makes (Seasons/*.tsv, which the runtime reads from the game folder). Nothing else is served.
 //
 // Hosting (web/deploy): a file with a <file>.br beside it goes out brotli-compressed to a browser that takes br, and a
@@ -35,6 +35,7 @@ import { createShares } from './shares.mjs';
 import { askRunning, createOnlinePass } from './onlinepass.mjs';
 import { createLinkDownload } from './linkdownload.mjs';
 import { MOVED, movedFiles } from './appfiles.mjs';
+import { unusedFile } from './gamefiles.js';
 import { createEarly, todayUTC } from './early.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
@@ -62,7 +63,7 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'submenu.js', 'matchview.js', 'matchplay.js', 'matchstats.js', 'matchnotes.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'onecopy.js', 'drawing.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'managerstatus.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
+export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'submenu.js', 'matchview.js', 'matchplay.js', 'matchstats.js', 'matchnotes.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'gamefiles.js', 'onecopy.js', 'drawing.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'managerstatus.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // The source code's page, with the copyright, and the licences of the parts by others (web/deploy/README.md, "Source and licence").
   'source.html', 'third-party-licences.txt',
@@ -70,7 +71,7 @@ export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'la
   'robots.txt', 'sitemap.xml', 'llms.txt', 'og-image.png',
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
-// The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
+// The server's own files; it also imports gamefiles.js, saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
 export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules', 'source'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
@@ -81,6 +82,10 @@ const LICENCE = join(ROOT, 'LICENSE');
 const REPOSITORY = 'https://github.com/mikepenzin/cm0102-web';
 function commitIn(dir) {
   try { return /^[0-9a-f]{40}$/.exec(readFileSync(join(dir, 'commit.txt'), 'utf8').trim())?.[0] ?? null; } catch { return null; }
+}
+// How the stage packed the files (deploy/packs.mjs), for the next cloud deploy. Not known: a server run from the repository.
+function packingIn(dir) {
+  try { return readFileSync(join(dir, 'packing.txt'), 'utf8').trim() || null; } catch { return null; }
 }
 // The pages of the site's terms: the seller, the contact and the price come from the settings (CM_SELLER, CM_CONTACT,
 // CM_PRICE), as {{SELLER}}, {{CONTACT}} and {{PRICE}} in them; {{MADE_BY}} is " by <seller>" in the footer, or nothing.
@@ -99,11 +104,12 @@ function manifest(path) {
   });
 }
 
-// The files the page loads, the ones missing or of the wrong size, and the engine's files: engine and suspend of the
+// The files the page loads (the clean files but for the unused ones), the ones missing or of the wrong size, and the engine's files: engine and suspend of the
 // main build, engines of every build there is (the main one first).
 export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv'), appDir = null }) {
   const files = [], missing = [];
   for (const m of manifest(manifestPath)) {
+    if (unusedFile(m.path)) continue;                   // gamefiles.js: no player downloads them
     const disk = join(gameDir, m.path);
     let size = -1;
     try { size = statSync(disk).size; } catch { /* missing */ }
@@ -1091,6 +1097,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
           stats: stats ? { mode: statsMode } : null,
           move: moveInfo,                                                  // the move to a new address (move.js)
           hop: canonical ? hopUrl : null,                                  // the site's other address, for a fresh process (/hop above)
+          packing: packingIn(HERE),                                        // cloud-deploy.sh
           release: releaseOf(inv),
           play: playVersionOf(inv),                                        // the version of online play (online.js)
           game: inv.game,                                                  // the release of the engines (preview.mjs)

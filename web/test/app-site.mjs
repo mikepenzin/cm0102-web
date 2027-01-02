@@ -29,16 +29,21 @@ const site = await startDemoSite({ appDir, movedScreens: ['sample'], features: [
 // of the release before after a deploy), release (the server has gone to that one), changed (with other screens: the same
 // ones under other names), gameFile (one game file has another version there), down (no connection),
 // held (a promise: the screens' files wait for it; not by Playwright's route, which turns the browser's cache off),
+// unused (names of gamefiles.js: a release that still listed and sent them, each of 3,000 bytes), games (the game files asked for),
 // packed (a Map: the address of a script -> its bytes in brotli, which the site has from web/deploy/stage.mjs).
 const hashes = new RegExp(appIn(appDir).files.map((f) => /-([\w-]{8})\.js$/.exec(f)[1]).join('|'), 'g');
 const otherNames = (text) => text.replace(hashes, (h) => [...h].reverse().join(''));     // and back again
 const mirrored = new RegExp(appIn(appDir).files.map((f) => otherNames(f)).join('|').replaceAll('.', '\\.'));
 export async function front() {
-  const at = { held: null, gone: null, release: null, changed: false, gameFile: false, down: false, packed: null, asked: [] };
+  const at = { held: null, gone: null, release: null, changed: false, gameFile: false, down: false, packed: null, unused: null, asked: [], games: [] };
   const server = createServer(async (req, res) => {
     const path = req.url.split('?')[0];
     if (at.down) { res.destroy(); return; }
     if (path.startsWith('/app/')) { at.asked.push([path, Date.now()]); await at.held; }
+    if (path.startsWith('/game/')) {
+      at.games.push(decodeURIComponent(path.slice(6)));
+      if (at.unused?.includes(at.games.at(-1))) { res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-cache' }); res.end(Buffer.alloc(3000, 'x')); return; }
+    }
     if (at.gone?.test(path)) { res.writeHead(404, { 'cache-control': 'no-cache' }); res.end('not found'); return; }
     if (at.packed?.has(path)) {
       res.writeHead(200, { 'content-type': 'text/javascript', 'content-encoding': 'br', 'cache-control': 'public, max-age=31536000, immutable' });
@@ -55,6 +60,7 @@ export async function front() {
         if (path === '/files.json') {
           const list = JSON.parse(body);
           if (at.gameFile) list.files.find((f) => f.path === 'cm0102.exe').v += 'x';
+          for (const f of at.unused ?? []) { list.files.push({ path: f, size: 3000, v: 'unused' }); list.totalBytes += 3000; }
           body = JSON.stringify({ ...list, release: at.release });
         }
         res.writeHead(r.status, { 'content-type': r.headers.get('content-type'), 'cache-control': r.headers.get('cache-control') ?? 'no-cache' });

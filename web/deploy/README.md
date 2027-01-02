@@ -33,10 +33,10 @@ prints `with the Asyncify engine: Safari and iPad browsers can play`; without it
 
 The stage checks every game file against `tools/clean_files/manifest.tsv` (size and SHA-256), copies the server, the
 page, the engine, the season tables and the game files into `web/deploy/stage`, writes a brotli copy of each file
-that compresses, and adds `Dockerfile` and `fly.toml`. It ends with:
+that compresses (the first time some minutes: below, "The packed copies"), and adds `Dockerfile` and `fly.toml`. It ends with:
 
 ```
-764 files, … MB; a first visit downloads … MB (brotli)
+749 files, … MB; a first visit downloads … MB (brotli)
 new fly.toml: run fly launch once (web/deploy/README.md)
 next: cd …/web/deploy/stage && fly deploy
 ```
@@ -122,7 +122,7 @@ a page they do not know. Repair the build and deploy again without the option.
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
 deploys nothing). It takes the game files and both engines from the live site (`files.json`), stages `origin/main`
-with them (the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
+with them, packed as the site sends them ("The packed copies"; the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
 Docker in the session and deploys it with `fly deploy --local-only --wg=false`, then checks `/healthz`, the page and
 `files.json` (no file missing, two engines). The engines and the season tables go out as they are, with their
 versions, so players do not load them again. It deploys page and server changes only. `web/deploy/engine-guard.sh`
@@ -739,12 +739,13 @@ names another one (it must be another site for a browser, and reach this server)
 | What you see | What to do |
 |---|---|
 | `stage: … does not exist` or `… has no cm0102.exe` | `--game` names the wrong folder; the message names the right one when it is below it |
-| `stage: 760 files are missing or of another size` | The same: `--game` is not the folder that holds `cm0102.exe` |
+| `stage: 745 files are missing or of another size` | The same: `--game` is not the folder that holds `cm0102.exe` |
+| `stage: 15 files are missing or of another size, first: cm0102_GDI.exe` (`cloud-deploy.sh`) | The commit has no `web/gamefiles.js` (it is from before the smaller first download) and wants the files that the live site no longer has: merge main into it. `--back` and `--promote` are images and need nothing |
 | `stage: … are not the clean files` | The folder holds other versions of the files; use the game folder of the Bosman Edition app |
 | `stage: the engine is not built` | `web/README.md` step 4 |
 | The upload of `fly deploy` keeps failing | `fly deploy --local-only` builds on your Mac instead (needs Docker Desktop) |
 | `failed to push registry.fly.io/…` with `_api.internal:5000 … connection refused` | Fly's internal registry did not answer; the image itself built. Try, one at a time: `fly deploy --wg=false` (the push goes over HTTPS instead of Fly's private network), `fly deploy --depot=false` (the other builder), `fly deploy --local-only` (builds on your Mac, needs Docker Desktop). If none works, it is on Fly's side: status.flyio.net and community.fly.io |
-| The site does not answer | `fly logs`: a good start prints `game files: 764 (461 MB)` and `open http://0.0.0.0:8080` |
+| The site does not answer | `fly logs`: a good start prints `game files: 749 (457 MB)` and `open http://0.0.0.0:8080` |
 | The machine runs out of memory | `fly scale memory 1024`, or a lower `CM_UPLOAD_BUDGET_MB` (Size of the machine) |
 | `fly logs` says `the store's CORS rules were not set (… AccessDenied …)` | Saves still work, through the server. The key of `fly storage create` may not change the bucket's settings: set the rules once in the Tigris console (Straight to Tigris, below) |
 | The engine log shows `cloud saves: … up: HTTP 502` | The server, or the store behind it, failed that upload; the page tries it again after 3 and 10 s, then each minute. `fly logs` says which: `cloud: PUT /api/saves/…: <the store's error>`, or `Out of memory` and a restart (the machine is too small: `fly scale memory 512`) |
@@ -787,12 +788,27 @@ as it was (with its time and its brotli copy), so Fly's builder reuses the layer
 |---|---|
 | The page or the server (`web/`) | The last layer: a few KB |
 | The engine (a new `build-web`) | The engine layer and the page layer: the size of the engine |
+| How the files are packed (`packs.mjs`) | Everything, once |
 | The Asyncify engine (a new `build-web-asyncify`) | Its layer and the page layer: the size of that engine |
 | Nothing (a stage again) | Nothing new |
 | The game files | Everything (it should not happen: they are the clean files) |
 
 The first deploy uploads all of it, about 500 MB with the brotli copies. The stage prints how many files changed
 since the last one. If Fly hands the app a fresh builder (its cache is gone), one deploy uploads everything again.
+
+## The packed copies
+
+`web/deploy/packs.mjs` packs what players download with brotli at quality 11 and a window as large as the file, 16 MB at most (every browser
+unpacks that). It takes about six minutes for everything on four cores (one is left free, 700 MB of memory), so a copy is made once:
+
+- It is kept by the contents of its file in `web/deploy/packs` (`CM_PACKS` names another folder; git ignores it). A stage into an empty folder takes it
+  from there. A copy no stage used for 30 days goes.
+- `cloud-deploy.sh` keeps them in its work folder. In a new container it takes them from the live site, as the site sends them, when the site was packed
+  the same way (`packing` in `files.json`, from `web/packing.txt` of the image).
+- Another setting is another name (`PACKING`), so the next stage makes every copy again, once. A stage that was stopped leaves `packing.unfinished`, and
+  the next one looks at all of them.
+- Each copy is unpacked and compared with its file (SHA-256) before it is used. The files' versions come from the files, not from the copies, so no
+  player downloads a file again.
 
 ## What players download
 
