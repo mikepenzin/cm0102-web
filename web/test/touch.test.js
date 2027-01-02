@@ -13,7 +13,7 @@ globalThis.navigator ??= {};
 
 const { mountTouch } = await import('../touch.js');
 
-function setup({ opensSubmenu } = {}) {
+function setup({ opensSubmenu, ours, takes } = {}) {
   const sent = [], props = {}, buttons = [];
   const canvas = {
     dispatchEvent: (e) => { sent.push(e.type); if (e.type === 'mousedown') buttons.push(e.button); },
@@ -21,7 +21,7 @@ function setup({ opensSubmenu } = {}) {
     style: { setProperty: (k, v) => { props[k] = v; } },
     classList: { add() {}, remove() {} },
   };
-  mountTouch({ canvas, stage: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, zoom: () => true, opensSubmenu });
+  mountTouch({ canvas, stage: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, zoom: () => true, opensSubmenu, ours, takes });
   const T = (id, x, y) => ({ identifier: id, clientX: x, clientY: y, target: canvas });
   const fire = (type, touches, changed, target = canvas) => handlers[type]({ type, target, touches, changedTouches: changed,
     preventDefault() {}, stopImmediatePropagation() {} });
@@ -172,4 +172,59 @@ test('a long press and a two-finger tap on such an item are the right button, as
   fire('touchstart', two, two);
   fire('touchend', [], two);
   assert.deepEqual(buttons, [2, 2]);
+});
+
+// The 2D match (matchview.js) lies over the game: a touch that begins on it is its own until the last finger lifts.
+const pitch = () => { const taken = []; return { taken, ours: (x) => x >= 300, takes: (x, y) => { taken.push([x, y]); return x >= 300; } }; };
+test('a long press on the 2D match: the game gets nothing, no ring, no large view', async () => {
+  const p = pitch(), { T, fire, sent } = setup(p);
+  fire('touchstart', [T(1, 320, 200)], [T(1, 320, 200)]);
+  await new Promise((r) => setTimeout(r, 520));
+  fire('touchend', [], [T(1, 320, 200)]);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(p.taken, [], 'a long press is not a tap');
+});
+
+test('a drag off the 2D match is not the game\'s; a drag onto it stays the game\'s, with its release', async () => {
+  const off = setup(pitch());
+  off.fire('touchstart', [off.T(1, 320, 200)], [off.T(1, 320, 200)]);
+  for (const x of [280, 200, 100]) off.fire('touchmove', [off.T(1, x, 200)], [off.T(1, x, 200)]);
+  off.fire('touchend', [], [off.T(1, 100, 200)]);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(off.sent, []);
+  const p = pitch(), on = setup(p);
+  on.fire('touchstart', [on.T(1, 100, 200)], [on.T(1, 100, 200)]);
+  for (const x of [200, 280, 400]) on.fire('touchmove', [on.T(1, x, 200)], [on.T(1, x, 200)]);
+  on.fire('touchend', [], [on.T(1, 400, 200)]);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(on.sent.filter((t) => t === 'mousedown').length, 1);
+  assert.equal(on.sent.filter((t) => t === 'mouseup').length, 1);
+  assert.deepEqual(p.taken, []);
+});
+
+test('two fingers on the 2D match: a pinch zooms the picture, no wheel and no right click reach the game', () => {
+  let r = setup(pitch());
+  const two = [r.T(1, 350, 200), r.T(2, 390, 200)];
+  r.fire('touchstart', two, two);
+  for (let i = 1; i <= 6; i++) { const m = [r.T(1, 350 - 20 * i, 200), r.T(2, 390 + 20 * i, 200)]; r.fire('touchmove', m, m); }
+  r.fire('touchend', [], two);
+  assert.ok(r.scale() > 1, 'the pinch stays');
+  assert.deepEqual(r.sent, []);
+  r = setup(pitch());
+  r.fire('touchstart', two, two);
+  for (let i = 1; i <= 6; i++) { const m = [r.T(1, 350, 200 + 20 * i), r.T(2, 390, 200 + 20 * i)]; r.fire('touchmove', m, m); }
+  r.fire('touchend', [], two);
+  r.fire('touchstart', two, two);
+  r.fire('touchend', [], two);
+  assert.deepEqual(r.sent, []);
+});
+
+test('a tap on the 2D match is its own, and the next touch beside it is the game\'s again', () => {
+  const p = pitch(), { T, fire, sent, buttons } = setup(p);
+  fire('touchstart', [T(1, 320, 200)], [T(1, 320, 200)]);
+  fire('touchend', [], [T(1, 320, 200)]);
+  assert.deepEqual([sent, p.taken], [[], [[320, 200]]]);
+  fire('touchstart', [T(2, 100, 200)], [T(2, 100, 200)]);
+  fire('touchend', [], [T(2, 100, 200)]);
+  assert.deepEqual(buttons, [0]);
 });

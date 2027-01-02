@@ -165,10 +165,23 @@ if(NOT WIN32)
         src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
     target_include_directories(player_log_test PRIVATE src/recomp_rt/win)
     add_test(NAME player_log COMMAND player_log_test "${CMAKE_BINARY_DIR}/player-log-test.sav")
+    # Squad selection presets: the list and its save part.
+    add_executable(presets_store_test tests/rules/test_presets_store.c src/recomp_rt/win/presets_store.c
+        src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
+    target_include_directories(presets_store_test PRIVATE src/recomp_rt/win)
+    add_test(NAME presets_store COMMAND presets_store_test "${CMAKE_BINARY_DIR}/presets-store-test.sav")
+    # Squad selection presets: who stands in for a missing player and the limit on foreign players.
+    add_executable(team_fill_test tests/rules/test_team_fill.c src/recomp_rt/win/team_fill.c)
+    target_include_directories(team_fill_test PRIVATE src/recomp_rt/win)
+    add_test(NAME team_fill COMMAND team_fill_test)
     # The sums of the transfer, contract and loan rule options (0.8.0 slices 26 and 27).
     add_executable(rule_transfers_test tests/rules/test_transfers_loans.c src/recomp_rt/win/rule_loan_text.c)
     target_include_directories(rule_transfers_test PRIVATE src/recomp_rt/win)
     add_test(NAME rule_transfers COMMAND rule_transfers_test)
+    # The notes on the match of the match screen, for the page's 2D match: which ticks they have.
+    add_executable(match_record_test tests/matchrecord/test_match_record.c)
+    target_include_directories(match_record_test PRIVATE src/recomp_rt/win src/recomp_rt include src)
+    add_test(NAME match_record COMMAND match_record_test)
     # Load every player (0.8.0 slice 9): the copy order of the trim and the spare rows.
     add_executable(load_all_test tests/rules/test_load_all.c src/recomp_rt/win/load_all.c)
     target_include_directories(load_all_test PRIVATE src/recomp_rt/win src/recomp_rt src)

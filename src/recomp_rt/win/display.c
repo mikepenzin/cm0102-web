@@ -164,7 +164,7 @@ int display_plain_joiner(void)
 
 /* 1 while the host builds the screen of a joiner laid out as Classic: a plain one, or a Bosman joiner in Classic mode
  * (nc_classic, its join block's display=classic, 2026-12-19). */
-static int display_classic_joiner(void)
+int display_classic_joiner(void)
 {
     uint32_t h = joiner_handle();
     return h && nc_classic(h);
@@ -189,6 +189,26 @@ static int from_comp_text(void)
     return ret >= 0x4aeaf0u && ret < 0x4afa30u;
 }
 
+#ifdef __EMSCRIPTEN__
+/* The rows of Manager Status (F220, docs/research/2027-01-01-manager-list-scroll.md). Each manager has a button over the whole
+ * row, to x 0x30c, the right edge of the list (setup screen 0x81ff10, the one call at 0x8205c1), so it lies over the scroll bar
+ * too. A press on the bar scrolled the list (0x561f10) and took the manager of that row; the wheel and the scroll keys press the
+ * bar themselves (0x5621f0), so they took one as well. The original's 16 rows always fit; with Large text 13 do. The game's two
+ * other lists with such buttons end them at 0x2f6, left of the bar (0x45fc56, 0x460311): so do these, when the list has a bar. */
+#define MANAGER_ROW_RETURN 0x8205c6u
+#define ROW_LEFT_OF_BAR 0x2f6u
+#define AREA_SIZE 0xbf1u
+#define AREA_ROWS 0xbb0u                    /* the rows that fit, a byte */
+static void manager_row_before(void)
+{
+    if (rd32(g_mem, cpu.esp) != MANAGER_ROW_RETURN) return;
+    uint32_t last = rd32(g_mem, 0xae23bcu) + (rd32(g_mem, 0xae2364u) - 1u) * 0x6eu, managers = 0;
+    for (uint32_t i = 0; i < 16; i++) managers += g_mem[last - i * 0x6eu + 0x5fu] == 1;     /* as 0x820104..0x820127 */
+    if (managers > g_mem[cpu.ecx + (uint32_t)(int16_t)rt_arg(17) * AREA_SIZE + AREA_ROWS])
+        wr32(g_mem, cpu.esp + 4 + 4 * 3, ROW_LEFT_OF_BAR);
+}
+#endif
+
 /* Widget create, thiscall: (flags, x1, y1, x2, y2, column, row, ...). */
 RT_WRAP(0055f990, widget_create)
 {
@@ -203,6 +223,9 @@ RT_WRAP(0055f990, widget_create)
     int bid = bid_list_before();            /* the amounts of a bid (bid_list.c) */
     int jobs = open_jobs_before();          /* the View list of Job Information (open_jobs.c) */
     quick_result_widget_before();
+#ifdef __EMSCRIPTEN__
+    manager_row_before();
+#endif
     if (rt_screen_w != CLASSIC_W && from_comp_text() && !joiner_screen()) {
         uint32_t a = cpu.esp + 8;
         wr32(g_mem, a + 4, scale(rd32(g_mem, a + 4), rt_screen_h, CLASSIC_H, 0));

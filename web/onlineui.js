@@ -115,7 +115,7 @@ export function mountOnlineUi({ online, account, install = null, joinCode = '', 
   const phoneHost = phone ? createPhoneHost({ online, kind: phone, wakeLock, toast, t, log, onChange: () => draw() }) : null;
   // A host's reload is a pause (reloadpause.js; features.js online-reload-pause, Club Legends first).
   const reloadState = () => earlyState(me(), RELOAD_KEY);
-  const reloadPause = createReloadPause({ online, allowed: () => access() === 'ok' && reloadState() !== 'locked', storage, log });
+  const reloadPause = createReloadPause({ online, allowed: () => access() === 'ok' && reloadState() !== 'locked', storage, log, managersAway: () => managersToTakeBack(engine()) });
   let plainPc = false;
   try { plainPc = storage?.getItem(PLAIN_STORE) === '1'; } catch { /* no storage */ }
 

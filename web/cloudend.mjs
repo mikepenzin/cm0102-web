@@ -117,7 +117,7 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         // stays pending, the send is tried again at the next hour, and nothing is deleted.
         const deleteAfter = new Date(now() + GRACE_DAYS * DAY).toISOString();
         const lang = await langOf(a.sub);
-        const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, ...(contact ? { replyTo: contact } : {}),
+        const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, as: a.sub, tier: 2, kind: 'goodbye', key: `goodbye.${rec.seen}/${a.sub}`, ...(contact ? { replyTo: contact } : {}),
           ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, tactics: f.tactics, sets: f.sets, pictures: f.pictures, careers: f.careers, on: dayText(deleteAfter, lang), site, contact, joinUrl: joinUrl || site }) })
           .catch(() => false);
         if (!sent) {
@@ -139,12 +139,21 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         done.push({ deleted: a.sub });
       }
     }
+    await mail?.round?.('goodbye');
     return done;
+  }
+
+  // For the admin page, numbers only: the accounts whose Cloud Saves ended and that have files: told, waiting (not told yet), deleted.
+  async function view() {
+    const v = { told: 0, waiting: 0, deleted: 0 }, keys = (await s3.list('cloudend/')).map((o) => o.key);
+    for (let i = 0; i < keys.length; i += 8)
+      for (const rec of await Promise.all(keys.slice(i, i + 8).map(getJson))) if (rec) v[rec.deleted ? 'deleted' : rec.deleteAfter ? 'told' : 'waiting']++;
+    return v;
   }
 
   let timer = null;
   return {
-    tick,
+    tick, view,
     start() {
       const run = () => tick().catch((e) => log(`cloudend: the hourly check failed: ${e.message}`));
       setTimeout(run, 60000);

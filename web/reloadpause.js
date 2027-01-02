@@ -23,7 +23,7 @@ export const RESUME_MS = RELOAD_HOLD_MS;       // the relay's hold (the owner, 1
 
 // online: online.js's. allowed(): the feature is on for this player (early.js). storage: the browser's (null where
 // denied: every read and write is in try/catch, the C171 trap).
-export function createReloadPause({ online, allowed = () => false, storage = browserStorage(), now = () => Date.now(), log = () => {},
+export function createReloadPause({ online, allowed = () => false, storage = browserStorage(), now = () => Date.now(), log = () => {}, managersAway = () => 0,
   visible = () => globalThis.document?.visibilityState ?? 'unknown' }) {
   // lastAsk: null until the first ask of a hosting. waiting: the time of an ask the engine has not answered, or null.
   const state = { lastAsk: null, files: null, waiting: null };
@@ -48,8 +48,9 @@ export function createReloadPause({ online, allowed = () => false, storage = bro
     if (!on || (state.lastAsk !== null && now() - state.lastAsk < ONLINE_SAVE_EVERY_MS)) return;
     state.lastAsk = now();
     online.askOnlineSave();                             // one ask at most waits: a second one is the same ask
-    const late = state.waiting === null ? '' : `; the ask of ${now() - state.waiting} ms ago was not taken yet`;
-    log(`page: online: the online save is asked (at the next human turn)${late}`);
+    const away = managersAway();                        // at Manager Status no human turn comes, and nothing is lost (F220)
+    const late = away || state.waiting === null ? '' : `; the ask of ${now() - state.waiting} ms ago was not taken yet`;
+    log(`page: online: the online save is asked (${away ? `the game waits at Manager Status for ${away} managers: taken once it goes on` : 'at the next human turn'})${late}`);
     state.waiting = now();
   }
   // The engine's answer (online.js onOnlineSaved): files { online, career }. ok is what the game's save returned: a failed

@@ -19,6 +19,7 @@
 import { openModal } from './modal.js';
 import { closeInfo, infoRedrawn, infoTag } from './info.js';
 import { onLanguage, t } from './i18n.js';
+import { DEFAULTS, PAGE_OPTIONS } from './gameoptions.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -87,6 +88,8 @@ const GROUPS = () => [
         t('On is the safer choice: you can always go back to your own save. The second file needs the room of one more save. It stays in this browser and does not go to your account.')]],
     // The match screen and a past match's screen (src/recomp_rt/win/scoreboard.c).
     ['middle_scores', t('Scores in the middle'), t('When a match screen opens next'), null, 'middle-scores'],
+    // The page's own (gameoptions.js PAGE_OPTIONS, matchview.js): the engine has no such option, and it counts at once.
+    ['match_view', t('2D match'), t('Your matches open on a pitch with numbered players. A button on the match screen goes to the usual screen and back.'), null, 'match-view'],
     // The tactics screen's View menu: the positions in every entry (src/recomp_rt/win/columns.c).
     ['tactics_positions', t('Positions in tactics'), t('In every view of the tactics screen; when it opens next'), null, 'tactics-positions'],
   ]],
@@ -98,6 +101,11 @@ const GROUPS = () => [
     ['key_attributes', t('Key attributes'), t("The attributes that matter most for the player's position, on his profile")],
     ['clean_sheets', t('Clean sheets'), t('In the statistics of goalkeepers; counts from now on')],
     ['scout_rating', t('Last scout rating'), t("The stars of the last scout report, on the player's profile; kept from now on")],
+    // The manager's presets on his squad screen (src/recomp_rt/win/squad_presets.c). On from its first day.
+    ['squad_selection_presets', t('Squad selection presets'), t('On the squad screen, between Sort By and Assistant'), null, 'squad-selection-presets', undefined,
+      [t('Save keeps the selection on the screen under a name: the eleven, the bench, the captain, the takers and the tactic. Up to ten for each squad.'),
+        t('Choose one in the list and it is in place at once. If somebody cannot play, the game puts another player in and says who and why.'),
+        t('A * after the name: the selection is no longer the preset, and Save is live again. Rename, Delete and Undo are in the same list. Undo is there until you change the selection or the tactic, or the next day comes. Your presets are kept in your saved game.')]],
     ['plan_injured', t('Plan with injured'), t('Best XI counts injured players as fit')],
     ['hide_grey', t('Hide unavailable'), t('Best XI leaves out players who cannot play')],
     ['squad_columns', t('Squad columns'), t('In widescreen only; when a squad opens next'), [['two', t('Two')], ['three', t('Three')]]],
@@ -187,7 +195,8 @@ const GROUPS = () => [
 // (loader.js featureAccess: { state, badge, locked }); joining(): a player who goes to become a Club Legend; onOption(name,
 // value): a change the engine took, to keep for the player (gameoptions.js).
 export function mountSettings({ module, running, log, onAccount = () => {}, access = () => ({ state: 'open', badge: '', locked: '' }),
-  joining = () => {}, onOption = () => {}, onBackgrounds = () => {}, onPageKey = null }) {
+  joining = () => {}, onOption = () => {}, onBackgrounds = () => {}, onPageKey = null, kept = () => ({}) }) {
+  // kept(): the player's choices (gameoptions.js current), for the page's own options.
   // access(key): the early access of features.js key (the section's own without one).
   const OPEN = { state: 'open', badge: '', locked: '' };
   const accessOf = (key) => (key ? access(key) ?? OPEN : access());
@@ -251,6 +260,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
         if (k > 0) out[line.slice(0, k)] = line.slice(k + 1);
       }
     } catch (e) { log(`page: settings: the game's options not read: ${e.message}`); }
+    for (const id of PAGE_OPTIONS) out[id] = kept()[id] ?? DEFAULTS[id];
     return out;
   }
   // Each patch still in early access for this player is locked in the engine (rt_web_option_lock): at its default, out
@@ -266,7 +276,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     if (!M || typeof M._rt_web_option_lock !== 'function') return;
     for (const [, rows] of GROUPS()) {
       for (const [id, , , , feature, , , more] of rows) {
-        if (!feature) continue;
+        if (!feature || PAGE_OPTIONS.includes(id)) continue;
         const locked = accessOf(feature).state === 'locked' ? 1 : more && accessOf(more.feature).state === 'locked' ? 2 : 0;
         if (lockedNow.get(id) === locked) continue;
         let r = 0;
@@ -382,6 +392,7 @@ export function mountSettings({ module, running, log, onAccount = () => {}, acce
     const s = e.target.closest('select[data-option]');
     const M = engine();
     if (!s || !M) return;
+    if (PAGE_OPTIONS.includes(s.dataset.option)) { log(`page: settings: ${s.dataset.option} = ${s.value}`); onOption(s.dataset.option, s.value); drawGame(); return; }
     let taken = 0;
     try { taken = M.ccall('rt_web_option', 'number', ['string', 'string'], [s.dataset.option, s.value]); } catch (err) { log(`page: settings: ${err.message}`); }
     log(`page: settings: ${s.dataset.option} = ${s.value}${taken ? '' : ' not taken'}`);

@@ -17,8 +17,13 @@ async function setUp({ plans = {}, start = '2026-11-20T10:00:00Z', first = '2026
   const cloud = { planOfSub: async (sub) => { if (box.throwPlan) throw new Error('read failed'); return plans[sub] ?? { level: 'free', paidLevel: null }; }, accounts: async () => accounts,
     dropCloudFiles: async (sub) => { dropped.push(sub); } };
   const mail = { on: true, fail: false, send: async (m) => { if (mail.fail) return false; mails.push(m); return true; } };
-  const make = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick,
+  const made = (pick) => createDraw({ s3, cloud, mail, now: () => now, first, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/cm0102/membership', log: () => {}, pick,
     newsToken: (sub) => `tok-${sub}`, newsSub: (t) => (/^tok-/.test(t ?? '') ? t.slice(4) : null), pace: 0 });
+  // The draw's emails go through the queue (mailqueue.mjs), after the tick: here the tick ends once they are sent.
+  const make = (pick) => {
+    const d = made(pick), { tick, admin } = d;
+    return Object.assign(d, { tick: async () => { const r = await tick(); await d.newsSent(); return r; }, admin: async (...a) => { const r = await admin(...a); await d.newsSent(); return r; } });
+  };
   return { fake, s3, mails, mail, accounts, plans, dropped, draw: make((n) => 0), make, at: (iso) => { now = Date.parse(iso); }, close: () => fake.close(),
     set throwPlan(v) { box.throwPlan = v; } };
 }

@@ -1258,6 +1258,7 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
 | `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
 | `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
+| `CM_MAIL_LIMITS` | how many emails Resend takes, `<a day>/<a month>` (default `100/3000`, its free plan); `0`: no such limit, so a paid plan of 50,000 a month is `0/50000`. The same on the preview, which shares the count |
 | `CM_ANSWER_FROM` | the sender of the emails with answers to reports (default `CM 01/02 Web team <support@cm0102.app>`) |
 | `CM_SUPPORT_ANSWERS` | `1`: the support token may answer a report, in Help only; `email`: by email too ("Answers with the support token"); unset: it may not |
 | `CM_CLOUD_GRACE_FROM` | the day the two weeks after Cloud Saves end start, YYYY-MM-DD (default 2026-12-29; the terms name it); `CM_CLOUD_GRACE=off`: no deletion |
@@ -1558,6 +1559,9 @@ place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check run
   club's training facilities out of 20, off and on, with the real engine.
 - **By hand** too: `test/submenu-check.mjs` (a browser build of the engine and the game files; `--asyncify`): on a phone held sideways, a tap
   on an item with a submenu opens it, in the side bar, the search, a player's Action and the tactics; the mouse as in the original. Two minutes.
+- **By hand** too: `test/matchview-check.mjs` (a browser build of the engine, the game files and `start.sav`): a match is played to full time
+  under the 2D match; the option off and on, every line of the game in view under the pitch, no goal before its line, the figures equal to the game's, the large
+  view, and with `--save` and `--off` the two saves to compare. `--speed` takes another Commentary Speed, `--slow 4` and `--phone` are for the frame times, `--look` only takes pictures. About five minutes.
 - **By hand**, not in CI and in no release list: `test/colours-check.mjs` (a browser build of the engine and the game
   files), `test/sdl-check.mjs` (the SDL probe, `test/build-probe.sh`) and every `tests/smoke/` run (a native build,
   the game files, and the saves of `tests/fixtures/fixtures.py`; `prematch.sav` is made by hand). A Bosman Edition
@@ -1632,6 +1636,8 @@ once git sees the branch merged into origin/main; then the row names the file on
 | `rules-this-game` | Settings, Options: the Rules row (where to change them, or the locked line); the game: the Rules tab's this-game column has a button for each of the six rules that can change, a confirm, and the next save carries the value in bosman_rules.dat | CI; by hand | `test/settings-check.mjs` ("rules of this game, a Club Legend", "no Club Legend", "signed out", "open"); `tests/smoke/rules_this_game_run.py` ("open: the tab offers the six rules of this game", "open: the save carries it in bosman_rules.dat", "locked: nothing is set, the save has no rules part") |
 | `backgrounds` | Settings, Options: Backgrounds; the game's background pictures | CI | `test/backgrounds-check.mjs` ("the chosen set shows its pictures", "and the pool of pics.cfg names them") |
 | `pinch-zoom` | A touch screen: a pinch zooms the game's picture | by hand | `test/sdl-check.mjs` ("a pinch out zooms the picture about the fingers") |
+| `squad-selection-presets` | Settings, Patches row (group Squads), with its ⓘ; the game: between Sort By and Assistant on the player's squad screen, a drop-down with his presets, Save, Rename, Delete and Undo, and the button Save | CI; by hand | `test/settings-check.mjs` ("Patches: the options this site added to the game"); `tests/smoke/squad_presets_run.py` ("the label and Save, step by step", "everything of a preset comes back", "the preset is offered where the game asks for one before the match"; start.sav); `test/squadpresets-check.mjs` (a phone and a computer; "the typed name is the label, and Save is grey", a phone, the real engine in the page) |
+| `match-view` | Settings, Patches row (group Game; the page's own option `match_view`, off by default); the match opens with a pitch, the commentary and the match's figures between the tabs of Match Overview, and the button 2D Match at the foot of the game's side bar goes to the usual middle and back | CI; by hand | `test/settings-check.mjs` ("2D match: off at first, on and off again at once"); `test/matchview-check.mjs` ("the option on: the match opens on the pitch", "every line of the game is on its bar", "never a goal before its line", "the shots are those of Match Stats", "a press on the pitch: as large as the page") |
 | `my-reports` | Help, Your reports: each report this player sent, with its day and state; the locked line below Club Legend and signed out | CI | `test/myreports-check.mjs` ("each report with its state", "a free account: the locked line, no Sign in, no list", "open: the browser's own report, no badge") |
 | `online-play` | Online, Host a game (the bar's Online button; it was Settings, Online): Host a game (how to start, the invite link and code once the game is open online), with the badge while early; after the early days a member hosts and a free player sees "Hosting is for members · joining is free"; the game's Start Network Game is refused to a player who may not host | CI; by hand | `test/online-check.mjs` ("a Club Legend: Host a game, with the Early access badge", "signed out: the locked line has Sign in", "after the early days, a member hosts, with no badge", "after the early days, a free player joins"); `tests/online/browser_two_pages.mjs`; each outcome of hosting in the tab and a toast: `test/online-check.mjs` ("hosting, the host pass did not come: a toast says it too", "hosting with Online play off: the tab and a toast say where to turn it on", "hosting, the game is open: the toast", "hosting, the relay connection keeps failing: the tab and a toast say friends cannot reach the game", "joining while the host is away: a toast says the host's game is paused, and why on one phone"), `tests/online/browser_restore_host.mjs`; a restored game that waits for its managers, and Play on a network career: `test/managerstatus.test.js`, `test/online-check.mjs` ("a restored game waits at Manager Status: the Online window says to click your name, your friends too, and when Finish works", "Play on a network career: asks, and says where Host again is; No opens nothing"); the host's invite card: `test/invitecard-check.mjs` ("Copy link copies the link, and says so", "the bar's Invite opens it again", "Share on a phone: the share sheet gets the title and one text with the link, the Home Screen note and the code") |
 | `browser-tip` | A phone in a browser (not the installed app): a dismissible line about the Home Screen app, with the code of a ?join= link and Copy code. Everyone from the first day (`everyone: true`): the owner exempted it from early access on 16 December 2026, because joining is free and the tip mostly helps invited friends. The host card's Copy code is part of `online-play`'s invite card | CI | `test/invitecard-check.mjs` ("an iPhone in the browser, no ?join=: the browser tip", "from a ?join= link the tip also gives the code and Copy code", "a phone browser, not a member: the tip, no badge, no locked line", "inside the installed app: no tip", "Host a game has Copy code") |
@@ -2620,7 +2626,10 @@ Every knock, with an info tag (the seventh field of its `GROUPS` row); stored as
 everyone, so its lock is partial: Off and On stay open to every player on the page and in the box, and only the two new
 levels wait, `options_lock_open`; the sixth field of its `GROUPS` row is that count), Quick Result button (`quick-result-button`, in the group Game: on, the default, is the match screen's
 Quick Result button of Bosman 0.8.0; off takes it away, docs/specs/2026-12-18-quick-result-option.md; locked, it runs at
-its default, so the button stays), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
+its default, so the button stays), Squad selection presets (`squad-selection-presets`, in the group Squads: a drop-down with the
+player's presets and Save on his squad screen, src/recomp_rt/win/squad_presets.c, docs/specs/2026-12-31-squad-selection-presets.md; that one manager's
+presets never reach another's computer in an online game is shown by tests/online/squad_presets_net_run.py; on from the start, and off
+while it is locked (the `locked` field in options.c), since its default would open it before its day), Scores in the middle (`middle-scores`) and Positions in tactics (`tactics-positions`), both in the
 group Game, docs/research/2026-12-22-patch-screens-2.md, and in the group Rules of a new game the rule options
 of 22 December 2026, which only the next new game takes (docs/research/2026-12-22-patch-rules-*.md): each with its own key in features.js, the fifth field of `GROUPS`; Restricted tactics has a second key for its third choice, `tactics-positions-only`, in the row's eighth field `more`: while that alone waits, the row is On and Off and the engine locks that value only, `rt_web_option_lock(name, 2)`, docs/research/2026-12-28-tactics-positions.md), apart from the game's regular ones; they work as the rows of Options (the game's box has them too, on
 Squads). A new such option goes on Patches by its key. While one is in early access and not open to the player, its
@@ -2973,6 +2982,93 @@ click: on the game, the page turns it into the right button from the press to th
 `touch.js`). The game reads no Control with a click, so nothing is lost. With a mouse the right-button drag worked
 already (a run of the real engine in Chromium: the dashed target while held, the run after the release).
 
+**The 2D match** (`matchview.js`; features.js `match-view`): with the option 2D match on (Settings,
+Patches; `match_view`, kept with the player as the game's options are, `gameoptions.js` PAGE_OPTIONS, but unknown to the engine) a match opens with a
+pitch on the match screen's Match Overview. It is off by default; a change counts at once; off: no button, and the engine takes no notes.
+
+- *Where*: everything between the upper and the lower tabs. The score bar, both rows of tabs, the side bar and the stadium bar stay uncovered.
+  `overview()` finds the places from the game's widgets, so it holds in every picture size. The other tabs have no pitch. At the left the pitch in nearly its
+  real shape, under it the commentary, at the right the figures. On a small picture (a phone held sideways) the figures go without the shot map; under
+  420 px of width (a phone upright) there are none, but large they stand below the pitch.
+- *The commentary*: `speak()` reads the game's own commentary widget each frame, its words, its colours (the attacking club's) and, at a goal, its flashing, which
+  is the game swapping the two colours. The line before stands small below it. Nothing is written into the engine.
+- *The figures* (`matchstats.js`): shots, Last 5 mins, goals, cards and substitutions come from the game's record of the match, the one Match Stats and Player Ratings are drawn
+  from; the game fills it after the last line of a moment, so they are never ahead. Attacks by minute (ticks with the ball at a man in the last third, home up, away
+  down, three minutes a bar) and the place of a shot come from the engine's notes; a shot is on the map when the record has counted it. The record keeps no
+  minute of a yellow card: it is the one of the card's event in the notes (45 or 90 in added time, as the game writes it). Each tick
+  has where its half ends, from the engine, so this holds too when the option is switched on in the middle of a match.
+  Last 5 mins is what the game's own bar has (after the last whistle the record goes a step further than the bar). Where the events are too many for the place, `kept()`
+  leaves the newest on top whatever it is, then the weightiest (goals, red cards, missed penalties, yellow cards, substitutions, injuries), and the last row says how many more there
+  are. A press on the list, or on its head, shows them all there, to scroll, and the next one the few again; the list takes its own presses, the game gets none.
+- *The button*: 2D Match, at the foot of the game's side bar, in the look of the game's own buttons there; yellow while the view is on. It
+  goes to the usual middle and back (first half or second, date, competition, referee, attendance and weather are there); the next match opens from above again.
+- *Large*: a tap (or click) on the pitch makes it as large as the page beside the page's own buttons, with the clubs, goals, minute and events at the left; one more, a menu or a question
+  of the game, another screen, half time and the end bring the usual size back. A tap on the view never reaches the game under it (`takes()`, asked by
+  `touch.js`); a pinch, a long press and a drag on the usual size do what they do on the game. Large, the view takes all of them.
+- *Before the kick-off* nobody is placed yet, so the usual screen stays, with the button: yellow, the match will open on the pitch; a press changes that.
+- *In a pause*: the engine notes a tick only when the match goes on. Switched on in Settings (or the page opened) while the match stands, the pitch is there at once all the same: `standing()`
+  (`matchnotes.js`) reads the men's parts, numbers and names where the engine has them, and the ball only when no line waits to be told. The figures come from the record as ever;
+  a card from before the notes began has no minute.
+- *When there is none*: after a Quick Result, and at a friend's computer in online play (the match runs on the host's). From the start of
+  a penalty shoot-out on the usual middle has the rest: the engine takes about one step a kick, too few to draw. A goal told just before the kicks is played out first
+  (`owes`), six seconds at most; the game does not wait for it. A menu of the game hides the view while it is open.
+- *What the engine gives*: the match engine keeps each player and the ball in one of 9 x 12 parts of the pitch, once a tick, 11 ticks a minute.
+  `src/recomp_rt/win/match_record.c` (its head has the addresses) copies the ticks, the events and the shown lines to a buffer of its own while the
+  page asks (`rt_web_match_record`); it only reads the game. `matchnotes.js` reads the buffer. When the host and a friend play each other, the friend's turn moves
+  the match on too, and those ticks are noted as the host's own.
+- *What is ours*: the movement between the parts (`matchplay.js`). Each man must be in his part at each tick, the ball with the man the
+  event names; between them the paths change speed as little as they can and nobody stands on another. It is a picture of the match, not a record of steps.
+- *Where a man looks, and the ball's way*: a small point at the edge of each disc, under all the discs so that it covers no number, towards where he runs, or standing towards the ball
+  (`facing()`); he turns no quicker than a man can. A line runs from the kick to the ball and fades when it has come, broken where the ball is in the air; it goes on to the receiver, with an arrow,
+  only when that touch is told, and never for a shot (`way()`).
+- *While the match stands at a line* nobody stands still (`idle()`): the men walk about their places, each within his part of the pitch, the taker of a free kick steps back
+  from the ball, and near the goal the nearest four go towards the wall's place. Only for the eye: the paths stay. Not with less motion.
+- *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
+  not get there before its line is on the match screen. An event that gets no line is played once it is over: when it has left the game's ring of the last twelve (`MatchNotes.over`). Until
+  then an important event can still bring a line for it, while the match went on for several ticks with no line waiting. `matchcup-check.mjs` counts the moves that came before their line: none.
+- *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
+  line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
+  (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
+- *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar. It is the original's
+  own pause between two lines, only longer (15 seconds at most), so the match is the same: the save differs only in leftover heap addresses, as it does between two of the original's own Commentary
+  Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with
+  less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
+- *No jump between two lines* (`patient`: where the game waits, so Medium, Slow and Very Slow): the engine takes its steps and the next line in one go, so the game's line is on its own bar while the pitch is
+  still at the one before. Our bar keeps it back (`due`, `said`, `late()` in `matchview.js`; the figures and the list too) until the ball is where its move begins: two thirds of a second as a rule, twelve at
+  most. What is played until then is what the match did in between, the engine's own steps, some left out when they are many (`ways()`), never a step over a kick-off. Nobody runs quicker than 8.9 m/s and the ball
+  flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
+  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. Nothing drawn for a second or more (another tab of the browser): what was told meanwhile is over, the newest line is on
+  the bar at once and the men are where the match has them (`missed()`). The score at the top is the
+  game's own and changes after the goal's line, 3.6 to 7.5 s in the three goals timed. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
+- *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. One line takes
+  about 2.1 seconds at Medium. The same match (210 lines) with the option on and off, in minutes: Very Slow 9.4 and 6.6, Slow 8.8 and 5.7, Fast 3.1 and 3.1, Very Fast 1 and 1; at Medium off 4.4, and on a machine
+  four times slower 8.2 with it, nobody too quick and no cut: a weak machine does not stretch it. Faster lasts 0.9 and Fastest 0.7 with it. In online play nothing waits.
+- *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
+  red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
+  is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
+- *Half time* (`leave()`, `restart()`; `isHalfTime()`: the match screen at a stop, the engine's clock at 495 and the half's end at 990): what was told is played, then all run off to the tunnel, at
+  the halfway line by the near touchline, the ball with one of them, and the pitch stands empty. With the second half they come from there to their places in two seconds at most, while the picture
+  goes on. Only the engine's men of the second half come, so the substitutes do and the men taken off do not. Come back to in the middle of half time the pitch is empty at once. No other stop is like
+  this: in a pause, before extra time, between its halves and before the kicks the men stay.
+- *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
+  three seconds, the pitch is drawn ten times a second at Fastest and Faster, 30 times at the other speeds, instead of at every frame (the log says so); the line stays as quick. Late is against the screen's own beat, so a
+  screen of 30 a second (an iPhone in Low Power Mode) keeps its full rate, also with a few dropped. Half a minute later the full rate is tried again, then less and
+  less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes.
+- *SVG, no canvas*: Chromium hands every canvas on the page over again with each picture of the page, drawn on or not, on the thread the match runs on. Pitch and charts are SVG
+  therefore; of it only what changed is painted, and attributes are set only when they are another (`put()`). On a machine four times slower than ours, with no graphics card, a whole match at Fastest lasts 53 s with the view and 50 s with the option
+  off (62 s on canvases; each the mean of three, 1 January 2027); at 2560 x 1600 and two dots a pixel the page shows 41 pictures a second, 43 with the option off, 20 on canvases. The canvases are
+  kept for a while, for an iPhone could prefer them: on the preview, `?pitch=canvas` in the address turns them on in this browser, `?pitch=svg` off (`flatTest()`, `paint()`: the same nodes, painted).
+  `matchview-check.mjs --time --slow 4`, with and without `--off`, says how long the same match lasts.
+- *Away and back* (`back()`): what was told while the player was on the usual screen or another tab of the match is over and is not played on the pitch afterwards. A goal told on
+  the pitch and not played out yet still is, unless the player was away for more than six seconds.
+- *The discs*: the shirt number of the game's own match record, in the club's colours of the score bar (`kits()`: another colour when the two are alike or
+  like the grass); a keeper has a green ring, the man on the ball a yellow one and his name. 
+  With less motion asked of the device, still pictures: one at each line.
+
+By hand, with the game files and a browser build: `web/test/matchcup-check.mjs` plays a whole match as a manager would and counts lines, goals, moments and delay (its head has
+the options: extra time, the kicks, a penalty, a red card, every speed, the speed changed on the way); `tests/fixtures/cup_eves.py` makes the saves of the eve of a cup tie for it;
+`tests/online/browser_match_2d.mjs` plays the host against a friend, each in a page of their own, with and without the option; `web/test/matchspeeds.mjs` makes a table of every Commentary Speed; `web/test/matchfilm.mjs` makes a film of Fastest with everything played beside the main moments alone.
+
 **Pinch to zoom** (`touch.js`; features.js `pinch-zoom`, Club Legends first): two fingers moving apart zoom into the
 game's picture, up to 3x, about the point between them; moving together zoom out. While the two fingers stay down,
 moving them moves the zoomed picture. A pinch that ends under 1.1x is the whole picture again, and so is a new size of
@@ -3162,13 +3258,15 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
 - **The news after a draw.** Right after a draw with a winner, each player in it who ticked "news by email" when
   joining gets one email (`drawmail.js` `resultsMail`, in the language they joined in): who won, that they are in the
   next draw already (its day), what Club Legend gives and Become a Club Legend (Buy Me a Coffee, with the account's
-  email). Not to the winner (the prize's email), a paying Club Legend, an admin, or one whose plan was not read. One
-  email each 250 ms (Resend takes 10 a second), in the background; only the machine that wrote the draw's record sends.
+  email). Not to the winner (the prize's email), a paying Club Legend or an admin. The winner's
+  email and the news go through the queue ("How many emails a day" below), 250 ms apart (Resend takes 10 a second); the machine
+  that wrote the draw's record puts them there (`draw/mailed/<YYYY-MM>.json` says it is done; not done in 10 minutes, the
+  next hourly check does it).
   Each has a stop link, `/?news-off=<token>` (the account sealed with `CM_SESSION_SECRET`, 400 days: server.mjs
   `newsLinks`): the page asks first, then `/api/draw/news-off` turns news off and the player stays in the draw. The
   same address takes a mail app's one-click stop (`List-Unsubscribe`, `List-Unsubscribe-Post`); opened in a browser
   (a GET, a mail app without one-click) it goes to `/?news-off=<token>`, and changes nothing by itself. Each player's
-  entry is read again just before their email (a stop during the batch counts; an entry not read gets no email), and a
+  entry is read again just before their email (a stop while it waits counts; an entry or a plan not read: later again), and a
   stop whose entry cannot be read answers 503 (the page: "open the link again in a minute"), changing nothing. Without
   `CM_SESSION_SECRET` no news is sent. A test: `node web/mailtest.mjs you@example.com en results`.
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
@@ -3203,7 +3301,36 @@ draw; else English):
 | An answer to your report (`answerMail`) | an admin saves an answer to a report of an account with "Also send it by email" ticked: each by that press, none by itself | answermail.mjs |
 
 `node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend|results|answer]`
-on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's.
+on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's. It is not
+in our count until Resend's figures correct it at the next email.
+
+### How many emails a day
+
+Resend's free plan takes 100 emails a day (a UTC calendar day) and 3000 a month, the ones received counted too, and refuses
+the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs, "Usage limits"). `CM_MAIL_LIMITS` says the limits.
+
+- **One count** (`mailbudget.mjs`, `mail/budget.json`, the main site's machines and the preview together): a place is taken
+  before an email goes (If-Match) and given back when Resend refused it or did not answer. Resend's own figures (`x-resend-daily-quota`,
+  `x-resend-monthly-quota`) correct it. A 429 for the quota: nothing more until midnight UTC, whatever the count says.
+- **The order.** First what somebody waits for: an answer to a report, a winner, the thank-you, the welcome. 30 of the 100 a
+  day and 300 of the 3000 a month stay free for these. Then what has a day: the end of a prize, the Christmas reminder, the
+  goodbye (each keeps its own state and asks again each hour; nothing is deleted before its email was accepted, and a 409,
+  "this key was used with another text", is not that: tried until the key has lapsed, 24 hours, at worst a second email). Then the
+  news, only when none of those waits: they said so at their last hourly look (from 03:00 UTC one that did not look is off).
+- **The queue** (`mailqueue.mjs`, `mail/queue/<account id>/<kind>.<ref>.json`): the winner's email, the news, the welcome and
+  the thank-you (`welcomemails.mjs`) wait there until Resend took them, each 5 minutes and at once for a new one. An entry has
+  the account's id (for a member with no account, the key of the membership's record), the language, the level and the time:
+  no address and no name. The email is made when it goes: an account deleted, a stop or a leave meanwhile drops it. Too old is
+  dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
+  the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
+  dropped. When two in a row get no answer (or a 5xx), the round ends, and the next begins with those two: an outage leaves
+  two in doubt, not a day's. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
+- **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes.
+  Then numbers only, counted when the tab is opened (kept 10 minutes; `/api/admin/draw?reminders`): every account once by what
+  becomes of its Christmas reminder (christmas.mjs `view`: reminded, waiting, a member now, deleted; or none, and why; files
+  with no record are a warning in the two days it looks, then they are the goodbye's), and the goodbyes told, waiting and deleted (cloudend.mjs `view`).
+- The preview sends answers to reports only, and counts them. Tests: `test/mailqueue.test.js` (a stand-in for Resend that
+  refuses at 100, `test/fakeresend.mjs`), `draw-check.mjs` (the Draw tab).
 
 ## When Cloud Saves end
 
@@ -3858,8 +3985,11 @@ them and sends clicks. In the browser the network under it is new:
   go). Untested on real phones; `test/phonehost-check.mjs` plays it with an emulated iPhone and Android phone.
 - **Checks**: `test/online.test.js`, `test/onlinepage.test.js`, `test/opengames.test.js` (the lobby's Open games and the list pass), `test/opengamespage.test.js` (the page's listing and finder), `test/phonehost.test.js` and `test/onlinerunning.test.js` (the running-games count and the relay's deploy guard, `web/deploy/online/deploy.sh`) (in `npm test`); `test/online-check.mjs` (the tab and its gates); `test/phonehost-check.mjs` (a phone hosts, leaves the page for a minute and comes back); `tests/online/browser_two_pages.mjs`
   plays two pages of a real engine build through a local relay (it needs the game files and an engine build);
-  `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click (the real engine, by hand).
+  `tests/online/browser_guest_presses.mjs`: a guest's quick presses of +, - and the page arrows all count, none is read in the middle of an answer, a double click on Continue Game is one click, also when the host's answer comes between the two (docs/research/2026-12-31-guest-continue-twice.md), and a second click on purpose takes it back (the real engine, by hand).
+  `tests/online/browser_manager_list.mjs`: Manager Status with 16 managers and the host's Large text: the scroll bar, the wheel, the keys and two fingers move the list and take nobody, every row takes its own manager (the real engine, by hand, about 15 minutes).
   `tests/online/browser_restore_host.mjs` hosts a saved career (Restore Network Game) and checks the link and the toast.
+  `tests/online/browser_match_2d.mjs`: the host and a friend play each other with the 2D match on (the real engine, by hand).
+  `tests/online/browser_friend_password.mjs`: a friend's password box takes the typing at once (docs/research/2026-12-31-friend-field-focus.md).
 
 ## How it works
 

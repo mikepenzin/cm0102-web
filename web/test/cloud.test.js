@@ -74,8 +74,9 @@ test('sealed tokens: open only unchanged, of their kind, and before they expire'
   const t = s.seal('s', { sub: '1' }, 60);
   assert.deepEqual(s.open('s', t), { sub: '1' });
   assert.equal(s.open('o', t), null, 'a session is not a sign-in state');
-  assert.equal(s.open('s', `${t.slice(0, -2)}AA`), null, 'a changed seal');
   const [body, mac] = t.split('.');
+  // The first letter: of the last one two bits count for nothing, so the seal can stay the same.
+  assert.equal(s.open('s', `${body}.${mac[0] === 'A' ? 'B' : 'A'}${mac.slice(1)}`), null, 'a changed seal');
   const forged = Buffer.from(JSON.stringify({ k: 's', d: { sub: '2' }, exp: 9e9 })).toString('base64url');
   assert.equal(s.open('s', `${forged}.${mac}`), null, 'a changed body');
   assert.equal(sealer('another secret of another server').open('s', t), null);

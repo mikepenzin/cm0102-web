@@ -14,10 +14,12 @@ export const KEPT_OPTIONS = ['sharp_picture', 'sound', 'attribute_colours', 'con
   'all_jobs_together', 'chairman_attributes', 'board_allows_any_fee', 'contract_back', 'squad_size_limit', 'history_appearances', 'pause_minor_injury',
   'quick_result_button', 'auto_save_own_file', 'substitutes', 'european_squad_30', 'bigger_national_squads', 'basque_clubs_any_player', 'no_foreign_limits_in', 'loans_end_any_time', 'restricted_tactics', 'manager_potential_200', 'marking_limit', 'compare_without_asking', 'attribute_display', 'clear_future_line', 'more_offer_amounts', 'tactics_positions', 'middle_scores', 'no_price_complaints', 'keep_notes', 'no_bids_on_loan', 'any_squad_status', 'facilities_number',
   'side_bar_text', 'rating_colours', 'card_icons', 'assist_icons', 'star_players', 'position_colours', 'key_attributes', 'clean_sheets',
-  'scout_rating', 'plan_injured', 'hide_grey', 'squad_columns', 'goal_difference'];
+  'scout_rating', 'plan_injured', 'hide_grey', 'squad_columns', 'goal_difference', 'match_view', 'squad_selection_presets'];
+// Of these, the page's own: the engine does not know them, so they are in no settings.txt (matchview.js reads match_view).
+export const PAGE_OPTIONS = ['match_view'];
 // The engine's defaults of these in the browser (options.c, rules_list.h: a rule is off). Every browser's settings.txt has a line for
 // each option, which the game writes itself at its start: such a line is no choice of the player's.
-const DEFAULT_ON = ['sharp_picture', 'sound', 'condition_colours', 'foreign_colours', 'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views', 'faster_days', 'save_backups', 'changing_rules', 'quick_result_button'];
+const DEFAULT_ON = ['sharp_picture', 'sound', 'condition_colours', 'foreign_colours', 'match_columns', 'attribute_groups', 'space_to_continue', 'shortcuts', 'clickable_names', 'squad_views', 'faster_days', 'save_backups', 'changing_rules', 'quick_result_button', 'squad_selection_presets'];
 export const DEFAULTS = Object.fromEntries(KEPT_OPTIONS.map((k) => [k, DEFAULT_ON.includes(k) ? 'on' : 'off']));
 Object.assign(DEFAULTS, { attribute_colours: 'bosman', history_appearances: 'split', attribute_display: 'numbers', side_bar_text: 'normal', card_icons: 'normal', squad_columns: 'two' });
 const VALUE = /^[a-z0-9_.]{1,20}$/;
@@ -41,6 +43,7 @@ export function storedOptions(o) {
 export function withOptions(text, options) {
   let out = typeof text === 'string' ? text : '';
   for (const [k, v] of Object.entries(cleanOptions(options))) {
+    if (PAGE_OPTIONS.includes(k)) continue;
     const re = new RegExp(`^[ \\t]*${k}[ \\t]*=.*$`, 'm');
     out = re.test(out) ? out.replace(re, `${k} = ${v}`) : `${out}${out && !out.endsWith('\n') ? '\n' : ''}${k} = ${v}\n`;
   }

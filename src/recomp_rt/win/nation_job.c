@@ -34,7 +34,11 @@
  * Test switch RECOMP_TEST_NATION_JOB_NOW=1, with the switch above: the appointment comes at the first human turn,
  * with no holiday. Test switch RECOMP_TEST_NATION_JOB_ONLY=1, with both: the human also leaves his club, through
  * MANAGER_MANAGER::remove_staff_from_club 0x690890 (staff and club, ret 8; it reloads ecx itself, call at 0x83ee72). tests/smoke/save_name_run.py saves such a game to read the save name of a national
- * team manager with no club. */
+ * team manager with no club.
+ *
+ * Test switch RECOMP_TEST_CLUB_JOB=<club, its long name>: at the first human turn the first human manager changes to
+ * that club. The club's manager leaves it first (0x690890), then the same appointment 0x69ebc0, which for a club takes the
+ * staff out of his old one (+0x39, from 0x69ed75) itself. tests/smoke/squad_presets_run.py: a manager who changes his club. */
 #include "win.h"
 #include "season_uefa_days.h"
 
@@ -157,8 +161,30 @@ static int first_fixture(int year, int day, int end_day, int want_played, int *o
     return found;
 }
 
+static void club_job_turn(void)
+{
+    static int done;
+    const char *want = done ? NULL : getenv("RECOMP_TEST_CLUB_JOB");
+    done = 1;
+    if (!want || !*want) return;
+    uint32_t staff = rd32(g_mem, STAFF_TABLE), table = rd32(g_mem, CLUB_TABLE), me = 0, to = 0;
+    int count = (int)rd32(g_mem, STAFF_COUNT), clubs = (int)rd32(g_mem, CLUB_TOTAL) - 2 * (int)rd32(g_mem, NATIONS);
+    for (int i = count - 16; i < count && !me; i++)
+        if (i >= 0 && g_mem[staff + (uint32_t)i * STAFF_SIZE + STAFF_HUMAN]) me = staff + (uint32_t)i * STAFF_SIZE;
+    for (int i = 0; i < clubs && !to; i++)
+        if (!strcmp(long_name(table + (uint32_t)i * CLUB_SIZE), want)) to = table + (uint32_t)i * CLUB_SIZE;
+    if (me && to) {
+        uint32_t manager = rd32(g_mem, to + CLUB_MANAGER), leave[2] = {manager, to}, take[2] = {to, me};
+        if (manager) call_this(REMOVE_FROM_CLUB, rd32(g_mem, MANAGER_MANAGER), 2, leave);
+        call_this(APPOINT, rd32(g_mem, MANAGER_MANAGER), 2, take);
+    }
+    fprintf(stderr, "recomp: club job test: the human %s %s\n",
+            me && to && rd32(g_mem, me + STAFF_CLUB) == to && rd32(g_mem, to + CLUB_MANAGER) == me ? "manages" : "did not get", want);
+}
+
 void nation_job_turn(void)
 {
+    club_job_turn();
     if (state < 0) {
         const char *v = getenv("RECOMP_TEST_NATION_JOB");
         state = v && *v ? 1 : 0;

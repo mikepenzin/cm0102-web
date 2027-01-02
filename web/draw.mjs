@@ -18,6 +18,7 @@
 //                              prize end + 1 year, the day the email names) unless they pay: cloudend.mjs and christmas.mjs
 //                              leave those files alone until then.
 //   draw/use/<YYYY-MM>/<id>.json  { days: [...], saves, scout, library }          a winner's use in the prize month
+//   draw/mailed/<YYYY-MM>.json     { at, news }   the draw's emails are in the queue (mailqueue.mjs), so many of the news
 // On the 1st of each month, from 00:05 UTC, the month before is drawn (tick, each hour): one record a month, written
 // only if absent (the store's If-None-Match), so the two machines of Fly draw it once. Who can win: an entry (the player
 // said they are of age and do not live in Italy, where the draw is not open), no prize in the last 12 months, not paying
@@ -26,11 +27,14 @@ import { createHash, randomInt } from 'node:crypto';
 import { winnerMail, reminderMail, resultsMail } from './drawmail.js';
 import { careersCount } from './careerfiles.mjs';
 import { deleteAfterOf, NEW_RULE_FROM } from './christmas.mjs';
+import { createMailQueue } from './mailqueue.mjs';
 
 // Whether testers (cloud.mjs setTester) are left out: not drawn, not invited, no news of the draw, as the rules say (draw-rules.html,
 // "Who can join"; the owner's yes of 27 December 2026). The two change together only (test/tester.test.js).
 export const TESTERS_OUT = true;
 export const PRIZE_DAYS = 30, REMIND_DAYS = 5, SITTING_OUT_DAYS = 365, DAY = 86400000;
+const MAIL_DAYS = 14;                 // the winner's email and the news: not sent any more this long after the draw
+const LEFT_MS = 10 * 60000;           // a draw this old whose emails are not in the queue: its machine stopped in the middle
 const DRAW_AFTER_MS = 5 * 60000;                                   // 00:05 UTC on the 1st
 const GRACE_DAYS = 14;                // the original rules: a prize's cloud saves deleted this long after it ends
 // NEW_RULE_FROM (christmas.mjs): the first draw under the rule of 13 December 2026 (the record's month '2026-12': the
@@ -69,10 +73,10 @@ export const entryKey = (sub) => `draw/entries/${sub}.json`;
 // address the emails name; pick(n): a random index (crypto's, a test's).
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
 // newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
-// Without them no news is sent (an email with no way to stop it is not sent). pace: ms between two news emails (Resend
-// takes 10 a second).
+// Without them no news is sent (an email with no way to stop it is not sent). queue: where the winner's email and the news wait
+// (mailqueue.mjs; the site's, or one of its own). mailView(), remindersView(): what the Draw tab says of the emails. pace: ms between two of them (Resend takes 10 a second).
 export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
-  newsToken = null, newsSub = null, pace = 250 }) {
+  newsToken = null, newsSub = null, pace = 250, queue = createMailQueue({ s3, mail, log, now, pace }), mailView = null, remindersView = null }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
     const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
@@ -89,6 +93,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
     return list;
   };
   const record = (month) => getJson(`draws/${month}.json`);
+  const mailedKey = (month) => `draw/mailed/${month}.json`;
   // Whether the account has cloud files from before t: true (one is, or its date cannot be read), false (none, for sure),
   // null (a list failed: cannot be told). The store's date of a file is its last write, so a file written before t is
   // proof it was there; a later date proves nothing on its own (an overwrite stamps it anew).
@@ -181,7 +186,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
     const hash = createHash('sha256').update(can.map((e) => e.sub).join('\n')).digest('hex');
     const w = can.length ? can[pick(can.length)] : null;
     const prize = w ? { from: at, until: new Date(now() + PRIZE_DAYS * DAY).toISOString() } : null;
-    const r = { month, at, by, entries: can.length, hash, winner: w ? { sub: w.sub, email: w.email, shown: w.shown } : null, prize };
+    const r = { month, at, by, queued: true, entries: can.length, hash, winner: w ? { sub: w.sub, email: w.email, shown: w.shown } : null, prize };
     if (!await s3.put(`draws/${month}.json`, json(r), { type: 'application/json', ifAbsent: true })) return null;   // the other machine drew it
     log(`draw: ${month} drawn: ${can.length} could win; ${w ? `the winner ${w.sub} (${w.shown})` : 'no winner'}`);
     if (w) {
@@ -192,42 +197,45 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       const early = month < NEW_RULE_FROM && (await filesBefore(w.sub, Infinity)) === false
         ? { deleteAfter: new Date(Date.parse(prize.until) + GRACE_DAYS * DAY).toISOString() } : {};
       await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month, ...early }), { type: 'application/json' });
-      await loaded;
-      const tr = translator(w.lang);
-      const m = winnerMail(tr, { name: w.shown.split(' ')[0], month: monthText(nextMonth(month), w.lang), from: dayText(prize.from, w.lang), until: dayText(prize.until, w.lang), site });
-      if (w.email) await mail?.send({ to: w.email, ...m });
-      news = announce(month, w, all).catch((err) => log(`draw: the news of ${month} stopped: ${err.message}`));
+      news = queueMails(r).then(() => queue.run()).catch((err) => log(`draw: the emails of ${month} stopped: ${err.message}`));
     }
     return r;
   }
 
-  // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
-  // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin, nor to one whose plan was not
-  // read. One email at a time (pace), in the background.
-  let news = Promise.resolve();
-  async function announce(month, w, list) {
-    if (!mail || !newsToken) return;
+  // The winner's email, from the draw's record: null when the account is gone or the prize is over.
+  queue.kind('winner', { tier: 1, days: MAIL_DAYS, what: "the winner's email", make: async ({ id, ref: month }) => {
+    const r = await record(month), e = await getJson(entryKey(id)), to = e?.email ?? r?.winner?.email;
+    if (r?.winner?.sub !== id || !to || now() >= Date.parse(r.prize.until) || !await cloud.planOfSub(id)) return null;
     await loaded;
-    const base = site.replace(/\/+$/, '');
-    let sent = 0;
-    for (const listed of list) {
-      if (!listed.news || !listed.email || listed.sub === w.sub) continue;
-      // The player's answer as it is now, read just before the email: a stop (or a leave) during the batch is kept. Not
-      // read: no email on a guess.
-      let e;
-      try { e = await getJson(entryKey(listed.sub)); } catch (err) { log(`draw: the news to ${listed.sub} not sent: the entry not read: ${err.message}`); continue; }
-      if (!e?.news || !e.email) continue;
-      const plan = await cloud.planOfSub(e.sub).catch(() => null);
-      if (!plan || plan.readFailed || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) continue;
-      const tok = encodeURIComponent(newsToken(e.sub));
-      const tr = translator(e.lang);
-      const m = resultsMail(tr, { name: e.shown.split(' ')[0], winner: w.shown, month: monthText(nextMonth(month), e.lang),
-        next: dayText(`${nextMonth(nextMonth(month))}-01T00:00:00Z`, e.lang), email: e.email, joinUrl: joinUrl || site, site,
-        stopUrl: `${base}/?news-off=${tok}` });
-      if (await mail.send({ to: e.email, ...m, headers: { 'List-Unsubscribe': `<${base}/api/draw/news-off?t=${tok}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })) sent++;
-      if (pace) await new Promise((ok) => setTimeout(ok, pace));
-    }
-    log(`draw: the news of ${month} sent to ${sent} player(s)`);
+    const lang = e?.lang ?? 'en';
+    return { to, ...winnerMail(translator(lang), { name: r.winner.shown.split(' ')[0], month: monthText(nextMonth(month), lang), from: dayText(r.prize.from, lang), until: dayText(r.prize.until, lang), site }) };
+  } });
+  // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
+  // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin. The player's answer is read as the
+  // email goes: a stop, a leave or a deletion while it waited is kept. An entry or a plan not read: no email on a guess, later again.
+  queue.kind('news', { tier: 3, days: MAIL_DAYS, what: 'the news of the draw', make: async ({ id, ref: month }) => {
+    const e = await getJson(entryKey(id));
+    if (!e?.news || !e.email || !newsToken) return null;
+    const w = (await record(month))?.winner, plan = await cloud.planOfSub(id);
+    if (plan?.readFailed) throw new Error('its plan was not read in full');
+    if (!w || w.sub === id || !plan || plan.paidLevel === 'legend' || plan.admin || (testersOut && plan.tester)) return null;
+    await loaded;
+    const base = site.replace(/\/+$/, ''), tok = encodeURIComponent(newsToken(id)), tr = translator(e.lang);
+    return { to: e.email, ...resultsMail(tr, { name: e.shown.split(' ')[0], winner: w.shown, month: monthText(nextMonth(month), e.lang),
+      next: dayText(`${nextMonth(nextMonth(month))}-01T00:00:00Z`, e.lang), email: e.email, joinUrl: joinUrl || site, site, stopUrl: `${base}/?news-off=${tok}` }),
+      headers: { 'List-Unsubscribe': `<${base}/api/draw/news-off?t=${tok}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
+  } });
+  // They go into the queue once (draw/mailed/): again after a stop in the middle, when what went meanwhile goes no second time
+  // (mailqueue.mjs, the Idempotency-Key). Only for a record of this way (queued): those before it sent their own.
+  let news = Promise.resolve();
+  async function queueMails(r) {
+    if (!queue.on) return;
+    const at = Date.parse(r.at);
+    const list = [{ kind: 'winner', id: r.winner.sub }, ...(newsToken ? await entries(true) : []).filter((e) => e.news && e.email && e.sub !== r.winner.sub && Date.parse(e.joined) <= at)
+      .map((e) => ({ kind: 'news', id: e.sub }))];
+    for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map((m) => queue.add(m.kind, m.id, r.month, { at })));
+    await s3.put(mailedKey(r.month), json({ at: new Date(now()).toISOString(), news: list.length - 1 }), { type: 'application/json' });
+    log(`draw: the emails of ${r.month}: the winner's, and the news for ${list.length - 1} player(s)`);
   }
   // A news email's stop link: the entry stays, with no more news.
   async function newsOff(token) {
@@ -254,6 +262,11 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
     if (due >= first && now() >= Date.parse(`${nextMonth(due)}-01T00:00:00Z`) + DRAW_AFTER_MS && !(await record(due))) {
       if (st.skip.includes(due)) { if (await drawMonth(due, { skipped: true })) done.push({ skipped: due }); }
       else if (!st.paused) { if (await drawMonth(due)) done.push({ drawn: due }); }
+    }
+    const last = await record(due), age = last?.queued && last.winner ? now() - Date.parse(last.at) : 0;
+    if (age > LEFT_MS && age < MAIL_DAYS * DAY && queue.on && !await getJson(mailedKey(due))) {
+      await queueMails(last);
+      queue.kick();
     }
     for (const p of await listJson('prizes/')) {
       // C124: an award drawn before NEW_RULE_FROM that ends with no reminder accepted keeps the rules of its draw all the
@@ -313,7 +326,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       if (await originalTerms(p)) {
         const keep = new Date(p.until);
         keep.setUTCFullYear(keep.getUTCFullYear() + 1);
-        const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
+        const sent = Boolean(to) && await mail?.send({ to, as: p.sub, tier: 2, kind: 'prize', key: `prize.${p.month}/${p.sub}`, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: dayText(keep.toISOString(), lang),
           surely: false, own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
         if (!sent) continue;
         await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter: null, terms: 'original',
@@ -324,12 +337,13 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       }
       const deleteAfter = own ? null : deleteAfterOf(now(), p.until);
       // Marked reminded only when the email is accepted: a failed send is tried again at the next hour.
-      const sent = Boolean(to) && await mail?.send({ to, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: deleteAfter ? dayText(deleteAfter, lang) : '',
+      const sent = Boolean(to) && await mail?.send({ to, as: p.sub, tier: 2, kind: 'prize', key: `prize.${p.month}/${p.sub}`, ...reminderMail(translator(lang), { until: dayText(p.until, lang), keepUntil: deleteAfter ? dayText(deleteAfter, lang) : '',
         own, careers, email: to, joinUrl: joinUrl || site, site }) }).catch(() => false);
       if (!sent) continue;
       await s3.put(`prizes/${p.sub}.json`, json({ ...p, reminded: new Date(now()).toISOString(), deleteAfter }), { type: 'application/json' });
       done.push({ reminded: p.sub });
     }
+    await mail?.round?.('prize');
     return done;
   }
 
@@ -424,7 +438,8 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       for (const e of list) if (!listed.has(e.sub) && await accountGone(e.sub)) gone.add(e.sub);
     } catch (err) { gone = null; log(`draw: the accounts of the entries not read: ${err.message}`); }
     const month = drawMonthOf(now());
-    return { first, ...(testersOut ? { testersOut } : {}), paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
+    const mails = mailView ? await mailView().catch((err) => { log(`draw: the count of the emails not read: ${err.message}`); return null; }) : null;
+    return { first, ...(testersOut ? { testersOut } : {}), mails, paused: st.paused, skip: st.skip, month, drawOn: `${nextMonth(month)}-01`, mailOn: Boolean(mail?.on), accountsRead: Boolean(gone),
       entries: list.map((e) => ({ sub: e.sub, email: e.email, name: e.name, shown: e.shown, news: e.news, lang: e.lang, joined: e.joined, ...(gone?.has(e.sub) ? { gone: true } : {}) }))
         .sort((a, b) => (a.joined < b.joined ? 1 : -1)), draws, newAccounts };
   }
@@ -432,7 +447,8 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
   let timer = null, flusher = null;
   return {
     join, leave, forget, state, tick, admin, adminView, record, prizeOf, use, flush, newsOff,
-    newsSent: () => news,                                          // the last draw's news, once all are sent
+    newsSent: () => news,                                          // the last draw's emails, once all that can go now are sent
+    reminders: async () => (remindersView ? remindersView() : {}),
     start() {
       const run = () => tick().catch((e) => log(`draw: the hourly check failed: ${e.message}`));
       setTimeout(run, 30000);

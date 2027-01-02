@@ -482,6 +482,10 @@ _Avoid_: naming an option's group as the place a player finds it
 The assistant manager picks the player's team, from the Assistant drop-down on the squad screen (0.3.0, #12): best team, most match-fit team or under-21 team. It scores each player by the average of the key shown attributes for the position times positional fit, and finds the eleven with the highest total (0.3.1).
 _Avoid_: auto pick, auto team, AI selection
 
+**Squad selection preset** (on a line of its own list: preset):
+A squad selection that the player saved under a name on his squad screen (option `squad_selection_presets`): the eleven, the bench, the captain, the playmakers, the set pieces, the shootout takers and the tactic. Up to ten for each squad, kept in the save's own part `bosman_teams.dat`. The one saved or chosen last is the preset in use; a * after its name says that the selection on the screen is not the same any more.
+_Avoid_: saved team, lineup, squad template
+
 **Save backup**:
 An older copy of a save, kept in `backups/` in the save folder. The game keeps three for each save.
 _Avoid_: autosave, snapshot
