@@ -37,6 +37,8 @@ import { createLinkDownload } from './linkdownload.mjs';
 import { MOVED, movedFiles } from './appfiles.mjs';
 import { unusedFile } from './gamefiles.js';
 import { createEarly, todayUTC } from './early.mjs';
+import { countSent } from './sentbytes.mjs';
+import { askedAs, asking, takeAsked } from './storeasked.mjs';
 import { MAX_SENT_SAVE, REPORT_STATES, createStats, reportInLog, statsStore } from './stats.mjs';
 import { insights } from './insights.mjs';
 import { createNotifier } from './notify.mjs';
@@ -72,7 +74,7 @@ export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'la
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports gamefiles.js, saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'storelists.mjs', 'appfiles.mjs'];
+export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'storelists.mjs', 'appfiles.mjs', 'sentbytes.mjs', 'storeasked.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules', 'source'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The licence of the code (GPL-3.0): the repository's own file, whole (web/deploy/stage.mjs puts it in the image).
@@ -879,6 +881,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
   }
   return http.createServer({ requestTimeout: SLOWEST, headersTimeout: 60e3 }, (req, res) => {
     timeBody(req, bodyTimes);
+    if (stats?.bytesSent) countSent(req, res, stats.bytesSent);
     try {
       // The preview is no page to find: its address is given by hand. A header, not robots.txt: a crawler kept off a page
       // never reads that it is not to be listed.
@@ -887,7 +890,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       if (mcp && (url.pathname === '/mcp/admin' || url.pathname.startsWith('/mcp/admin/')
         || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-'))) {
         handler ??= loadAdmin();
-        return handler.then(run => run(req, res, url)).catch(() => {
+        return handler.then(run => asking('admin', () => run(req, res, url))).catch(() => {
           if (res.headersSent) res.destroy();
           else json(res, 503, { error: 'admin_mcp_unavailable' });
         });
@@ -916,8 +919,9 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       if (stats && (url.pathname === '/api/crash' || url.pathname === '/api/stats/beat' || url.pathname === '/api/stats/choice' || url.pathname === '/api/stats/moved' || url.pathname === '/api/stats/end' || url.pathname === '/api/report'
         || url.pathname.startsWith('/api/report/') || (url.pathname.startsWith('/api/admin/') && url.pathname !== '/api/admin/pretend'))) {
         // /api/admin/pretend is the cloud's (cloud.mjs setPretend: an admin's own signed-in session), review C79.
-        statsRoute(req, res, url, { answerMail, stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, polls, draw, log, onlineRunning, mainUrl,
-          release: () => { try { return released.release ?? releaseOf(inv); } catch { return null; } } }).catch((err) => {
+        const route = () => statsRoute(req, res, url, { answerMail, stats, cloud, admins: adminSet, adminToken: token, supportToken: support, library, backgrounds, early, polls, draw, log, onlineRunning, mainUrl,
+          release: () => { try { return released.release ?? releaseOf(inv); } catch { return null; } } });
+        (url.pathname.startsWith('/api/admin/') ? asking('admin', route) : route()).catch((err) => {
           if (res.headersSent) { res.destroy(err); return; }
           json(res, err.status ?? 500, { error: err.status ? err.message : 'the server failed' });
         });
@@ -1347,11 +1351,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The notice of a fixed cause that came back goes to the same webhook, with a count of its own a day.
   const notifyBack = createNotifier({ url: process.env.CM_REPORT_WEBHOOK ?? '', what: 'fixed errors that came back' });
   const mainSite = process.env.CM_MAIN_URL ?? 'https://cm0102.app';
-  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env)), notify, notifyBack, site: siteUrl,
+  const stats = process.env.CM_STATS === 'off' ? null : createStats({ store: statsStore(s3FromEnv(process.env, 'stats')), takeAsked, notify, notifyBack, site: siteUrl,
     mainVersion: process.env.CM_CHANNEL === 'preview' ? () => versionOf(mainSite) : null,
     version: { release: releaseOf(inv), game: inv.game, engines: Object.fromEntries(inv.engines.filter((e) => e.suspend && e.version).map((e) => [e.suspend, e.version])) },
     tag: process.env.CM_CHANNEL === 'preview' ? { channel: 'preview', game: inv.game } : null });
-  stats?.start();
+  asking('stats', () => stats?.start());
   const admins = (process.env.CM_ADMIN_EMAILS ?? '').split(',');
   const adminEmails = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const isAdminUser = (user) => adminEmails.has(String(user?.email ?? '').toLowerCase());   // for a feature not released yet (early.mjs)
@@ -1433,48 +1437,48 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
   // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
   // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
-  const mailBudget = store ? createMailBudget({ store: statsStore(store), limits: limitsOf(process.env.CM_MAIL_LIMITS), log: (t) => console.log(t) }) : null;
+  const mailBudget = store ? createMailBudget({ store: statsStore(askedAs(store, 'mails')), limits: limitsOf(process.env.CM_MAIL_LIMITS), log: (t) => console.log(t) }) : null;
   const { site: mailer, answers: answerMailer } = mailersOf(process.env, { channel, log: (t) => console.log(t), budget: mailBudget });       // the preview: answers to reports only
   // What nobody would send again waits in the store until Resend took it (mailqueue.mjs); the main site's only.
-  const mailQueue = !channel && store && cloud ? createMailQueue({ s3: store, mail: mailer, log: (t) => console.log(t) }) : null;
+  const mailQueue = !channel && store && cloud ? createMailQueue({ s3: askedAs(store, 'mails'), mail: mailer, log: (t) => console.log(t) }) : null;
   const mailView = async () => { const q = await mailQueue.view(); return { on: mailQueue.on, waiting: q.waiting, ...await mailBudget.view(q) }; };
   let cloudEnd = null;                                     // cloudend.mjs, made below
   const remindersView = async () => ({ christmas: await christmas?.view() ?? null, goodbye: await cloudEnd?.view() ?? null });
-  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, queue: mailQueue, mailView, remindersView, log: (t) => console.log(t),
+  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: askedAs(store, 'draw'), cloud, mail: mailer, queue: mailQueue, mailView, remindersView, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
     ...newsLinks(process.env.CM_SESSION_SECRET) }) : null;
-  draw?.start();
+  asking('draw', () => draw?.start());
   // A deletion's cleanup left by the last run (forgetAccount): taken up again now.
   if (store && cloud) forgetLeftovers(store, forgetSteps(), { exists: accountThere }).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));
   const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';
   // The welcome on a first sign-in, in the browser's language, and the thank-you to a new member, in the language of the account with
   // that email if it joined the draw (the page's then), else English (welcomemails.mjs). Replies go to CM_CONTACT.
   if (mailQueue) {
-    ({ hello, welcome } = createWelcomeMails({ s3: store, cloud, queue: mailQueue, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact }));
-    mailQueue.start();
+    ({ hello, welcome } = createWelcomeMails({ s3: askedAs(store, 'mails'), cloud, queue: mailQueue, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact }));
+    asking('mails', () => mailQueue.start());
   }
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
   // After the Christmas week (christmas.mjs): the cloud saves it brought follow the draw prize's rule, a warm reminder
   // then two weeks; never cloudend's goodbye. The main site only, like the draw.
-  christmas = !channel && store && cloud && process.env.CM_CHRISTMAS !== 'off' ? createChristmas({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+  christmas = !channel && store && cloud && process.env.CM_CHRISTMAS !== 'off' ? createChristmas({ s3: askedAs(store, 'christmas'), cloud, mail: mailer, log: (t) => console.log(t),
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '' }) : null;
-  christmas?.start();
+  asking('christmas', () => christmas?.start());
   // A shared year card's link (yearlink.mjs): short links kept in the store 90 days; their sweep on the main site only
   // (the preview shares the bucket).
   const yearLink = createYearLink({ site: () => shareSite(channel, process.env), secret: yearLinkSecret(process.env),
     s3: store, log: (t) => console.log(t) });
   if (!channel && store) yearLink.start();
-  cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),
+  cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: askedAs(store, 'cloudend'), cloud, mail: mailer, christmas, log: (t) => console.log(t),
     from: /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_CLOUD_GRACE_FROM ?? '') ? process.env.CM_CLOUD_GRACE_FROM : '2026-12-29',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;
-  cloudEnd?.start();
+  asking('cloudend', () => cloudEnd?.start());
   // The 30-day backups of deleted cloud files (cloud.mjs purgeBackups): each hour, on the main site only.
   if (!channel && store && cloud?.purgeBackups) {
-    const purge = () => cloud.purgeBackups().catch((e) => console.log(`cloud: the backups' purge failed: ${e.message}`));
+    const purge = () => asking('backups', () => cloud.purgeBackups()).catch((e) => console.log(`cloud: the backups' purge failed: ${e.message}`));
     setTimeout(purge, 120000).unref?.();
     setInterval(purge, 3600000).unref?.();
   }
