@@ -1,0 +1,73 @@
+# Review: claude/public-game-files @ bfcd9020
+
+2 January 2027, against main 95104648. Author: session_011yNyNoi8PSovz1fR4JG7dk.
+
+**Verdict: with the setting off it may go in as far as players are concerned; nothing changes for them. C661 and C663 (both in the deploy note) and C659 (P2) must be answered before the setting goes on anywhere.**
+
+**Read:** the whole difference, `onecopy.js`, `retry.js`, `s3.mjs`, `sw.js`, the storage part of the privacy page, and Tigris's page of `tigris access-keys create`.
+
+**Run here:**
+- The setting off, main's page and server beside this branch's: the same requests with the same cache headers, the same keys. `files.json` from the real game folder differs only in the page's list of its own files (`/publicfiles.js`) and so in the release.
+- `publicfiles-check.mjs` in Chromium: all ok.
+- The page with the 135 real sounds (65 MB) and 13 MB of other files, a stand-in bucket and our server, each with a speed of its own or on one shared line (tables below).
+
+GitHub: green on this head; not run again. **Not run:** a real bucket, a real phone, Safari.
+
+## C659: A bucket that is slow to answer makes the start many times longer, and nothing notices
+
+**Where:** `web/publicfiles.js`, the interval in `fromThere()`.
+
+**What goes wrong:** the speed is looked at only every 6 s, and for each file from its own beginning. A file that is there within 6 s is never compared with our server. The sounds are small (half of them under 343 KB), so a bucket may take up to 6 s for each of them, and the page goes on with it to the end. Six go at once, so each second of waiting adds about 23 s to a first start. A store that must fetch a file from far away at the first request could well answer like that.
+
+**Run:**
+
+| Our server, for one file | The bucket | Start, setting off | Start, setting on | Left alone? |
+| --- | --- | --- | --- | --- |
+| 3 MB/s | the same, answers after 1 s | 5.3 s | 28.1 s | no |
+| 3 MB/s | the same, answers after 2.5 s | 5.3 s | 62.0 s | no |
+| 1 MB/s | the same, answers after 4.5 s | 15.2 s | 116.0 s | no |
+| 3 MB/s | 200 KB/s | 5.3 s | 21.5 s | only after 38 files |
+| 1 MB/s | 90 KB/s | 15.2 s | 18.6 s | yes, after 1 file |
+
+**Severity:** P2, only with the setting on. **How sure:** certain for the page; how fast the real bucket answers I do not know.
+
+**Fix, an idea:** add up over files, as `ours()` does: the bytes and the time of all files from the bucket, the waiting included. Once there is enough to compare (1 MB or ten files), leave the bucket alone when its rate is under a quarter of ours. Two things to mind: `ours()` counts bytes on the way (packed) and `got` unpacked ones, so for kinds that pack well (not the sounds) the bucket looks several times faster than it is; and the time that our server needs for a small file is mostly waiting too.
+
+## C661: The deploy note's step for the key prints the secret
+
+**Where:** `web/deploy/README.md`, "The bucket, once", step 3: `tigris access-keys create <name> --default-permissions disable`.
+
+**What goes wrong:** Tigris's page of the command says that it returns the key id and the secret, shown once; only with `--env` "the secret is then not printed". Run as the note has it, in a cloud session, the secret stands in the session's transcript. The note also does not say how the two values get into `CM_PUBLIC_FILES_KEY_ID` and `CM_PUBLIC_FILES_SECRET` without being typed.
+
+What it could do: add objects to the public bucket and list it, until it is deleted. Not read or write the private one, if the policy is as in the note; but between the command and the policy the key has no rights, which is right.
+
+**Severity:** P2 (a key), before the first use of the note. **How sure:** certain from Tigris's page; I did not run the command.
+
+**Fix, an idea:** `--env <a file outside the repository>`, and a line that reads the two values from it into the variables without showing them; then delete the file with the key.
+
+## C663: The note lets the trial on the preview start before the owner has decided on the privacy page
+
+**Where:** `web/deploy/README.md`, the same section: "Before it goes to players: the owner decides on the privacy page", and then the trial "on the preview".
+
+**What goes wrong:** the orchestrator says that the preview is open to every signed-in player now, not to admins only. So a trial with `preview CM_PUBLIC_FILES=…` already sends the IP addresses of players to Tigris for the game's download. The privacy page names Tigris only for cloud saves, shared seasons and own backgrounds, and says "Nothing else of the game goes there".
+
+**Severity:** P2 (privacy), only when the setting goes on. **How sure:** certain for the texts.
+
+**Fix, an idea:** say "before it goes on anywhere, the preview too, unless that is for admins only".
+
+## The orchestrator's questions
+
+- **The setting off:** nothing changes (above). The offline copy holds one page file more.
+- **Wrong bytes:** never used or kept in any path I read: a file is checked whole before the page gets it, for the files in the cache and those in memory; two tabs write the same right bytes under the same name; a failure asks our server. WebKit ran on GitHub.
+- **A weak line that is the player's own:** no needless second download. One line shared by all files: 500 KB/s and 250 KB/s, whole starts, every sound from the bucket, no byte twice; 80 KB/s, watched for five minutes, the same. A line that falls from 3 MB/s to 150 KB/s in the middle: the bucket is left alone once, and 1.2 MB came twice. That is small, and it happens once in a visit.
+- **Data saving:** nothing of its own, and nothing needed: the same files, the same size.
+- **The upload tool:** it refuses the private bucket by name, the site's key, a bucket with any other object, and every file that is not the manifest's; it never writes over an object. One condition: `BUCKET_NAME` must be typed right; if it is not, the key's own policy and the look at the objects still stop it. It prints no key.
+
+## Small points (no answer needed)
+
+- The server's line "public game files: … went out from this server" waits for a quiet minute, so on a busy site it may come late and hold many visits at once.
+- The offline copy keeps the `files.json` of the day it was made, and turning the setting off makes no new release. A page that starts from that copy may still ask the bucket for a file it lacks. It falls back as always.
+
+## What can a player no longer see or do after it?
+
+Nothing.
