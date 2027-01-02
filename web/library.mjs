@@ -18,9 +18,9 @@ import { isEarly, validDay } from './early.mjs';
 
 export const MAX_LIBRARY_ZIP = 128 << 20;
 export const CARDS_AT_ONCE = 6;                     // zips read by one call of the admin's Make their pictures            // a data set with its extra files, zipped (the 2001/02 data: some 20 MB)
-// The season a database is for: the game's seasons (datasets.js, seasons_db.h, 2001/02 to 2025/26), and one more for a
-// database of the season after the game's last (an update of October 2026 is 2026/27): Use starts that one in the game's
-// last season, its players keeping their ages (setspanel.js).
+// The season a database is for: the game's seasons (datasets.js, seasons_db.h, 2001/02 to 2026/27). It may be one more, for
+// an update that comes before the game has its season: Use starts that one in the game's last season, its players keeping
+// their ages (setspanel.js). The admin page's list has the same two numbers (datasets.test.js holds them together).
 export const FIRST_SEASON = 2001, LAST_SEASON = 2026;
 const INDEX = 'library/index.json';
 const zipKey = (id) => `library/${id}.zip`, incomingKey = (id) => `library/incoming/${id}.zip`, cardKey = (id) => `library/${id}.png`;

@@ -615,7 +615,7 @@ static int make_season(uint32_t obj)
     g_mem[fx + 0x40] = g_mem[fx + 0x41] = 1;
     g_mem[fx + 0x42] = g_mem[obj + COMP_STAGE_INDEX];
     memset(g_mem + fx + 0x43, 0xff, 10);
-    wr16(g_mem, fx + 0x4d, (uint16_t)((g_mem[obj + 0x49] & 0xfu) | ((g_mem[obj + 0x4a] & 0xfu) << 4)));
+    wr16(g_mem, fx + 0x4d, (uint16_t)rt_subs_option(obj, (g_mem[obj + 0x49] & 0xfu) | (g_mem[obj + 0x4a] & 0xfu) << 4));
     int games = 0;
     for (int k = 0; k < plan.matches; k++) {
         const MlsMatch *m = &plan.m[k];
@@ -701,6 +701,7 @@ static int make_season(uint32_t obj)
 RT_WRAP(009086e0, mls_season_fixtures)
 {
     uint32_t obj = cpu.ecx;
+    season_subs_apply(obj);         /* F217: the league packs +0x49 and +0x4a into its fixtures itself, both forms */
     if (!new_form(obj)) {
         o_009086e0();
         return;

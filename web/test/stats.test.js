@@ -397,7 +397,7 @@ test('a sent save through the server goes by way of a file on disk: one larger t
   }
 });
 
-test('the browser\'s language: kept with the person, counted by its first part over the last 30 days', async () => {
+test('the browser\'s language: kept with the person, counted over the last 30 days', async () => {
   let t = Date.parse('2026-11-22T10:00:00Z');
   const s = createStats({ now: () => t });
   const id = (n) => `11111111-2222-4333-8444-5555555555${String(n).padStart(2, '0')}`;
@@ -412,7 +412,16 @@ test('the browser\'s language: kept with the person, counted by its first part o
   assert.equal(s.data.people[`a:${id(6)}`].lang, 'x'.repeat(16));
   assert.equal(s.data.people[`a:${id(3)}`].lang, 'pt-BR');
   const { languages } = await s.summary();
-  assert.deepEqual(languages, [{ lang: 'pt', people: 2 }, { lang: '?', people: 1 }, { lang: 'de', people: 1 }, { lang: 'xxxxxxxxxxxxxxxx', people: 1 }]);
+  assert.deepEqual(languages, [{ lang: '?', people: 1 }, { lang: 'de', people: 1 }, { lang: 'pt-BR', people: 1 }, { lang: 'pt-PT', people: 1 }, { lang: 'xxxxxxxxxxxxxxxx', people: 1 }]);
+});
+
+test('Portuguese is told apart: pt-BR and pt-PT each on their own, any other pt as pt; the other languages by their first part', async () => {
+  const s = createStats({ now: () => Date.parse('2026-11-22T10:00:00Z') });
+  const langs = ['pt-BR', 'pt-br', 'pt_BR', 'pt-PT', 'pt-PT', 'pt', 'pt-AO', 'de-DE', 'de-AT', 'en-GB', 'fi', 'ptx-BR'];
+  for (const [i, lang] of langs.entries()) await s.beat({ anon: `11111111-2222-4333-8444-5555555555${String(i).padStart(2, '0')}`, session: 'x', seconds: 1, lang }, null);
+  const { languages } = await s.summary();
+  assert.deepEqual(Object.fromEntries(languages.map((l) => [l.lang, l.people])), { 'pt-BR': 3, 'pt-PT': 2, pt: 2, de: 2, en: 1, fi: 1, ptx: 1 });
+  assert.equal(languages.reduce((n, l) => n + l.people, 0), langs.length);
 });
 
 // docs/features/angular/moving-the-screens.md, section 5 (claude/angular-plan): how many players have an older browser.

@@ -1397,11 +1397,12 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const days = Object.entries(data.days).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-90)
       .map(([k, v]) => ({ day: k, ...v, active: k === data.today.day ? todayIds.size : v.active }));
     if (!days.some((d) => d.day === data.today.day)) days.push({ day: data.today.day, active: todayIds.size, seconds: 0, sessions: 0, new: 0, reports: 0, allowed: 0, declined: 0 });
-    // The people of the last 30 days by their browser's language: its first part (pt-BR and pt-PT are pt), most first.
+    // The people of the last 30 days by their browser's language: its first part, but pt-BR and pt-PT apart (any other pt is pt), most first.
     const byLang = new Map();
     for (const p of persons) {
       if (!(p.last >= t - 30 * 86400000)) continue;
-      const lang = p.lang ? String(p.lang).toLowerCase().split(/[-_]/)[0] : '?';
+      const [first, country] = p.lang ? String(p.lang).toLowerCase().split(/[-_]/) : ['?'];
+      const lang = first === 'pt' && (country === 'br' || country === 'pt') ? `pt-${country.toUpperCase()}` : first;
       byLang.set(lang, (byLang.get(lang) ?? 0) + 1);
     }
     const versions = await versionList();

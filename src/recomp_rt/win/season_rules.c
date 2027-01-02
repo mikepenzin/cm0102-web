@@ -25,7 +25,7 @@ static const char *const COLUMNS[] = {
 static char *text;                 /* the file, with a NUL at the end of each field */
 static SeasonRule *rows;
 static int nrows;
-static int last_row_season;        /* the latest season of a row, 0 until season_rules_last_season reads it */
+static int last_row_season;        /* the latest season of a row, 0 until season_rules_end reads it */
 
 static void drop_index(void);
 
@@ -409,13 +409,19 @@ const SeasonRule *season_rules_find(int season, const char *file, int n)
     return k->file && n >= 0 && n < k->n ? &rows[k->rows[n]] : NULL;
 }
 
-int season_rules_last_season(int season, const char *file)
+int season_rules_end(void)
 {
     if (!last_row_season)
         for (int i = 0; i < nrows; i++)
             if (rows[i].season > last_row_season) last_row_season = rows[i].season;
+    return last_row_season;
+}
+
+int season_rules_last_season(int season, const char *file)
+{
     if (season >= SEASON_RULE_ENDED) return 0;
-    for (int s = season < last_row_season ? season : last_row_season; s >= SEASON_RULE_FIRST; s--)
+    int end = season_rules_end();
+    for (int s = season < end ? season : end; s >= SEASON_RULE_FIRST; s--)
         if (season_rules_find(s, file, 0)) return s;
     return 0;
 }

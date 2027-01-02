@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { closedInBackground } from '../breadcrumb.js';
-import { createLastNote, isSuddenStop, mountVisitMark } from '../lastvisit.js';
+import { createLastNote, isSuddenStop, leaveInCloud, mountVisitMark } from '../lastvisit.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -78,6 +78,26 @@ test('a step\'s own details go with it: the cloud save that came when the tab cl
   a.step('getting Big.sav from the cloud', { cloudFile: 'Big.sav' });
   const last = mountVisitMark({ storage: s, id: 'b' }).takeLastStop();
   assert.deepEqual([last.step, last.cloudFile, last.device], ['getting Big.sav from the cloud', 'Big.sav', 'iPhone']);
+});
+
+test('a cloud save tried again while the game runs stays with the mark through the game\'s steps, until it is done; only a stop on the screen leaves it in the cloud (review C639)', () => {
+  const visit = (end, note = null) => {
+    const s = store(), a = mountVisitMark({ storage: s, id: 'a', now: () => 0 });
+    a.begin({ step: 'in the game' });
+    a.trying('Big.sav');
+    a.step('Loading game data');
+    end(a);
+    return leaveInCloud(mountVisitMark({ storage: s, id: 'b', now: () => 9 }).takeLastStop(note));
+  };
+  assert.equal(visit(() => {}), 'Big.sav');
+  assert.equal(visit(() => {}, noteOf('a', 'here')), 'Big.sav');
+  assert.equal(visit((a) => a.trying(null)), null, 'it was done');
+  assert.equal(visit((a) => a.end()), null, 'the player closed the tab');
+  assert.equal(visit(() => {}, noteOf('a', 'closed')), null);
+  assert.equal(visit((a) => a.away(true)), null, 'in the background');
+  assert.equal(visit(() => {}, noteOf('a', 'away')), null);
+  assert.equal(leaveInCloud(null), null);
+  assert.equal(leaveInCloud({ cloudFile: 'X', closed: true }), 'X', 'one that came at the start: however the tab ended');
 });
 
 test('a visit closed while in the background says so; back on screen, it is a sudden stop again', () => {

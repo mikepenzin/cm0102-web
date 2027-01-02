@@ -370,7 +370,17 @@ planSync): the next start finds that one, and the cloud's comes down over it. Wi
 changed here and went up over the newer game in the cloud. The vault keeps the size and time of each record itself and does not
 read them then: with 0 bytes left Chromium closes the storage in the middle of it (review C552). Where that start still has no room for both,
 the older one goes and the cloud's comes in its place (`downInstead`; a full disk gave the room back after 7 s). Only then:
-after any other failure of the storage the older one stays and the next sync tries again. The error decides (`outOfRoom`):
+after any other failure of the storage the older one stays and the next sync tries again. A new save of the cloud that finds no room here
+waits (`noRoom`, `account.js`; until 31 December 2026 it was fetched again at each sync: once a minute and at each look at another tab, up to
+the whole save each time). It is tried again when the site uses so much less than before that try that the save fits (looked at once a minute,
+with no request), when the player presses **Try again** on its line in Saved games, or at the next visit: its start does not wait for a save that this device never had (`later`; a message says so), which is tried once while the game runs, named in the visit's mark (`cloudTry`):
+when the tab closes suddenly during it, the save stays in the cloud on this device, with "Get it here" in Account, as one that closed the tab at the start (review C639). A save that
+was here is tried at each start, since no file is replaced while the game runs. Meanwhile Saved games leaves out what the browser says it allows. Chromium's own number for the room
+is no help: it said 1024 MB with 6 MB free. A save larger than the room the browser itself names is not fetched at all (not in Safari, which can give
+more once asked; nor when the player asks, nor for a newer version of a save here). A failure that names no room is tried once more at the next sync; when that fails too, the storage is asked whether it works at all
+(`outOfRoom`): then it is for room, and else the download is tried every 10 minutes (review C636). The save
+stays in the cloud as it is, the other saves go on both ways, and a save here that waits with it (played on here and on another device)
+still counts as not in the cloud: its message and its line in Saved games say that the one here is in this browser only, and not to delete it (`roomHere`, review C635). The error decides (`outOfRoom`):
 the download is itself the try of the room the save needs. One that names room counts, and Chromium's `DataError: Failed to write
 blobs (IOError)`, what it says of a Blob on every full disk tried (review C356). After one that names nothing (Safari's
 `UnknownError`) the download runs a second time after 2 s, and it is for room when that fails as well while the storage takes a
@@ -614,7 +624,7 @@ module's own minimum and the heap's base (768 MB) plus 128 MB, so a smaller memo
 The page sends a heartbeat each minute while the game runs (`stats.js`): the seconds played since the last one (the
 tab visible and an input in the last 5 minutes), how many saves, older copies and data sets the browser keeps,
 with their size, and the browser's language (`navigator.language`, at most 16 characters: the admin page's
-Languages list counts the people of the last 30 days by its first part, `pt-BR` as `pt`, to learn which languages the
+Languages list counts the people of the last 30 days by its first part, with `pt-BR` and `pt-PT` apart and any other `pt` as `pt`, to learn which languages the
 page needs). Browsers, beside it, counts the same people by the last browser they used, from which version down (`browserGroups`: numbers
 only, 1 or 2 people as "fewer than 3"; the admin tool `overview` has it too). Most iPads are in the row of the Mac, and a Chrome
 on one in Chrome's: an iPad asks for the desktop site and calls itself a Mac. A stop of the game sends an error report with the last lines of the engine log (at most 3 a visit).
@@ -2031,7 +2041,8 @@ The **Editor** button in the bar opens the editors: a saved game (as above), or 
 **Database library (`library.mjs`).** Databases that the admin offers every player, free and with no account, each
 for a season: the Databases tab of Saved games lists them under "Available to download" (name, season, size, note), and **Get** brings one
 into Databases with its season noted, straight from the store where the pages go direct (else through the server);
-**Use** then opens with that season. A database from the library is marked in its folder's note (`.web.json`:
+**Use** then opens with that season. One got when the game did not have its season yet was noted with the game's last
+season then; its note goes to its own season when the library's list comes (`catchUpSeasons`). A database from the library is marked in its folder's note (`.web.json`:
 `library: { id, mtime }`): while its files are as they came, the Cloud column says "From the library" and the data sets'
 cloud sync leaves it out (any device gets it from the library again, and it takes none of the player's 5 places); an
 edit makes it the player's own. The admin page's **Database library** section adds one (a zip of the 20 files, as
@@ -2054,8 +2065,8 @@ place of the 520x520 logo of 46 colours would change the game's later days (Q152
 **Data sets in Saved games.** The Saved games dialog lists the data sets under the saves (`setspanel.js`,
 `datasets.js`), as it lists the saves:
 
-- **Use** chooses one for the next new game, in a season (2001/02 to 2025/26; a copy of the game's data is 2001/02). It
-  does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
+- **Use** chooses one for the next new game, in a season (2001/02 to 2026/27, the engine's `seasons_db.h`; a copy of the
+  game's data is 2001/02). It does what the Choose Season screen does, through the runtime call `rt_web_choose_data_set` (`season_screen.c`): the
   call sets the options, and Start New Game moves the game date to the season (the page calls between two frames,
   where the runtime must not run the game's code). The button at the top left of the game's first screen shows the
   choice the next time that screen opens. An engine built before that call: the page writes `database` and `season`
@@ -2287,7 +2298,7 @@ band in six leagues, three seeds each).
     the page keeps a note of the visit in this browser (`cm0102-visit-facts`, every 30 s and at its end): tab or installed app; the save in play's size, the number of nations whose leagues run
     and the season of its date (read from the engine's memory, `gameFacts`: `wasmMemory`, a global of the engine's script, for Module has no view of it), its data set; the MB of the game's working and language files in memory (`workingMB`) and
     of the vault's read cache. The next visit takes it, says how that one ended (closed, closed in the background, stopped while on the screen: gone, or an error box; `endOf`, from the note, the
-    visit mark and the last note) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
+    visit mark and the last note; a mark that was taken off is a normal close, also when "closed" itself did not reach the disk: 31 December 2026) and sends it to `POST /api/stats/end`, with no id. The server puts the numbers in ranges and counts them for the day (`days[day].ends`: `closed`, `mb:50|closed`; at most
     300 names a day and 40 visits from one address a day), with the browser's system. An end that is not known is not sent, nor a visit after which the player never comes back. A page
     loaded again counts as closed. A few normal closes stand under "in the background": the browser hides the page before it closes it, and on a busy device the page's last
     word ("closed") does not always reach the disk. None of them is a stop on screen.
@@ -4198,6 +4209,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   files, Delete. The cloud check adds a data set uploaded on one device that comes to the other.
 - `NODE_PATH=$(npm root -g) node web/test/savesroom-check.mjs [screenshot folder] [--measure]`: the room of the list in Saved games on a
   phone, sideways and upright, under every message, in ten languages; the messages' folding.
+- `NODE_PATH=$(npm root -g) node web/test/noroom-check.mjs [screenshot folder]`: a save of the cloud that finds no room in this browser: fetched
+  once however often the player looks at another tab, its message, its line in Saved games (a phone, ten languages), Try again. The sync itself:
+  `test/noroom.test.js`; on a disk that is really full: `ONLY=down` of `smalldisk-check.cjs`.
 - `NODE_PATH=$(npm root -g) node web/test/userfiles-check.mjs [screenshot folder]`: the tabs Training, Searches and
   Printouts of Saved games (early access `user-files`): the seven tabs, Saves first; each list, Upload with its refusals and
   a search's password, Download, Delete; Download all's three folders; a zip's training/ through Upload a save; the

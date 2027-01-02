@@ -48,6 +48,10 @@ async function launch(dir) {
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const s = (m, a) => send(m, a, sessionId);
       await s('Page.enable');
+      // What a visit finds in the storage, read before the page's own code: for the message of a check that fails. Of the mark not its log lines.
+      await s('Page.addScriptToEvaluateOnNewDocument', { source: `try { const { tail, ...mark } = JSON.parse(localStorage.getItem('cm0102-visit') ?? '{}'), was = window.__was = { facts: localStorage.getItem('cm0102-visit-facts'), mark, note: 'not read' }, idb = indexedDB, open = IDBFactory.prototype.open;
+        idb.databases().then((l) => { if (!l.some((d) => d.name === 'cm0102-lastnote')) { was.note = 'none'; return; }
+          const r = open.call(idb, 'cm0102-lastnote'); r.onsuccess = () => { const d = r.result; try { const g = d.transaction('s').objectStore('s').get('last'); g.onsuccess = () => { was.note = g.result ?? 'none'; }; } catch (e) { was.note = e.name; } d.close(); }; }).catch(() => {}); } catch { /* no storage */ }` });
       // The page's connection to the note's database, for the case where the browser closes it.
       await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const open = IDBFactory.prototype.open;
         IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); if (a[0] === 'cm0102-lastnote') r.addEventListener('success', () => { window.__noteDb = r.result; }); return r; }; }
@@ -81,8 +85,8 @@ const told = async (t) => {
   return /the last visit stopped without the page closing/.test(log) ? 'stop' : /the last visit was closed in the background/.test(log) ? 'away' : /the last visit was closed, while/.test(log) ? 'closed' : 'nothing';
 };
 // How the last visit ended, as this one sends it to be counted (visitend.js; web/README.md, "How visits end"): [how, the body], or null when nothing is sent.
-const sentEnd = async (t) => {
-  const all = JSON.parse(await until(t, 'window.__ends?.length ? JSON.stringify(window.__ends) : null', 6000) ?? '[]');
+const sentEnd = async (t, ms) => {
+  const all = JSON.parse(await until(t, 'window.__ends?.length ? JSON.stringify(window.__ends) : null', ms) ?? '[]');
   if (all.length > 1) return ['sent more than once', all.join()];
   return all.length ? [JSON.parse(all[0]).how, all[0]] : null;
 };
@@ -174,6 +178,13 @@ const CASES = [
   // Chrome hides the page before it closes it, and on a busy machine the page's last word does not always reach the disk: "closed in the background" is a
   // known answer too (8 of 25 with every core busy, 26 December 2026; web/README.md, "How visits end"). A sudden stop is not.
   ['the browser closed as usual, the game on screen', async (b, t) => { await kept(b, t); b.send('Browser.close').catch(() => {}); await sleep(2000); return true; }, ['nothing', 'away']],
+  // The browser closed between the page's last writes: the mark is off, and neither the visit's note nor the last note has "closed" (3 of 345 closes
+  // on a busy machine, 31 December 2026: nothing was counted, or "in the background").
+  ['the browser closed as usual, only the mark\'s removal kept', async (b, played) => {
+    const t = await seeded(b, played, 'here');
+    await t.ev("localStorage.removeItem('cm0102-visit'), localStorage.setItem('cm0102-visit-facts', '{\"app\":false}')");
+    await t.s('Page.navigate', { url: site.BASE }); return t;
+  }, 'nothing'],
   ['the tab killed on screen', async (b) => { await b.killTabs(); await sleep(500); }, 'stop'],
   // The note's database refused: the report says that the note was not read, and why.
   ['the tab killed on screen, and the next visit cannot open the note\'s database', async (b) => {
@@ -282,10 +293,12 @@ async function one([what, end, want, report = null]) {
     if (report) { const body = await until(next, 'window.__report', 6000); check(report.test(body ?? ''), `${what}: the report's last line says why`, String(body).slice(-160)); }
     // The cases with a made note of the last visit leave no real one here.
     if (!/a cloud save was coming|told by the next visit/.test(what)) {
-      const sent = await sentEnd(next), how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : what.startsWith('the browser closed as usual') ? HOW[got] : HOW[wants.at(-1)];
-      if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, JSON.stringify(sent));
-      else if (what.startsWith('a game in play')) check(sent?.[0] === how && /"leagues":2,"season":2003/.test(sent[1]) && /"set":"3\.9\.60"/.test(sent[1]) === !what.includes('loaded'), `${what}: counted with its leagues and season, its data set only when it was made here`, JSON.stringify(sent));
-      else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, JSON.stringify(sent));
+      const how = /^the statistics are off|: no end$/.test(what) ? null : what.startsWith('an error box') ? 'screen' : what === 'the browser closed as usual, the game on screen' ? HOW[got] : HOW[wants.at(-1)];
+      // One that is to come has time on a busy machine; for none, 6 s are waited out.
+      const sent = await sentEnd(next, how === null ? 6000 : 20000), said = `${JSON.stringify(sent)}${sent?.[0] === (how ?? undefined) ? '' : `; the visit found ${await next.ev('JSON.stringify(window.__was)')}`}`;
+      if (how === null) check(sent === null && await next.ev("localStorage.getItem('cm0102-visit-facts') === null"), `${what}: nothing is sent and nothing is kept`, said);
+      else if (what.startsWith('a game in play')) check(sent?.[0] === how && /"leagues":2,"season":2003/.test(sent[1]) && /"set":"3\.9\.60"/.test(sent[1]) === !what.includes('loaded'), `${what}: counted with its leagues and season, its data set only when it was made here`, said);
+      else check(sent?.[0] === how && /"app":false/.test(sent[1]) && !/sav|name/i.test(sent[1]), `${what}: it is counted as "${how}", with no name`, said);
     }
   } catch (e) { check(false, what, e.message); } finally {
     b?.kill();

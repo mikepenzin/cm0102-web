@@ -190,6 +190,15 @@ async function setsPanel(p, label) {
   await p.waitForFunction(() => /Uploaded Loose files/.test(document.getElementById('sets-note').textContent), null, { timeout: 30000 });
   const listed = await p.$$eval('#sets-list tr td:first-child', (t) => t.map((x) => x.textContent).filter((x) => x && !/Season/.test(x)));
   check(`${label}: Upload: a zip (a free name) and the 20 files (named)`, listed.join() === 'Loose files,Panel set,Panel set (2)', listed.join());
+  // Use on an uploaded data set opens with the game's last season; one stored with a season keeps that season.
+  const useSeason = async (name) => { await p.click(`#sets-list tr:has(td:first-child:text-is("${name}")) [data-set-use]`); return p.inputValue('#sets-season'); };
+  const uploadedIn = await useSeason('Loose files');
+  await p.evaluate(() => window.Module.FS.writeFile('/user/Databases/Panel set (2)/.web.json', JSON.stringify({ season: 2025 })));
+  await p.click('#saves-close');
+  await p.click('#saves-open');
+  await p.click('#saves .tabs [data-tab="sets"]');
+  const keptIn = await useSeason('Panel set (2)');
+  check(`${label}: Use opens an uploaded data set with 2026/27, and one stored with 2025/26 with that`, uploadedIn === '2026' && keptIn === '2025', `${uploadedIn} ${keptIn}`);
   await p.setInputFiles('#sets-file', { name: 'staff.dat', mimeType: 'application/octet-stream', buffer: Buffer.from(fakeDataSet()['staff.dat']) });
   check(`${label}: one database file alone is refused`, /go together/.test(await p.textContent('#sets-note')));
   await shot(p, 'sets');

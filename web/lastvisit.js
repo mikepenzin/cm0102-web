@@ -100,6 +100,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
   let mark = null, base = {}, away = false, seen = null, doneAt = null, crumb = null, dl = null;
   let said = null;                                     // what the last note says of this visit
   let gap = null;                                      // noteGap
+  let off = false;                                     // tookOff
   const say = (how) => { if (how !== said) { said = how; note?.say(id, how); } };
   // batch(fn): the writes of fn as one (the heartbeat's breadcrumb and tail every 5 s, a progress line's step and tail).
   let held = 0, pending = false;
@@ -114,6 +115,7 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     // later notes were not kept (review C324). One that itself says away is told as such, whatever the note says.
     takeLastStop(last = null) {
       const found = read();
+      off = !found;
       if (!found || found.id === id) return null;
       try { storage?.removeItem(KEY); } catch { /* told once anyway */ }
       // The removal reaches the disk as late as any write there: the browser killed before that, and the mark is back at the
@@ -132,10 +134,14 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
     },
     // Why the note that takeLastStop was given does not say how that visit ended, or null (review C393).
     noteGap: () => gap,
+    // takeLastStop found no mark: the last visit's page had ended, and taken it off (visitend.js endOf).
+    tookOff: () => off,
     // The game starts loading: from now on a sudden stop is found by the next visit.
     begin(info = {}) { base = { ...info }; delete base.step; seen = null; doneAt = null; crumb = null; dl = null; mark = { ...base, step: info.step ?? 'starting', at: now() }; write(); say(away ? 'away' : 'here'); },
     // What it does now (only once begun); extra: what goes with this step only ({ cloudFile }: the cloud save coming).
     step(step, extra = {}) { if (!mark || mark.hidden) return; mark = { ...base, ...extra, step: scrub([String(step).slice(0, WIDE)])[0].slice(0, 120), at: now() }; write(); },
+    // A cloud save that did not fit the last time comes while the game runs (null: that is over): kept with the mark through the game's own steps (review C639).
+    trying(name) { if (!mark || mark.hidden) return; if (name) base.cloudTry = mark.cloudTry = name; else { delete base.cloudTry; delete mark.cloudTry; } write(); },
     // The page closes (pagehide) or stops on its own: no sudden stop. hide: a page that may come back (the browser's
     // back-forward cache) keeps its mark in memory, and resume() writes it again.
     end({ hide = false } = {}) { const kept = mark; mark = null; takeOff(); if (kept && !kept.hidden) say('closed'); if (hide && kept) mark = { ...kept, hidden: true }; },
@@ -185,6 +191,10 @@ export function mountVisitMark({ storage = null, now = () => Date.now(), id = Ma
 // background. With a cloud save coming, a tab that the system closed in the background does: the save may be why (an
 // iPhone, 18 November 2026). Not where the whole browser went after it (byNote): most often the player closed it.
 export const isSuddenStop = (stop) => Boolean(stop) && !stop.closed && (!stop.away || Boolean(stop.cloudFile && !stop.byNote));
+
+// The cloud save that a stop leaves in the cloud on this device, or null: the one that came at the start (cloudFile), however the tab ended, or each start would close
+// it again; the one tried in play (cloudTry) only at a sudden stop, not where the player closed the tab or it was in the background.
+export const leaveInCloud = (stop) => stop?.cloudFile ?? (isSuddenStop(stop) ? stop.cloudTry ?? null : null);
 
 // The sudden stops in a row while a new game was being made (the start box's iPhone line). An iPhone's tab has
 // less memory than making a new game can need: players tried again and again, each time stopping at the same step

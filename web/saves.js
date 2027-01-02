@@ -141,8 +141,9 @@ export async function noteRoom() {
     let timer;
     const e = await Promise.race([globalThis.navigator?.storage?.estimate?.(), new Promise((ok) => { timer = setTimeout(() => ok(null), 2000); })]);
     clearTimeout(timer);
-    room = e && e.quota > 0 ? { left: Math.max(0, e.quota - (e.usage ?? 0)), quota: e.quota } : null;
+    room = e && e.quota > 0 ? { left: Math.max(0, e.quota - (e.usage ?? 0)), quota: e.quota, usage: e.usage ?? null } : null;
   } catch { room = null; }
+  return room;
 }
 // QuotaExceededError (by name) as a text a player can act on, else null. The figures only where they agree with the refusal: Chrome
 // names 10 GB more than the site uses, however full the disk is, so a player read "no room left: 10240 MB of the 10566 MB
@@ -439,10 +440,10 @@ export async function storeUploadedSave(FS, name, one, { log = () => {} } = {}) 
 // vault it goes in parts as it comes (vault.adoptStream): never whole in the page's memory, which an iPhone could not
 // hold for a 446 MB save (18 November 2026). Without it, as storeSave. Resolves to why it was refused, or null.
 // refuse(): asked once the stream has ended, before the save takes its name: why it may not, or null.
-export async function storeSaveStream(FS, name, stream, { mtime = Date.now(), refuse = () => null } = {}) {
+export async function storeSaveStream(FS, name, stream, { mtime = Date.now(), refuse = () => null, onBytes } = {}) {
   const path = `${SAVE_DIR}/${name}`;
   if (vaultRef?.active && typeof vaultRef.adoptStream === 'function')
-    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size) ?? refuse());
+    return vaultRef.adoptStream(path, stream, mtime, (head, size) => checkSave(head.subarray(0, Math.min(head.length, HEADER)), size) ?? refuse(), onBytes);
   const kept = await toStoredBlob(stream);
   try { return refuse() ?? await storeSave(FS, name, kept.blob, { mtime, owned: kept.owned }); } finally { await kept.done(); }
 }
@@ -713,12 +714,13 @@ export function savesInfo({ cloud, kept, safari, refused, tip, autos, autosHere,
   ].filter(Boolean);
 }
 // What a mark of the Cloud column means, where it does not say it itself, or null. auto: a file of the game's Auto Save, never sent.
-export function markInfo(mark, { auto = false } = {}) {
+// noRoom: its name, when another device's version of it found no room here (account.js roomHere): it does not go up by itself then.
+export function markInfo(mark, { auto = false, noRoom = null } = {}) {
   switch (mark) {
     case 'here': return auto ? { key: 'The files of the game\'s Auto Save stay only in this browser.' }
       : { key: 'This save was removed from the cloud. It goes there again after you save it in the game.' };
     case 'goes': return { key: 'A later version of this save is kept beside it. This one is removed at the next start, unless you save it again in the game.' };
-    case 'waiting': return { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
+    case 'waiting': return noRoom ? { key: 'The {name} of your other device did not fit in this browser. The one here is not in the cloud: do not delete it, and download it to be safe. Free some space on the disk, then press Try again in Saved games.', vars: { name: noRoom } } : { key: 'This version of the save is not in the cloud yet. It goes there by itself while the page is open and the cloud has room.' };
     case 'later': return { key: 'A large save goes to the cloud at most every 10 minutes, and when you leave the page. The cloud still has the version before.' };
     default: return null;
   }
@@ -831,7 +833,7 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
     box.hidden = !p;
     if (p) { box.firstChild.textContent = `${p} `; box.querySelector('button').onclick = openPromo; }
     const markTag = (st, f) => {
-      const means = markInfo(st, { auto: madeByAuto(FS, f) && (c.stays?.(f) ?? true) });
+      const means = markInfo(st, { auto: madeByAuto(FS, f) && (c.stays?.(f) ?? true), noRoom: c.roomHere?.().includes(f.name) ? f.name : null });
       return means ? infoTag(`mark ${f.name}`, tx({ key: 'What “{mark}” means', vars: { mark: tx(CLOUD[st]) } }), [tx(means)]) : '';
     };
     const state = (f) => {
@@ -885,7 +887,8 @@ export function mountSavesPanel({ FS, sync, log, cloud = () => null, promo = () 
       ${shown.backups.map((f, i) => row(f, i, 'backup')).join('')}</table></details>`;
     spaceState(FS).then((sp) => {
       const el = document.getElementById('saves-space');
-      const space = spaceText(sp.estimate, sp.bytes, sp.count, t, tn);
+      // A save of the cloud found no room, whatever number the browser names: not that number then (it once stood under the refusal, 31 December 2026).
+      const space = spaceText(!sp.low && cloud()?.noRoom?.().length ? null : sp.estimate, sp.bytes, sp.count, t, tn);
       el.textContent = sp.count || sp.bytes ? (sp.low
         ? tx({ key: '{space}. That is little: a save may not fit. Download the saves you want to keep, then delete some here or remove the older copies.', vars: { space } })
         : space) : '';

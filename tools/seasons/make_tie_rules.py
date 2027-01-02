@@ -6,7 +6,8 @@ Usage:
     python3 -I tools/seasons/make_tie_rules.py --check    exit 1 when season_tie_table.c is not the file that
                                                           tie_rules.tsv would give
 
-tie_rules.tsv holds the tie rules, the bench and the substitutes used of cups and continental competitions, one row
+tie_rules.tsv holds the tie rules, the bench and the substitutes used of cups and continental competitions, and the
+bench and the substitutes used of a league where the rules table has no count for a season from 2020 on (F214), one row
 per competition file and first season of new values. It is a table of its own beside the rules table, so that the
 per-nation rules table files (0.7.4 slice 1) are not touched. A value holds until a later row of the file sets it.
 Columns:
