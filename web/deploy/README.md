@@ -740,7 +740,7 @@ names another one (it must be another site for a browser, and reach this server)
 |---|---|
 | `stage: … does not exist` or `… has no cm0102.exe` | `--game` names the wrong folder; the message names the right one when it is below it |
 | `stage: 745 files are missing or of another size` | The same: `--game` is not the folder that holds `cm0102.exe` |
-| `stage: 15 files are missing or of another size, first: cm0102_GDI.exe` (`cloud-deploy.sh`) | The commit has no `web/gamefiles.js` (it is from before the smaller first download) and wants the files that the live site no longer has: merge main into it. `--back` and `--promote` are images and need nothing |
+| `stage: 15 files are missing or of another size, first: cm0102_GDI.exe` (`cloud-deploy.sh`) | The commit has no `web/gamefiles.js` (it is from before the smaller first download) and wants the files that the live site no longer lists: merge main into it. `--back` and `--promote` are images and need nothing |
 | `stage: … are not the clean files` | The folder holds other versions of the files; use the game folder of the Bosman Edition app |
 | `stage: the engine is not built` | `web/README.md` step 4 |
 | The upload of `fly deploy` keeps failing | `fly deploy --local-only` builds on your Mac instead (needs Docker Desktop) |

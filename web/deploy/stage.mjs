@@ -210,6 +210,8 @@ export async function stage(opts) {
     const to = f.path.startsWith('Seasons/') ? join(opts.out, 'build-web/seasons', f.path.slice(8)) : join(opts.out, 'game', f.path);
     put(f.disk, to, true);
   }
+  const unlisted = inv.unlisted.map((f) => join(opts.out, 'game', f.path));       // served, but not of a first visit's download
+  inv.unlisted.forEach((f, i) => put(f.disk, unlisted[i], false));
   // Each engine with its kind (CMakeCache.txt, which the server reads). The Asyncify folder is always there, empty
   // without that build, because the Dockerfile copies it.
   const texts = [[join(opts.out, 'Dockerfile'), readFileSync(join(HERE, 'Dockerfile'), 'utf8')],
@@ -235,14 +237,14 @@ export async function stage(opts) {
 
   // A brotli copy for each new or changed file; an unchanged file keeps the copy it has (or has none, when it did
   // not compress).
-  const all = [...served, ...packed], now = Date.now();
+  const all = [...served, ...unlisted, ...packed], now = Date.now();
   const { made: compressed, reused } = await packAll(asBefore ? all.filter((f) => changed.has(f)) : all, { packs: opts.packs, ...(opts.pack ? { pack: opts.pack } : {}) });
   const packTime = Date.now() - now;
   let raw = 0, sent = 0;
   for (const file of all) {
     const br = `${file}.br`;
     if (existsSync(br)) want.add(br);
-    if (packed.has(file)) continue;                    // not of a first visit's download, which these numbers are
+    if (packed.has(file) || unlisted.includes(file)) continue;                    // not of a first visit's download, which these numbers are
     raw += statSync(file).size;
     sent += existsSync(br) ? statSync(br).size : statSync(file).size;
   }

@@ -246,8 +246,9 @@ program that the game never opens (`gamefiles.js` unusedFile), `Cpuinf32.dll` am
 
 **The first download (2 January 2027).** What the site sends a new player, all packed with brotli:
 - **Not the 15 files that the game in the browser never opens** (`gamefiles.js`, the one list: the editor, the picture tools, the GDI build, `Cpuinf32.dll`).
-  The server leaves them out of `files.json` and the stage out of the image; `manifest.tsv` and the clean folder keep them. A page of before still asks for
-  them, gets 404 and starts without them. The kept copy of a release of before lists them too, and without a connection would ask for each for 17 s: so
+  The server leaves them out of `files.json`, but still serves each at its address (`inventory`, `unlisted`; the stage puts them in the image, and
+  `cloud-deploy.sh` takes them from the live site by the manifest): a tab opened before 2 January 2027's release asks for them, at Add leagues too. A later
+  release can stop that: `unlisted` and its uses go; a start gets 404 then and goes on without them. The kept copy of a release of before lists them too, and without a connection would ask for each for 17 s: so
   `pruneCache` leaves them in the browser until the copy has moved on. Check: `app-check.mjs --only=fewerFiles`.
 - **Packed as small as brotli goes** (`deploy/packs.mjs`, `web/deploy/README.md`, "The packed copies"). Check: `packed-check.mjs`, in old and other browsers too.
 

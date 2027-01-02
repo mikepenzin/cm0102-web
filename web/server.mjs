@@ -107,14 +107,15 @@ function manifest(path) {
 // The files the page loads (the clean files but for the unused ones), the ones missing or of the wrong size, and the engine's files: engine and suspend of the
 // main build, engines of every build there is (the main one first).
 export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath = join(ROOT, 'tools/clean_files/manifest.tsv'), appDir = null }) {
-  const files = [], missing = [];
+  // unlisted: the unused files the folder has (gamefiles.js). No list names them, so no player downloads them; they are only served, to
+  // a tab opened before they left files.json (2 January 2027), whose Add leagues asks for each. To go in a later release.
+  const files = [], missing = [], unlisted = [];
   for (const m of manifest(manifestPath)) {
-    if (unusedFile(m.path)) continue;                   // gamefiles.js: no player downloads them
     const disk = join(gameDir, m.path);
     let size = -1;
     try { size = statSync(disk).size; } catch { /* missing */ }
-    if (size === m.size) files.push({ path: m.path, size, disk, v: m.sha256.slice(0, 16) });
-    else missing.push({ path: m.path, want: m.size, have: size });
+    if (size === m.size) (unusedFile(m.path) ? unlisted : files).push({ path: m.path, size, disk, v: m.sha256.slice(0, 16) });
+    else if (!unusedFile(m.path)) missing.push({ path: m.path, want: m.size, have: size });
   }
   for (const name of SEASON_TABLES) {
     const disk = join(buildDir, 'seasons', name);
@@ -127,7 +128,7 @@ export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath 
   const main = engineIn(buildDir, '/engine/');
   const engines = [main, engineIn(asyncifyDir, '/engine/asyncify/')].filter((e) => e.js && e.wasm);
   // game: the release of the engines (preview.mjs), kept with each cloud save.
-  return { files, missing, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT), app: appIn(appDir) };
+  return { files, missing, unlisted, engine: { js: main.js, wasm: main.wasm }, suspend: main.suspend, engines, game: gameIn(buildDir, ROOT), app: appIn(appDir) };
 }
 
 // The engine of a build folder: its two files, how it suspends (CM0102_WEB_SUSPEND in CMakeCache.txt: jspi or
@@ -1125,7 +1126,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
         return;
       }
       if (path.startsWith('/game/')) {
-        const f = inv.files.find((x) => x.path === path.slice(6));    // only listed files: no path leaves the list
+        const f = [...inv.files, ...inv.unlisted].find((x) => x.path === path.slice(6));    // only these files: no path leaves the lists
         if (f) { sendFile(req, res, f.disk, 'application/octet-stream', v !== null && v === f.v, f.v); return; }
       }
       res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -1283,7 +1284,7 @@ export async function verify(inv, manifestPath = join(ROOT, 'tools/clean_files/m
   const { createHash } = await import('node:crypto');
   const want = new Map(manifest(manifestPath).map((m) => [m.path, m.sha256]));
   const bad = [];
-  for (const f of inv.files) {
+  for (const f of [...inv.files, ...inv.unlisted]) {
     if (!want.has(f.path)) continue;                    // the season tables come from the build
     const h = createHash('sha256');
     for await (const chunk of createReadStream(f.disk)) h.update(chunk);

@@ -4,7 +4,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,17 +49,38 @@ test('files.json does not list the unused files, nor call them missing; the othe
     ['cm0102.exe', 'Data/staff.dat', 'Data/club.dat'].map((p) => [p, sha(files[p]).slice(0, 16)]));
   rmSync(join(opts.game, 'Editor'), { recursive: true });
   assert.deepEqual(seen().missing, [], 'a game folder without them is whole');
-  // A page from before this change still asks for them: a plain 404, which its start goes on from (end-check.mjs).
+  // A server whose folder has none of them: a plain 404, which a start goes on from (end-check.mjs).
   const server = createApp({ gameDir: opts.game, buildDir: opts.build, manifestPath: opts.manifest });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  try { assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/game/cm0102_GDI.exe?v=${sha(files['cm0102_GDI.exe']).slice(0, 16)}`)).status, 404); } finally { server.close(); server.closeAllConnections(); }
+  try { assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/game/Editor/faq.txt?v=${sha(files['Editor/faq.txt']).slice(0, 16)}`)).status, 404); } finally { server.close(); server.closeAllConnections(); }
 });
 
-test('the stage leaves the unused files out, also those of a stage before, and names how it packed', async () => {
-  mkdirSync(join(opts.out, 'game/Editor'), { recursive: true });
-  writeFileSync(join(opts.out, 'game/Editor/faq.txt'), 'of the stage before');
+test('a tab of the release before still gets the unused files, which no list names: the stage keeps them, and counts them in no download', async () => {
+  const { raw } = await stage(opts);
+  rmSync(opts.out, { recursive: true });
+  const bare = join(tmp, 'bare');
+  cpSync(opts.game, bare, { recursive: true, filter: (f) => !unusedFile(f.slice(opts.game.length + 1)) });
+  assert.equal((await stage({ ...opts, game: bare })).raw, raw, 'a game folder without them stages too, and the download is the same');
   await stage(opts);
-  for (const p of UNUSED) assert.equal(existsSync(join(opts.out, 'game', p)), false, p);
+  const server = createApp({ gameDir: join(opts.out, 'game'), buildDir: join(opts.out, 'build-web'), manifestPath: opts.manifest });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const site = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const list = await (await fetch(`${site}/files.json`)).json();
+    assert.equal(list.files.some((f) => unusedFile(f.path)), false);
+    for (const p of UNUSED) {
+      const r = await fetch(`${site}/game/${p}?v=${sha(files[p]).slice(0, 16)}`, { headers: { 'accept-encoding': 'br' } });
+      assert.deepEqual([r.status, r.headers.get('content-encoding')], [200, 'br'], p);
+      assert.ok(Buffer.from(await r.arrayBuffer()).equals(files[p]), p);
+    }
+    assert.equal((await fetch(`${site}/game/Editor/other.txt`)).status, 404);
+  } finally { server.close(); server.closeAllConnections(); }
+  writeFileSync(join(opts.game, 'Editor/faq.txt'), 'x'.repeat(files['Editor/faq.txt'].length));
+  await assert.rejects(stage(opts), /not the clean files.*Editor\/faq\.txt/);
+});
+
+test('the stage names how it packed', async () => {
+  await stage(opts);
   assert.equal(readFileSync(join(opts.out, 'web/packing.txt'), 'utf8'), `${PACKING}\n`);
 });
 
@@ -166,7 +187,8 @@ test('cloud-deploy.sh takes the files, packed, from a site that packs the same w
     const dl = join(tmp, name), packs = join(tmp, `${name}-packs`);
     writeFileSync(join(tmp, 'files.json'), JSON.stringify(list));
     writeFileSync(join(tmp, 'take.py'), code);
-    await promisify(execFile)('python3', ['-I', join(tmp, 'take.py'), join(tmp, 'files.json'), dl, site, packs, packing, join(root, 'web/deploy/packs.mjs')], { env });
+    const { stdout: unlisted } = await promisify(execFile)(process.execPath, [join(root, 'web/deploy/packs.mjs'), '--unlisted', opts.manifest]);
+    await promisify(execFile)('python3', ['-I', join(tmp, 'take.py'), join(tmp, 'files.json'), dl, site, packs, packing, join(root, 'web/deploy/packs.mjs'), unlisted], { env });
     return { dl, packs };
   };
   try {
@@ -176,12 +198,20 @@ test('cloud-deploy.sh takes the files, packed, from a site that packs the same w
     for (const [name, its, reused] of [['same', list, true], ['before', { ...list, packing: undefined }, false]]) {
       const { dl, packs } = await take(name, its);
       assert.ok(readFileSync(join(dl, 'game/cm0102.exe')).equals(files['cm0102.exe']));
+      for (const p of UNUSED) assert.ok(readFileSync(join(dl, 'game', p)).equals(files[p]), `${p}: the next deploy has it too`);
       assert.equal(readdirSync(dl, { recursive: true }).some((f) => /\.(sent|part|br)/.test(f)), false);
       const r = await stage({ ...opts, game: join(dl, 'game'), build: join(dl, 'build-web'), out: join(tmp, `${name}-stage`), packs });
       assert.equal(r.compressed === 0, reused, name);
       const again = inventory({ gameDir: join(tmp, `${name}-stage/game`), buildDir: join(tmp, `${name}-stage/build-web`), manifestPath: opts.manifest });
       assert.deepEqual(again.files.map((f) => f.v), list.files.map((f) => f.v), 'the same versions: no player downloads a file again');
       assert.deepEqual(again.engines.map((e) => e.version), list.engines.map((e) => e.version));
+    }
+    rmSync(join(opts.out, 'game/Editor'), { recursive: true });
+    await (await fetch(`${site}/files.json`)).text();          // the server looks at its folder anew
+    for (const packing of [PACKING, 'another']) {
+      const { dl } = await take(`gone-${packing}`, { ...list, packing }, PACKING);
+      assert.equal(existsSync(join(dl, 'game/Editor/faq.txt')), false, 'a site that has them no more: the deploy goes on');
+      assert.ok(existsSync(join(dl, 'game/piced.exe')));
     }
     list.files[0].size++;                                   // not the file the list names: the deploy stops
     await assert.rejects(take('wrong', list), /1 downloads failed/);

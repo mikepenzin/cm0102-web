@@ -4,16 +4,18 @@
 //
 //   node web/deploy/packs.mjs --name                    how this version packs (PACKING)
 //   node web/deploy/packs.mjs --take <folder> <packs>   takeSent: cloud-deploy.sh, after its downloads
+//   node web/deploy/packs.mjs --unlisted <manifest>     the files cloud-deploy.sh takes though files.json does not name them
 //
 // The folder: <packs>/<PACKING>/<sha256 of the file>.br, or .none (empty) for a file that does not pack. Another way of packing has a
 // folder of its own, so PACKING changes with any setting below.
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { constants, createBrotliCompress, createBrotliDecompress } from 'node:zlib';
+import { unusedFile } from '../gamefiles.js';
 
 const KEEP_BR = 0.9;          // a packed copy is kept when it is at most 90% of the file
 const KEEP_DAYS = 30;         // a kept copy that no stage used for so long goes
@@ -114,5 +116,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (what === '--take' && folder && packs) {
     const n = await takeSent(resolve(folder), resolve(packs));
     console.log(`${n.br} packed copies taken as the site sent them, ${n.plain} files do not pack`);
-  } else { console.error('usage: packs.mjs --name | --take <folder> <packs>'); process.exit(2); }
+  } else if (what === '--unlisted' && folder) {
+    // The unused files (gamefiles.js) as the site serves them, which files.json does not name: [{ path, v, size }], of the manifest.
+    console.log(JSON.stringify(readFileSync(folder, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'))
+      .filter(([, , path]) => unusedFile(path)).map(([sha, size, path]) => ({ path, v: sha.slice(0, 16), size: Number(size) }))));
+  } else { console.error('usage: packs.mjs --name | --take <folder> <packs> | --unlisted <manifest>'); process.exit(2); }
 }
