@@ -59,6 +59,8 @@ Keeping sessions and reviews cheap (the owner's decision of 7 December 2026, fro
   result, the commit, the time, any check that passed only at the second try). It runs the parts the branch changes, each whole;
   for a docs-only branch it has nothing to run. While working, `--touched` is enough. The checks it does not have (same-save,
   engine builds, real-data tests; for game code `same-save-check`) the author runs beside it and names.
+- A handoff that touches saves, the browser's storage, downloads or the start names its Firefox and WebKit run, or says there
+  was none: Safari and iPhone players meet faults that only WebKit shows.
 - The reviewer does not rerun the full set when that line is PASSED for the handed-off head; it runs the edge cases it picks
   and the touched flow, and names them in the review file. A line for another commit, or none, goes back to the author.
 - Review by risk: a docs-only branch gets one light pass (no browser run). Code keeps the full review. Risk decides only

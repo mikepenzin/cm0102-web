@@ -25,9 +25,11 @@ A new check (`web/test/*-check.mjs`) gets its line in `web/test/checks.mjs` (its
 and a place in web.yml's matrix, which stays for an emergency; `test/checks.test.js` fails without them. web/README.md,
 "Tests", says what each check covers.
 
-**What cannot run here:** Firefox and WebKit of today. Five checks (vault-keep, setsync, end, onecopy, packed) ran in both; the run names
-them as "not run", and runs them by itself where Playwright has these browsers. WebKit is the one nearest to an iPhone's Safari: a
-change of vault.js, disk.js, datasets.js, onecopy.js, endtext.js or deploy/packs.mjs says in the handoff that it was not tried there.
+**What cannot run here:** Firefox and WebKit of today, which a cloud session does not have. Five checks (vault-keep, setsync, end,
+onecopy, packed) ran in both at GitHub. The run names them as "not run"; where Playwright has these browsers it runs them too, by
+itself. WebKit is the one nearest to an iPhone's Safari and finds faults that no other does: a handoff that touches saves, storage,
+downloads or the start names its Firefox and WebKit run, or says there was none (CLAUDE.md). Do not install them in a session
+yourself (`playwright install`): that is the owner's to allow.
 
 Run each browser check as `NODE_PATH=$(npm root -g) node web/test/<name>`, its output into a file, and read the `FAIL`
 lines and the last line ("… check: all ok").
