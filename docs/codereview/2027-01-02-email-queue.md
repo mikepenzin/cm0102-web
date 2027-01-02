@@ -151,7 +151,8 @@ My run again: `missed` 0, `ended` 1. The sum of the groups is still every accoun
 
 ## What was asked to be looked at hardest
 
-- **Nobody gets an email twice:** I found no way to it in the queue: the claim (If-Match), `tried`, the key and the drop after 23 hours hold
+- **Nobody gets an email twice:** (*Corrected later the same day: there was one, which an outside review found: a draw whose list is queued again for more
+  than a day. See 2027-01-02-email-queue-once.md.*) I found no way to it in the queue: the claim (If-Match), `tried`, the key and the drop after 23 hours hold
   together with two machines and with a stop after Resend took the email. The price of that drop is C399.
 - **Nothing deleted before its email was accepted:** holds for Christmas, the prize and the goodbye when there is no room, on a refusal and
   on a fault; the one hole is C702.
