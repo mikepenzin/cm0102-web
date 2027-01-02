@@ -1,7 +1,7 @@
 // The cloud sync of the data sets (datasets.js createSetSync) over the browser's storage (vault.js), in a real IndexedDB:
 // a tab that closes before a data set's files are stored must not cost the newer one in the cloud. The server is a
 // stand-in in the page; each visit has a folder of its own, filled from the storage as the page does it.
-// Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
+// Chromium, or BROWSER=firefox, BROWSER=webkit (run-all.mjs runs both where Playwright has them).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/setsync-check.cjs
 const { createServer } = require('node:http');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');

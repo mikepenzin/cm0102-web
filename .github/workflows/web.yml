@@ -4,13 +4,10 @@
 # they need no game files, no engine build and no secrets.
 name: Web
 
-# A branch with a pull request runs once, as the pull request; main runs on each push.
+# By hand only, for an emergency the owner asks for: the checks run in the session that makes the change
+# (node web/test/run-all.mjs; the owner, 2 January 2027). The checks named below are those of web/test/checks.mjs; a unit test
+# holds the two together.
 on:
-  push:
-    branches: [main]
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
-  pull_request:
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:

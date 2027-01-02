@@ -30,6 +30,10 @@ channel, CM 01-02 in Browser, is the default YouTube account there; uploads go u
 
 Function map names (`docs/research/function-map/`) are hints. Before a spec, research claim or code change relies on a function of the original, read that function's code and cite its address in the doc.
 
+All checks run here, in the sessions, and none at GitHub (the owner, 2 January 2027: "All tests do here and not in GitHub"):
+`node web/test/run-all.mjs` (skill `web-checks`). Nobody starts a test workflow at GitHub unless the owner asks for it; the one
+exception is link-app.yml, for the Windows build of CM01/02.app Link.
+
 Every change is reviewed before it reaches main. Work on your own `claude/<topic>` branch; the only push to main you
 make is the merge the orchestrator asks for (below). When the branch is ready and its checks pass, push it and tell the
 orchestrator: send_message to the session titled "CM01/02 - Orchestrator", with the branch and its head SHA. If that
@@ -37,7 +41,7 @@ session is not there, tell the owner. The review agent writes findings in `docs/
 and they come back to the agent that wrote the code (the fixer if that agent is gone). Answer each one under the finding
 as `### Fix agent answer`, and push to the same branch: for a code defect, a test that fails first, then the fix; for
 one you do not take, why (the reviewer then gives Accepted or Disputed). Once every finding is Fixed or Accepted, the
-orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks again, then merge into
+orchestrator tells the branch's agent to merge: merge origin/main into the branch, run the checks again (`node web/test/run-all.mjs`, whole), then merge into
 main (no force-push, no rebase). After each such merge the orchestrator deploys main (`web/deploy/cloud-deploy.sh`,
 `web/deploy/README.md`). A Bosman Edition update goes to Club Legends first, on the
 preview (`web/deploy/README.md`, Preview), for at least a day, before everyone (skill `bosman-update`). The preview is
@@ -51,10 +55,12 @@ Keeping sessions and reviews cheap (the owner's decision of 7 December 2026, fro
 - A fresh session for each new topic; a finished one is archived (its role title can be reused). Long sessions re-read their whole history every turn.
 - Routine work (status checks, watchers, docs-only changes, small fixes) runs on Sonnet. The strongest model stays for the
   reviewer and for risky work: the engine and game code, save format and sync, payments, sign-in, deletion.
-- An author runs the checks for what the change touches (skill `web-checks`; for game code `same-save-check`) and says
-  which in the handoff. Those runs stay the author's: most of them (same-save, engine builds, real-data tests) do not run in
-  CI. Where CI is green on the handed-off head, the reviewer does not rerun the full suites; it runs the edge cases it picks
-  and the touched flow, and names them in the review file.
+- The author runs the full set here on the final head, `node web/test/run-all.mjs`, and gives its last line in the handoff (the
+  result, the commit, the time, any check that passed only at the second try). It runs the parts the branch changes, each whole;
+  for a docs-only branch it has nothing to run. While working, `--touched` is enough. The checks it does not have (same-save,
+  engine builds, real-data tests; for game code `same-save-check`) the author runs beside it and names.
+- The reviewer does not rerun the full set when that line is PASSED for the handed-off head; it runs the edge cases it picks
+  and the touched flow, and names them in the review file. A line for another commit, or none, goes back to the author.
 - Review by risk: a docs-only branch gets one light pass (no browser run). Code keeps the full review. Risk decides only
   the checks (game code, saves, payments, sign-in and deletion get the most); every review of a change to code still asks
   "what can a player no longer see or do?" (the 7 December lesson above).

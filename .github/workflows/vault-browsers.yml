@@ -1,14 +1,10 @@
 # The browser's storage of the saves (web/vault.js) in Firefox's and Safari's engines: their IndexedDB is not Chromium's.
 # And how the page tells the end and a stop of the Asyncify engine, which these browsers get (end-check.mjs).
-# Only when the vault, the data sets' sync, that telling or their checks change, or by hand. WebKit on Linux is not an iPhone.
+# By hand only, for an emergency the owner asks for (2 January 2027). A session runs these checks in Chromium, and in these
+# browsers where its Playwright has them (node web/test/run-all.mjs). WebKit on Linux is not an iPhone.
 name: Vault in Firefox and WebKit
 
 on:
-  push:
-    branches: [main, "claude/**"]
-    paths: ["web/vault.js", "web/disk.js", "web/onecopy.js", "web/datasets.js", "web/test/onecopy-check.cjs", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", "web/test/end-check.mjs", "web/test/fake-emscripten.js", ".github/workflows/vault-browsers.yml"]
-  pull_request:
-    paths: ["web/vault.js", "web/disk.js", "web/onecopy.js", "web/datasets.js", "web/test/onecopy-check.cjs", "web/test/vault-keep-check.cjs", "web/test/setsync-check.cjs", "web/test/end-check.mjs", "web/test/fake-emscripten.js", ".github/workflows/vault-browsers.yml"]
   workflow_dispatch:
 
 permissions:

@@ -17,7 +17,7 @@ this is the order the orchestrator follows with both sites running different cod
    skill `bosman-update`. Small fixes and server-only changes go straight to main: `cloud-deploy.sh`.
 2. **A fix for the live site while the preview holds unreleased work:** cherry-pick it onto a branch from `deploy/main`
    (the commit the live site runs, not main), review and test it, then `cloud-deploy.sh --from <commit>`. Then merge
-   the same fix into main too (merge origin/main, checks, merge), because `--promote` refuses unless the preview's
+   the same fix into main too (merge origin/main, `node web/test/run-all.mjs`, merge), because `--promote` refuses unless the preview's
    commit holds `deploy/main` (`promote-guard.sh`): otherwise the promote would take the fix away. Deploy the preview
    again from main, then promote.
 3. **`--promote` only on the owner's go.** It deploys the preview's very image to the live site, no rebuild, and moves

@@ -1,7 +1,7 @@
 // The game ends after refusing a save (endtext.js): the page says the save cannot be loaded and what to do, not
 // "an error of its own, send to the developer". Another error box before the end keeps that message.
 // On the Asyncify engine (Firefox, and every browser without JSPI) a stop must be told as a stop, and Exit Game as the end.
-// BROWSER=firefox or webkit where Playwright has them (CI: vault-browsers.yml).
+// BROWSER=firefox or webkit where Playwright has them.
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/end-check.mjs
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';

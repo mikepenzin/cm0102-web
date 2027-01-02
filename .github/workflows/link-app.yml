@@ -9,24 +9,9 @@
 #   the app looks for updates. Secrets are read in this job only, which never runs for a pull request.
 name: CM01/02.app Link
 
+# By hand only (the owner, 2 January 2027): the Linux tests run in the session that makes the change (node web/test/run-all.mjs
+# link). The Windows app, its installer and the Rust tests on Windows can be made here alone: start it for a change of desktop/.
 on:
-  push:
-    paths:
-      - "desktop/**"
-      - "web/online.mjs"
-      - "web/onlinepass.mjs"
-      - "tests/online/link_*.mjs"
-      - "tests/online/fake_game.mjs"
-      - "tests/online/vectors/**"
-      - ".github/workflows/link-app.yml"
-  pull_request:
-    paths:
-      - "desktop/**"
-      - "web/online.mjs"
-      - "tests/online/link_*.mjs"
-      - "tests/online/fake_game.mjs"
-      - "tests/online/vectors/**"
-      - ".github/workflows/link-app.yml"
   workflow_dispatch:
     inputs:
       publish:

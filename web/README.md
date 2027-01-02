@@ -395,7 +395,7 @@ after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit in `.github/workflows/vault-browsers.yml`; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+and WebKit where Playwright has them (until 2 January 2027 at GitHub); on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
 root or sudo; not in CI).
 
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
@@ -1549,9 +1549,9 @@ there (skill `early-access`, step 6). A change that takes a feature off the play
 refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
 place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check runs:
 
-- **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
-  review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
-  the browser checks in groups; a new check goes into a group in the workflow's matrix, well under its time limit. The
+- **CI** is the full run on the machine of the change, `node web/test/run-all.mjs` (since 2 January 2027; GitHub runs none by
+  itself): `npm test`, and every check that `test/checks.mjs` lists without a `why`. A new check goes into that list, and into a
+  group of the matrix of `.github/workflows/web.yml`, which is started by hand only, in an emergency. Its
   browser jobs check out `web/`, `tools/clean_files/` and `docs/web-port/` only: a check that reads a file elsewhere needs its folder there.
 - **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
@@ -4441,7 +4441,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
   given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
   gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
-  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
+  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (the full run tries them there).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.
@@ -4511,8 +4511,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   and the hop.
   Needs Playwright.
 
-GitHub runs the unit tests and the page, editor and cloud checks on each push that changes `web/`
-(`.github/workflows/web.yml`).
+`node web/test/run-all.mjs` runs them: the unit tests, the Angular ones and every browser check that needs no game files,
+with the native and the Link tests when a change touches those (the head of the file says how; the list with each check's time
+is `test/checks.mjs`). GitHub runs none by itself: the workflows are started by hand, in an emergency.
 
 `RECOMP_GUARD=1` is a test switch of the native game (macOS, Linux): the guest memory that the browser build keeps for
 itself (`rt_layout.h` `RT_HOST_FROM` to `RT_HOST_TO`: 0x21000000 to 0x60000000 in a desktop build, the browser's

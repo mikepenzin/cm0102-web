@@ -41,8 +41,8 @@ the design; web/i18n.js the code; web/i18n-<code>.js the tables. The English tex
 5. `NODE_PATH=$(npm root -g) node web/test/i18n-check.mjs`: the sweep (any English outside a translated text fails).
 6. A change to a label: `NODE_PATH=$(npm root -g) node web/test/screens.mjs <folder> <code>` for de, nl and fr at least
    ("everything fits"); look at the shots.
-7. Commit the English and the tables, and push them together: the English alone leaves stale entries, and CI on main
-   (`npm test`) goes red.
+7. Commit the English and the tables, and push them together: the English alone leaves stale entries, and `npm test` fails on main
+   for everyone.
 
 ## Pitfalls met
 
