@@ -2,7 +2,7 @@
 
 2 January 2027, against main 95104648. Author: session_011yNyNoi8PSovz1fR4JG7dk.
 
-**Verdict on a43cdffc: READY once Web is green on this head (Firefox and WebKit are; Web was still running when this was written). C659, C661, C663 and C665 Fixed.** The setting stays off. Before it goes on for more than admins: the privacy text live, and a start on an iPhone looked at.
+**Verdict on a43cdffc: READY (Web, Firefox and WebKit are green on this head). C659, C661, C663 and C665 Fixed.** The setting stays off. Before it goes on for more than admins: the privacy text live, and a start on an iPhone looked at.
 
 **Verdict on bfcd9020: with the setting off it may go in as far as players are concerned; nothing changes for them. C659, C661 and C665 must be answered before the setting goes on anywhere (C663 is Fixed in 4bc3b43d).**
 
