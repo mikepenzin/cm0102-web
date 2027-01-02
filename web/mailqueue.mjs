@@ -33,7 +33,11 @@ export function createMailQueue({ s3, mail = null, log = () => {}, now = () => D
   const entries = async () => (await s3.list(QUEUE)).map((o) => ({ key: o.key, modified: o.modified ?? '', m: PATH.exec(o.key) }))
     .filter((o) => o.m && kinds[o.m[2]]).map(({ key, modified, m }) => ({ key, modified, id: m[1], kind: m[2], ref: m[3], tier: kinds[m[2]].tier }));
 
-  // One entry: 'full' when there is no room for its tier now, 'sent', or null.
+  // Those that Resend gave no answer to (or a 5xx). Two in a row with none sent between them: it fails now, and the round ends, so
+  // that an outage leaves two emails in doubt and not a day of them (review C399); one that always fails holds nobody. They go first
+  // in their tier, well before the day on which an email still in doubt is dropped.
+  const doubt = new Set();
+  // One entry: 'full' when there is no room for its tier now, 'sent', 'maybe' (no answer, or too early to ask it again), or null.
   async function one({ key, id, kind: name, ref }) {
     const k = kinds[name], got = await s3.getWithEtag(key);
     if (!got) return null;
@@ -44,7 +48,7 @@ export function createMailQueue({ s3, mail = null, log = () => {}, now = () => D
       await s3.delete(key);
       return null;
     }
-    if (rec.next && t < Date.parse(rec.next)) return null;
+    if (rec.next && t < Date.parse(rec.next)) return doubt.has(key) ? 'maybe' : null;
     const stamp = new Date(t).toISOString();
     const etag = await s3.put(key, json({ ...rec, claim: stamp, tried: rec.tried ?? stamp }), { type: 'application/json', ifMatch: got.etag });
     if (!etag) return null;                                // the other machine has it, or the account was deleted
@@ -62,22 +66,23 @@ export function createMailQueue({ s3, mail = null, log = () => {}, now = () => D
     const sent = await mail.send({ ...message, as: id, tier: k.tier, key: `${name}.${ref}/${id}`, onFail: (w, x) => { why = x ?? {}; } });
     if (sent) { await s3.delete(key); return 'sent'; }
     await back(why.room ? 0 : why.maybe ? MAYBE_MS : REFUSED_MS, Boolean(why.maybe || rec.tried));
-    return why.room ? 'full' : null;
+    return why.room ? 'full' : why.maybe ? 'maybe' : null;
   }
   // Everything that can go now: what somebody waits for first, then the oldest.
   async function drain() {
     const full = new Set(), seen = new Set();
-    let sent = 0;
-    for (;;) {
+    let sent = 0, unsure = 0;
+    while (unsure < 2) {
       // Listed again after each email: one that came meanwhile and that somebody waits for goes before the news.
       const e = (await entries()).filter((x) => !seen.has(x.key) && !full.has(x.tier))
-        .sort((a, b) => a.tier - b.tier || (a.modified < b.modified ? -1 : a.modified > b.modified ? 1 : a.key < b.key ? -1 : 1))[0];
+        .sort((a, b) => a.tier - b.tier || doubt.has(b.key) - doubt.has(a.key) || (a.modified < b.modified ? -1 : a.modified > b.modified ? 1 : a.key < b.key ? -1 : 1))[0];
       if (!e) break;
       if (mail.room && !await mail.room(e.tier)) { full.add(e.tier); continue; }
       seen.add(e.key);
       const r = await one(e).catch((err) => { log(`mail: an email for ${e.id} not looked at: ${err.message}`); return null; });
+      if (r === 'maybe') { doubt.add(e.key); unsure++; } else doubt.delete(e.key);
       if (r === 'full') full.add(e.tier);
-      if (r === 'sent') { sent++; if (pace) await new Promise((ok) => setTimeout(ok, pace)); }
+      if (r === 'sent') { sent++; unsure = 0; if (pace) await new Promise((ok) => setTimeout(ok, pace)); }
     }
     return sent;
   }

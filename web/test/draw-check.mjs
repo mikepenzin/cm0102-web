@@ -25,7 +25,7 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 // The first month a month back, so the admin's Draw now has a finished month to draw (the server's is 2026-11).
 const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 let emails = { on: true, day: '2027-01-02', sent: 70, limit: 100, full: false, monthSent: 171, monthLimit: 3000, kept: 30, waiting: { news: 31, thanks: 1 }, dated: { christmas: 9 }, last: '2027-01-03'};
-const reminders = { christmas: { accounts: 280, reminded: 81, waiting: 9, kept: 3, deleted: 0, none: 150, before: 30, own: 5, prize: 1, missed: 1, unread: 0 }, goodbye: { told: 2, waiting: 1, deleted: 0 } };
+const reminders = { christmas: { accounts: 280, reminded: 81, waiting: 9, kept: 3, deleted: 0, none: 150, before: 30, own: 5, prize: 1, ended: 0, missed: 1, unread: 0 }, goodbye: { told: 2, waiting: 1, deleted: 0 } };
 const site = await startDemoSite({ draw: { first: lastMonth, mailView: async () => emails, remindersView: async () => reminders }, adminToken: TOKEN });
 const { BASE, google, mails } = site;
 const browser = await chromium.launch();

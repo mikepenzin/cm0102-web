@@ -3290,11 +3290,12 @@ Resend's free plan takes 100 emails a day (a UTC calendar day) and 3000 a month,
 the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs, "Usage limits"). `CM_MAIL_LIMITS` says the limits.
 
 - **One count** (`mailbudget.mjs`, `mail/budget.json`, the main site's machines and the preview together): a place is taken
-  before an email goes (If-Match) and given back when Resend refused it. Resend's own figures (`x-resend-daily-quota`,
+  before an email goes (If-Match) and given back when Resend refused it or did not answer. Resend's own figures (`x-resend-daily-quota`,
   `x-resend-monthly-quota`) correct it. A 429 for the quota: nothing more until midnight UTC, whatever the count says.
 - **The order.** First what somebody waits for: an answer to a report, a winner, the thank-you, the welcome. 30 of the 100 a
   day and 300 of the 3000 a month stay free for these. Then what has a day: the end of a prize, the Christmas reminder, the
-  goodbye (each keeps its own state and asks again each hour; nothing is deleted before its email was accepted). Then the
+  goodbye (each keeps its own state and asks again each hour; nothing is deleted before its email was accepted, and a 409,
+  "this key was used with another text", is not that: tried until the key has lapsed, 24 hours, at worst a second email). Then the
   news, only when none of those waits: they said so at their last hourly look (from 03:00 UTC one that did not look is off).
 - **The queue** (`mailqueue.mjs`, `mail/queue/<account id>/<kind>.<ref>.json`): the winner's email, the news, the welcome and
   the thank-you (`welcomemails.mjs`) wait there until Resend took them, each 5 minutes and at once for a new one. An entry has
@@ -3302,11 +3303,12 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
   no address and no name. The email is made when it goes: an account deleted, a stop or a leave meanwhile drops it. Too old is
   dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
   the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
-  dropped. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
+  dropped. When two in a row get no answer (or a 5xx), the round ends, and the next begins with those two: an outage leaves
+  two in doubt, not a day's. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
 - **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes.
   Then numbers only, counted when the tab is opened (kept 10 minutes; `/api/admin/draw?reminders`): every account once by what
   becomes of its Christmas reminder (christmas.mjs `view`: reminded, waiting, a member now, deleted; or none, and why; files
-  with no record are a warning), and the goodbyes told, waiting and deleted (cloudend.mjs `view`).
+  with no record are a warning in the two days it looks, then they are the goodbye's), and the goodbyes told, waiting and deleted (cloudend.mjs `view`).
 - The preview sends answers to reports only, and counts them. Tests: `test/mailqueue.test.js` (a stand-in for Resend that
   refuses at 100, `test/fakeresend.mjs`), `draw-check.mjs` (the Draw tab).
 

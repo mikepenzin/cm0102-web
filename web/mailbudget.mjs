@@ -54,7 +54,7 @@ export function createMailBudget({ store, limits = limitsOf(), log = () => {}, n
         b.sent++; b.monthSent++;
         slot.sent = b.sent; slot.monthSent = b.monthSent;
         return true;
-      });
+      }).catch((err) => { log(`mail: the count not written: ${err.message}`); return false; });
       // The count not read or not written: what somebody waits for goes all the same (Resend itself says when it is full).
       if (!written) slot = tier > 1 ? null : { day: dayOf(now()), month: dayOf(now()).slice(0, 7), uncounted: true };
       if (!slot && tier > 1) shut.set(tier, now() + 60000);

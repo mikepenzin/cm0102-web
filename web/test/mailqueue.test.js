@@ -262,6 +262,81 @@ test('an answer that did not come: asked again under the same key, never twice; 
   assert.ok(s.logs.some((l) => /may have gone a day ago/.test(l)));
 });
 
+for (const down of ['before', 'error']) test(`C399: Resend fails for five minutes (${down}) after a draw: the news of all 120 players arrives, once each`, async () => {
+  const s = site({ players: 120, start: '2027-01-01T00:40:00Z' });
+  await s.ready;
+  const m = s.machine();
+  await looked(m.budget);
+  await news(m, 1, 120);
+  s.resend.down = down;
+  await m.queue.run();
+  assert.ok(s.resend.asked <= 2, `two asked tell that it fails, not ${s.resend.asked}`);
+  assert.equal((await m.budget.view()).sent, 0, 'no answer: no place is taken');
+  s.resend.down = null;
+  for (let i = 0; i < 2 * 288; i++) { s.after(5 * 60000); if (i % 12 === 0) await looked(m.budget); await m.queue.run(); }
+  assert.deepEqual([s.resend.taken.length, Object.values(counts(s.resend.taken)).every((n) => n === 1), await s.waiting()], [120, true, []]);
+});
+
+test('C399: four hours without Resend: the same two are asked again, and an answer to a report still goes after', async () => {
+  const s = site({ players: 120, start: '2027-01-01T00:40:00Z' });
+  await s.ready;
+  const m = s.machine();
+  await looked(m.budget);
+  await news(m, 1, 120);
+  s.resend.down = 'before';
+  for (let i = 0; i < 48; i++) { await m.queue.run(); s.after(5 * 60000); }
+  assert.equal(new Set(s.resend.requests.map((r) => r.key)).size, 2);
+  assert.equal((await m.budget.view()).sent, 0);
+  s.resend.down = null;
+  assert.equal(await m.mail.send({ to: 'a@example.com', subject: 's', text: 't' }), true);
+  for (let i = 0; i < 2 * 288; i++) { s.after(5 * 60000); if (i % 12 === 0) await looked(m.budget); await m.queue.run(); }
+  assert.equal(Object.values(counts(s.resend.taken)).filter((n) => n === 1).length, 121);
+});
+
+test('C399: one email that always fails does not hold the others', async () => {
+  const s = site({ players: 20 });
+  await s.ready;
+  const m = s.machine();
+  await looked(m.budget);
+  await news(m, 1, 20);
+  s.resend.poison = (x) => x.to[0] === 'p7@example.com';
+  for (let i = 0; i < 4; i++) { await m.queue.run(); s.after(5 * 60000); }
+  assert.deepEqual([s.resend.taken.length, (await s.waiting()).length], [19, 1]);
+});
+
+test('C701: the store refuses the count: what somebody waits for goes, the news waits, and no look fails', async () => {
+  const s = site();
+  await s.ready;
+  const store = { ...s.s3, put: async (k, ...a) => { if (k === BUDGET_KEY) throw new Error('503'); return s.s3.put(k, ...a); } };
+  const budget = createMailBudget({ store, now: s.now });
+  const mail = createMailer({ apiKey: 'a made up key', fetch: s.resend.fetch, budget });
+  assert.equal(await mail.send({ to: 'a@example.com', subject: 's', text: 't' }), true);
+  assert.equal(await mail.send({ to: 'a@example.com', subject: 's', text: 't', tier: 3 }), false);
+  await mail.round('christmas');
+  assert.equal(s.resend.taken.length, 1);
+});
+
+test('C702: a key used up by a request that failed is no sign of an email: nothing is deleted before Resend took the goodbye', async () => {
+  const s = site({ players: 1, start: '2027-01-20T22:30:00Z', resend: { keepsFailed: true } });
+  await s.ready;
+  const dropped = [], s3 = { ...s.s3, head: async () => null, list: async (p) => (p === 'saves/1/' ? [{ key: 'saves/1/a.sav.gz', modified: '2026-12-01T00:00:00Z' }] : s.s3.list(p)) };
+  const end = createCloudEnd({ s3, cloud: { ...s.cloud, dropCloudFiles: async (x) => { dropped.push(x); } }, mail: s.machine().mail, now: s.now });
+  await end.tick();
+  s.after(HOUR);
+  s.resend.down = 'error';
+  await end.tick();                                          // 23:30: a 500
+  s.resend.down = null;
+  s.after(HOUR);
+  await end.tick();                                          // another day in the text: 409
+  const mine = () => s.resend.taken.filter((x) => x.to[0] === 'p1@example.com').length;
+  assert.deepEqual([mine(), (await s.get('cloudend/1.json')).deleteAfter], [0, undefined]);
+  for (let i = 0; i < 26; i++) { s.after(HOUR); await end.tick(); }
+  const rec = await s.get('cloudend/1.json');
+  assert.equal(mine(), 1);
+  assert.ok(Date.parse(rec.deleteAfter) >= s.resend.taken.find((x) => x.to[0] === 'p1@example.com').at + 14 * DAY, 'two weeks from the email that went');
+  assert.deepEqual(dropped, []);
+});
+
 test('too many in one second is not a full day: a moment later it goes', async () => {
   const s = site();
   await s.ready;
@@ -327,13 +402,18 @@ test('who gets the Christmas reminder: every account counted once, found = remin
   const cloud = { ...s.cloud, plansOf: async (subs) => new Map(await Promise.all(subs.map(async (x) => [x, await s.cloud.planOfSub(x)]))) };
   const xmas = createChristmas({ s3, cloud, now: s.now });
   const v = await xmas.view();
-  assert.deepEqual(v, { accounts: 13, reminded: 2, waiting: 1, kept: 1, deleted: 1, none: 3, before: 1, own: 1, prize: 1, missed: 1, unread: 1 });
+  assert.deepEqual(v, { accounts: 13, reminded: 2, waiting: 1, kept: 1, deleted: 1, none: 3, before: 1, own: 1, prize: 1, missed: 1, ended: 0, unread: 1 });
   const { accounts, ...rest } = v;
   assert.equal(Object.values(rest).reduce((a, n) => a + n, 0), accounts);
   await rec('9', { reminded: 'x' });
   assert.equal((await xmas.view()).missed, 1);
   s.after(11 * 60000);
   assert.deepEqual([(await xmas.view()).missed, (await xmas.view()).reminded], [0, 3]);
+  // C703: once the two days are over Christmas looks for nobody: files with no record are of Cloud Saves that ended since, the goodbye's.
+  await s.s3.delete('christmas/2026/9.json');
+  s.at('2027-01-20T00:00:00Z');
+  const later = await xmas.view();
+  assert.deepEqual([later.missed, later.ended], [0, 1]);
   for (const [id, x] of [['1', { told: 'x', deleteAfter: 'x' }], ['2', { seen: 'x' }], ['3', { deleteAfter: 'x', deleted: 'x' }]]) await s.put(`cloudend/${id}.json`, x);
   assert.deepEqual(await createCloudEnd({ s3: s.s3, cloud, now: s.now }).view(), { told: 1, waiting: 1, deleted: 1 });
 });

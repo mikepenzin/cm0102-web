@@ -1973,7 +1973,7 @@ function renderDraw() {
     const c = r.christmas, g = r.goodbye, line = (t) => `<p class="small" style="margin:0 0 6px">${t}</p>`;
     return (r.failed ? line('<span class="warn">Who gets the Christmas reminder could not be counted now.</span>') : '')
       + (c ? line(`Christmas reminder: ${num(c.accounts)} accounts. To get it: ${num(c.reminded + c.waiting + c.kept + c.deleted)} (reminded ${num(c.reminded)}, still waiting ${num(c.waiting)}, a member now ${num(c.kept)}, reminded and deleted after two weeks ${num(c.deleted)}).`)
-        + line(`Get none: ${num(c.none + c.before + c.own + c.prize)} (no cloud files ${num(c.none)}, files from before Christmas ${num(c.before)}, Cloud Saves of their own ${num(c.own)}, a draw prize's own rule ${num(c.prize)}).`)
+        + line(`Get none: ${num(c.none + c.before + c.own + c.prize + c.ended)} (no cloud files ${num(c.none)}, files from before Christmas ${num(c.before)}, Cloud Saves of their own ${num(c.own)}, a draw prize's own rule ${num(c.prize)}, Cloud Saves ended since ${num(c.ended)}).`)
         + (c.missed ? line(`<span class="warn">${num(c.missed)} with cloud files and not found yet.</span>`) : '') + (c.unread ? line(`<span class="warn">${num(c.unread)} could not be read now.</span>`) : '') : '')
       + (g ? line(`Goodbye when Cloud Saves end: told ${num(g.told)}, still waiting ${num(g.waiting)}, deleted after two weeks ${num(g.deleted)}.`) : '');
   };
