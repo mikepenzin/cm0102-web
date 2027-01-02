@@ -12,8 +12,8 @@ Plays the Charity Shield (the save of its eve: tests/fixtures/cup_eves.py, shiel
 Held against plain, and the control, may differ in one thing only. While a line waits the other matches of the day go on, so at a slower speed they end at another time
 and the game's heap is filled in another order; and the game saves a few records with addresses of its heap left in them (club history.tmp, staff history.tmp). So each byte
 that differs must lie in a word that is a heap address in both saves, and these words must have moved by a few distances only. The control differs in the saved Commentary
-Speed too (one byte of human_manager.dat). Any other byte fails. Measured on 1 January 2027: held against plain 51 words; the original by itself, very slow against medium, more.
-By hand, up to two hours: it needs the game files and a native program.
+Speed too (one byte of human_manager.dat). Any other byte fails. Measured on 2 January 2027: held against plain the same save, byte for byte (the day before, with every line held four seconds, 51 words); the original by itself, very slow against medium, more.
+By hand, about half an hour: it needs the game files and a native program.
 """
 import concurrent.futures
 import os
