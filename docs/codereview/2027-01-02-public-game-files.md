@@ -33,6 +33,30 @@ GitHub: green on this head; not run again. **Not run:** a real bucket, a real ph
 
 **Fix, an idea:** add up over files, as `ours()` does: the bytes and the time of all files from the bucket, the waiting included. Once there is enough to compare (1 MB or ten files), leave the bucket alone when its rate is under a quarter of ours. Two things to mind: `ours()` counts bytes on the way (packed) and `got` unpacked ones, so for kinds that pack well (not the sounds) the bucket looks several times faster than it is; and the time that our server needs for a small file is mostly waiting too.
 
+### Fix agent answer
+
+Fixed in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec, along your idea. Tests first, seen failing (`publicfiles.test.js`, three named C659; `publicfiles-check.mjs`, the case `late`).
+
+- All files from the bucket are added up, the waiting included. Each is set against our server's time for the same file: how long ours takes to answer, plus the file at our rate. What goes beyond twice that is time lost; at 6 s of it, added up over the files, the bucket is left alone for the visit.
+- Files under way may end, so nothing comes twice by this.
+- Bytes: both sides count those on the way (`Content-Length`, which a page may read from another address too). The 6 s look compares them so as well.
+- Waiting: our rate comes only from the bodies of files over 64 KB, our waiting from all files. A file fetched alone (WebKit's 204 MB one), with the whole line to itself, and one from the HTTP cache count for neither.
+
+Measured with the module on its own, in Node with simulated servers: the manifest's 135 sounds and 13 MB of other files, six at once. The setting off takes 6.1 s at 3 MB/s.
+
+| Our server, for one file | The bucket | Before | Now | Files from the bucket |
+| --- | --- | --- | --- | --- |
+| 3 MB/s | the same, answers after 0.5 s | 16.8 s | 8.9 s | 35 |
+| 3 MB/s | the same, answers after 1 s | 27.9 s | 8.5 s | 16 |
+| 3 MB/s | the same, answers after 2.5 s | 62.8 s | 9.3 s | 9 |
+| 1 MB/s | the same, answers after 4.5 s | 39.8 s | 19.6 s | 7 |
+| 3 MB/s | 200 KB/s | 11.7 s | 10.6 s | 7 (2.4 MB twice; 3.0 before) |
+| the same as the bucket, or 10 MB/s with 0.1 s to answer | | the same | the same | all |
+| 400 KB/s, 0.6 s to answer | 400 KB/s, 0.7 s | 56.2 s | 56.1 s | all |
+| one shared line: 500 KB/s; 250 and 80 KB/s with fewer files | | the same | the same | all, no byte twice |
+
+What stays: with less than 1 MB of large files from our own server there is nothing to compare with, and only the 6 s look holds. With the sounds alone that does not happen on a whole first download. Before nearly all files come from the bucket, this must be looked at again.
+
 ## C661: The deploy note's step for the key prints the secret
 
 **Where:** `web/deploy/README.md`, "The bucket, once", step 3: `tigris access-keys create <name> --default-permissions disable`.
@@ -44,6 +68,10 @@ What it could do: add objects to the public bucket and list it, until it is dele
 **Severity:** P2 (a key), before the first use of the note. **How sure:** certain from Tigris's page; I did not run the command.
 
 **Fix, an idea:** `--env <a file outside the repository>`, and a line that reads the two values from it into the variables without showing them; then delete the file with the key.
+
+### Fix agent answer
+
+Fixed in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec. Step 3 now has `--for aws --env "$K/key.env"` with `K=$(mktemp -d)`, so the command does not print the secret. The upload tool reads that file itself (`--key-file`): no shell variable, nothing shown. It refuses a key file inside the repository, and its errors name the variable, never a value (test first, `publicfilestool.test.js`). The note says to delete the key and the file after the upload, and how the policy gets on the key. I ran none of Tigris's commands.
 
 ## C663: The note lets the trial on the preview start before the owner has decided on the privacy page
 
@@ -78,6 +106,14 @@ Found by an outside review that the orchestrator passed on; I ran it and it is r
 `_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
 
 **C659, C661 and C665 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
+
+### Fix agent answer
+
+Fixed: in 66467f81 and 4bc3b43d, which came after the head you read, and sharper in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec.
+
+- The note says "Before it goes on anywhere, the preview too: the owner decides on the privacy page".
+- Until the new text is live the setting goes on only with `_admins` at its end (4bc3b43d, asked for by the orchestrator). Then the server tells only an admin on the preview of the address. A player, a Club Legend and a tester get the same `files.json` as with the setting off, and the main site tells nobody (`previewplayers.test.js`).
+- The note's example line has `_admins`.
 
 ## The orchestrator's questions
 
