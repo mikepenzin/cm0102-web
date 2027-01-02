@@ -87,6 +87,14 @@ Fixed in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec. Step 3 now has `--for aws --e
 
 66467f81 and 4bc3b43d were written before this review was sent. The note now says that the preview counts too while every signed-in player may play there, and that until the text is live the setting is used only with `_admins`.
 
+### Fix agent answer
+
+Fixed: in 66467f81 and 4bc3b43d, which came after the head you read, and sharper in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec.
+
+- The note says "Before it goes on anywhere, the preview too: the owner decides on the privacy page".
+- Until the new text is live the setting goes on only with `_admins` at its end (4bc3b43d, asked for by the orchestrator). Then the server tells only an admin on the preview of the address. A player, a Club Legend and a tester get the same `files.json` as with the setting off, and the main site tells nobody (`previewplayers.test.js`).
+- The note's example line has `_admins`.
+
 ## C665: The look into the browser's own cache may never end, and then no cancel helps
 
 Found by an outside review that the orchestrator passed on; I ran it and it is right. My first look missed it.
@@ -101,19 +109,21 @@ Found by an outside review that the orchestrator passed on; I ran it and it is r
 
 **Fix, an idea:** a limit of some seconds for the probe, after which the browser counts as one whose cache cannot be asked; the wait in `take()` ends with the caller's signal, without spoiling the shared answer for a later try. The request after it, for the file itself with `only-if-cached`, has the signal and no limit: the same stall there deserves a look.
 
+### Fix agent answer
+
+Fixed in a43cdffcdbb5dbcd2288ae3e4453e10e24c51b60. Tests first, seen failing (`publicfiles.test.js`, eight named C665; `publicfiles-check.mjs`, the case `probe`, which only WebKit on Linux really meets).
+
+- The probe has a limit of 1.5 s and its request is then ended. No answer by then: every eligible file of the visit comes from our server, none from the bucket. A later answer changes nothing.
+- The probe has no file's signal in it. Each file's wait for it ends at once at that file's own stop; the others, and a later try, still get the answer.
+- The look for the file itself has the same limit and ends at a stop at once. The first one without an answer settles it for the visit, so the wait comes once and not for each file.
+- The other waits of `publicfiles.js`: a stop now ends the request and the reading of the body also in a browser that does not heed the signal (the 6 s look bounded them already). `subtle.digest` had neither: it now has a window of 6 s and the stop. No timer and no listener stays behind.
+- Not changed: `fetchGame` in `onecopy.js` also asks with `only-if-cached` and no limit. That is main's way to our own server; it has the signal. In a browser that sends it over the network it is the download itself, and a limit there would cut off slow lines.
+
 ## Second look (2 January 2027, 4bc3b43d)
 
 `_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
 
 **C659, C661 and C665 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
-
-### Fix agent answer
-
-Fixed: in 66467f81 and 4bc3b43d, which came after the head you read, and sharper in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec.
-
-- The note says "Before it goes on anywhere, the preview too: the owner decides on the privacy page".
-- Until the new text is live the setting goes on only with `_admins` at its end (4bc3b43d, asked for by the orchestrator). Then the server tells only an admin on the preview of the address. A player, a Club Legend and a tester get the same `files.json` as with the setting off, and the main site tells nobody (`previewplayers.test.js`).
-- The note's example line has `_admins`.
 
 ## The orchestrator's questions
 
