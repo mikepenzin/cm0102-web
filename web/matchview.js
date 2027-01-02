@@ -357,7 +357,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
     picture.patient = !picture.brief && !picture.hasty && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     const stands = paused(v); if (stands) dt = 0;              // pause is pause: nothing on the pitch moves (the owner, 2 January 2027)
-    picture.holds = !picture.patient && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
+    // Not at Very Fast: the original leaves out every pause there (0x6b5686), ours too, so the match cannot wait and the bar would fall behind.
+    picture.holds = !picture.patient && speed(v) !== 20 && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     const net = picture.goals; if (!stands || !stood) picture.frame(dt); stood = stands;
     if (net !== picture.goals) look();                         // in the net: the score at once

@@ -3027,7 +3027,12 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   only when that touch is told, and never for a shot (`way()`).
 - *While the match stands at a line* nobody stands still (`idle()`): the men walk about their places, each within his part of the pitch, the taker of a free kick steps back
   from the ball, and near the goal the nearest four go towards the wall's place. Only for the eye: the paths stay. Not with less motion.
-- *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
+- *A goal and its line* (the owner, 2 January 2027): the shot flies, and "GOAL FOR ...!!", the score and the row among the events come with the ball in the net, a goal that will be disallowed too. Until then the
+  line before stays on the bar. At Medium and slower the line is one of those kept back (`due`); at Fast, Faster and Fastest it alone is (`kept`, `holds`, six seconds at most). The game can be at its next line by
+  then: ours shows the goal's first all the same, long enough to be read (`READ`, `QUICK`). At Very Fast, online and with less motion the match cannot wait, and the line comes first.
+- *Pause is pause* (the owner, 2 January 2027): while the match is paused, by the player or a friend (`paused()`: the count the live step itself asks), nothing on the pitch moves, and a ball on its way goes on
+  after it. Half time is no pause: they run off. Checks: `matchcup-check.mjs --pace` and `--goal-pause`.
+- *Never before the line*, for everything else: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
   not get there before its line is on the match screen. An event that gets no line is played once it is over: when it has left the game's ring of the last twelve (`MatchNotes.over`). Until
   then an important event can still bring a line for it, while the match went on for several ticks with no line waiting. `matchcup-check.mjs` counts the moves that came before their line: none.
 - *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
@@ -3035,13 +3040,13 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
 - *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar. It is the original's
   own pause between two lines, only longer (15 seconds at most), so the match is the same: the save differs only in leftover heap addresses, as it does between two of the original's own Commentary
-  Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with
+  Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card that is being played holds the next line, at Fast only a goal. Not at Very Fast, where the original leaves out every pause (0x6b5686), not in online play, not with
   less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
 - *No jump between two lines* (`patient`: where the game waits, so Medium, Slow and Very Slow): the engine takes its steps and the next line in one go, so the game's line is on its own bar while the pitch is
   still at the one before. Our bar keeps it back (`due`, `said`, `late()` in `matchview.js`; the figures and the list too) until the ball is where its move begins: two thirds of a second as a rule, twelve at
   most. What is played until then is what the match did in between, the engine's own steps, some left out when they are many (`ways()`), never a step over a kick-off. Nobody runs quicker than 8.9 m/s and the ball
   flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
-  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. Nothing drawn for a second or more (another tab of the browser): what was told meanwhile is over, the newest line is on
+  ball to the middle (`fetch()`). Nothing glides and nothing is cut. A menu, another speed and the usual screen tell a line kept back at once. Nothing drawn for a second or more (another tab of the browser): what was told meanwhile is over, the newest line is on
   the bar at once and the men are where the match has them (`missed()`). At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
 - *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. One line takes
   about 2.1 seconds at Medium. The same match (210 lines) with the option on and off, in minutes: Very Slow 9.4 and 6.6, Slow 8.8 and 5.7, Fast 3.1 and 3.1, Very Fast 1 and 1; at Medium off 4.4, and on a machine
