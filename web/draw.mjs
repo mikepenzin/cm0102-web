@@ -74,9 +74,9 @@ export const entryKey = (sub) => `draw/entries/${sub}.json`;
 // joinUrl: where a player becomes a member (Buy Me a Coffee's membership page; else the site).
 // newsToken(sub) and newsSub(token): the signed token of a news email's stop link, and the account it names (null: none).
 // Without them no news is sent (an email with no way to stop it is not sent). queue: where the winner's email and the news wait
-// (mailqueue.mjs; the site's, or one of its own). mailView(): what the Draw tab says of the emails. pace: ms between two of them (Resend takes 10 a second).
+// (mailqueue.mjs; the site's, or one of its own). mailView(), remindersView(): what the Draw tab says of the emails. pace: ms between two of them (Resend takes 10 a second).
 export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, log = () => {}, now = () => Date.now(), first = '2026-11', site = '', joinUrl = '', pick = (n) => randomInt(n),
-  newsToken = null, newsSub = null, pace = 250, queue = createMailQueue({ s3, mail, log, now, pace }), mailView = null }) {
+  newsToken = null, newsSub = null, pace = 250, queue = createMailQueue({ s3, mail, log, now, pace }), mailView = null, remindersView = null }) {
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
   const listJson = async (prefix) => {
     const keys = (await s3.list(prefix)).map((o) => o.key).filter((k) => k.endsWith('.json'));
@@ -225,24 +225,15 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       next: dayText(`${nextMonth(nextMonth(month))}-01T00:00:00Z`, e.lang), email: e.email, joinUrl: joinUrl || site, site, stopUrl: `${base}/?news-off=${tok}` }),
       headers: { 'List-Unsubscribe': `<${base}/api/draw/news-off?t=${tok}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
   } });
-  // The emails a draw's record asks for, each with its addresses and how its subject reads (the catch-up's, mailcatchup.mjs).
-  async function mailsOf(r) {
-    if (!r?.winner) return [];
-    await loaded;
-    const at = Date.parse(r.at), all = ['en', ...CODES].map((l) => [translator(l), monthText(nextMonth(r.month), l)]);
-    const won = new Set(all.map(([t]) => winnerMail(t, {}).subject)), told = new Set(all.map(([t, month]) => resultsMail(t, { winner: r.winner.shown, month }).subject));
-    const list = await entries(true), own = list.find((e) => e.sub === r.winner.sub);
-    return [{ kind: 'winner', id: r.winner.sub, ref: r.month, at, emails: [r.winner.email, own?.email].filter(Boolean), was: (s) => won.has(s) },
-      ...(newsToken ? list : []).filter((e) => e.news && e.email && e.sub !== r.winner.sub && Date.parse(e.joined) <= at)
-        .map((e) => ({ kind: 'news', id: e.sub, ref: r.month, at, emails: [e.email], was: (s) => told.has(s) }))];
-  }
   // They go into the queue once (draw/mailed/): again after a stop in the middle, when what went meanwhile goes no second time
   // (mailqueue.mjs, the Idempotency-Key). Only for a record of this way (queued): those before it sent their own.
   let news = Promise.resolve();
   async function queueMails(r) {
     if (!queue.on) return;
-    const list = await mailsOf(r);
-    for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map((m) => queue.add(m.kind, m.id, m.ref, { at: m.at })));
+    const at = Date.parse(r.at);
+    const list = [{ kind: 'winner', id: r.winner.sub }, ...(newsToken ? await entries(true) : []).filter((e) => e.news && e.email && e.sub !== r.winner.sub && Date.parse(e.joined) <= at)
+      .map((e) => ({ kind: 'news', id: e.sub }))];
+    for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map((m) => queue.add(m.kind, m.id, r.month, { at })));
     await s3.put(mailedKey(r.month), json({ at: new Date(now()).toISOString(), news: list.length - 1 }), { type: 'application/json' });
     log(`draw: the emails of ${r.month}: the winner's, and the news for ${list.length - 1} player(s)`);
   }
@@ -457,7 +448,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
   return {
     join, leave, forget, state, tick, admin, adminView, record, prizeOf, use, flush, newsOff,
     newsSent: () => news,                                          // the last draw's emails, once all that can go now are sent
-    mailsOf: async (month) => mailsOf(await record(month)),
+    reminders: async () => (remindersView ? remindersView() : {}),
     start() {
       const run = () => tick().catch((e) => log(`draw: the hourly check failed: ${e.message}`));
       setTimeout(run, 30000);

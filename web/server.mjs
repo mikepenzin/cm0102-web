@@ -49,7 +49,6 @@ import { CHRISTMAS } from './christmas.js';
 import { mailersOf } from './mail.mjs';
 import { createMailBudget, limitsOf } from './mailbudget.mjs';
 import { createMailQueue, forgetMails } from './mailqueue.mjs';
-import { CATCHUP_MONTH, createCatchup } from './mailcatchup.mjs';
 import { createWelcomeMails } from './welcomemails.mjs';
 import { sealer } from './auth.mjs';
 import { createAnswerMail } from './answermail.mjs';
@@ -72,7 +71,7 @@ export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'la
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'mailcatchup.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
+export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules', 'source'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The licence of the code (GPL-3.0): the repository's own file, whole (web/deploy/stage.mjs puts it in the image).
@@ -518,7 +517,7 @@ export async function statsRoute(req, res, url, { answerMail = null, stats, clou
   if (path === '/api/admin/draw') {
     // The Draw tab (draw.mjs): its view, and the switches (only from the admin page, or with the token).
     if (!draw) { req.resume(); json(res, 404, { error: 'no draw on this server (it needs the store)' }); return; }
-    if (req.method === 'GET') { await bigJson(req, res, await draw.adminView()); return; }
+    if (req.method === 'GET') { await bigJson(req, res, url.searchParams.has('reminders') ? await draw.reminders() : await draw.adminView()); return; }
     const from = req.headers.origin;
     if (!(adminToken && bearer === adminToken) && (req.headers['x-cm'] !== '1' || (from && new URL(from).host !== req.headers.host))) {
       req.resume(); json(res, 403, { error: 'not from the admin page' }); return;
@@ -1430,9 +1429,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { site: mailer, answers: answerMailer } = mailersOf(process.env, { channel, log: (t) => console.log(t), budget: mailBudget });       // the preview: answers to reports only
   // What nobody would send again waits in the store until Resend took it (mailqueue.mjs); the main site's only.
   const mailQueue = !channel && store && cloud ? createMailQueue({ s3: store, mail: mailer, log: (t) => console.log(t) }) : null;
-  let catchup = null;                                      // mailcatchup.mjs, made below
-  const mailView = async () => { const q = await mailQueue.view(); return { on: mailQueue.on, waiting: q.waiting, ...await mailBudget.view(q), catchup: await catchup?.view() ?? null }; };
-  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, queue: mailQueue, mailView, log: (t) => console.log(t),
+  const mailView = async () => { const q = await mailQueue.view(); return { on: mailQueue.on, waiting: q.waiting, ...await mailBudget.view(q) }; };
+  let cloudEnd = null;                                     // cloudend.mjs, made below
+  const remindersView = async () => ({ christmas: await christmas?.view() ?? null, goodbye: await cloudEnd?.view() ?? null });
+  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, queue: mailQueue, mailView, remindersView, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
@@ -1444,11 +1444,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The welcome on a first sign-in, in the browser's language, and the thank-you to a new member, in the language of the account with
   // that email if it joined the draw (the page's then), else English (welcomemails.mjs). Replies go to CM_CONTACT.
   if (mailQueue) {
-    const mails = createWelcomeMails({ s3: store, cloud, queue: mailQueue, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact });
-    ({ hello, welcome } = mails);
-    catchup = createCatchup({ s3: store, mail: mailer, queue: mailQueue, due: async () => [...(await draw?.mailsOf(CATCHUP_MONTH)) ?? [], ...await mails.due()], log: (t) => console.log(t) });
+    ({ hello, welcome } = createWelcomeMails({ s3: store, cloud, queue: mailQueue, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact }));
     mailQueue.start();
-    catchup.start();
   }
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
@@ -1462,7 +1459,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const yearLink = createYearLink({ site: () => shareSite(channel, process.env), secret: yearLinkSecret(process.env),
     s3: store, log: (t) => console.log(t) });
   if (!channel && store) yearLink.start();
-  const cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),
+  cloudEnd = !channel && store && cloud && process.env.CM_CLOUD_GRACE !== 'off' ? createCloudEnd({ s3: store, cloud, mail: mailer, christmas, log: (t) => console.log(t),
     from: /^\d{4}-\d{2}-\d{2}$/.test(process.env.CM_CLOUD_GRACE_FROM ?? '') ? process.env.CM_CLOUD_GRACE_FROM : '2026-12-29',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     contact: /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '' }) : null;

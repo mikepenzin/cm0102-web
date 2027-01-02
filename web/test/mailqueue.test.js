@@ -1,15 +1,15 @@
-// How many emails a day (mailbudget.mjs), the queue (mailqueue.mjs), the welcome and the thank-you (welcomemails.mjs) and the catch-up
-// (mailcatchup.mjs), against a stand-in for Resend that refuses at 100. Made-up players only; no email goes out.
+// How many emails a day (mailbudget.mjs), the queue (mailqueue.mjs), the welcome and the thank-you (welcomemails.mjs),
+// and the counts on the admin page, against a stand-in for Resend that refuses at 100. Made-up players only; no email goes out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createMailer, mailersOf } from '../mail.mjs';
 import { BUDGET_KEY, createMailBudget, limitsOf } from '../mailbudget.mjs';
 import { createMailQueue } from '../mailqueue.mjs';
-import { CATCHUP_KEY, createCatchup } from '../mailcatchup.mjs';
 import { createWelcomeMails } from '../welcomemails.mjs';
 import { createDraw } from '../draw.mjs';
 import { createChristmas } from '../christmas.mjs';
+import { createCloudEnd } from '../cloudend.mjs';
 import { deletionSteps } from '../server.mjs';
 import { versionedStore } from './memstore.mjs';
 import { fakeResend } from './fakeresend.mjs';
@@ -36,8 +36,7 @@ function site({ players = 0, start = '2027-01-01T04:00:00Z', drawn = '2027-01-01
     const queue = createMailQueue({ s3: extra.s3 ?? s3, mail, log, now, pace: 0 });
     const draw = createDraw({ s3, cloud, mail, queue, now, log, pick: () => 0, pace: 0, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x', newsToken: (s) => `tok-${s}-${Math.random()}`, newsSub: (x) => x });
     const mails = createWelcomeMails({ s3, cloud, queue, site: 'https://cm0102.app', now });
-    const catchup = createCatchup({ s3, mail, queue, due: async () => [...await draw.mailsOf(MONTH), ...await mails.due()], log, now });
-    return { budget, mail, queue, draw, mails, catchup };
+    return { budget, mail, queue, draw, mails };
   };
   const ready = (async () => {
     await put(`accounts/${WINNER}.json`, { sub: WINNER, email: 'winner@example.com', name: 'Wim Winner', created: '2026-11-01T00:00:00Z' });
@@ -314,75 +313,29 @@ test('a draw whose machine stopped before its emails were in the queue: the next
   assert.deepEqual(counts(s.resend.taken), { 'winner@example.com': 1, 'p1@example.com': 1, 'p2@example.com': 1, 'p3@example.com': 1 });
 });
 
-// The December draw as the version before sent it: the winner and the first ones, refused from then on.
-async function december({ resend } = {}) {
-  const s = site({ players: 6, start: '2027-01-01T00:07:00Z', resend });
+test('who gets the Christmas reminder: every account counted once, found = reminded + waiting + a member now + deleted; kept 10 minutes', async () => {
+  const s = site({ players: 12, start: '2027-01-02T00:05:00Z' });
   await s.ready;
-  const old = createMailer({ apiKey: 'a made up key', fetch: s.resend.fetch }), subject = 'The January 2027 draw: Wim W. won';
-  for (const [to, title] of [['winner@example.com', 'You won a month of Club Legend'], ['p1@example.com', subject], ['p2@example.com', subject]]) await old.send({ to, subject: title, text: 't', as: '' });
-  await s.join('7', { news: false });
-  await s.join('8', { joined: '2027-01-01T09:00:00Z' });
-  await s.join('5', { lang: 'de' });
-  await old.send({ to: 'p5@example.com', subject: `Die Ziehung ${'x'}`, text: 't', as: '' });
-  await s.join('20', { created: '2027-01-01T10:00:00Z', joined: '2027-01-01T10:00:00Z', news: false });     // a welcome that was lost
-  await s.join('21', { created: '2027-01-01T10:00:00Z', joined: '2027-01-01T10:00:00Z', news: false });
-  s.at('2027-01-01T10:00:01Z');
-  await old.send({ to: 'P21@example.com', subject: 'Welcome to CM 01/02 Web, Annie!', text: 't', as: '' });
-  s.members.push(memberOf('m1@example.com'), memberOf('m2@example.com'), memberOf('m3@example.com', { at: '2026-12-20T00:00:00Z' }));
-  await old.send({ to: 'm2@example.com', subject: 'Thank you for becoming a Club Legend', text: 't', as: '' });
-  s.at('2027-01-02T12:00:00Z');
-  s.before = s.resend.taken.length;
-  return s;
-}
-
-test('the catch-up: what the list of Resend does not have goes, once, whatever runs it again', async () => {
-  const s = await december();
-  s.resend.taken[2].last = 'failed';                          // p2's was taken, then not sent: lost too
-  const a = s.machine(), b = s.machine();
-  await looked(a.budget);
-  await Promise.all([a.catchup.run(), b.catchup.run()]);
-  await Promise.all([a.queue.run(), b.queue.run()]);
+  const files = (id, modified) => ({ key: `saves/${id}/a.sav.gz`, modified });
+  const saves = [1, 2, 3, 4, 5, 6, 8, 9].map((i) => files(i, '2026-12-28T00:00:00Z'));
+  const s3 = { ...s.s3, list: async (p) => (p.startsWith('saves/') ? saves.filter((o) => o.key.startsWith(p)) : s.s3.list(p)) };
+  await s.put('christmas/2026/had.json', { subs: ['7'] });
+  const rec = (sub, x) => s.put(`christmas/2026/${sub}.json`, { sub, ...x });
+  await rec('1', { reminded: 'x' }); await rec('2', { reminded: 'x' }); await rec('3', { tries: 1 }); await rec('4', { kept: 'Cloud Saves' }); await rec('5', { reminded: 'x', deleted: 'x' });
+  s.plans[6] = { cloud: true }; s.plans[10] = { readFailed: true };
+  await s.put('prizes/8.json', { sub: '8', month: '2026-12', deleteAfter: '2027-02-14T00:00:00Z' });
+  const cloud = { ...s.cloud, plansOf: async (subs) => new Map(await Promise.all(subs.map(async (x) => [x, await s.cloud.planOfSub(x)]))) };
+  const xmas = createChristmas({ s3, cloud, now: s.now });
+  const v = await xmas.view();
+  assert.deepEqual(v, { accounts: 13, reminded: 2, waiting: 1, kept: 1, deleted: 1, none: 3, before: 1, own: 1, prize: 1, missed: 1, unread: 1 });
+  const { accounts, ...rest } = v;
+  assert.equal(Object.values(rest).reduce((a, n) => a + n, 0), accounts);
+  await rec('9', { reminded: 'x' });
+  assert.equal((await xmas.view()).missed, 1);
   s.after(11 * 60000);
-  await a.queue.run();
-  const got = s.resend.taken.slice(s.before).map((e) => e.to[0]).sort();
-  assert.deepEqual(got, ['m1@example.com', 'p20@example.com', 'p2@example.com', 'p3@example.com', 'p4@example.com', 'p5@example.com', 'p6@example.com']);
-  assert.deepEqual((await a.catchup.view()).found, { winner: { due: 1, missing: 0 }, news: { due: 6, missing: 5 }, welcome: { due: 2, missing: 1 }, thanks: { due: 2, missing: 1 } });
-  for (const m of [a, s.machine()]) { s.after(HOUR); await m.catchup.run(); await m.queue.run(); }
-  assert.equal(s.resend.taken.length, s.before + 7, 'the same job again: nothing');
-  // Its note lost: the list has them all now.
-  await s.s3.delete(CATCHUP_KEY);
-  await b.catchup.run(); await b.queue.run();
-  assert.equal(s.resend.taken.length, s.before + 7);
-  assert.doesNotMatch(s.s3.m.get(CATCHUP_KEY).toString(), /@|Ann/);
-});
-
-test('the catch-up with a key that may only send, or an empty list: nothing queued, and it says so; a better key later does it', async () => {
-  const s = await december({ resend: { sendOnly: true } });
-  const m = s.machine();
-  await m.catchup.run(); await m.queue.run();
-  assert.equal(s.resend.taken.length, s.before);
-  assert.deepEqual([(await m.catchup.view()).state, (await m.catchup.view()).why, (await m.catchup.view()).found.news], ['cannot', 'send-only key', { due: 6, missing: null }]);
-  s.resend.sendOnly = false;
-  const all = s.resend.taken.splice(0);
-  await m.catchup.run(); await m.queue.run();
-  assert.deepEqual([(await m.catchup.view()).state, s.resend.taken.length], ['cannot', 0]);
-  s.resend.taken.push(...all);
-  await looked(m.budget);
-  await m.catchup.run(); await m.queue.run();
-  assert.equal((await m.catchup.view()).state, 'done');
-  assert.ok(s.resend.taken.length > s.before);
-});
-
-test('the catch-up sends nothing that is too old, and after 16 January it does not run', async () => {
-  const s = await december();
-  const m = s.machine();
-  s.at('2027-01-12T12:00:00Z');
-  await looked(m.budget);
-  await m.catchup.run(); await m.queue.run();
-  assert.deepEqual(Object.keys((await m.catchup.view()).found).sort(), ['news', 'winner'], 'the week of the welcomes is over');
-  await s.s3.delete(CATCHUP_KEY);
-  s.at('2027-01-16T00:00:01Z');
-  assert.equal(await m.catchup.run(), null);
+  assert.deepEqual([(await xmas.view()).missed, (await xmas.view()).reminded], [0, 3]);
+  for (const [id, x] of [['1', { told: 'x', deleteAfter: 'x' }], ['2', { seen: 'x' }], ['3', { deleteAfter: 'x', deleted: 'x' }]]) await s.put(`cloudend/${id}.json`, x);
+  assert.deepEqual(await createCloudEnd({ s3: s.s3, cloud, now: s.now }).view(), { told: 1, waiting: 1, deleted: 1 });
 });
 
 test('the preview: answers only, from the same count', async () => {

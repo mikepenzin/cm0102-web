@@ -32,11 +32,6 @@ export function createWelcomeMails({ s3, cloud, queue, site = '', joinUrl = '', 
     return { to: m.email, ...reply, ...welcomeMail(tOf(lang), { email: m.email, level: m.siteLevel, site, contact }) };
   } });
 
-  const thanks = async (email, level, at) => {
-    const e = normalEmail(email), member = hashOf(e);
-    const sub = (await cloud.accounts().catch(() => [])).find((a) => normalEmail(a.email) === e)?.sub;
-    return { kind: 'thanks', id: sub ?? `m-${member}`, ref: level, at, member, level };
-  };
   // cloud.mjs onAccountCreated and onMemberStarts.
   async function hello({ sub, email, lang }) {
     if (!email) return;
@@ -44,27 +39,10 @@ export function createWelcomeMails({ s3, cloud, queue, site = '', joinUrl = '', 
     queue.kick();
   }
   async function welcome({ email, level }) {
-    const c = await thanks(email, level);
-    await queue.add(c.kind, c.id, c.ref, c);
+    const e = normalEmail(email), member = hashOf(e);
+    const sub = (await cloud.accounts().catch(() => [])).find((a) => normalEmail(a.email) === e)?.sub;
+    await queue.add('thanks', sub ?? `m-${member}`, level, { member, level });
     queue.kick();
   }
-  // For the catch-up (mailcatchup.mjs): those of the last days, each with its address and how its subject reads, which the caller
-  // keeps to itself. A membership's start that another event followed cannot be told any more, so it is not here.
-  async function due() {
-    await loaded;
-    const from = now() - DAYS * 86400000, out = [], fresh = (t) => Date.parse(t) > from;
-    for (const a of await cloud.accounts({ fresh: true })) {
-      if (!a.email || !fresh(a.created)) continue;
-      out.push({ kind: 'welcome', id: a.sub, ref: 'first', at: Date.parse(a.created), lang: await langOf(a.sub) ?? 'en', emails: [a.email],
-        // With any name: it may have changed since.
-        was: (s) => LANGS.some((l) => { const [x, y] = tOf(l)('Welcome to CM 01/02 Web, {name}!').split('{name}'); return s === tOf(l)('Welcome to CM 01/02 Web!') || (s.startsWith(x) && s.endsWith(y ?? '')); }) });
-    }
-    for (const m of (await cloud.memberships({ fresh: true })).members) {
-      if (!/started/.test(m.event ?? '') || !fresh(m.at) || (m.until && Date.parse(m.until) <= now())) continue;
-      const subjects = new Set(LANGS.map((l) => welcomeMail(tOf(l), { email: '', level: m.siteLevel, site: '', contact: '' }).subject));
-      out.push({ ...await thanks(m.email, m.siteLevel, Date.parse(m.at)), emails: [m.email], was: (s) => subjects.has(s) });
-    }
-    return out;
-  }
-  return { hello, welcome, due };
+  return { hello, welcome };
 }

@@ -59,28 +59,5 @@ export function createMailer({ apiKey = null, from = 'CM 01/02 Web <draw@cm0102.
     },
     room: async (tier) => (budget ? budget.room(tier) : true),
     round: async (kind) => budget?.round(kind),
-    // What Resend sent since a moment (ms), newest first: [{ to: [address], subject, at, failed }], for the catch-up (mailcatchup.mjs).
-    // Throws when it cannot be read whole; a key that may only send: err.sendOnly.
-    async sentSince(since, { pages = 60 } = {}) {
-      const out = [];
-      for (let after = null, i = 0; i < pages; i++) {
-        const r = await doFetch(`${API}?limit=100${after ? `&after=${encodeURIComponent(after)}` : ''}`, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(SEND_MS) });
-        if (!r.ok) {
-          const sendOnly = r.status === 401 && (await r.text().catch(() => '')).includes('restricted_api_key');
-          throw Object.assign(new Error(sendOnly ? 'the key of Resend may only send' : `the list of sent emails: ${r.status}`), { sendOnly });
-        }
-        const page = await r.json();
-        if (!Array.isArray(page?.data)) throw new Error('the list of sent emails is not as expected');
-        for (const e of page.data) {
-          const at = Date.parse(String(e.created_at).replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
-          if (Number.isNaN(at) || !Array.isArray(e.to)) throw new Error('the list of sent emails is not as expected');
-          out.push({ to: e.to.map((a) => String(a).toLowerCase()), subject: String(e.subject ?? ''), at, failed: e.last_event === 'failed' });
-        }
-        after = page.data.at(-1)?.id;
-        if (!page.has_more || !after || out.at(-1).at < since) return out;
-        await sleep(200);
-      }
-      throw new Error('the list of sent emails is too long');
-    },
   };
 }

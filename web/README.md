@@ -3303,13 +3303,10 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
   dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
   the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
   dropped. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
-- **What was lost before** (`mailcatchup.mjs`, `mail/catchup-2027-01.json`): once, 11 minutes after the start, the server reads
-  Resend's list of sent emails and queues the December draw's winner and news and the welcomes and thank-yous of the last 7
-  days that are not in it. A key that may only send, a list not read whole or an empty one: nothing is queued, the admin page
-  says so, and the next hour asks again. A lost welcome goes in the language of the player's draw entry, else English (the
-  browser's was not kept). Over on 16 January 2027; then the file can go.
-- **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes,
-  and what the catch-up found.
+- **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes.
+  Then numbers only, counted when the tab is opened (kept 10 minutes; `/api/admin/draw?reminders`): every account once by what
+  becomes of its Christmas reminder (christmas.mjs `view`: reminded, waiting, a member now, deleted; or none, and why; files
+  with no record are a warning), and the goodbyes told, waiting and deleted (cloudend.mjs `view`).
 - The preview sends answers to reports only, and counts them. Tests: `test/mailqueue.test.js` (a stand-in for Resend that
   refuses at 100, `test/fakeresend.mjs`), `draw-check.mjs` (the Draw tab).
 

@@ -143,9 +143,17 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
     return done;
   }
 
+  // For the admin page, numbers only: the accounts whose Cloud Saves ended and that have files: told, waiting (not told yet), deleted.
+  async function view() {
+    const v = { told: 0, waiting: 0, deleted: 0 }, keys = (await s3.list('cloudend/')).map((o) => o.key);
+    for (let i = 0; i < keys.length; i += 8)
+      for (const rec of await Promise.all(keys.slice(i, i + 8).map(getJson))) if (rec) v[rec.deleted ? 'deleted' : rec.deleteAfter ? 'told' : 'waiting']++;
+    return v;
+  }
+
   let timer = null;
   return {
-    tick,
+    tick, view,
     start() {
       const run = () => tick().catch((e) => log(`cloudend: the hourly check failed: ${e.message}`));
       setTimeout(run, 60000);

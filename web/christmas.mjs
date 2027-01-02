@@ -162,12 +162,43 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
     return done;
   }
 
+  // For the admin page: every account once, by what becomes of it, numbers only; counted again after 10 minutes. Found (they have a
+  // record): reminded, waiting (the email not accepted yet), kept (a member before its files went), deleted. No reminder: none (no cloud
+  // files), before (files from before Christmas), own (Cloud Saves of its own), prize (the draw's rule has them). missed: files and no record, so
+  // the next look should find it (after the two days, nothing does). unread: the store did not answer.
+  let counted = null;
+  async function view() {
+    if (now() < until) return null;
+    if (counted && now() - counted.at < 600000) return counted.v;
+    const h = await hadList();
+    if (!h) return null;
+    const accounts = await cloud.accounts(), plans = await cloud.plansOf(accounts.map((a) => a.sub));
+    const v = { accounts: accounts.length, reminded: 0, waiting: 0, kept: 0, deleted: 0, none: 0, before: 0, own: 0, prize: 0, missed: 0, unread: 0 };
+    const of = async ({ sub }) => {
+      if (h.has(sub)) return 'before';
+      const rec = await getJson(recordKey(sub));
+      if (rec) return rec.deleted ? 'deleted' : rec.kept ? 'kept' : rec.reminded ? 'reminded' : 'waiting';
+      const plan = plans.get(sub);
+      if (!plan || plan.readFailed) return 'unread';
+      if (plan.cloud) return 'own';
+      const files = await filesNow(sub);
+      if (!files) return 'unread';
+      if (!files.any) return 'none';
+      const prize = await getJson(`prizes/${sub}.json`);
+      return prize?.deleteAfter || drawHolds(prize, now()) ? 'prize' : 'missed';
+    };
+    for (let i = 0; i < accounts.length; i += 8)
+      for (const k of await Promise.all(accounts.slice(i, i + 8).map((a) => of(a).catch(() => 'unread')))) v[k]++;
+    counted = { at: now(), v };
+    return v;
+  }
+
   // An account deleted (server.mjs forgetSteps): its record goes.
   const forget = (sub) => s3.delete(recordKey(sub));
 
   let timer = null;
   return {
-    tick, covers, forget,
+    tick, covers, forget, view,
     start() {
       const run = () => tick().catch((e) => log(`christmas: the hourly check failed: ${e.message}`));
       setTimeout(run, 45000);
