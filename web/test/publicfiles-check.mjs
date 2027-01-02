@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -60,7 +61,7 @@ async function bucketOf(fault = null, { only = null } = {}) {
   return { base: `https://127.0.0.1:${server.address().port}`, objects, asked, odd, close: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); } };
 }
 // The site: opts may change while it runs (publicFiles); sent: the game files it was asked for.
-async function siteOf(name, { publicFiles = null, asyncifyReads = 'all', jspi = true } = {}) {
+async function siteOf(name, { publicFiles = null, asyncifyReads = 'all', jspi = true, deaf = false } = {}) {
   const dir = join(tmp, name), opts = { yearInvite: false, gameDir: dir, buildDir: builds[jspi ? 0 : 1], asyncifyDir: builds[1], manifestPath: join(tmp, `${name}.tsv`), asyncifyReads, publicFiles, log: () => {} };
   const put = (files) => {
     for (const [f, b] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), b); }
@@ -69,7 +70,8 @@ async function siteOf(name, { publicFiles = null, asyncifyReads = 'all', jspi = 
   put(GAME);
   const site = { sent: [], put };
   const listen = async (port) => {
-    site.server = createApp(opts);
+    const app = site.server = createApp(opts);
+    if (deaf) site.server = http.createServer((q, a) => { if (!q.url.startsWith('/game/none')) app.emit('request', q, a); });      // the probe of publicfiles.js looks() is never answered
     site.server.prependListener('request', (q) => { const u = new URL(q.url, 'http://x'); if (u.pathname.startsWith('/game/') && u.pathname !== '/game/none') site.sent.push([decodeURIComponent(u.pathname.slice(6)), q.headers['cache-control'] ?? '', q.headers.pragma ?? '']); });
     await new Promise((r) => site.server.listen(port, '127.0.0.1', r));
     site.port = site.server.address().port; site.base = `http://127.0.0.1:${site.port}`;
@@ -173,6 +175,13 @@ const cases = {
     const v = await visit(ctx, site), n = b.asked.length;
     if (WHICH === 'webkit') check(`a bucket slow to answer: the same game (${n} sounds from there)`, right(v), { errors: v.errors, log: line(v) });
     else check(`a bucket slow to answer is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
+    await ctx.close(); await site.close(); await b.close();
+  },
+  // Review C665: WebKit on Linux asks our server for the probe, and that never answers: every file from our server, after one short wait.
+  async probe() {
+    const b = await bucketOf(), site = await siteOf('probe', { publicFiles: pubOf(b), deaf: true }), ctx = await contextOf();
+    const v = await visit(ctx, site), web = WHICH === 'webkit';
+    check(`a probe that is never answered: the game starts (${v.ms} ms), each file once`, once(names(site), web ? [...SOUNDS, ...NOT_SOUNDS] : NOT_SOUNDS) && b.asked.length === (web ? 0 : SOUNDS.length) && right(v) && v.ms < 9000, { bucket: b.asked.length, sent: names(site), errors: v.errors, log: line(v) });
     await ctx.close(); await site.close(); await b.close();
   },
   async one() {
