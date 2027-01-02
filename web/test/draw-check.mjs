@@ -24,7 +24,8 @@ const TOKEN = 'an-admin-token-of-16-chars-x';
 const auth = { authorization: `Bearer ${TOKEN}` };
 // The first month a month back, so the admin's Draw now has a finished month to draw (the server's is 2026-11).
 const lastMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-const site = await startDemoSite({ draw: { first: lastMonth }, adminToken: TOKEN });
+let emails = { on: true, day: '2027-01-02', sent: 70, limit: 100, full: false, monthSent: 171, monthLimit: 3000, kept: 30, waiting: { news: 31, thanks: 1 }, dated: { christmas: 9 }, last: '2027-01-03', catchup: { state: 'done', found: { news: { due: 120, missing: 31 } } } };
+const site = await startDemoSite({ draw: { first: lastMonth, mailView: async () => emails }, adminToken: TOKEN });
 const { BASE, google, mails } = site;
 const browser = await chromium.launch();
 try {
@@ -77,7 +78,15 @@ try {
   await a.waitForSelector('#view-draw [data-draw-act="draw"]', { timeout: 20000 }).catch(() => {});
   const tab = await a.textContent('#view-draw');
   check('the admin\'s Draw tab: On, the entry, Draw now', /The monthly draw\s*On/.test(tab) && /lucky@example\.com/.test(tab) && !/Country/.test(tab), tab.slice(0, 300));
+  const said = () => a.textContent('#draw-mails').catch(() => '');
+  check('the site\'s emails: today, the month, what waits and until when, what was lost before', /Sent today: 70 of 100\. This month: 171 of 3,000\./.test(await said())
+    && /Waiting: 41 \(news of the draw 31, thank-yous to members 1, Christmas reminders 9\)\. The last goes about 2027-01-03/.test(await said()) && /news of the draw: 31 of 120 missing/.test(await said()), await said());
   await shot(a, 'admin');
+  emails = { ...emails, full: true, sent: 100, waiting: {}, dated: {}, last: null, catchup: { state: 'cannot', why: 'send-only key', found: { news: { due: 120, missing: null } } } };
+  await a.reload();
+  await a.waitForSelector('#draw-mails', { timeout: 20000 }).catch(() => {});
+  check('a full day, and a list that cannot be read: said', /takes no more today/.test(await said()) && /Nothing waits/.test(await said()) && /may only send/.test(await said()) && /120 to look for/.test(await said()), await said());
+  await shot(a, 'admin-mails-full');
   await a.click('#view-draw [data-draw-act="draw"]');
   await a.waitForFunction(() => /Past draws\s*1/.test(document.getElementById('view-draw').textContent), null, { timeout: 20000 }).catch(() => {});
   check('Draw now: the winner in Past draws', /Past draws\s*1/.test(await a.textContent('#view-draw')) && /0 days · 0 cloud saves/.test(await a.textContent('#view-draw')));

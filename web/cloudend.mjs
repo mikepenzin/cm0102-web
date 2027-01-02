@@ -117,7 +117,7 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         // stays pending, the send is tried again at the next hour, and nothing is deleted.
         const deleteAfter = new Date(now() + GRACE_DAYS * DAY).toISOString();
         const lang = await langOf(a.sub);
-        const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, ...(contact ? { replyTo: contact } : {}),
+        const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, as: a.sub, tier: 2, kind: 'goodbye', key: `goodbye.${rec.seen}/${a.sub}`, ...(contact ? { replyTo: contact } : {}),
           ...cloudEndMail(tOf(lang), tnOf(lang), { email: a.email, saves: f.saves, tactics: f.tactics, sets: f.sets, pictures: f.pictures, careers: f.careers, on: dayText(deleteAfter, lang), site, contact, joinUrl: joinUrl || site }) })
           .catch(() => false);
         if (!sent) {
@@ -139,6 +139,7 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
         done.push({ deleted: a.sub });
       }
     }
+    await mail?.round?.('goodbye');
     return done;
   }
 

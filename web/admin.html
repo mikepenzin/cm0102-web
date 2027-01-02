@@ -1955,6 +1955,16 @@ function renderDraw() {
   const months = Object.entries(d.newAccounts ?? {}).sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, 12);
   const winners = d.draws.filter((x) => x.winner), paying = winners.filter((x) => x.plan?.paidLevel).length;
   const gone = d.entries.filter((e) => e.gone).length;
+  // The site's emails (mailbudget.mjs, mailqueue.mjs, mailcatchup.mjs): the count, what waits, what was lost before the queue.
+  const MAIL_KIND = { winner: "the winner's email", thanks: 'thank-yous to members', welcome: 'welcomes', news: 'news of the draw', christmas: 'Christmas reminders', goodbye: 'goodbyes', prize: "a prize's end" };
+  const mailText = (m) => {
+    const waits = Object.entries({ ...m.waiting, ...m.dated }), n = waits.reduce((a, [, x]) => a + x, 0), c = m.catchup;
+    const found = Object.entries(c?.found ?? {}).map(([k, f]) => `${esc(MAIL_KIND[k] ?? k)}: ${f.missing === null ? `${num(f.due)} to look for` : `${num(f.missing)} of ${num(f.due)} missing`}`).join('; ');
+    return `<p class="small" style="margin:0 0 6px">Sent today: ${num(m.sent)}${m.limit === null ? '' : ` of ${num(m.limit)}`}. This month: ${num(m.monthSent)}${m.monthLimit === null ? '' : ` of ${num(m.monthLimit)}`}.${m.full ? ' <span class="warn">Resend takes no more today; it goes on after midnight UTC.</span>' : ''}</p>
+      <p class="small" style="margin:0 0 6px">${n ? `Waiting: ${num(n)} (${waits.map(([k, x]) => `${esc(MAIL_KIND[k] ?? k)} ${num(x)}`).join(', ')}). ${m.last ? `The last goes about ${esc(m.last)}.` : ''}` : 'Nothing waits.'}</p>
+      ${!c || c.state === 'running' ? '' : c.state === 'done' ? `<p class="small muted" style="margin:0">Emails lost before 2 January 2027, looked for once${found ? ` and queued: ${found}` : ': none was due'}.</p>`
+        : `<p class="small" style="margin:0"><span class="warn">Emails lost before 2 January 2027: not known, none queued.</span> ${c.why === 'send-only key' ? 'The key of Resend may only send, so its list of sent emails cannot be read.' : "Resend's list of sent emails could not be read."} Tried again each hour.${found ? ` ${found}.` : ''}</p>`}`;
+  };
   $('view-draw').innerHTML = `<div class="panel"><h2>The monthly draw ${d.paused ? '<span class="warn">Paused</span>' : '<span class="good">On</span>'}</h2>
     <p class="small muted" style="margin:0 0 10px">Drawn by itself on the 1st of each month at 00:05 UTC, among everyone in it. Next: the ${esc(drawName(due))}, on ${esc(d.drawOn)}.
       Emails ${d.mailOn ? 'by Resend' : '<span class="warn">off (RESEND_API_KEY)</span>'}. <a href="/draw-rules" target="_blank">The rules</a></p>
@@ -1963,6 +1973,7 @@ function renderDraw() {
       <button class="small" data-draw-act="${d.skip.includes(due) ? 'unskip' : 'skip'}" data-month="${esc(due)}">${d.skip.includes(due) ? `Don't skip the ${esc(drawName(due))}` : `Skip the ${esc(drawName(due))}`}</button>
       ${drawn.has(last) || last < d.first ? '' : `<button class="small primary" data-draw-act="draw" data-month="${esc(last)}">Hold the ${esc(drawName(last))} now</button>`}
     </div></div>
+    ${d.mails?.on ? `<div class="panel" id="draw-mails"><h2>The site's emails</h2>${mailText(d.mails)}</div>` : ''}
     <div class="panel"><h2>Past draws <span class="count">${d.draws.length}</span></h2>
       <p class="small muted" style="margin:0 0 10px">${winners.length ? `${num(paying)} of ${num(winners.length)} winners pay now.` : 'No winner yet.'} Use: the winner's prize month, counted by the server.</p>
       ${d.draws.length ? `<table class="stack"><thead><tr><th>Month</th><th>Winner</th><th class="num">Entries</th><th>Prize</th><th>Use</th><th>Now</th><th>Drawn</th></tr></thead><tbody>${d.draws.map(drawRow).join('')}</tbody></table>` : '<p class="empty">No draw yet.</p>'}</div>

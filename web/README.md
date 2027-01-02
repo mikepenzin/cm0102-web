@@ -1258,6 +1258,7 @@ route, webhook, checkout and settings are gone; Buy Me a Coffee is the one way t
 | `CM_PUBLIC_URL` | the site's address, `https://<your-app>.fly.dev` (default: the address the browser used); `www.` of it goes on to it |
 | `RESEND_API_KEY` | the key of Resend (resend.com): the draw's emails ("The monthly draw"); unset: none sent |
 | `CM_MAIL_FROM` | the sender of the emails (default `CM 01/02 Web <draw@cm0102.app>`; its domain verified at Resend) |
+| `CM_MAIL_LIMITS` | how many emails Resend takes, `<a day>/<a month>` (default `100/3000`, its free plan); `0`: no such limit, so a paid plan of 50,000 a month is `0/50000`. The same on the preview, which shares the count |
 | `CM_ANSWER_FROM` | the sender of the emails with answers to reports (default `CM 01/02 Web team <support@cm0102.app>`) |
 | `CM_SUPPORT_ANSWERS` | `1`: the support token may answer a report, in Help only; `email`: by email too ("Answers with the support token"); unset: it may not |
 | `CM_CLOUD_GRACE_FROM` | the day the two weeks after Cloud Saves end start, YYYY-MM-DD (default 2026-12-29; the terms name it); `CM_CLOUD_GRACE=off`: no deletion |
@@ -3237,13 +3238,15 @@ Each month one signed-in player who joined wins a month of Club Legend (`draw.mj
 - **The news after a draw.** Right after a draw with a winner, each player in it who ticked "news by email" when
   joining gets one email (`drawmail.js` `resultsMail`, in the language they joined in): who won, that they are in the
   next draw already (its day), what Club Legend gives and Become a Club Legend (Buy Me a Coffee, with the account's
-  email). Not to the winner (the prize's email), a paying Club Legend, an admin, or one whose plan was not read. One
-  email each 250 ms (Resend takes 10 a second), in the background; only the machine that wrote the draw's record sends.
+  email). Not to the winner (the prize's email), a paying Club Legend or an admin. The winner's
+  email and the news go through the queue ("How many emails a day" below), 250 ms apart (Resend takes 10 a second); the machine
+  that wrote the draw's record puts them there (`draw/mailed/<YYYY-MM>.json` says it is done; not done in 10 minutes, the
+  next hourly check does it).
   Each has a stop link, `/?news-off=<token>` (the account sealed with `CM_SESSION_SECRET`, 400 days: server.mjs
   `newsLinks`): the page asks first, then `/api/draw/news-off` turns news off and the player stays in the draw. The
   same address takes a mail app's one-click stop (`List-Unsubscribe`, `List-Unsubscribe-Post`); opened in a browser
   (a GET, a mail app without one-click) it goes to `/?news-off=<token>`, and changes nothing by itself. Each player's
-  entry is read again just before their email (a stop during the batch counts; an entry not read gets no email), and a
+  entry is read again just before their email (a stop while it waits counts; an entry or a plan not read: later again), and a
   stop whose entry cannot be read answers 503 (the page: "open the link again in a minute"), changing nothing. Without
   `CM_SESSION_SECRET` no news is sent. A test: `node web/mailtest.mjs you@example.com en results`.
 - **The use and the conversion.** While a prize runs the server counts the winner's days (`/api/me`), saves sent to the
@@ -3278,7 +3281,37 @@ draw; else English):
 | An answer to your report (`answerMail`) | an admin saves an answer to a report of an account with "Also send it by email" ticked: each by that press, none by itself | answermail.mjs |
 
 `node web/mailtest.mjs you@example.com [lang] [signup|welcome-squad|welcome-legend|welcome-supporter|goodbye|reminder|reminder-squad|reminder-legend|results|answer]`
-on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's.
+on the app (`fly ssh console -C "…"`) sends one as a test, "[Test]" in its subject; with no kind, the winner's. It is not
+in our count until Resend's figures correct it at the next email.
+
+### How many emails a day
+
+Resend's free plan takes 100 emails a day (a UTC calendar day) and 3000 a month, the ones received counted too, and refuses
+the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs, "Usage limits"). `CM_MAIL_LIMITS` says the limits.
+
+- **One count** (`mailbudget.mjs`, `mail/budget.json`, the main site's machines and the preview together): a place is taken
+  before an email goes (If-Match) and given back when Resend refused it. Resend's own figures (`x-resend-daily-quota`,
+  `x-resend-monthly-quota`) correct it. A 429 for the quota: nothing more until midnight UTC, whatever the count says.
+- **The order.** First what somebody waits for: an answer to a report, a winner, the thank-you, the welcome. 30 of the 100 a
+  day and 300 of the 3000 a month stay free for these. Then what has a day: the end of a prize, the Christmas reminder, the
+  goodbye (each keeps its own state and asks again each hour; nothing is deleted before its email was accepted). Then the
+  news, only when none of those waits: they said so at their last hourly look (from 03:00 UTC one that did not look is off).
+- **The queue** (`mailqueue.mjs`, `mail/queue/<account id>/<kind>.<ref>.json`): the winner's email, the news, the welcome and
+  the thank-you (`welcomemails.mjs`) wait there until Resend took them, each 5 minutes and at once for a new one. An entry has
+  the account's id (for a member with no account, the key of the membership's record), the language, the level and the time:
+  no address and no name. The email is made when it goes: an account deleted, a stop or a leave meanwhile drops it. Too old is
+  dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
+  the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
+  dropped. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
+- **What was lost before** (`mailcatchup.mjs`, `mail/catchup-2027-01.json`): once, 11 minutes after the start, the server reads
+  Resend's list of sent emails and queues the December draw's winner and news and the welcomes and thank-yous of the last 7
+  days that are not in it. A key that may only send, a list not read whole or an empty one: nothing is queued, the admin page
+  says so, and the next hour asks again. A lost welcome goes in the language of the player's draw entry, else English (the
+  browser's was not kept). Over on 16 January 2027; then the file can go.
+- **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes,
+  and what the catch-up found.
+- The preview sends answers to reports only, and counts them. Tests: `test/mailqueue.test.js` (a stand-in for Resend that
+  refuses at 100, `test/fakeresend.mjs`), `draw-check.mjs` (the Draw tab).
 
 ## When Cloud Saves end
 

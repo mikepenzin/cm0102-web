@@ -109,7 +109,7 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
     const files = await filesNow(a.sub);
     if (!files) return false;
     const { careers, onlyCareers } = files;
-    const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email,
+    const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, as: a.sub, tier: 2, kind: 'christmas', key: `${PREFIX}${a.sub}`,
       ...christmasMail(tOf(lang), { until: dayText(lastDay(deleteAfter), lang), email: a.email, careers, onlyCareers, site, joinUrl: joinUrl || site }) }).catch(() => false);
     if (!sent) {
       if (!rec.tries) log(`christmas: ${a.sub}: the reminder was not sent; tried again each hour, nothing deleted until it is`);
@@ -158,6 +158,7 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
         done.push({ deleted: a.sub });
       }
     }
+    await mail?.round?.('christmas');
     return done;
   }
 

@@ -47,10 +47,13 @@ import { createChristmas, recordKey } from './christmas.mjs';
 import { addressKey, createYearLink, yearLinkSecret } from './yearlink.mjs';
 import { CHRISTMAS } from './christmas.js';
 import { mailersOf } from './mail.mjs';
+import { createMailBudget, limitsOf } from './mailbudget.mjs';
+import { createMailQueue, forgetMails } from './mailqueue.mjs';
+import { CATCHUP_MONTH, createCatchup } from './mailcatchup.mjs';
+import { createWelcomeMails } from './welcomemails.mjs';
 import { sealer } from './auth.mjs';
 import { createAnswerMail } from './answermail.mjs';
-import { createCloudEnd, loaded as mailTables, tOf } from './cloudend.mjs';
-import { welcomeMail, signupMail } from './drawmail.js';
+import { createCloudEnd } from './cloudend.mjs';
 import { spool, unspool } from './spool.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,7 +72,7 @@ export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'la
   // The IndexNow key (web/deploy/indexnow.mjs): public by design, the engines fetch it to check the site is ours.
   'f5629c1e572cdacc7d65b4e47184948b.txt'];
 // The server's own files; it also imports saves.js, savedit.js, dataset.js and zip.js of the page (PAGE_FILES).
-export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
+export const SERVER_FILES = ['answermail.mjs', 'admin-content.mjs', 'admin-actions.mjs', 'admin-tools.mjs', 'admin-mcp.mjs', 'server.mjs', 'cloud.mjs', 'levels.mjs', 'early.mjs', 'library.mjs', 'backgrounds.mjs', 'shares.mjs', 'onlinepass.mjs', 'linkdownload.mjs', 'rgn.mjs', 'auth.mjs', 'billing.mjs', 's3.mjs', 'stats.mjs', 'stopgroups.mjs', 'insights.mjs', 'notify.mjs', 'spool.mjs', 'draw.mjs', 'mail.mjs', 'mailbudget.mjs', 'mailqueue.mjs', 'mailcatchup.mjs', 'welcomemails.mjs', 'mailtest.mjs', 'cloudend.mjs', 'christmas.mjs', 'careerfiles.mjs', 'careers.mjs', 'yearlink.mjs', 'yearcard-default.png', 'fonts/DejaVuSans.ttf', 'fonts/DejaVuSans-Bold.ttf', 'fonts/LICENSE-DejaVu.txt', 'package-lock.json', 'preview.mjs', 'scrub-reports.mjs', 'admin.html', 'admin-early.js', 'admin-polls.js', 'polls.mjs', 'package.json', 'causes.mjs', 'causestate.mjs', 'sharedfile.mjs', 'appfiles.mjs'];
 const PAGES = Object.fromEntries([['/', 'index.html'], ...['privacy', 'terms', 'refunds', 'pricing', 'draw-rules', 'source'].map((p) => [`/${p}`, `${p}.html`]),
   ...PAGE_FILES.map((f) => [`/${f}`, f])]);
 // The licence of the code (GPL-3.0): the repository's own file, whole (web/deploy/stage.mjs puts it in the image).
@@ -1228,7 +1231,7 @@ export async function finishPending(sub, steps, { s3 = null, log = (t) => consol
 // module, its file of the account is erased in the store (s3) all the same.
 export const deletionSteps = ({ stats = null, shares = null, draw = null, christmas = null, cloud = null, s3 = null } = {}) => Object.fromEntries(
   [['statistics', stats], ['shares', shares], ['draw', draw ?? (s3 && { forget: (sub) => s3.delete(entryKey(sub)) })],
-    ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
+    ['christmas', christmas ?? (s3 && { forget: (sub) => s3.delete(recordKey(sub)) })], ['mails', s3 && { forget: (sub) => forgetMails(s3, sub) }], ['backups', cloud?.eraseBackups ? { forget: (sub) => cloud.eraseBackups(sub) } : null],
     ['deletions', cloud?.eraseDeleted ? { forget: (sub) => cloud.eraseDeleted(sub) } : null],
     ['careers', cloud?.eraseCareers ? { forget: (sub) => cloud.eraseCareers(sub) } : null]]
     .filter(([, m]) => m).map(([n, m]) => [n, (s) => m.forget(s)]));
@@ -1423,8 +1426,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(library ? 'database library: on (admin page, Library; players: Saved games, Data sets, Get a database)' : 'database library: off (it needs the bucket)');
   // The monthly draw (draw.mjs): with the store and accounts. Its emails by Resend (RESEND_API_KEY, CM_MAIL_FROM); the
   // first month drawn: CM_DRAW_FIRST (YYYY-MM, default 2026-11); CM_DRAW=off: none.
-  const { site: mailer, answers: answerMailer } = mailersOf(process.env, { channel, log: (t) => console.log(t) });       // the preview: answers to reports only
-  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, log: (t) => console.log(t),
+  const mailBudget = store ? createMailBudget({ store: statsStore(store), limits: limitsOf(process.env.CM_MAIL_LIMITS), log: (t) => console.log(t) }) : null;
+  const { site: mailer, answers: answerMailer } = mailersOf(process.env, { channel, log: (t) => console.log(t), budget: mailBudget });       // the preview: answers to reports only
+  // What nobody would send again waits in the store until Resend took it (mailqueue.mjs); the main site's only.
+  const mailQueue = !channel && store && cloud ? createMailQueue({ s3: store, mail: mailer, log: (t) => console.log(t) }) : null;
+  let catchup = null;                                      // mailcatchup.mjs, made below
+  const mailView = async () => { const q = await mailQueue.view(); return { on: mailQueue.on, waiting: q.waiting, ...await mailBudget.view(q), catchup: await catchup?.view() ?? null }; };
+  const draw = !channel && store && cloud && process.env.CM_DRAW !== 'off' ? createDraw({ s3: store, cloud, mail: mailer, queue: mailQueue, mailView, log: (t) => console.log(t),
     first: /^\d{4}-\d{2}$/.test(process.env.CM_DRAW_FIRST ?? '') ? process.env.CM_DRAW_FIRST : '2026-11',
     site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url ?? '',
     // A news email's stop link: the account sealed with the session secret, good for 400 days.
@@ -1432,23 +1440,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   draw?.start();
   // A deletion's cleanup left by the last run (forgetAccount): taken up again now.
   if (store && cloud) forgetLeftovers(store, forgetSteps(), { exists: accountThere }).catch((err) => console.log(`account deleted: the leftovers not read: ${err.message}`));
-  // The welcome email to a new member (cloud.mjs onMemberStarts): in the language of the account with that email, if it
-  // joined the draw (the page's language then), else English. Replies go to CM_CONTACT.
   const contact = /@/.test(process.env.CM_CONTACT ?? '') ? process.env.CM_CONTACT.trim() : '';
-  // The welcome on a first sign-in (cloud.mjs onAccountCreated), in the browser's language.
-  hello = async ({ email, name, lang }) => {
-    await mailTables;
-    if (email) await mailer.send({ to: email, ...(contact ? { replyTo: contact } : {}),
-      ...signupMail(tOf(lang), { name, email, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact }) });
-  };
-  welcome = async ({ email, level, upgrade }) => {
-    await mailTables;
-    const sub = (await cloud?.accounts().catch(() => []) ?? []).find((a) => String(a.email).toLowerCase() === email)?.sub;
-    const entry = sub && store ? await store.getBuffer(`draw/entries/${sub}.json`).then((b) => (b ? JSON.parse(b.toString()) : null)).catch(() => null) : null;
-    const lang = entry?.lang ?? 'en';
-    await mailer.send({ to: email, ...(contact ? { replyTo: contact } : {}),
-      ...welcomeMail(tOf(lang), { email, level, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), contact }) });
-  };
+  // The welcome on a first sign-in, in the browser's language, and the thank-you to a new member, in the language of the account with
+  // that email if it joined the draw (the page's then), else English (welcomemails.mjs). Replies go to CM_CONTACT.
+  if (mailQueue) {
+    const mails = createWelcomeMails({ s3: store, cloud, queue: mailQueue, site: (process.env.CM_PUBLIC_URL ?? siteUrl ?? '').replace(/\/+$/, ''), joinUrl: coffee?.url || process.env.CM_PUBLIC_URL || '', contact });
+    ({ hello, welcome } = mails);
+    catchup = createCatchup({ s3: store, mail: mailer, queue: mailQueue, due: async () => [...(await draw?.mailsOf(CATCHUP_MONTH)) ?? [], ...await mails.due()], log: (t) => console.log(t) });
+    mailQueue.start();
+    catchup.start();
+  }
   // When Cloud Saves end (cloudend.mjs, the terms): a goodbye email, two weeks, then the cloud saves go.
   // CM_CLOUD_GRACE_FROM (YYYY-MM-DD, default 2026-12-29) starts it; replies go to CM_CONTACT. CM_CLOUD_GRACE=off: none.
   // After the Christmas week (christmas.mjs): the cloud saves it brought follow the draw prize's rule, a warm reminder
