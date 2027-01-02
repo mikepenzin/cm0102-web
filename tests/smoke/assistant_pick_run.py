@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import squad_presets_run as presets  # noqa: E402
 from squad_presets_run import CLUB, Run, changed, fixtures, item, parts  # noqa: E402
 
-UNDER21 = 2392                              # England's under-21 side, a club of its own
+UNDER21 = 2392                              # the Republic of Ireland's under-21 side, a club of its own: England has a manager in start.sav, so the job is theirs
 PICKS = {"best": 0, "most match-fit": 1, "under-21": 2}
 PLACES = {"Nation": 10, "Under-21": 53, "Reserves": 177}                     # in the manager's menu, each in the case's own career
 
