@@ -368,7 +368,7 @@ try {
         Z.was = { ...x, nums: x.nums || Z.was.nums, seen: x.seen || Z.was.seen, game, ours };
       }
       if (!P || !N) { places.clear(); return; }
-      for (; read < N.lines; read++) { open.push({ read, text: clean(N.line(read).text) }); const e = N.line(read).event; if (e && N.event(e - 1).id === 8191) { W.goals++; (W.goalAt ??= []).push(now); } }
+      for (; read < N.lines; read++) { open.push({ read, text: clean(N.line(read).text) }); const e = N.line(read).event; if (e && N.event(e - 1).id === 8191 && !(read > 0 && N.line(read - 1).event === e)) { W.goals++; (W.goalAt ??= []).push(now); } }
       if (!V.shown) (W.away ??= []).push(now);
       // What became of each goal: told when, and the picture's state at each change of it.
       if (V.picture) { const P = V.picture, s = JSON.stringify([V.shown, W.goals, P.goals, P.owes, P.lines.filter((l) => l.goal).length, P.moments.filter((m) => m.sure).map((m) => [m.from, m.end, Boolean(m.at)]), P.moment && [P.moment.from, P.moment.end, P.moment.on]]); if (s !== W.state) { W.state = s; (W.path ??= []).push(`${Math.round(now)} t${N.ticks} ${s}`); } }
