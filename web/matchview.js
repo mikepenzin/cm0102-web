@@ -7,7 +7,7 @@
 // penalty shoot-out on, and at a friend's computer, whose match runs on the host's. With the option off there is none either, and the engine takes no
 // notes. Nothing of the game's own picture is changed. Design: web/README.md, "The 2D match".
 import { MatchNotes, standing } from './matchnotes.js';
-import { MatchPicture, Pace, LENGTH, WIDTH, kindOf } from './matchplay.js';
+import { MatchPicture, Pace, LENGTH, WIDTH, kindOf, scores } from './matchplay.js';
 import { MatchFigures, matchRecord, kept } from './matchstats.js';
 
 // The screen that player slot 0 sees: the first word of the top screen is the function that builds it (managerstatus.js TOP).
@@ -192,10 +192,10 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // A line of the game that the pitch is not at yet: it is shown when its move begins (matchplay.js, patient).
   const late = () => Boolean(picture?.patient && notes.lines > picture.said) || goalNext() || Boolean(picture?.reads && notes.lines > picture.said);
   // The line kept back is a goal's: it comes with the ball in the net, and until then the bar keeps the line before (stays: its words, its colours and the one below it).
-  const goalNext = () => { const e = (picture?.patient || picture?.holds) && notes.lines > picture.said ? notes.line(picture.said).event : 0; return e > 0 && kindOf(notes.event(e - 1).id) === 'G'; };
-  // The goal's line as the game's bar had it: for when the game is at the next one already.
-  let scorer = null;
-  const goalNow = () => (scorer && scorer.line === picture?.said - 1 && notes.lines > picture.said && (picture.patient || picture.reads) ? scorer : null);
+  const goalNext = () => Boolean((picture?.patient || picture?.holds) && notes.lines > picture.said && scores(notes, picture.said));
+  // The last lines as the game's bar had them: for when the game is at the next one already and ours is still to be read (after a pause two can be told at once), a goal's until the next one comes.
+  let bars = [];
+  const goalNow = () => (notes.lines > picture?.said && (picture.patient || picture.reads) && bars.find((l) => l.line === picture.said - 1 && (l.goal || picture.wall - picture.sayAt < picture.least))) || null;
   let stays = null, stood = false;                         // stood: the match was paused at the last picture
   function speak(v) {
     const top = v.getUint32(TOP, true), k = v.getInt32(top + 0x14 + 64, true);
@@ -204,7 +204,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     let e = w + 0x80;
     while (e < w + WIDGET && v.getUint8(e)) e++;
     const own = () => latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim();
-    if (flags & 1 && notes?.lines && scorer?.line !== notes.lines - 1) { const l = notes.line(notes.lines - 1); if (l.event && kindOf(notes.event(l.event - 1).id) === 'G' && l.text === own()) scorer = { line: notes.lines - 1, text: l.text, back, fore, flags }; }
+    if (flags & 1 && notes?.lines && bars.at(-1)?.line !== notes.lines - 1) { const line = notes.lines - 1, l = notes.line(line), text = own(); if (l.text === text) bars = [...bars.slice(-5), { line, text, back, fore, flags, goal: l.event > 0 && kindOf(notes.event(l.event - 1).id) === 'G' }]; }
     const goal = goalNow(), wait = goal ?? (goalNext() ? stays : null);
     const text = wait ? wait.text : flags & 1 && !late() ? own() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, wait?.back ?? back, wait?.fore ?? fore, (wait ?? { flags }).flags & 0x1000, wide, high].join();
     if (now === sign) return;
@@ -262,7 +262,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = open = false; hold = spot = null; heard = []; line = last = sign = ''; stays = scorer = null; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = open = false; hold = spot = null; heard = []; line = last = sign = ''; stays = null; bars = []; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
     const v = now ? view() : null, state = now ? v.getInt32(v.getUint32(TOP, true) + 0x1c, true) : 0;
     // Nothing noted yet (switched on, or the page opened, in a pause): the men stand where the engine has them, until the match goes on.

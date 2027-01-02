@@ -411,6 +411,8 @@ export class MatchPlay {
 const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT = 240, NEAR = 5, FADE = 0.16;
 const CLOSE = 12, BRIDGE = 5, RUN = 7.7, MAN = 8.9, BALL = 30, STEADY = 1.05;              // a match that waits for the picture: metres from the ball within which the men have to be there; seconds a way to the next line may take; how quick at most
 const HALF = 495, TUNNEL = [LENGTH / 2, WIDTH], JOG = 6.5;    // the clock at which a first half ends, 45 minutes of eleven steps; where the men go at half time; metres a second
+// The line is the one that tells a goal: the first of its event, which can have two or three.
+export const scores = (n, i) => { const { event } = n.line(i); return event > 0 && kindOf(n.event(event - 1).id) === 'G' && !(i > 0 && n.line(i - 1).event === event); };
 const QUICK = 0.6;                                         // the same where the match waits for a goal alone
 const READ = 1.5;                                          // seconds that a goal's line stays at least where the match waits
 const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
@@ -564,7 +566,7 @@ export class MatchPicture {
     if (stood && n.ticks) { if (this.brief || this.patient) { this.men = stood.men; this.calm ??= stood.ball && { ...stood.ball, z: 0, who: -1 }; } else this.from = stood; }
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
-      if (this.patient && l.event > n.firstEvent) { this.due.push({ event: l.event - 1, at: this.wall, line: this.seen, goal: kindOf(n.event(l.event - 1).id) === 'G' }); continue; }
+      if (this.patient && l.event > n.firstEvent) { this.due.push({ event: l.event - 1, at: this.wall, line: this.seen, goal: scores(n, this.seen) }); continue; }
       if (!this.due.length && !this.kept && !this.reads) this.said = this.seen + 1;
       if (!l.event) continue;
       this.told = Math.max(this.told, l.event);
@@ -572,7 +574,7 @@ export class MatchPicture {
       // An event can have several lines: when the picture is past it, the later ones wait for nothing.
       if (!this.brief && l.event - 1 < this.nextEvent && !this.mark(l.event - 1)) continue;
       if (l.event <= n.firstEvent) continue;
-      const goal = kindOf(n.event(l.event - 1).id) === 'G'; this.lines.push({ event: l.event - 1, at: this.wall, goal });
+      const goal = scores(n, this.seen); this.lines.push({ event: l.event - 1, at: this.wall, goal });
       if (goal && this.holds && !this.patient && !this.kept) { this.kept = { line: this.seen, event: l.event - 1, at: this.wall }; this.said = this.seen; }
     }
     // No line waits (for three pictures: the last one is on the bar then): what has no line is over too, but for the newest events, those that can still get one (MatchNotes.over): an
@@ -616,8 +618,8 @@ export class MatchPicture {
     const P = this.play, n = this.notes;
     const old = this.lines.filter((l) => this.wall - l.at > 4); if (old.length) { this.skipped += old.length; this.lines = this.lines.filter((l) => !old.includes(l)); }
     if (this.next < n.first) { this.start(n.ticks - 1); this.cuts++; }
-    const read = this.least !== READ || this.wall - this.sayAt >= READ;          // a goal's line on the bar is read first
-    while (read && this.due.length && this.due[0].event < this.nextEvent && !this.mark(this.due[0].event)) this.say();
+    const read = this.wall - this.sayAt >= this.least;          // the line on the bar is read first, a goal's for longer: after a long pause several are there at once
+    while (this.wall - this.sayAt >= this.least && this.due.length && this.due[0].event < this.nextEvent && !this.mark(this.due[0].event)) this.say();
     if (this.due.length) this.told = Math.max(this.told, this.due[0].event);           // what came before it is over, line or not
     this.ways(this.due[0]);
     // A goal's line comes with the ball in the net (the owner, 2 January 2027): the shot flies there without a stop, and the line before stays on the bar.

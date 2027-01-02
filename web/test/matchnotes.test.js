@@ -662,6 +662,12 @@ test('a goal at a quick speed: the match waits, and the line comes with the ball
     for (let k = 0; k < 900 && then === null; k++) { run(1 / 60); if (V.said === n + 1 && first === null) { first = V.wall; assert.equal(V.goals, 1); } if (V.said === n + 2) then = V.wall; }
     assert.ok(first !== null && then !== null, 'a line is lost'); assert.ok(then - first > (wait ? 1.4 : 0.5) && then - first < 3, `the goal's line stays ${then - first} s`);
   }
+  // The game has two or three lines for one goal, and after a long pause all of them at once (real, 2 January 2027): only the first is the goal's, and each of the others is on the bar for a moment too.
+  for (const wait of [false, true]) {
+    const { m, V, run, goal } = quick(false); V.holds = !wait; V.patient = wait; run(3); const n = m.L.length; goal(9, [1, 0])(); run(0.1); const of = m.L[m.L.length - 1].event; m.L.push({ event: of, text: 'He scores' }); run(0.05); m.L.push({ event: of, text: 'One more' });
+    const at = {}; for (let k = 0; k < 900 && !at[n + 3]; k++) { run(1 / 60); at[V.said] ??= V.wall; assert.ok(V.due.slice(1).every((d) => !d.goal), 'a goal once'); assert.equal(V.goals, V.said > n ? 1 : 0); }
+    assert.ok(at[n + 1] && at[n + 3], 'a line is lost'); if (wait) assert.ok(at[n + 2] && at[n + 2] - at[n + 1] > 1.4 && at[n + 3] - at[n + 2] > 0.25, JSON.stringify(at)); assert.equal(V.goals, 1);
+  }
   // Any other line does not wait at Fast and Very Fast.
   { const { m, V, put, run } = quick(false); put(9, { event: { id: 8311 } }); m.L.push({ event: m.E.length, text: 'x' }); for (let k = 0; k < 120; k++) { run(1 / 60); assert.equal(V.plays, false, 'the match waits at a line that is no goal'); } }
   // Online the match does not wait: the line is there at once.
@@ -670,6 +676,13 @@ test('a goal at a quick speed: the match waits, and the line comes with the ball
   for (const end of [(V, m) => V.back(m.n.lines), (V) => { V.holds = false; }]) { const { m, V, run, goal } = quick(false); goal(9, [1, 0])(); run(1 / 60); assert.ok(V.kept); end(V, m); run(1 / 60); assert.equal(V.kept, null); }
   // A goal that is never drawn holds the line six seconds at most.
   { const { V, run, goal } = quick(false); goal(9, [1, 0])(); run(1 / 60); V.frame = (dt) => { V.wall += dt; V.keeps(); }; run(5.5); assert.ok(V.kept); run(1); assert.equal(V.kept, null); }
+});
+
+test('two lines kept back at once, as after a pause: one after the other, each to be read', () => {
+  const { m, V, put, run } = patient(); for (let i = 0; i < 3; i++) put(8); run(2); const n = m.L.length, at = {};
+  put(9, { event: { id: 8311 } }); m.L.push({ event: m.E.length, text: 'x' }); m.L.push({ event: m.E.length, text: 'y' }); m.L.push({ event: m.E.length, text: 'z' });
+  for (let k = 0; k < 1200 && !at[n + 3]; k++) { run(1 / 60); at[V.said] ??= V.wall; }
+  assert.ok(at[n + 2] - at[n + 1] > 0.25 && at[n + 3] - at[n + 2] > 0.25, JSON.stringify(at));
 });
 
 test('from the main moments to a speed that plays everything: the men and the ball go on from where they are drawn, until it is dark', () => {
