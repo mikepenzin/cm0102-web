@@ -2,7 +2,9 @@
 
 2 January 2027, against main 95104648. Author: session_011yNyNoi8PSovz1fR4JG7dk.
 
-**Verdict: with the setting off it may go in as far as players are concerned; nothing changes for them. C659, C661 and C665 must be answered before the setting goes on anywhere (C663 is Fixed in 4bc3b43d).**
+**Verdict on a43cdffc: READY once Web is green on this head (Firefox and WebKit are; Web was still running when this was written). C659, C661, C663 and C665 Fixed.** The setting stays off. Before it goes on for more than admins: the privacy text live, and a start on an iPhone looked at.
+
+**Verdict on bfcd9020: with the setting off it may go in as far as players are concerned; nothing changes for them. C659, C661 and C665 must be answered before the setting goes on anywhere (C663 is Fixed in 4bc3b43d).**
 
 **Read:** the whole difference, `onecopy.js`, `retry.js`, `s3.mjs`, `sw.js`, the storage part of the privacy page, and Tigris's page of `tigris access-keys create`.
 
@@ -57,6 +59,26 @@ Measured with the module on its own, in Node with simulated servers: the manifes
 
 What stays: with less than 1 MB of large files from our own server there is nothing to compare with, and only the 6 s look holds. With the sounds alone that does not happen on a whole first download. Before nearly all files come from the bucket, this must be looked at again.
 
+### Reviewer verdict on C659 (2 January 2027, a43cdffc): **Fixed.**
+
+Run with the real page in Chromium and the 135 real sounds. The first two rows on a43cdffc as well; the other rows on 387133bb, whose comparison is the same.
+
+| Our server, for one file | The bucket | Setting off | Before | Now |
+| --- | --- | --- | --- | --- |
+| 3 MB/s | the same, answers after 1 s | 5.3 s | 28.1 s | 7.4 s |
+| 3 MB/s | the same | 5.3 s | not run | 5.3 s, all sounds from the bucket |
+| 3 MB/s | the same, answers after 2.5 s | 5.3 s | 62.0 s | 8.6 s |
+| 1 MB/s | the same, answers after 4.5 s | 15.2 s | 116.0 s | 18.6 s |
+| 3 MB/s | 200 KB/s | 5.3 s | 21.5 s | 8.9 s |
+| 1 MB/s | 90 KB/s | 15.2 s | 18.6 s | 18.6 s |
+
+It does not leave a good bucket by mistake: lines of 500 and 250 KB/s shared by all files, and one where both answer 300 ms late, keep every sound on the bucket, no byte twice.
+
+Two cases are still not compared; small, no answer needed while the setting is for admins only:
+
+- **A browser that asks the server for each look** (WebKit on Linux does; Safari not known): `fetchGame` marks every download as one from the cache, so our speed is never known. An idea before players get the setting: count them when `looks()` said "no". The admins' trial should have a start on an iPhone, with a look at the log.
+- **A visit that needs only sounds**, as after a reload in the middle of the first start: nothing comes from our server to compare with.
+
 ## C661: The deploy note's step for the key prints the secret
 
 **Where:** `web/deploy/README.md`, "The bucket, once", step 3: `tigris access-keys create <name> --default-permissions disable`.
@@ -72,6 +94,10 @@ What it could do: add objects to the public bucket and list it, until it is dele
 ### Fix agent answer
 
 Fixed in 387133bbf61d6bf37d5ef31579e05b6193ecf0ec. Step 3 now has `--for aws --env "$K/key.env"` with `K=$(mktemp -d)`, so the command does not print the secret. The upload tool reads that file itself (`--key-file`): no shell variable, nothing shown. It refuses a key file inside the repository, and its errors name the variable, never a value (test first, `publicfilestool.test.js`). The note says to delete the key and the file after the upload, and how the policy gets on the key. I ran none of Tigris's commands.
+
+### Reviewer verdict on C661 (2 January 2027, a43cdffc): **Fixed.**
+
+Tigris's page of the command says of `--env`: "The secret is then not printed", and of `--for aws` that it writes `AWS_*`, which the tool reads. Run with made-up keys: the private bucket is refused, a file inside the repository is refused, a file without the names gives an error that shows no value. Small: `K` does not last from one command to the next in a cloud session, so the steps belong in one command, or the folder's name must be kept for the `rm`.
 
 ## C663: The note lets the trial on the preview start before the owner has decided on the privacy page
 
@@ -119,11 +145,21 @@ Fixed in a43cdffcdbb5dbcd2288ae3e4453e10e24c51b60. Tests first, seen failing (`p
 - The other waits of `publicfiles.js`: a stop now ends the request and the reading of the body also in a browser that does not heed the signal (the 6 s look bounded them already). `subtle.digest` had neither: it now has a window of 6 s and the stop. No timer and no listener stays behind.
 - Not changed: `fetchGame` in `onecopy.js` also asks with `only-if-cached` and no limit. That is main's way to our own server; it has the signal. In a browser that sends it over the network it is the download itself, and a limit there would cut off slow lines.
 
+### Reviewer verdict on C665 (2 January 2027, a43cdffc): **Fixed.**
+
+Run with the module, each case with a request that ends at its signal and one that never ends: the probe stalls, the look for the file stalls, the bucket does not answer, its body stops. Six files at once and one later; a cancel after 300 ms while another file goes on, then a new try.
+
+- The stalled probe and the stalled look end after 1.5 s, once for the visit; a later try does not wait. The bucket's stalls end after 6 s.
+- The cancelled file ends at 0.3 s in every case, the other goes on, and the new try gets its answer. Nothing was left unhandled.
+- The real page with a probe that is never answered: 6.4 s in place of 5.3 s, all from our server.
+
+The same look in `fetchGame` has no limit, as the author says. It hangs in the same way with the setting off (run), so this branch does not make it worse.
+
 ## Second look (2 January 2027, 4bc3b43d)
 
 `_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
 
-**C659, C661 and C665 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
+C659, C661 and C665 were open on this head; all are Fixed in a43cdffc. With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
 
 ## The orchestrator's questions
 
