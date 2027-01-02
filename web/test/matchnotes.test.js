@@ -648,6 +648,30 @@ test('the score changes when the ball is in the net: not before the line, and no
   assert.ok(at !== null && at >= line && at - line < 1.2, `${at - line} s after the line`);
 });
 
+test('a goal at a quick speed: the match waits, and the line comes with the ball in the net; not online, and never for long', () => {
+  const quick = (brief) => { const s = scored(); s.V.patient = false; s.V.brief = brief; s.V.holds = true; for (let i = 0; i < 3; i++) { s.put(8); s.run(0.3); } return s; };
+  for (const brief of [false, true]) {
+    const { V, run, goal } = quick(brief); goal(9, [1, 0])(); let told = null;
+    for (let k = 0; k < 600 && told === null; k++) { run(1 / 60); if (V.kept) { assert.equal(V.goals, 0); assert.ok(V.plays, 'the match waits'); } else told = V.wall; }
+    assert.ok(told !== null); assert.equal(V.goals, 1, 'the line, and the ball is not in the net');
+    let stays = 0; while (V.plays && stays < 5) { run(1 / 60); stays += 1 / 60; } assert.ok(stays > 0.4 && stays < 2, `to be read: ${stays} s`);
+  }
+  // The game's own pause at a goal is short, and the next line is there before the ball is in (only that one can be held): the goal's line still comes, and stays to be read, before it.
+  for (const wait of [false, true]) {
+    const { m, V, put, run, goal } = quick(false); V.holds = !wait; V.patient = wait; run(3); const n = m.L.length; goal(9, [1, 0])(); run(0.2); m.L.push({ event: m.E.length, text: 'He scores' }); let first = null, then = null;
+    for (let k = 0; k < 900 && then === null; k++) { run(1 / 60); if (V.said === n + 1 && first === null) { first = V.wall; assert.equal(V.goals, 1); } if (V.said === n + 2) then = V.wall; }
+    assert.ok(first !== null && then !== null, 'a line is lost'); assert.ok(then - first > (wait ? 1.4 : 0.5) && then - first < 3, `the goal's line stays ${then - first} s`);
+  }
+  // Any other line does not wait at Fast and Very Fast.
+  { const { m, V, put, run } = quick(false); put(9, { event: { id: 8311 } }); m.L.push({ event: m.E.length, text: 'x' }); for (let k = 0; k < 120; k++) { run(1 / 60); assert.equal(V.plays, false, 'the match waits at a line that is no goal'); } }
+  // Online the match does not wait: the line is there at once.
+  { const { V, run, goal } = quick(false); V.holds = false; goal(9, [1, 0])(); run(1 / 60); assert.equal(V.kept, null); }
+  // The player goes to the usual screen, or the match does not wait any more (a menu, another speed): nothing is kept back.
+  for (const end of [(V, m) => V.back(m.n.lines), (V) => { V.holds = false; }]) { const { m, V, run, goal } = quick(false); goal(9, [1, 0])(); run(1 / 60); assert.ok(V.kept); end(V, m); run(1 / 60); assert.equal(V.kept, null); }
+  // A goal that is never drawn holds the line six seconds at most.
+  { const { V, run, goal } = quick(false); goal(9, [1, 0])(); run(1 / 60); V.frame = (dt) => { V.wall += dt; V.keeps(); }; run(5.5); assert.ok(V.kept); run(1); assert.equal(V.kept, null); }
+});
+
 test('from the main moments to a speed that plays everything: the men and the ball go on from where they are drawn, until it is dark', () => {
   const { m, V, put, run } = patient(); V.patient = false; V.brief = true; for (let i = 0; i < 3; i++) put(2); run(1);
   put(9, { event: { id: 8066 } }); m.L.push({ event: m.E.length, text: 'He shoots' }); run(12);          // a moment played, and the match goes on elsewhere

@@ -190,22 +190,27 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // no bar: dark then, with the line before alone.
   let line = '', last = '', sign = '';
   // A line of the game that the pitch is not at yet: it is shown when its move begins (matchplay.js, patient).
-  const late = () => Boolean(picture?.patient && notes.lines > picture.said);
+  const late = () => Boolean(picture?.patient && notes.lines > picture.said) || goalNext() || Boolean(picture?.reads && notes.lines > picture.said);
   // The line kept back is a goal's: it comes with the ball in the net, and until then the bar keeps the line before (stays: its words, its colours and the one below it).
-  const goalNext = () => { const e = late() ? notes.line(picture.said).event : 0; return e > 0 && kindOf(notes.event(e - 1).id) === 'G'; };
-  let stays = null;
+  const goalNext = () => { const e = (picture?.patient || picture?.holds) && notes.lines > picture.said ? notes.line(picture.said).event : 0; return e > 0 && kindOf(notes.event(e - 1).id) === 'G'; };
+  // The goal's line as the game's bar had it: for when the game is at the next one already.
+  let scorer = null;
+  const goalNow = () => (scorer && scorer.line === picture?.said - 1 && notes.lines > picture.said && (picture.patient || picture.reads) ? scorer : null);
+  let stays = null, stood = false;                         // stood: the match was paused at the last picture
   function speak(v) {
     const top = v.getUint32(TOP, true), k = v.getInt32(top + 0x14 + 64, true);
     if (k < 0 || k >= 1200) return;
     const w = v.getUint32(DISPLAY, true) + WIDGETS + k * WIDGET, flags = v.getUint32(w + 0x0c, true), back = v.getUint16(w + 0x72, true), fore = v.getUint16(w + 0x78, true);
     let e = w + 0x80;
     while (e < w + WIDGET && v.getUint8(e)) e++;
-    const wait = goalNext() ? stays : null;
-    const text = wait ? wait.text : flags & 1 && !late() ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, wait?.back ?? back, wait?.fore ?? fore, wait ? 0 : flags & 0x1000, wide, high].join();
+    const own = () => latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim();
+    if (flags & 1 && notes?.lines && scorer?.line !== notes.lines - 1) { const l = notes.line(notes.lines - 1); if (l.event && kindOf(notes.event(l.event - 1).id) === 'G' && l.text === own()) scorer = { line: notes.lines - 1, text: l.text, back, fore, flags }; }
+    const goal = goalNow(), wait = goal ?? (goalNext() ? stays : null);
+    const text = wait ? wait.text : flags & 1 && !late() ? own() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, wait?.back ?? back, wait?.fore ?? fore, (wait ?? { flags }).flags & 0x1000, wide, high].join();
     if (now === sign) return;
     sign = now;
     if (text !== line) { if (line) last = line; line = text; }
-    if (wait) last = wait.last; else if (text) stays = { text, back, fore, last };
+    if (wait && !goal) last = wait.last; else if (text) stays = { text, back: wait?.back ?? back, fore: wait?.fore ?? fore, last };
     // As large as it fits: one row, or two where the bar is high enough.
     const two = high >= 36, most = two ? high * 0.42 : high * 0.6, room = wide - 16;
     g.save(); g.font = `700 100px ${FONT}`; const long = g.measureText(text).width / 100; g.restore();
@@ -216,7 +221,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (text && say.scrollWidth > say.clientWidth) style(say, { fontSize: Math.max(9, letters * say.clientWidth / say.scrollWidth * 0.995) });
     style(before, { fontSize: Math.max(9, Math.min(13, high * 0.21)) });
     // At a goal the game swaps the two colours ten times a second (its flag 0x1000), so the bar here flashes with it. With less motion it keeps the first pair, with a frame.
-    const flash = Boolean(text && !wait && flags & 0x1000), still = flash && calm();
+    const flash = Boolean(text && (wait ?? { flags }).flags & 0x1000), still = flash && calm();
     if (!still || !bar.classList.contains('still')) { bar.style.setProperty('--back', css(rgb(wait?.back ?? back))); bar.style.setProperty('--ink', css(rgb(wait?.fore ?? fore))); }
     bar.classList.toggle('quiet', !text); bar.classList.toggle('flash', flash); bar.classList.toggle('still', still);
   }
@@ -227,14 +232,15 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     const key = [c.left, c.top, c.width, c.height, s.left, s.top, s.width, s.height, devicePixelRatio * 100, o.x1, o.x2, o.top, o.bottom, o.like.x1, o.like.x2, o.like.ink, full].map((n) => Math.round(n)).join();
     if (key === place) return;
     place = key; area = barSize = null;
-    const left = c.left - s.left, top = c.top - s.top, b = o.like, high = Math.max(44, (b.y2 - b.y1 + 1) * q), w = (o.x2 - o.x1) * k, h = (o.bottom - o.top) * q;
+    const left = c.left - s.left, top = c.top - s.top, b = o.like, high = (b.y2 - b.y1 + 1) * q, w = (o.x2 - o.x1) * k, h = (o.bottom - o.top) * q;
     style(box, full ? { left: 0, top: 0, width: s.width, height: s.height } : { left: left + o.x1 * k, top: top + o.top * q, width: w, height: h });
     const H = full ? s.height : h, W = full ? s.width : w, foot = Math.max(27, Math.min(full ? 44 : 62, H * (full ? 0.1 : 0.122)));
     const tall = full && H > W;              // upright: the pitch over the whole width, below it the line, the score and the events
     box.classList.toggle('tall', tall);
     box.classList.toggle('full', full); box.classList.toggle('narrow', !full && w < 420); box.classList.toggle('small', !full && (w < 760 || h < 340));
     style(box, { gridTemplateRows: tall ? `${W / 1.5}px ${foot}px minmax(0, 1fr)` : `minmax(0, 1fr) ${foot}px`, fontSize: Math.max(9, Math.min(13, tall ? W / 28 : full ? H / 30 : h / 26)), gridTemplateColumns: tall ? 'minmax(0, 1fr)' : full ? `minmax(0, 1fr) ${Math.min(W * 0.72, (H - foot - 4) * 1.6)}px` : w < 420 ? 'minmax(0, 1fr)' : 'minmax(0, 0.69fr) minmax(0, 0.31fr)' });
-    style(button, { left: left + b.x1 * k, width: (b.x2 - b.x1 + 1) * k, height: high, top: top + c.height - high - b.x1 * k, fontSize: Math.max(9, 13 * k) });
+    style(button, { left: left + b.x1 * k, width: (b.x2 - b.x1 + 1) * k, height: high, top: top + c.height - high - b.x1 * k, fontSize: 11.6 * k });
+    button.style.setProperty('--edge', `${Math.max(1, 1.5 * k)}px`);
     button.style.setProperty('--off', css(rgb(b.ink)));
   }
 
@@ -249,11 +255,14 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const halfTime = (v, state) => { const e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && isHalfTime(state, v.getUint16(e + 0x8ed0, true), v.getUint16(e + 0x8ed4, true)); };
   const stopped = (v) => [3, 5].includes(v.getInt32(v.getUint32(TOP, true) + 0x1c, true));
 
+  // Paused, by the player or a friend: how many have the match paused (the live block, entry +0x5b, its byte +0x108, which the live step asks at 0x6b5657; quick_result.c has the same). Not half time and the like, where the game stands by itself.
+  const paused = (v) => { const live = v.getUint32(entry(v) + 0x5b, true); return live !== 0 && v.getInt32(v.getUint32(TOP, true) + 0x1c, true) === 4 && v.getUint8(live + 0x108) !== 0; };
+
   function look() {
     if (gone) return;
     const active = on() && typeof module()?._rt_web_match_record === 'function', now = active && onMatchScreen(module());
     if (!active && notes) record(false);
-    if (now && match !== which()) { match = which(); wanted = true; kicks = full = open = false; hold = spot = null; heard = []; line = last = sign = ''; stays = null; record(false); }         // another match: from above again, and nothing of the last one
+    if (now && match !== which()) { match = which(); wanted = true; kicks = full = open = false; hold = spot = null; heard = []; line = last = sign = ''; stays = scorer = null; record(false); }         // another match: from above again, and nothing of the last one
     if (now && !notes && !record(true)) return;
     const v = now ? view() : null, state = now ? v.getInt32(v.getUint32(TOP, true) + 0x1c, true) : 0;
     // Nothing noted yet (switched on, or the page opened, in a pause): the men stand where the engine has them, until the match goes on.
@@ -289,7 +298,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       // Nothing was drawn for a while before the view went away (another tab, and a question of the game in it): the same as in tick(), on the way back. Away by the player's own wish is `heard`.
       if (!shown) unseen = seen && performance.now() - seen > 1000 ? (performance.now() - seen) / 1000 : 0;
       else if (unseen) { picture.missed(unseen); unseen = 0; }
-      if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
+      if (shown) { stood = false; was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     numbers(v);
     if (shown) { speak(v); figure(); }
@@ -347,10 +356,12 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     was = now;
     picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
     picture.patient = !picture.brief && !picture.hasty && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
+    const stands = paused(v); if (stands) dt = 0;              // pause is pause: nothing on the pitch moves (the owner, 2 January 2027)
+    picture.holds = !picture.patient && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
-    const net = picture.goals; picture.frame(dt);
+    const net = picture.goals; if (!stands || !stood) picture.frame(dt); stood = stands;
     if (net !== picture.goals) look();                         // in the net: the score at once
-    const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;
+    const waits = (waitsFor(speed(v)) || picture.holds) && !calm() && !menu && picture.plays;
     if (waits || holding) module()._rt_web_match_hold?.(waits ? 1 : 0);
     holding = waits;
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }

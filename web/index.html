@@ -367,8 +367,9 @@
   #matchview.full .matchview-board span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #matchview.full #matchview-minute { justify-content: center; padding: 0; font-size: 2em; line-height: 1.1; color: #ffe600; }
   #matchview-open { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; min-width: 0; min-height: 0; margin: 0; padding: 0 3px; white-space: normal; word-spacing: 100vw; border: 0; border-radius: 0; line-height: 1.32; font-weight: 600;
-    background: none; color: var(--off, #ddd); box-shadow: inset 1px 1px rgba(40, 40, 255, .5), inset -1px -1px rgba(0, 0, 0, .75), 0 0 0 1px rgba(0, 0, 40, .5); font-family: "Trebuchet MS", "Segoe UI", "Open Sans", system-ui, sans-serif; }
-  #matchview-open:hover { background: rgba(40, 40, 160, .25); }
+    background: linear-gradient(#00004f, #000042); color: var(--off, #ddd); text-shadow: 1px 1px 1px rgba(0, 0, 0, .7);
+    box-shadow: inset var(--edge, 1px) var(--edge, 1px) #000094, inset calc(-1 * var(--edge, 1px)) calc(-1 * var(--edge, 1px)) #000020; font-family: "Trebuchet MS", "Segoe UI", "Open Sans", system-ui, sans-serif; }
+  #matchview-open:hover { background: linear-gradient(#000068, #000058); }
   #matchview-open[aria-pressed="true"] { color: #ff0; }
   /* The draw's card (drawui.js): in the other corner from the statistics' question. */
   .draw-card { left: auto; right: 12px; }

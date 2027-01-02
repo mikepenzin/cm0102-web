@@ -411,6 +411,7 @@ export class MatchPlay {
 const FASTEST = 2.6, SOON = 0.6, LATE = 2.5, BEFORE = 0.9, BETWEEN = 1.6, KEPT = 240, NEAR = 5, FADE = 0.16;
 const CLOSE = 12, BRIDGE = 5, RUN = 7.7, MAN = 8.9, BALL = 30, STEADY = 1.05;              // a match that waits for the picture: metres from the ball within which the men have to be there; seconds a way to the next line may take; how quick at most
 const HALF = 495, TUNNEL = [LENGTH / 2, WIDTH], JOG = 6.5;    // the clock at which a first half ends, 45 minutes of eleven steps; where the men go at half time; metres a second
+const QUICK = 0.6;                                         // the same where the match waits for a goal alone
 const READ = 1.5;                                          // seconds that a goal's line stays at least where the match waits
 const TELLS = 'GoOwWB';                                    // how a shot ended: the ball's way there is stopped too
 // The main moments (brief): what starts one, what belongs to one; seconds of build-up, of after; how long one may be told before it is too old, but a goal or a red card never is.
@@ -447,7 +448,7 @@ export class MatchPicture {
     this.lines = [];                                       // told, and the picture is not there yet: { event, at, goal }
     this.marks = [];                                       // the events on the way ahead: { event, t, gate }
     this.rate = 1; this.leaving = 0; this.shade = 0; this.cuts = 0; this.glides = 0; this.from = null; this.lastCut = -9; this.cutAt = 0; this.to = null;
-    this.due = []; this.said = n.lines; this.sayAt = -9;
+    this.due = []; this.said = n.lines; this.sayAt = -9; this.kept = null; this.reads = 0;
     this.goals = 0; this.waits = []; this.delays = []; this.skipped = 0; this.play.restart();
     this.moments = []; this.moment = null; this.scanned = n.events; this.dim = 0; this.men = new Map(); this.rest = new MatchPlay(); this.restAt = -9; this.calm = null; this.drawn = 0;
     if (this.standing) this.stand(this.standing);
@@ -564,13 +565,15 @@ export class MatchPicture {
     for (this.seen = Math.max(this.seen, n.lines - 30); this.seen < n.lines; this.seen++) {
       const l = n.line(this.seen);
       if (this.patient && l.event > n.firstEvent) { this.due.push({ event: l.event - 1, at: this.wall, line: this.seen, goal: kindOf(n.event(l.event - 1).id) === 'G' }); continue; }
-      if (!this.due.length) this.said = this.seen + 1;
+      if (!this.due.length && !this.kept && !this.reads) this.said = this.seen + 1;
       if (!l.event) continue;
       this.told = Math.max(this.told, l.event);
       if (this.brief && !this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.scan(); if (!this.moments.some((m) => l.event > m.from && l.event <= m.end + 1)) { this.skipped++; continue; } }
       // An event can have several lines: when the picture is past it, the later ones wait for nothing.
       if (!this.brief && l.event - 1 < this.nextEvent && !this.mark(l.event - 1)) continue;
-      if (l.event > n.firstEvent) this.lines.push({ event: l.event - 1, at: this.wall, goal: kindOf(n.event(l.event - 1).id) === 'G' });
+      if (l.event <= n.firstEvent) continue;
+      const goal = kindOf(n.event(l.event - 1).id) === 'G'; this.lines.push({ event: l.event - 1, at: this.wall, goal });
+      if (goal && this.holds && !this.patient && !this.kept) { this.kept = { line: this.seen, event: l.event - 1, at: this.wall }; this.said = this.seen; }
     }
     // No line waits (for three pictures: the last one is on the bar then): what has no line is over too, but for the newest events, those that can still get one (MatchNotes.over): an
     // important event brings lines for those before it. A further tick says nothing, the game works out an attack over several pictures of the page before it tells its first line.
@@ -580,6 +583,17 @@ export class MatchPicture {
 
   // The match waits for the picture (Commentary Speed at Medium and slower, matchview.js): nothing is cut and nobody hurries. A line that comes is kept back (due) until the ball is where its move
   // begins; the way there is what the match did meanwhile, its ticks as the notes have them, some left out when they are many. Then the page shows the line (said) and the move is played.
+  // The same for a goal alone, where the match does not wait for every move (holds: it can wait, so not online): its line (kept: { line, event, at }) comes with the ball in the net, and the match
+  // waits until then, six seconds at most. Otherwise the bar would fall behind: at Very Fast there is a line every 0.2 s.
+  // The game's own pause at a goal's line is not longer for that: its next line can be there before the ball is, and is the one that waits. The goal's comes first all the same (reads: until when it stays).
+  holds = false; kept = null; reads = 0;
+  keeps() {
+    const k = this.kept;
+    if (this.reads && (this.wall >= this.reads || !this.holds || this.patient)) { this.reads = 0; this.said = this.due.length ? this.said : this.seen; }
+    if (!k || (this.holds && !this.patient && this.wall - k.at < 6 && this.lines.some((l) => l.event === k.event))) return;
+    this.kept = null; this.sayAt = this.wall; this.least = this.holds && !this.patient ? QUICK : 0;
+    this.reads = this.least && this.wall + QUICK; this.said = this.reads ? k.line + 1 : this.seen;
+  }
   get patient() { return this.calmer ?? false; }
   set patient(on) {
     if (on === this.patient) return;
@@ -602,7 +616,8 @@ export class MatchPicture {
     const P = this.play, n = this.notes;
     const old = this.lines.filter((l) => this.wall - l.at > 4); if (old.length) { this.skipped += old.length; this.lines = this.lines.filter((l) => !old.includes(l)); }
     if (this.next < n.first) { this.start(n.ticks - 1); this.cuts++; }
-    while (this.due.length && this.due[0].event < this.nextEvent && !this.mark(this.due[0].event)) this.say();
+    const read = this.least !== READ || this.wall - this.sayAt >= READ;          // a goal's line on the bar is read first
+    while (read && this.due.length && this.due[0].event < this.nextEvent && !this.mark(this.due[0].event)) this.say();
     if (this.due.length) this.told = Math.max(this.told, this.due[0].event);           // what came before it is over, line or not
     this.ways(this.due[0]);
     // A goal's line comes with the ball in the net (the owner, 2 January 2027): the shot flies there without a stop, and the line before stays on the bar.
@@ -615,7 +630,7 @@ export class MatchPicture {
     this.pass(true);
     this.follow(dt);
     const d = this.due[0], m = d && this.mark(d.event);
-    if (d && ((m && stop === m && (net ? m.t - P.now < 0.03 && this.home(m.t) : m.gate - P.now < 0.12)) || this.wall - d.at > 12)) { this.say(); if (net) this.pass(true); }
+    if (d && read && ((m && stop === m && (net ? m.t - P.now < 0.03 && this.home(m.t) : m.gate - P.now < 0.12)) || this.wall - d.at > 12)) { this.say(); if (net) this.pass(true); }
   }
   // The ball that is drawn (follow) is where the way has it at time t.
   home(t) { const b = this.play.ballAt(t), q = this.calm; return !b || !q || hyp(b.x - q.x, b.y - q.y) < 1; }
@@ -675,7 +690,7 @@ export class MatchPicture {
     if (n.match !== this.match) return;
     let told = this.told;
     for (let i = Math.max(this.seen, lines - 30); i < lines; i++) told = Math.max(told, n.line(i).event);
-    this.due = this.due.filter((d) => d.line >= lines); this.seen = Math.max(this.seen, lines); this.said = this.due.length ? Math.max(this.said, lines) : this.seen;          // kept back from the pitch, told there
+    this.kept = null; this.reads = 0; this.due = this.due.filter((d) => d.line >= lines); this.seen = Math.max(this.seen, lines); this.said = this.due.length ? Math.max(this.said, lines) : this.seen;          // kept back from the pitch, told there
     this.told = told; this.scanned = Math.max(this.scanned, told);
     const left = this.lines.filter((l) => l.event >= told || (l.goal && !long)); this.skipped += this.lines.length - left.length; this.lines = left;
     this.moments = this.moments.filter((m) => m.end >= told || (m.sure && !long && (m.at || left.some((l) => l.goal && l.event >= m.from && l.event <= m.end))));
@@ -697,6 +712,8 @@ export class MatchPicture {
   // main moments: a goal, a penalty or a red card that is told and not over.
   get plays() {
     if (this.out?.gone || this.out?.at !== undefined) return false;
+    if (!this.patient && this.holds && (this.kept || this.wall - this.sayAt < this.least)) return true;
+    if (this.holds && !this.patient && !this.brief) return false;
     if (this.brief) return Boolean(this.moment?.on && this.moment.sure && !this.moment.done && this.told > this.moment.from) || this.owes;
     const stop = this.marks.find((m) => m.event >= this.told);
     if (this.patient && (this.due.length || this.wall - this.sayAt < this.least)) return true;
@@ -915,8 +932,8 @@ export class MatchPicture {
     if (this.out && n.ticks && n.tick(n.ticks - 1).end > HALF) this.restart();
     if (this.out && this.rests()) return;
     if (!n.ticks) return;
-    if (this.brief) { this.shorten(dt); return; }
-    if (this.patient) { this.steady(dt); return; }
+    if (this.brief) { this.shorten(dt); this.keeps(); return; }
+    if (this.patient) { this.keeps(); this.steady(dt); return; }
     const P = this.play;
     if (this.leaving) {
       this.leaving -= dt; this.shade = Math.min(1, this.shade + dt / FADE);
@@ -933,7 +950,7 @@ export class MatchPicture {
     P.go(Math.max(P.now, Math.min(P.now + dt * this.rate, stop ? gate : Infinity)));
     if (!this.calmly) P.idle(dt, this.rate);
     if (P.end * 0.2 > P.now) P.settle(3);
-    this.pass(true);
+    this.pass(true); this.keeps();
   }
   calmly = false;                                          // the player wants less motion
 }
