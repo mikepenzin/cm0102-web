@@ -1706,13 +1706,13 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
     const r = i === 0 ? await pub.take(f, url, { signal, mode, onBytes: (n) => onBytes(n, false, f) }) : null;
     if (r) return r;
     const from = performance.now(), our = await fetchGame(url, mode, { signal, again: i > 0 });
-    if (!our.fromHere && !solo.includes(f)) asked.set(our, { from, wait: performance.now() - from });
+    if (!solo.includes(f)) asked.set(our, { from, wait: performance.now() - from });
     return our;
   }
   // How fast our own server is, for the public address to be compared with: not by a file that came alone, with the whole line.
   const asked = new WeakMap(), ours = (r) => {
     const a = asked.get(r);
-    if (a) pub.ours(Number(r.headers.get('content-length')) || 0, performance.now() - a.from, a.wait);
+    if (a) pub.ours(Number(r.headers.get('content-length')) || 0, performance.now() - a.from, a.wait, r.fromHere);
   };
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {

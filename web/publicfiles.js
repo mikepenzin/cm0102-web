@@ -104,13 +104,25 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
   // Whether the browser looks into its HTTP cache alone when it is asked to. WebKit of Playwright on Linux asks the server, which would then
   // give every file itself: a name that no server has tells, by its 404. One answer for the visit, with no file's signal in it: 'yes', 'no',
   // or 'late', and then every file comes from our server as always.
-  let looking = null;
-  const looks = () => (looking ??= look(`/game/none?v=${Math.random().toString(36).slice(2)}`).then((r) => (r === LATE ? 'late' : r?.status === 404 ? 'no' : 'yes')));
+  let looking = null, asksServer = false;
+  const unsure = [];                                   // ours() of answers to only-if-cached requests, until it is known whether those are downloads
+  const looks = () => (looking ??= look(`/game/none?v=${Math.random().toString(36).slice(2)}`).then((r) => {
+    if (r === LATE) return 'late';
+    if (r?.status !== 404) return 'yes';
+    asksServer = true;
+    for (const [bytes, ms, wait] of unsure.splice(0)) count(bytes, ms, wait);
+    return 'no';
+  }));
   const orStop = (p, signal) => new Promise((ok, no) => {
     const theirs = () => no(stopped());
     signal?.addEventListener('abort', theirs, { once: true });
     p.then(ok, no).finally(() => signal?.removeEventListener('abort', theirs));
   });
+  function count(bytes, ms, wait) {
+    if (!(bytes > 0)) return;
+    ourFiles++; ourWait += wait;
+    if (bytes >= LARGE) { ourBytes += bytes; ourMs += ms - wait; }
+  }
   const note = (why) => { back++; reasons[why] = (reasons[why] ?? 0) + 1; return null; };
   return {
     // The file as a Response, or null: our server is asked. A Response with counted = true is whole and right, and its bytes went to
@@ -148,11 +160,9 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
       }
     },
     // A file from our own server: its bytes on the way (packed), its time, and how much of that went by before the answer. The address
-    // must not be much slower.
-    ours(bytes, ms, wait = 0) {
-      if (!(bytes > 0)) return;
-      ourFiles++; ourWait += wait;
-      if (bytes >= LARGE) { ourBytes += bytes; ourMs += ms - wait; }
+    // must not be much slower. fromHere: the answer to an only-if-cached request, which is a download only in a browser that asks the server.
+    ours(bytes, ms, wait = 0, fromHere = false) {
+      if (fromHere && !asksServer) { if (base) unsure.push([bytes, ms, wait]); } else count(bytes, ms, wait);
     },
     // For the log: totals, no file's name. null: the public address was not in use, or no file was to come.
     summary() {

@@ -135,6 +135,18 @@ test('C659: every file comes in time, but each much later than from our server: 
   assert.match(m.p.summary(), new RegExp(`${came} files from there, ${24 - came} from our server \\(left alone: ${24 - came}\\)`));
   assert.ok(m.logs.some((l) => /slower than our server/.test(l)), m.logs.join());
 });
+test('a browser that asks the server for every look: what came so is a download, and a slow bucket is noticed there too; elsewhere it says nothing', async () => {
+  for (const [ignores, left] of [[true, true], [false, false]]) {
+    const m = make(late(30), { ignores });
+    m.p.ours(20e6, 1000, 1, true);                     // the answer to an only-if-cached request, before the probe was sent
+    const came = await lot(m, 24);
+    assert.equal(came < 24, left, `ignores: ${ignores}, ${came} came`);
+    if (!left) continue;
+    const after = make(late(30), { ignores });
+    await after.take(); after.p.ours(20e6, 1000, 1, true);
+    assert.ok(await lot(after, 24) < 24, 'also one that came after it');
+  }
+});
 test('C659: as slow to answer as our own server, or nothing large of ours to compare with: it goes on', async () => {
   const same = make(late(30));
   for (let i = 0; i < 20; i++) same.p.ours(900, 30, 30);      // small ones: all of it waiting

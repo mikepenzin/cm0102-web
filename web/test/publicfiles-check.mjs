@@ -169,12 +169,12 @@ const cases = {
     check('... and the next visit asks for nothing', !site.sent.length, names(site));
     await ctx.close(); await site.close(); if (fault !== 'blocked') await b.close();
   }])),
-  // Review C659: every file comes, each 2.5 s later than ours would. WebKit on Linux tells nothing of our server's speed (onecopy.js fromHere).
+  // Review C659: every file comes, each 2.5 s later than ours would. In WebKit on Linux our server's speed is known only from the answers to
+  // the looks (onecopy.js fromHere), which are downloads there.
   async late() {
     const b = await bucketOf('late'), site = await siteOf('late', { publicFiles: pubOf(b) }), ctx = await contextOf();
     const v = await visit(ctx, site), n = b.asked.length;
-    if (WHICH === 'webkit') check(`a bucket slow to answer: the same game (${n} sounds from there)`, right(v), { errors: v.errors, log: line(v) });
-    else check(`a bucket slow to answer is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
+    check(`a bucket slow to answer is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
     await ctx.close(); await site.close(); await b.close();
   },
   // Review C665: WebKit on Linux asks our server for the probe, and that never answers: every file from our server, after one short wait.

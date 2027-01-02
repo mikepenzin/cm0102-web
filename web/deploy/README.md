@@ -839,27 +839,34 @@ the address; a player, a Club Legend or a tester gets the list of the setting of
 **Before it goes on anywhere, the preview too: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
 Every signed-in player may start the game on a preview deployed `--players`. So until the new text is live it goes on only with `_admins`; then take `_admins` off the line and deploy the preview.
 
-**The bucket, once** (Tigris's pages: buckets/public-bucket, buckets/cors, cli/access-keys/create, iam/policies). In the Tigris console or with its
-command line, never with `fly storage create`: that one sets the app's own `BUCKET_NAME` and keys anew, which are the private bucket's.
+**The bucket and the upload: the owner does these, on a Mac, not an agent.** Lines to paste into Terminal, one at a time. Needed: this repository on the
+Mac, Homebrew, Node 20 or later, and the app CM 01-02 Bosman Edition. Tigris's website (console.storage.dev) could do steps 3 to 5, but it shows a new key's secret on the
+screen; the commands do not. Never `fly storage create`: that one gives the site's app another bucket and key in place of the private ones.
 
-1. A new bucket with a new name and no dot in it: `tigris buckets create <bucket> --public`. Leave "Disable Directory Listing" on.
-2. Who may read it from a page: `tigris buckets set-cors <bucket> --origins '*' --methods GET,HEAD --override`. Every page may: the files are free for everyone, no cookie
-   goes along, and an answer kept on the way is then right for the main site and the preview. The page's request needs no preflight.
-3. A key that can only add to this bucket, with no role (Editor may also change and delete). Without `--env` the command prints the secret, which would
-   then stand in a cloud session's transcript. So into a file outside the repository, which nobody opens or prints:
-   `K=$(mktemp -d); tigris access-keys create <name> --default-permissions disable --for aws --env "$K/key.env"`.
-   The key can do nothing yet. Then this IAM policy on it (`tigris iam policies create`; `tigris access-keys list` has the key's id for `attach-policy`):
-   `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:ListBucket","s3:PutObject"],"Resource":["arn:aws:s3:::<bucket>","arn:aws:s3:::<bucket>/*"]}]}`.
-   The key is for the upload only. Never set it on an app. After the upload delete it, and its file: `tigris access-keys delete <id>`, `rm -r "$K"`.
+1. **Install Tigris's command.** `brew install tigrisdata/tap/tigris`, then `tigris --version`. You should see a version number.
+2. **Sign in.** `tigris login`. The browser opens; sign in to your own Tigris account there. Then `tigris whoami`: it should name you. If you have more than one organization,
+   `tigris orgs select` chooses the one for the new bucket.
+3. **Make the public bucket.** `tigris buckets create cm0102-public-files --public`. You should see that it was made. If the name is taken, choose another (small letters,
+   digits and `-`, no dot) and use it in every line below. If Tigris asks for a payment method first, add it on its website, not in a chat.
+4. **Let web pages read it.** `tigris buckets set-cors cm0102-public-files --origins '*' --methods GET,HEAD --override`. Then `tigris buckets get cm0102-public-files`: its
+   access should be public. Every page may read it: the files are free for everyone, and no cookie goes along.
+5. **Try the upload; nothing is sent.** First `cd ~/Documents/Projects/cm0102-web && git pull` (your folder of this repository), then:
+   `node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files`.
+   It may be quiet for some minutes. You should see "135 files of the manifest (wav)" and "the dry run: nothing was uploaded".
+6. **Make a key for the upload.** It goes into a file, not onto the screen. Do not open that file, and do not send it to anyone, an agent included:
+   `tigris access-keys create cm0102-upload --bucket cm0102-public-files --role ReadWrite --default-permissions disable --for aws --env ~/cm0102-upload.env`.
+   You may see the key's id (`tid_...`); that is no secret. If you see anything that starts with `tsec_`, go to step 9 at once and begin again at step 6.
+7. **Upload.** In place of PRIVATE put the name of the bucket that holds the players' saves (on Fly's page of the app, or in `tigris buckets list`), so that the tool can refuse it:
+   `BUCKET_NAME=PRIVATE node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files --upload --key-file ~/cm0102-upload.env`.
+   You should see "uploaded 135 to cm0102-public-files; 0 were there already". If it stops half way, the same line goes on where it was.
+8. **Look at it as a player's browser does.** `node web/deploy/public-files.mjs --kinds wav --check https://cm0102-public-files.t3.tigrisfiles.io`. The last line must be "all ok".
+9. **Throw the key away**, also if something failed. `tigris access-keys list` shows the id of `cm0102-upload`; then `tigris access-keys delete tid_...` with that id,
+   `rm ~/cm0102-upload.env` and `tigris logout`. The files stay and can be read; nobody can change them with that key any more.
+10. **Tell the orchestrator** the bucket's name and the lines that step 8 printed. Nothing else is needed, and no key.
 
-**The upload** (`public-files.mjs`; the refusals are in its first lines). Without `--upload` it is a dry run. It reads the key from
-the file of step 3 and never shows it, and `BUCKET_NAME` must hold the private bucket's name, so that it can refuse it:
-
-```
-node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket>             # the dry run
-node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket> --upload --key-file "$K/key.env"
-node web/deploy/public-files.mjs --kinds wav --check https://<bucket>.t3.tigrisfiles.io         # must say: all ok
-```
+What this rests on: Tigris's pages (web-console, buckets/public-bucket, buckets/cors, iam/manage-access-key, cli) and the help of its command, version 3.21.2, read on
+2 January 2027. Nobody has run these lines with an account yet, so the words that Tigris's command prints may differ. ReadWrite may list, read, write and delete files in this one bucket and may not change
+its settings; an IAM policy could leave out reading and deleting too, at the price of two more steps, for a key that lives for minutes. The tool never writes over a file.
 
 In a cloud session put `NODE_USE_ENV_PROXY=1` before each, and its network must allow `t3.storage.dev` and the bucket's address. Run `--check` before the
 setting goes on, and after each upload. A changed file gets a new name; the old object stays, for pages of before.

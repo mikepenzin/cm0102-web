@@ -30,7 +30,7 @@ export async function fetchModes(cache, files, { estimate = () => globalThis.nav
 export async function fetchGame(url, mode, { signal, again = false, get = (...a) => fetch(...a) } = {}) {
   if (mode === 'no-store' && !again) {
     const r = await get(url, { signal, cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
-    if (r?.ok) return Object.assign(r, { fromHere: true });      // no download: says nothing of the server's speed
+    if (r?.ok) return Object.assign(r, { fromHere: true });      // no download, but where the browser asks the server (publicfiles.js ours)
   }
   return get(url, { signal, cache: mode });
 }
