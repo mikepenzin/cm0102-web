@@ -352,6 +352,7 @@ try {
         const x = { nums, seen: on && mine ? mine : nums, net: P?.goals ?? 0, list: V?.figures?.events.filter((e) => ['goal', 'own', 'penalty'].includes(e.what)).length ?? 0 };
         if (told(game) && !told(Z.was.game ?? '')) Z.goals.push({ text: game, line: at, from: Z.was.seen, on });
         if (told(ours) && !told(Z.was.ours ?? '')) last().ours ??= at;
+        if (on && !mine && !last().net) last().covered = true;          // a menu of the game: the whole view is out of its way, and the game's own numbers are there
         for (const k of ['net', 'list']) if (x[k] > (Z.was[k] ?? 0)) last()[k] ??= at;
         for (const k of ['nums', 'seen']) if (nums && Z.was[k] && x[k] && x[k] !== Z.was[k]) { const g = last(); g[k] ??= at; g[`${k}To`] ??= x[k]; (Z.all ??= []).push([at, k, x[k]]); }
         Z.was = { ...x, nums: x.nums || Z.was.nums, seen: x.seen || Z.was.seen, game, ours };
@@ -491,7 +492,7 @@ try {
     check('the ball is on the pitch all the time', r.noBall <= 2, `${r.noBall} frames without`);
     if (flag('--away')) check('a goal told on the usual screen is not played on the pitch afterwards', r.goalsDrawn <= r.goals - r.goalsAway && had.times > 3, `${r.goalsDrawn} of ${r.goals} drawn, ${r.goalsAway} told there, ${had.times} times away`);
     // The score and the goal among the events: with the ball in the net, never before, and the game's own numbers are the same in the end.
-    { const g = (r.score ?? []).filter((g) => g.on && g.ours && g.net), bad = g.filter((g) => g.numsTo && (!g.seen || g.seen < Math.max(g.ours, g.net) - 60 || g.seen > g.net + 400 || g.seenTo !== g.numsTo || !g.list || g.list < g.net - 60 || g.list > g.net + 800));
+    { const g = (r.score ?? []).filter((g) => g.on && g.ours && g.net && !g.covered), bad = g.filter((g) => g.numsTo && (!g.seen || g.seen < Math.max(g.ours, g.net) - 60 || g.seen > g.net + 400 || g.seenTo !== g.numsTo || !g.list || g.list < g.net - 60 || g.list > g.net + 800));
       check('the score at the top and the goal in the list change when the ball is in the net', bad.length === 0, JSON.stringify(g.map((g) => [g.seenTo, g.seen - g.ours, g.net - g.ours, g.list - g.ours, `the game's own ${g.nums - g.ours}`]))); }
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn >= r.goalsDue, `${r.goalsDrawn} of ${r.goals}, ${r.goals - r.goalsDue} of them told while the game showed another screen`);
     if (!phone && r.rows !== null) check('the list of events beside the pitch shows at least four rows', r.rows >= 4, `${r.rows}`);
