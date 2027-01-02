@@ -32,7 +32,8 @@ try {
     let b = null, name = kind;
     try {
       if (where) process.env.PLAYWRIGHT_BROWSERS_PATH = where;       // read when the package is loaded
-      b = await require(pack)[kind].launch();
+      // The old Firefox's tabs do not start in their sandbox on GitHub's machine (oldbrowsers-check.mjs).
+      b = await require(pack)[kind].launch(pack === 'playwright-1.36.2' ? { env: { ...process.env, MOZ_DISABLE_CONTENT_SANDBOX: '1' } } : {});
       name += ` ${b.version()}`;
       const p = await b.newPage();
       await p.goto(`http://127.0.0.1:${server.address().port}/`);
