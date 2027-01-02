@@ -3324,7 +3324,8 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
   dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
   the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
   dropped. When two in a row get no answer (or a 5xx), the round ends, and the next begins with those two: an outage leaves
-  two in doubt, not a day's. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
+  two in doubt, not a day's. A draw's email that went, or was dropped for good, leaves a note (`mail/done/<account id>/…`, only the day it may
+  go: 15 days after the draw), for the draw may queue its list again: who has a note gets no second one. Delete Account clears them and these notes (`deletionSteps`, `mails`; on the preview too).
 - **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes.
   Then numbers only, counted when the tab is opened (kept 10 minutes; `/api/admin/draw?reminders`): every account once by what
   becomes of its Christmas reminder (christmas.mjs `view`: reminded, waiting, a member now, deleted; or none, and why; files
