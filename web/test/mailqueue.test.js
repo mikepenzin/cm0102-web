@@ -34,7 +34,7 @@ function site({ players = 0, start = '2027-01-01T04:00:00Z', drawn = '2027-01-01
     const budget = createMailBudget({ store: s3, limits, log, now });
     const mail = createMailer({ apiKey: 'a made up key', fetch: resend.fetch, log: () => {}, budget, sleep: async () => {}, ...extra.mail });
     const queue = createMailQueue({ s3: extra.s3 ?? s3, mail, log, now, pace: 0 });
-    const draw = createDraw({ s3, cloud, mail, queue, now, log, pick: () => 0, pace: 0, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x', newsToken: (s) => `tok-${s}-${Math.random()}`, newsSub: (x) => x });
+    const draw = createDraw({ s3: extra.s3 ?? s3, cloud, mail, queue, now, log, pick: () => 0, pace: 0, site: 'https://cm0102.app', joinUrl: 'https://buymeacoffee.com/x', newsToken: (s) => `tok-${s}-${Math.random()}`, newsSub: (x) => x });
     const mails = createWelcomeMails({ s3, cloud, queue, site: 'https://cm0102.app', now });
     return { budget, mail, queue, draw, mails };
   };
@@ -386,6 +386,127 @@ test('a draw whose machine stopped before its emails were in the queue: the next
   await b.draw.tick();
   await b.queue.run();
   assert.deepEqual(counts(s.resend.taken), { 'winner@example.com': 1, 'p1@example.com': 1, 'p2@example.com': 1, 'p3@example.com': 1 });
+});
+
+// A store where writes of some keys fail, or that stops dead (the machine is gone) at one.
+const failing = (s, bad) => ({ ...s.s3, put: async (k, ...a) => { if (bad(k)) throw new Error('503'); return s.s3.put(k, ...a); } });
+const drawnNow = async (s) => s.put(`draws/${MONTH}.json`, { ...await s.get(`draws/${MONTH}.json`), queued: true });
+const DONE = (id, kind = 'news') => `mail/done/${id}/${kind}.${MONTH}.json`;
+
+test('the mark that a draw is queued fails for days: a day later nobody gets its email again, and who was never queued gets it', async () => {
+  const s = site({ players: 4 });
+  await s.ready;
+  await drawnNow(s);
+  let add4 = false;
+  const store = failing(s, (k) => k.startsWith('draw/mailed/') || (!add4 && k === `mail/queue/4/news.${MONTH}.json`));
+  const a = s.machine({ s3: store }), b = s.machine({ s3: store });
+  await looked(a.budget);
+  await a.draw.tick().catch(() => {});
+  await a.queue.run();
+  const first = { 'winner@example.com': 1, 'p1@example.com': 1, 'p2@example.com': 1, 'p3@example.com': 1 };
+  assert.deepEqual(counts(s.resend.taken), first);
+  add4 = true;
+  for (let i = 0; i < 30; i++) {
+    s.after(HOUR);
+    await looked(a.budget);
+    await Promise.all([a.draw.tick().catch(() => {}), b.draw.tick().catch(() => {})]);
+    await Promise.all([a.queue.run(), b.queue.run()]);
+  }
+  assert.deepEqual(counts(s.resend.taken), { ...first, 'p4@example.com': 1 });
+  assert.deepEqual(await s.waiting(), []);
+});
+
+test('the mark that a draw is queued fails: the hourly look still goes on to the prizes', async () => {
+  const s = site({ players: 1 });
+  await s.ready;
+  await drawnNow(s);
+  await s.put('prizes/1.json', { sub: '1', level: 'legend', month: '2026-12', from: '2026-12-01T00:00:00Z', until: '2026-12-31T00:00:00Z', deleteAfter: '2027-01-14T00:00:00Z' });
+  await s.machine({ s3: failing(s, (k) => k.startsWith('draw/mailed/')) }).draw.tick();
+  assert.ok((await s.get('prizes/1.json')).handedOver);
+});
+
+test('a stop between the note that an email is done and the end of its entry, and a note that is not written: never a second email', async () => {
+  const s = site({ players: 2 });
+  await s.ready;
+  // 1: the note is there, the entry stayed (the machine stopped between), and Resend's key has lapsed.
+  const dying = { ...s.s3, delete: async (k) => (k.startsWith('mail/queue/') ? new Promise(() => {}) : s.s3.delete(k)) };
+  const a = s.machine({ s3: dying }), b = s.machine();
+  await looked(b.budget);
+  await news(b, 1, 1);
+  a.queue.run();
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.ok(await s.get(DONE(1)), 'the note first');
+  assert.deepEqual([s.resend.taken.length, (await s.waiting()).length], [1, 1]);
+  await s.put(`mail/queue/1/news.${MONTH}.json`, { at: '2027-01-01T00:06:00Z' });
+  s.after(25 * HOUR);
+  await looked(b.budget);
+  await b.queue.run();
+  assert.deepEqual([s.resend.taken.length, await s.waiting()], [1, []]);
+  // 2: the note is refused: the entry stays, and the same email asked again is Resend's replay.
+  let refuse = true;
+  const c = s.machine({ s3: failing(s, (k) => refuse && k.startsWith('mail/done/')) });
+  await news(c, 2, 2);
+  await c.queue.run();
+  assert.deepEqual([s.resend.taken.length, (await s.waiting()).length], [2, 1]);
+  refuse = false;
+  s.after(11 * 60000);
+  await c.queue.run();
+  assert.deepEqual([s.resend.taken.length, await s.waiting()], [2, []]);
+  assert.ok(await s.get(DONE(2)));
+});
+
+test('an email dropped for good is done too: a news that was not wanted is not queued again', async () => {
+  const s = site({ players: 1 });
+  await s.ready;
+  const m = s.machine();
+  await looked(m.budget);
+  await s.put('draw/entries/1.json', { ...await s.get('draw/entries/1.json'), news: false });
+  await news(m, 1, 1);
+  await m.queue.run();
+  await news(m, 1, 1);
+  assert.deepEqual([await s.waiting(), s.resend.taken.length], [[], 0]);
+  assert.ok(await s.get(DONE(1)));
+});
+
+test('the notes of what is done: no address and no name; swept once the 14 days are over, not before; Delete Account clears them, also in the middle of a send', async () => {
+  const s = site({ players: 3 });
+  await s.ready;
+  const m = s.machine();
+  await looked(m.budget);
+  for (const id of ['1', '2']) await m.queue.add('news', id, MONTH, { at: Date.parse('2027-01-01T00:06:00Z') });
+  await m.queue.run();
+  const notes = async () => (await s.s3.list('mail/done/')).map((o) => o.key);
+  assert.deepEqual((await notes()).sort(), [DONE(1), DONE(2)]);
+  for (const k of await notes()) assert.deepEqual(Object.keys(await s.get(k)), ['until']);
+  await deletionSteps({ s3: s.s3 }).mails('2');
+  assert.deepEqual(await notes(), [DONE(1)]);
+  s.at('2027-01-15T00:00:00Z');
+  await m.queue.sweep();
+  assert.deepEqual(await notes(), [DONE(1)], 'the draw may still queue its emails again');
+  s.at('2027-01-16T01:00:00Z');
+  await m.queue.sweep();
+  assert.deepEqual(await notes(), []);
+  // Deleted while the email was on its way: no note of the account stays.
+  s.at('2027-01-16T04:00:00Z');
+  await looked(m.budget);
+  await news(m, 3, 3);
+  const fetch = s.resend.fetch;
+  const d = s.machine({ mail: { fetch: async (...a) => { const r = await fetch(...a); await deletionSteps({ s3: s.s3 }).mails('3'); return r; } } });
+  await d.queue.run();
+  assert.deepEqual([s.resend.taken.length, await notes(), await s.waiting()], [3, [], []]);
+});
+
+test('a member who leaves and joins again within two weeks is thanked again: a new start, not the same email', async () => {
+  const s = site();
+  await s.ready;
+  const m = s.machine();
+  s.members.push(memberOf('again@example.com'));
+  await m.mails.welcome({ email: 'again@example.com', level: 'legend' });
+  await m.queue.run();
+  s.after(3 * DAY);
+  await m.mails.welcome({ email: 'again@example.com', level: 'legend' });
+  await m.queue.run();
+  assert.deepEqual(counts(s.resend.taken), { 'again@example.com': 2 });
 });
 
 test('who gets the Christmas reminder: every account counted once, found = reminded + waiting + a member now + deleted; kept 10 minutes', async () => {
