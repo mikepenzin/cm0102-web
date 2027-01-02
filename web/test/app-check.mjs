@@ -41,6 +41,7 @@ async function theScreen() {
   const at = await front(), { BASE } = at;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   ctx.setDefaultTimeout(8000);
+  ctx.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
   await ctx.addInitScript(seen);
   const p = await ctx.newPage(), asked = at.asked, errors = [], logs = [];
   p.on('pageerror', (e) => errors.push(String(e)));
@@ -236,6 +237,7 @@ async function onAPhone() {
   const { defaultBrowserType, ...phone } = devices['Pixel 7'];
   const c = await browser.newContext(phone);
   c.setDefaultTimeout(8000);
+  c.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
   await c.addInitScript(seen);
   const q = await c.newPage();
   await q.goto(BASE);
@@ -260,6 +262,7 @@ const visit = async (at, { init, ctx } = {}) => {
   if (!ctx) {
     ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
     ctx.setDefaultTimeout(8000);
+    ctx.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
     await ctx.addInitScript(seen);
     if (init) await ctx.addInitScript(init);
   }
