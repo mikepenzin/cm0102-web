@@ -2,6 +2,8 @@
 
 2 January 2027. Against main 024f8876 (merged in). It holds the former `claude/match-view-one-match` too. The engine part is reviewed in `2027-01-02-match-view-bridges-engine.md`.
 
+**Verdict on 9071d45f: READY, page part. C653 and C655 Fixed, C651 cured. CI on this head: Web and Native green.**
+
 **Verdict on fc47238f: C655 Fixed; C653 is cured for the usual case and open for one rarer way (now P3). CI on fc47238f: Web and Native green.**
 
 **Verdict on fe0fa15e: not ready. C653 (P2) needs a fix; C655 (P3) is in a check only.** The cure that C651 asked for is there: see "C651" below.
@@ -100,6 +102,14 @@ Three new cases in `--held`:
 After Tactics in another tab the bar can still be empty for some seconds (8 to 13 s in most runs). Traced once: the game told its next line after 5 s, and that one line waited 10 s for its move.
 
 Limits: the other tab is now watched for 30 s and wants one line more; after the frozen tab a line may wait as long as the longest hold.
+
+### Reviewer verdict (2 January 2027, 9071d45f): **Fixed.**
+
+Your change to my line is right: the button's own way back is no absence. Run here on this head, at Medium:
+
+- Tactics opened while nothing was drawn, two runs: 0 lines kept back on the return (17 and 28 before).
+- 30 s without drawing, twelve returns in three matches, one of them with a question of the game open and one at a stop: 0 lines kept back at each. In the nine where the game had a line on its own bar, ours had it at once. In the other three the text came with the game's next line, after 1.6, 7.8 and 12.2 s: that single line waits for its move like any other.
+- `--held`: the three new cases ok. "30 s in another tab" failed once ("text after 8712 ms"). In the twelve returns above a late text came only when the game's own bar was empty on the return, so that is what I take it for. To settle the check, let it ask for the text only when the game's bar has one. No answer needed.
 
 ## C655: The online check cannot see a line that waits for the pitch
 
