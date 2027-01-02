@@ -156,7 +156,7 @@ test('release.sh: gives the main site its settings of the commit, and a bad line
     const file = join(r.repo, 'web', 'deploy', 'server-settings.txt'), args = () => readFileSync(join(r.tmp, 'fly.args'), 'utf8').trim().split('\n').at(-1);
     const first = r.run(['--', '--wg=false']);
     assert.equal(first.status, 0, first.stderr);
-    assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --wg=false');
+    assert.equal(args(), 'deploy --env CM_ASYNCIFY_READS=memory --env CM_PUBLIC_FILES=off --wg=false');
     writeFileSync(file, 'main nonsense\n');
     r.git(r.repo, 'commit', '-qam', 'bad'); r.git(r.repo, 'push', '-q', 'origin', 'main');
     const bad = r.runBuild();

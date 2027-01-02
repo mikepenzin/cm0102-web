@@ -830,6 +830,54 @@ each page takes it at its next start (files.json). A secret wins over the file, 
 CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
 
+## Game files from a public address (CM_PUBLIC_FILES)
+
+Some game files can come from a public Tigris bucket of their own, not from this server (`web/README.md`, the same name). Off by default. One value:
+`<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100` in `server-settings.txt`: the address, the kinds (ends of names,
+with `-` between them) and the share of visits in %. Our server keeps every file and gives each one that does not come from there.
+**Before it goes to players: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
+
+**The bucket, once** (Tigris's pages: buckets/public-bucket, buckets/cors, cli/access-keys/create, iam/policies). In the Tigris console or with its
+command line, never with `fly storage create`: that one sets the app's own `BUCKET_NAME` and keys anew, which are the private bucket's.
+
+1. A new bucket with a new name and no dot in it: `tigris buckets create <bucket> --public`. Leave "Disable Directory Listing" on.
+2. Who may read it from a page: `tigris buckets set-cors <bucket> --origins '*' --methods GET,HEAD --override`. Every page may: the files are free for everyone, no cookie
+   goes along, and an answer kept on the way is then right for the main site and the preview. The page's request needs no preflight.
+3. A key that can only add to this bucket: `tigris access-keys create <name> --default-permissions disable`, with no role (Editor may also change and
+   delete), then this IAM policy on it:
+   `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:ListBucket","s3:PutObject"],"Resource":["arn:aws:s3:::<bucket>","arn:aws:s3:::<bucket>/*"]}]}`.
+   The key is for the upload only. Never set it on an app; delete it after the upload.
+
+**The upload** (`public-files.mjs`; the refusals are in its first lines). Without `--upload` it is a dry run. It reads the key from
+`CM_PUBLIC_FILES_KEY_ID` and `CM_PUBLIC_FILES_SECRET`, and `BUCKET_NAME` must hold the private bucket's name, so that it can refuse it:
+
+```
+node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket>             # the dry run
+node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket> --upload
+node web/deploy/public-files.mjs --kinds wav --check https://<bucket>.t3.tigrisfiles.io         # must say: all ok
+```
+
+In a cloud session put `NODE_USE_ENV_PROXY=1` before each, and its network must allow `t3.storage.dev` and the bucket's address. Run `--check` before the
+setting goes on, and after each upload. A changed file gets a new name; the old object stays, for pages of before.
+
+**Packed files.** An object has one form: packed with brotli where that saves a tenth, with `Content-Encoding: br`. Tigris's documentation says nothing of
+compression or `Accept-Encoding`, so nobody may count on it to unpack for a browser that does not take br; `--check` prints what it does. Such a browser gets
+bytes of another size or sha256, and the page asks our server, which looks at `Accept-Encoding`. Every browser that can run the game takes br over https.
+
+**The trial's numbers**, on the preview, in a new private window each time, a few starts with the setting and a few without:
+
+| What | Where |
+|---|---|
+| Time to the first start | the engine log: `page: <n> files in <s> s` |
+| Files that came from our server instead, and why | the engine log: `page: the public address: 135 files from there, 0 from our server`; and `fly logs`: `public game files: <n> … went out from this server`, about a minute after the last one (also an old page, and visits outside the share) |
+| Wrong bytes | `wrong bytes: <n>` in the same line of the engine log, and `--check` |
+| Failed starts | the admin page's reports with "A game file did not load": the log in them has the same line |
+
+The page sends no count of these: the privacy page lists what the statistics send, and this is not in it.
+
+**The way back:** `CM_PUBLIC_FILES=off` for the site, or take the line out, and deploy. At once: `fly secrets set -a <app> CM_PUBLIC_FILES=off`. Nothing is to be done in
+the browsers. If the bucket itself is the trouble, pages already ask our server.
+
 ## Settings kept in the repository (server-settings.txt)
 
 `web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.

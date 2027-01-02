@@ -39,7 +39,7 @@ back_itself() {
 #!/usr/bin/env bash
 echo "\$*" >> "$t/said"
 case "\$1" in image) cat "$t/running";; config) if [[ "\$2" == show ]]; then cat "$t/env"; fi;; deploy) printf '[{"Digest":"%s","Tag":"x"}]' "\$(grep -o 'sha256:[0-9a-f]*' <<< "\$*")" > "$t/running"
-  sed -n 's/.*--env \([A-Z_]*\)=\([a-z]*\).*/{"env":{"\1":"\2"}}/p' <<< "\$*" > "$t/env";; esac
+  echo "{\"env\":{\$(grep -o -e '--env [A-Z_]*=[a-z]*' <<< "\$*" | sed 's/--env \(.*\)=\(.*\)/"\1":"\2"/' | paste -sd,)}}" > "$t/env";; esac
 S
   printf '#!/usr/bin/env bash\n[[ "$1" == login ]] && cat >/dev/null\nexit 0\n' > "$t/bin/docker"     # login reads its password, else the script ends on a broken pipe now and then
   cat > "$t/bin/curl" <<S

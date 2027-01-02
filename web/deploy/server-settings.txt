@@ -5,3 +5,6 @@
 # cache, about 1 GB less memory with a large save (docs/research/2026-12-26-first-minute-memory.md, section 5). webkit: in memory.
 preview CM_ASYNCIFY_READS=all
 main CM_ASYNCIFY_READS=webkit
+#
+# CM_PUBLIC_FILES: some game files from a public address (README.md, "Game files from a public address"): off, or <host>_<kinds>_<share>,
+# the kinds with - between them, the share of visits in %. No line: off.

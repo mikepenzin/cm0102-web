@@ -235,6 +235,15 @@ Chrome with less than about 4 GB of free disk refuses a download of 12 MB or mor
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
+**Game files from a public address (`publicfiles.js`, off by default, 2 January 2027).** The server's setting `CM_PUBLIC_FILES`
+(`web/deploy/README.md`, "Game files from a public address") can name an https address for some kinds of game files, for a share of visits. files.json then
+has `publicFiles` and the whole `sha256` of those files, which is their name there; without the setting it is as before. A file to be downloaded is
+looked for in the page's cache, then in the browser's HTTP cache, then at the address, then on our server. It is kept under the same key as always,
+`/game/<path>?v=`, and only once its size and sha256 are right, so a start with no connection, and the setting turned off, need nothing. Any failure asks
+our server, and only the engine log says so: under 16 KB in 6 s, or four times slower than our server in the same visit, counts as one. An address that
+cannot be reached or is slow is left alone for the visit at once, one with three wrong or missing files then. A file over 16 MB never comes from there: each is
+checked whole, in memory. A file that the cache lost during a game, and the runs of Add leagues, ask our server only. Check: `test/publicfiles-check.mjs`.
+
 **The picture when WebGL fails (`drawing.js`, 30 December 2026).** SDL asks the canvas for WebGL first and draws in 2D when its WebGL renderer
 fails. A canvas gives only the first kind of context, so the 2D one was null and the game stopped at the start (an iPhone:
 "SDL2.ctx.createImageData"). The 2D picture then goes on a second canvas (`#canvas-2d`) over the first, which keeps the keys and touches; without

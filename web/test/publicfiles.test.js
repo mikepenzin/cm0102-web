@@ -1,0 +1,128 @@
+// Tests of publicfiles.js: a game file from the public address, checked before it is used, and our own server at any failure.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createPublicFiles } from '../publicfiles.js';
+
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const bytes = new Uint8Array(40000).map((_, i) => i * 7), other = new Uint8Array(40000).fill(1);
+const wav = { path: 'Sounds/a.wav', size: bytes.length, v: sha(bytes).slice(0, 16), sha256: sha(bytes) }, dat = { path: 'Data/a.dat', size: 3, v: 'x' };
+const URL_ = '/game/Sounds/a.wav?v=1';
+// get: the fetch of the page. ours: what the browser's HTTP cache has of our own address; there(): the public address's answer.
+const make = (there, { ours = null, base = 'https://files.example', ...opts } = {}) => {
+  const asked = [], logs = [], got = [];
+  const get = async (url, o) => {
+    asked.push([url, o]);
+    if (o.cache === 'only-if-cached') { if (ours) return new Response(ours); throw new TypeError('Failed to fetch'); }
+    return there(o, url);
+  };
+  const p = createPublicFiles({ publicFiles: base }, { get, log: (t) => logs.push(t), windowMs: 60, ...opts });
+  return { p, asked, logs, got, take: (f = wav, o = {}) => p.take(f, URL_, { mode: 'no-store', onBytes: (n) => got.push(n), ...o }) };
+};
+const sum = (l) => l.reduce((a, n) => a + n, 0);
+// A body that gives first bytes, then n bytes every ms until the signal stops it.
+const drip = (n, ms) => (o) => new Response(new ReadableStream({ start(c) {
+  const t = setInterval(() => c.enqueue(new Uint8Array(n)), ms);
+  o.signal.addEventListener('abort', () => { clearInterval(t); c.error(new DOMException('stopped', 'AbortError')); });
+} }));
+const never = (o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError'))));
+
+test('the setting is off (files.json has no address): nothing is asked, for no file', async () => {
+  const m = make(() => assert.fail('asked'), { base: null });
+  assert.equal(await m.take(), null);
+  assert.deepEqual([m.asked, m.logs, m.p.summary()], [[], [], null]);
+});
+test('a file the server did not name for it (no sha256) is not asked for there', async () => {
+  const m = make(() => assert.fail('asked'));
+  assert.equal(await m.take(dat), null);
+  assert.deepEqual(m.asked, []);
+});
+test('the right bytes: taken, counted as they come, and asked for by the whole sha256 with no cookie and no referrer', async () => {
+  const m = make(() => new Response(bytes));
+  const r = await m.take();
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), bytes);
+  assert.equal(r.headers.get('content-encoding'), null);
+  assert.equal(sum(m.got), bytes.length);
+  const [url, o] = m.asked.at(-1);
+  assert.equal(url, `https://files.example/${wav.sha256}`);
+  assert.deepEqual([o.mode, o.credentials, o.referrerPolicy, o.cache], ['cors', 'omit', 'no-referrer', 'no-store']);
+  assert.match(m.p.summary(), /1 file .*0 from our server/);
+});
+test('a copy of the file in the browser\'s HTTP cache comes first, in every mode: nobody downloads again', async () => {
+  for (const mode of ['no-store', 'default']) {
+    const m = make(() => assert.fail('asked'), { ours: bytes });
+    assert.deepEqual(new Uint8Array(await (await m.take(wav, { mode })).arrayBuffer()), bytes);
+    assert.deepEqual(m.asked.map(([u, o]) => [u, o.cache, o.mode]), [[URL_, 'only-if-cached', 'same-origin']]);
+    assert.deepEqual(m.got, [], 'the page counts these as it reads them');
+    assert.equal(m.counted, undefined);
+  }
+});
+const bad = {
+  'not there (404)': () => new Response('no', { status: 404 }),
+  'wrong bytes of the right size': () => new Response(other),
+  'cut off': () => new Response(bytes.subarray(0, 30000)),
+  'too long': () => new Response(new Uint8Array(50000)),
+  'blocked, or no CORS': () => { throw new TypeError('Failed to fetch'); },
+  'broken on the way': () => new Response(new ReadableStream({ pull(c) { c.error(new TypeError('network error')); } })),
+  'no answer': never,
+  'an answer, then silence': drip(0, 1e6),
+  'a trickle': drip(1, 5),
+};
+for (const [what, there] of Object.entries(bad)) test(`${what}: null, so our server is asked; no byte stays counted; quickly`, async () => {
+  const m = make(there), t = Date.now();
+  assert.equal(await m.take(), null);
+  assert.equal(sum(m.got), 0);
+  assert.ok(Date.now() - t < 1000);
+  assert.match(m.p.summary(), /1 from our server/);
+});
+test('an address that cannot be reached or is slow is not asked again in this visit', async () => {
+  for (const there of [never, () => { throw new TypeError('Failed to fetch'); }]) {
+    const m = make(there);
+    const there_ = () => m.asked.filter(([u]) => u !== URL_).length;
+    await m.take(); assert.equal(there_(), 1);
+    assert.equal(await m.take(), null);
+    assert.equal(there_(), 1);
+    assert.match(m.p.summary(), /2 from our server/);
+  }
+});
+test('the files under way when the address turns out slow do not each wait again', async () => {
+  const m = make(never), t = Date.now();
+  await Promise.all([1, 2, 3, 4, 5, 6].map(() => m.take()));
+  assert.ok(Date.now() - t < 400);
+});
+test('one wrong or missing file does not turn it off; three do', async () => {
+  let n = 0;
+  const m = make(() => (n++ < 1 ? new Response(other) : new Response(bytes)));
+  assert.equal(await m.take(), null);
+  assert.ok(await m.take());
+  const w = make(() => new Response(other));
+  for (let i = 0; i < 5; i++) assert.equal(await w.take(), null);
+  assert.equal(w.asked.filter(([u]) => u !== URL_).length, 3);
+  assert.match(w.p.summary(), /wrong bytes: 3/);
+});
+test('much slower than our own server in this visit: our server', async () => {
+  const slow = drip(2000, 10);                         // about 200 KB/s, over the least rate
+  const alone = make(slow);
+  assert.equal((await alone.take({ ...wav, size: 1e6 }, { signal: AbortSignal.timeout(300) }).catch((e) => e.name)), 'AbortError', 'nothing to compare with: it goes on');
+  const few = make(slow);
+  few.p.ours(5000, 1);
+  assert.equal((await few.take({ ...wav, size: 1e6 }, { signal: AbortSignal.timeout(300) }).catch((e) => e.name)), 'AbortError', 'one small file says nothing');
+  const m = make(slow);
+  m.p.ours(20e6, 1000);                                // 20 MB/s
+  const t = Date.now();
+  assert.equal(await m.take({ ...wav, size: 1e6 }), null);
+  assert.ok(Date.now() - t < 1000);
+});
+test('a stop of the download stays a stop, and is no failure of the address', async () => {
+  const m = make(never), stop = new AbortController(), p = m.take(wav, { signal: stop.signal });
+  stop.abort();
+  await assert.rejects(p, { name: 'AbortError' });
+  assert.equal(sum(m.got), 0);
+  const before = new AbortController(); before.abort();
+  await assert.rejects(m.take(wav, { signal: before.signal }), { name: 'AbortError' });
+});
+test('a browser with no crypto.subtle cannot check: our server, nothing asked', async () => {
+  const m = make(() => assert.fail('asked'), { subtle: null });
+  assert.equal(await m.take(), null);
+  assert.deepEqual(m.asked, []);
+});
