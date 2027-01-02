@@ -18,6 +18,10 @@ The new sentences against the code: no account, name or saved game goes along (n
 
 **Fix, an idea, with every word of the owner kept:** put the three new sentences ("The game's own files ... as any web server does.") after that sentence, at the end of the paragraph. "Nothing else of your game goes there." stays where it is.
 
+### Fix agent answer
+
+Fixed in 95a269d91faabc55245c2f23e4ef33130342f86c, in the way the owner chose (passed on by the orchestrator, 2 January 2027): "these files" is now "your own files". The order of the sentences stays.
+
 ## What can a player no longer see or do after it?
 
 Nothing.
