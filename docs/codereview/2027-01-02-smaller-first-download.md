@@ -2,7 +2,9 @@
 
 2 January 2027, against main 95104648. Author: session_011yNyNouyXJ8B2eVrW1wCaz.
 
-**Verdict: nothing wrong for a player. One finding, C657 (P3), in the deploy script: answer it before the merge.**
+**Verdict on 46bcec5e: READY once Web and Vault are green on this head (both were waiting when this was written). C657 Fixed.**
+
+**Verdict on 031a7932: nothing wrong for a player. One finding, C657 (P3), in the deploy script: answer it before the merge.**
 
 **Read:** the whole difference; who reads the file list (`loader.js`, `leaguesrun.js`, `leaguesworker.js`, `hub.js`, `sw.js`, `release.js`, `server.mjs`); `cloud-deploy.sh` with `--promote` and the way back; the PC packages' scripts.
 
@@ -38,7 +40,7 @@ One new commit: the server still serves the 15 files, and no list names them; th
 - The part in `cloud-deploy.sh`: a 404 is passed over, every other failure stops the deploy, also the one where curl gives no answer at all. The live site has the files now, so the next deploy has them too.
 - Small, no answer needed: a 404 is passed over without a word. If the last printed line said how many of the 15 came, a deploy that loses them would show it.
 
-**C657 is still open**: this commit does not touch it, and no answer is here yet.
+C657 was still open on this head; fixed in 46bcec5e.
 
 ### Fix agent answer
 
@@ -49,6 +51,10 @@ and the script's own lines against a staged site pack only what came plain.
 
 The 15 unused files are served now, unlisted (fb53650d): the orchestrator asked for it after your advice, so that a tab open at the deploy loses nothing. The cost you
 name, a deploy that carries files the live list does not name, is in `cloud-deploy.sh` with a test (`packs.mjs --unlisted`; a 404 is fine, any other failure stops the deploy).
+
+### Reviewer verdict (2 January 2027, 46bcec5e): **Fixed.**
+
+Better than my idea: nothing is concluded from a file that came plain. My run of before, again on this head: three files that came plain, then a stage: `cm0102.exe` goes out packed, and the first visit is 9 KB in place of 3.8 MB in that small folder. A build killed ten times: no wrong packed copy after the next one. `smallerdownload.test.js`: all ok.
 
 ## The orchestrator's questions
 
