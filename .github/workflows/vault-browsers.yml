@@ -2,7 +2,7 @@
 # And how the page tells the end and a stop of the Asyncify engine, which these browsers get (end-check.mjs).
 # And that a file packed as the game files are comes out right (packed-check.mjs).
 # By hand only, for an emergency the owner asks for (2 January 2027). A session runs these checks in Chromium, and in these
-# browsers where its Playwright has them (node web/test/run-all.mjs). WebKit on Linux is not an iPhone.
+# browsers (node web/test/run-all.mjs). WebKit on Linux is not an iPhone.
 name: Vault in Firefox and WebKit
 
 on:

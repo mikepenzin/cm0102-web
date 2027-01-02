@@ -100,6 +100,14 @@ test('a check over its limit is stopped with all it started, also in a group of 
   process.kill(pid, 'SIGKILL');
   assert.fail('what the check started still runs');
 }));
+test('a check that waits for what can never come has failed, though node ends with 0', () => inFolder(async (d) => {
+  const ended = join(TEST, 'ended.cjs'), stuck = '(async () => { console.log("ok   one"); await new Promise(() => {}); process.exit(0); })()';
+  const bare = await runTask(node('bare', stuck), d);
+  assert.ok(bare.ok, 'node alone calls it a pass');
+  const r = await runTask({ name: 'stuck', cmd: [process.execPath, '--require', ended, '-e', stuck], limit: 30 }, d);
+  assert.deepEqual([r.ok, failLines(readFileSync(r.log, 'utf8')).length], [false, 1]);
+  assert.ok((await runTask({ name: 'whole', cmd: [process.execPath, '--require', ended, '-e', 'setTimeout(() => process.exit(0), 50)'], limit: 30 }, d)).ok);
+}));
 test('side by side: never more than there is room for, never two of a group, each once', async () => {
   let now = 0, most = 0; const groups = new Set(), order = [];
   const tasks = [{ name: 'a', weight: 2 }, { name: 'b', group: 'g' }, { name: 'c', group: 'g' }, { name: 'd' }, { name: 'e', weight: 9 }, { name: 'f' }];

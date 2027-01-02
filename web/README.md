@@ -403,7 +403,7 @@ after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit where Playwright has them (until 2 January 2027 at GitHub); on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+and WebKit too; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
 root or sudo; not in CI).
 
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
@@ -4466,7 +4466,7 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
   given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
   gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
-  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (the full run tries them there).
+  ended", with none. `BROWSER=firefox` or `webkit` (the full run has all three).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.

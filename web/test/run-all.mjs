@@ -9,6 +9,7 @@
 //
 //   --base <ref>     what "changed" is compared with (origin/main)      --jobs <n>   checks side by side (4, fewer on a small machine)
 //   --logs <folder>  where each check's log goes                         --list       only say what would run
+//   --chromium-only  not the five storage and download checks in Firefox and WebKit too (else installed at the first need, 30 s, 0.7 GB)
 //
 // The whole web part takes about 35 minutes, the native one 2, link 1: start it in the background. A line for each check as it
 // ends; the failed ones again at the end with their FAIL lines. A browser check that fails runs once more with nothing beside it:
@@ -99,6 +100,8 @@ export function failLines(text, most = 12) {
 // ---- What to run ----
 
 export const limitOf = (time) => Math.max(180, time * 3);
+// Firefox and WebKit take up to ten times as long as Chromium for the short checks (2 January 2027: 23 to 190 s).
+const timesOf = (time, other) => { const t = other ? Math.max(time, 190) : time; return { time: t, limit: limitOf(t) }; };
 
 const names = new Map();
 // Every file of web/test that a check loads, also through another: each name in quotes that is a file there.
@@ -155,13 +158,13 @@ const shell = (name, script, more = {}) => ({ name, cmd: ['bash', '-c', `set -e 
 // A folder is made ready once: the stamp, written last, holds what it was made from.
 const once = (name, stamp, from, script) => (existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === from ? null : shell(name, `${script}\nprintf %s ${from} > '${stamp}'`));
 const apt = (name, packages) => shell(name, `missing=""; for p in ${packages}; do dpkg -s $p >/dev/null 2>&1 || missing="$missing $p"; done
-if [ -n "$missing" ]; then ${root ? '' : 'sudo -n '}apt-get update -qq; ${root ? '' : 'sudo -n '}apt-get install -y -qq --no-install-recommends $missing; fi`);
+if [ -n "$missing" ]; then ${root ? '' : 'sudo -n '}apt-get update -qq; ${root ? '' : 'sudo -n '}apt-get install -y -qq --no-install-recommends $missing; fi`, { group: 'apt' });
 
 async function main() {
   const args = process.argv.slice(2), take = (n) => { const i = args.indexOf(n); return i < 0 ? undefined : args.splice(i, 2)[1]; }, flag = (n) => { const i = args.indexOf(n); if (i >= 0) args.splice(i, 1); return i >= 0; };
   const base = take('--base') ?? 'origin/main', logs = resolve(take('--logs') ?? join(tmpdir(), `cm-checks-${Date.now()}`));
   const room = Number(take('--jobs') ?? Math.max(1, Math.min(4, availableParallelism(), Math.floor(totalmem() / 3.5e9))));
-  const all = flag('--all'), touched = flag('--touched'), list = flag('--list');
+  const all = flag('--all'), touched = flag('--touched'), list = flag('--list'), alone = flag('--chromium-only');
   const words = args.map((a) => (a.replace(/^--/, '') in PARTS ? a.replace(/^--/, '') : a));
   if (!(room >= 1) || words.some((w) => w.startsWith('-'))) throw new Error(`not understood: ${args.join(' ') || '--jobs'} (the first lines of web/test/run-all.mjs say what it takes)`);
   const p = plan({ words, all, touched, changed: words.length || all ? [] : changedSince(base) });
@@ -171,20 +174,20 @@ async function main() {
   console.log(`run-all: ${p.say}\ncommit ${commit}; ${[...p.parts].join(', ') || 'no part whole'}; ${p.checks.length} of ${RUN.length} browser checks, ${room} side by side; logs in ${logs}`);
   if (!p.parts.size && !browser) { console.log('run-all: nothing to run for this change (--all runs everything)'); return 0; }
 
-  // Other browsers, where this machine's Playwright has them.
-  let npmRoot = '', here = {};
+  let npmRoot = '', absent = [];
   if (browser || has('link')) {
     npmRoot = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
     const pw = createRequire(join(npmRoot, 'x.js'))('playwright');
-    here = Object.fromEntries(['chromium', 'firefox', 'webkit'].map((b) => [b, existsSync(pw[b].executablePath())]));
+    absent = [...new Set(p.checks.flatMap((c) => c.browsers ?? []))].filter((b) => !alone && !existsSync(pw[b].executablePath()));
   }
-  const missing = p.checks.flatMap((c) => (c.browsers ?? []).filter((b) => !here[b]).map((b) => `${c.file} in ${b}`));
+  const missing = alone ? p.checks.flatMap((c) => (c.browsers ?? []).map((b) => `${c.file} in ${b}`)) : [];
   const env = { NODE_PATH: npmRoot }, OLD = resolve(process.env.CM_OLD_BROWSERS ?? join(homedir(), '.cache/cm-old-browsers'));
-  const checks = p.checks.flatMap((c) => [{}, ...(c.browsers ?? []).filter((b) => here[b]).map((b) => ({ BROWSER: b }))].map((e) => ({
-    name: `${c.file}${e.BROWSER ? ` ${e.BROWSER}` : ''}`, cmd: ['node', join(TEST, c.file)], time: c.time, limit: limitOf(c.time), again: true,
+  const checks = p.checks.flatMap((c) => [{}, ...(alone ? [] : c.browsers ?? []).map((b) => ({ BROWSER: b }))].map((e) => ({
+    name: `${c.file}${e.BROWSER ? ` ${e.BROWSER}` : ''}`, cmd: ['node', '--require', join(TEST, 'ended.cjs'), join(TEST, c.file)], again: true, weight: c.weight,
+    ...timesOf(c.time, e.BROWSER), group: c.browsers && c.file,     // one check in two browsers has the same ports
     env: { ...env, CM_OLD_BROWSERS: OLD, ...e },
   }))).sort((a, b) => b.time - a.time);
-  if (list) { for (const c of checks) console.log(`  ${c.name}`); for (const m of missing) console.log(`  not here: ${m}`); return 0; }
+  if (list) { for (const c of checks) console.log(`  ${c.name}`); for (const m of missing) console.log(`  not run: ${m}`); return 0; }
 
   mkdirSync(logs, { recursive: true });
   const began = Date.now(), results = [], say = (r) => console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${String(r.seconds).padStart(5)} s  ${r.task.name}${r.why ? ` (${r.why})` : ''}`);
@@ -194,6 +197,8 @@ async function main() {
     (web || has('link')) && once('set up: npm ci in web', join(WEB, 'node_modules/.run-all'), sha(join(WEB, 'package-lock.json')), `cd '${WEB}' && npm ci --no-audit --no-fund`),
     (browser || has('angular')) && shell('set up: the Angular screens', `${has('angular') ? 'node web/build-app.mjs\n' : ''}node web/build-app.mjs --check`),
     old && once('set up: Chrome 109 and Firefox 115', join(OLD, '.run-all'), sha(join(TEST, 'oldbrowsers-check.mjs')), `mkdir -p '${OLD}'; node web/test/oldbrowsers-check.mjs --install '${OLD}'`),
+    // Beside Chromium, from the Playwright that is here; its clean-up of other browsers stays off.
+    absent.length && shell(`set up: ${absent.join(' and ')}`, `PLAYWRIGHT_SKIP_BROWSER_GC=1 node '${join(npmRoot, 'playwright/cli.js')}' install --with-deps ${absent.join(' ')}`, { group: 'apt' }),
     (old || has('native')) && apt('set up: system packages', [old && 'libdbus-glib-1-2', has('native') && 'build-essential cmake ninja-build libsdl2-dev python3 iproute2'].filter(Boolean).join(' ')),
   ]);
   if (ready) {
@@ -226,7 +231,7 @@ async function main() {
   console.log('');
   if (!ready) console.log('The checks did not start: what they need is not ready.');
   for (const r of second) console.log(`second try: ${r.task.name} failed once beside the others and passed alone; the first try: ${failLines(readFileSync(r.log, 'utf8'), 2).map((l) => l.trim()).join(' | ')}`);
-  if (missing.length) console.log(`not run, this machine has not the browser: ${missing.join(', ')}`);
+  if (missing.length) console.log(`not run (--chromium-only): ${missing.join(', ')}`);
   const now = state() === before ? '' : ' (the files changed during the run: run it again)';
   console.log(`run-all: ${failed.length || now ? 'FAILED' : 'PASSED'}, ${results.length - failed.length} of ${results.length} ok${second.length ? `, ${second.length} at the second try` : ''}; ${p.say}; commit ${commit}${now}; ${Math.floor(took / 60)} min ${took % 60} s; logs in ${logs}`);
   return failed.length || now ? 1 : 0;

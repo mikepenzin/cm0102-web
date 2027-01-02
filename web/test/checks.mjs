@@ -4,13 +4,14 @@
 //   time     seconds it took beside three others on 4 cores and 15 GB (31 December 2026); its limit is three times that
 //   touches  for `run-all.mjs --touched`: what the check is for. Only what belongs to few checks is named. A changed file of
 //            the page that no line names (loader.js, index.html, server.mjs, ui.js, features.js, …) runs every check
-//   browsers this check in other browsers too, where this machine's Playwright has them
+//   weight   2 for a check that itself opens many pages at once: it takes the room of two
+//   browsers this check in other browsers too (run-all.mjs installs them at the first need)
 //   old      it wants Chrome 109 and Firefox 115 (oldbrowsers-check.mjs --install)
 //   why      it is not in the full run, and why: run it by hand
 export const CHECKS = [
   { file: 'addleagues-check.mjs', time: 160, touches: ['web/addleagues.js', 'web/addleaguesmonths.js', 'web/leagues*.js', 'web/app/src/leagues/'] },
   { file: 'adminearly-check.mjs', time: 15, touches: ['web/admin-early.js', 'web/admin.html'] },
-  { file: 'app-check.mjs', time: 111, touches: ['web/app/', 'web/appfiles.mjs', 'web/build-app.mjs'] },
+  { file: 'app-check.mjs', time: 111, weight: 2, touches: ['web/app/', 'web/appfiles.mjs', 'web/build-app.mjs'] },
   { file: 'backgrounds-check.mjs', time: 37, touches: ['web/backgrounds.js', 'web/backgrounds.mjs', 'web/bgpics.js', 'web/rgn.mjs'] },
   { file: 'careers-account-check.mjs', time: 33, touches: ['web/careers.mjs', 'web/diary*.js'] },
   { file: 'careers-check.mjs', time: 83, touches: ['web/diary*.js', 'web/app/src/careers/'] },
@@ -34,7 +35,7 @@ export const CHECKS = [
   { file: 'mainsite-check.mjs', time: 437, touches: ['web/whatsnew.js', 'web/news.js', 'web/app/', 'web/i18n-*.js'] },
   { file: 'move-check.mjs', time: 17, touches: ['web/move.js'] },
   { file: 'myreports-check.mjs', time: 16, touches: ['web/myreports.js', 'web/report.js'] },
-  { file: 'noroom-check.mjs', time: 30, touches: ['web/vault.js', 'web/room.js'] },
+  { file: 'noroom-check.mjs', time: 190, touches: ['web/vault.js', 'web/room.js'] },
   { file: 'notkept-check.mjs', time: 177, touches: ['web/notkept.js', 'web/midsave.js', 'web/vault.js'] },
   { file: 'oldbrowsers-check.mjs', time: 150, touches: ['web/app/'], old: true },
   { file: 'onecopy-check.cjs', time: 70, touches: ['web/onecopy.js', 'web/disk.js'], browsers: ['firefox', 'webkit'] },
