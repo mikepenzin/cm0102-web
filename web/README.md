@@ -3037,8 +3037,9 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   still at the one before. Our bar keeps it back (`due`, `said`, `late()` in `matchview.js`; the figures and the list too) until the ball is where its move begins: two thirds of a second as a rule, twelve at
   most. What is played until then is what the match did in between, the engine's own steps, some left out when they are many (`ways()`), never a step over a kick-off. Nobody runs quicker than 8.9 m/s and the ball
   flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
-  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. The score at the top is the
-  game's own: it can change up to 0.7 s before the goal's line. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
+  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. Nothing drawn for a second or more (another tab of the browser): what was told meanwhile is over, the newest line is on
+  the bar at once and the men are where the match has them (`missed()`). The score at the top is the
+  game's own and changes after the goal's line, 3.6 to 7.5 s in the three goals timed. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
 - *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. One line takes
   about 2.1 seconds at Medium. The same match (210 lines) with the option on and off, in minutes: Very Slow 9.4 and 6.6, Slow 8.8 and 5.7, Fast 3.1 and 3.1, Very Fast 1 and 1; at Medium off 4.4, and on a machine
   four times slower 8.2 with it, nobody too quick and no cut: a weak machine does not stretch it. Faster lasts 0.9 and Fastest 0.7 with it. In online play nothing waits.

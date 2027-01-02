@@ -617,3 +617,16 @@ test('the match waits: on after a pause the men only stood in, they go from wher
   const m = made(), V = new MatchPicture(m.n); V.stand({ cells: far(2), ball: [4, 2], holder: 5, keepers: new Set(), stop: 0, clock: 5, end: 495, goals: [0, 0], firstEvent: 0 }); V.patient = true; V.frame(1 / 60); assert.equal(V.places().length, 22);
   const [men] = steps(V, () => { for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i + 1); Object.assign(m.n.tick(m.n.ticks - 1), { stop: 0, holder: 5, ball: [4, 9], cells: far(9), firstEvent: 0 }); } }); assert.ok(men < 0.2, `${men}`);
 });
+
+test('the page was out of sight (another tab) while the match went on: what was told there is over, the newest line is there at once and holds nothing (C653)', () => {
+  for (const wait of [true, false]) {
+    const { m, V, put, run } = patient(); V.patient = wait; for (let i = 0; i < 4; i++) put(2); run(2);
+    for (let k = 0; k < 20; k++) { for (let i = 0; i < 4; i++) put((k * 5) % 11); put((k * 7) % 11, { event: { id: 8311 } }); m.L.push({ event: k + 1, text: `meanwhile ${k}` }); }
+    V.missed(30); V.frame(1 / 60); assert.deepEqual([V.said, V.due.length, V.plays], [20, 0, false], `waits ${wait}`); assert.equal(V.places().length, 22);
+    put(2, { event: { id: 8311 } }); m.L.push({ event: 21, text: 'the next' }); const at = V.wall; let after = null; for (let k = 0; k < 130; k++) { run(0.1); if (after === null && V.said === 21) after = V.wall - at; } assert.ok(after < 5, `the next line after ${after} s`);
+  }
+  // A single late picture of a busy machine is no absence: the line that came in it is played.
+  const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); put(3, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'x' }); V.missed(1.2); run(6); assert.equal(V.delays.length, 1);
+  // A goal told before, and not in the net yet, is still played after a short absence.
+  { const { m, V, put, run } = patient(); for (let i = 0; i < 3; i++) put(10); put(11, { event: { id: 8191, ball: [4, 11] } }); m.L.push({ event: 1, text: 'GOAL' }); for (let k = 0; k < 300 && !V.owes; k++) run(1 / 60); assert.ok(V.owes); for (let k = 0; k < 3; k++) { put(10, { event: { id: 8311 } }); m.L.push({ event: k + 2, text: 'y' }); } V.missed(3); run(8); assert.equal(V.goals, 1); }
+});

@@ -114,10 +114,11 @@ const watchHost = () => {
     for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
     const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), m = v.getUint32(top, true) === 0x718e90 && v.getUint32(top + 0x14, true), r = m && v.getUint32(m + 0x5f, true);
     if (r && v.getInt32(r + 0x53, true) === 0) W.frames++;    // on the match screen, and no penalty shoot-out, which is on the usual screen
-    { const q = m && v.getUint32(m + 0x5b, true); if (q && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 4000) W.held++; }          // the next line waits for the pitch: never online
+    { const q = m && v.getUint32(m + 0x5b, true); if (q && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 15000) W.held++; }          // the next line waits for the pitch (HOLD_MOST in match_record.c): never online
     W.ticks = t; W.drawn = P.goals; if (P.goals > W.goals) W.early++;
     if (!V.shown) { places.clear(); return; }
-    W.shown++; if (!P.ball) W.noBall++;
+    W.shown++; if (!P.ball && !P.out) W.noBall++;
+    if (P.out || P.come) { places.clear(); glided = false; return; }          // half time: they run off, and come from the tunnel
     if (P.dim > 0.1 || P.cuts !== cuts) { cuts = P.cuts; places.clear(); }
     const men = P.places(); W.men = Math.min(W.men, men.length);
     // While the picture glides to the next moment (P.left) a man may cross the pitch in a second (matchcup-check.mjs).

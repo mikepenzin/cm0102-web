@@ -256,6 +256,13 @@ try {
     { const cdp = await ctx.newCDPSession(p); await begins(); await cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); await wait(6000); await cdp.send('Page.setWebLifecycleState', { state: 'active' }); const free = await until(async () => !(await now()).holds, 6000), on = await goesOn((await now()).lines); check('the tab stopped in the middle of a hold for six seconds: free after it, and the match goes on', free !== null && free < 1500 && on !== null, `free after ${free} ms, the next line ${on} ms later`); }
     // The pitch is drawn no more (a page in the background draws nothing, the match runs on): free within half a second.
     { await begins(); await p.evaluate(() => { window.__raf = window.requestAnimationFrame; window.__kept = []; window.requestAnimationFrame = (f) => (/picture\.brief/.test(String(f)) ? window.__kept.push(f) : window.__raf.call(window, f)); }); const free = await until(async () => !(await now()).holds, 6000); await p.evaluate(() => { window.requestAnimationFrame = window.__raf; for (const f of window.__kept) window.requestAnimationFrame(f); }); check('the pitch is no longer drawn: the hold ends by itself', free !== null && free < 900, `${free} ms`); }
+    // The same for ten seconds while the match goes on, as in another tab of the browser: back in it the bar has the newest line at once, and the match goes on (C653).
+    for (const gone of [10000, 30000]) {
+      await runs(); const before = (await now()).lines; await p.evaluate(() => { window.__raf = window.requestAnimationFrame; window.__kept = []; window.requestAnimationFrame = (f) => (/picture\.brief/.test(String(f)) ? window.__kept.push(f) : window.__raf.call(window, f)); });
+      await wait(gone); const at = Date.now(); await p.evaluate(() => { window.requestAnimationFrame = window.__raf; for (const f of window.__kept) window.requestAnimationFrame(f); });
+      const text = await until(() => p.evaluate(() => { const V = window.__matchView; return !V.shown || (document.getElementById('matchview-say').textContent !== '' && V.picture.said >= V.notes.lines - 1); }), 20000), back = (await now()).lines, s = await screen(); await wait(20000); await runs(); const later = (await now()).lines;
+      check(`${gone / 1000} s in another tab: the bar has the newest line at once, and the match goes on`, text !== null && text < 2500 && later - back >= 3, `${back - before} lines meanwhile, text after ${text} ms (shown ${s.shown}), ${later - back} more in ${Math.round((Date.now() - at) / 1000)} s`);
+    }
     check('no page errors in a hold', errors.length === 0, errors.join('; '));
   };
   const leave = async () => {

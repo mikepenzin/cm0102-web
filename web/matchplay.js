@@ -673,6 +673,15 @@ export class MatchPicture {
     if (this.moment && !this.moments.includes(this.moment)) { this.moment = null; this.restAt = -9; if (n.ticks) this.start(n.ticks - 1); }
   }
 
+  // Nothing was drawn for `gap` seconds (the page in another tab, a closed lid), and the match went on: what it told meanwhile is over, as on the usual screen, and the newest line is on the bar at once.
+  // Nobody has seen the men go, so they are where the match has them, unless a goal is still to be played. One line more is only a late picture.
+  missed(gap) {
+    const n = this.notes; n.read();
+    if (gap < 1 || n.match !== this.match || n.lines - this.seen < 2) return;
+    this.back(n.lines, gap > 6);
+    if (this.patient && n.ticks && !this.lines.length) { this.men = new Map(); this.calm = null; this.start(n.ticks - 1); }
+  }
+
   // How long the oldest line of the match screen waits for the picture, in seconds.
   // The picture still has something of the lines told to play: one it has not come to, or the way of the ball after it (the next touch is known, and the ball not near it yet). In the
   // main moments: a goal, a penalty or a red card that is told and not over.

@@ -324,6 +324,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (!shown || !picture) return;
     const had = pace.gap, less = seen ? pace.frame(now - seen) : pace.gap, gap = picture.brief ? less : Math.min(less, CALM);
     if (less !== had) log(`page: the 2D match is drawn ${less ? `every ${gap} ms: late frames (a busy or slow machine)` : 'at the full rate again'}`);
+    if (seen && now - seen > 1000) picture.missed((now - seen) / 1000);
     seen = now;
     const v = view(), menu = menuOpen(v), under = menu ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
