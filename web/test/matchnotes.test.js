@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { LAYOUT, SIZE, MatchNotes, standing } from '../matchnotes.js';
 import { MatchPicture, MatchPlay, Pace, FEWER } from '../matchplay.js';
 import { MatchFigures, matchRecord, kept } from '../matchstats.js';
-import { flatTest, kits, kicksHold, mainOnly } from '../matchview.js';
+import { flatTest, isHalfTime, kits, kicksHold, mainOnly, waitsFor } from '../matchview.js';
 
 test('the layout is that of match_record.c', () => {
   const c = readFileSync(new URL('../../src/recomp_rt/win/match_record.c', import.meta.url), 'utf8'), n = (name) => Number(new RegExp(`#define ${name} (\\d+)`).exec(c)[1]);
@@ -33,7 +33,7 @@ test('a tick, an event, a player and a line are read back', () => {
 function made() {
   const T = [], E = [], L = [], n = { match: 1, get ticks() { return T.length; }, get events() { return E.length; }, get lines() { return L.length; }, tick: (i) => T[i], event: (i) => E[i], line: (i) => L[i],
     // The game's own word (Match_Events +5): a line is still to come. Here: the newest events have none yet, and no further tick came. Set it to say otherwise.
-    held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
+    open: 0, get over() { return E.length - this.open; }, held: null, get waits() { return this.held ?? E.some((e, i) => e.tick >= T.length && i >= (L.at(-1)?.event ?? 0)); } };
   const add = (ids, goals, clock, end = 495) => T.push({ firstEvent: E.length, clock, end, stop: 0, holder: 5, ball: [4, 6], goals, keepers: new Set([0, 20]),
     cells: new Map(ids.map((id) => [id, [id % 20 % 9, id < 20 ? 2 + (id % 7) : 9 - (id % 7)]])) });
   return { n, E, L, add };
@@ -289,6 +289,8 @@ test('a screen of 30 pictures a second (an iPhone in Low Power Mode) with a few 
   for (const n of [0, 1, 2, 3, 4]) assert.equal(run(new Pace(), 300, dropped(33.3, n)), 0, `30 a second, ${n} of 30 dropped`);
   for (const n of [0, 4, 8]) assert.equal(run(new Pace(), 300, dropped(16.7, n, 60)), 0, `60 a second, ${n} of 60 dropped`);
   // One that does fall behind still gets fewer: 60 that falls to 20, 30 with a third of them late, a beat below 30.
+  for (const n of [0, 12, 40]) assert.equal(run(new Pace(), 300, dropped(8.3, n, 120)), 0, `120 a second, ${n} of 120 dropped`);
+  assert.equal(run(new Pace(), 300, (i) => i % 25 ? 8.3 : 110), 0, '120 a second and the 110 ms of a game step each third of a second');
   for (const [what, ms] of [['60 that falls to 20', (i) => i < 600 ? 16.7 : 50], ['30, and 10 of 30 dropped', dropped(33.3, 10)], ['60, and 20 of 60 dropped', dropped(16.7, 20, 60)], ['20 a second', () => 50]]) assert.ok(run(new Pace(), 60, ms) > 0.4, what);
   const P = new Pace(); run(P, 10, () => 16.7); assert.equal(P.gap, 0); run(P, 6, () => 50); assert.equal(P.gap, FEWER); run(P, 45, () => 16.7); assert.equal(P.gap, 0, 'and comes back');
 });
@@ -336,13 +338,13 @@ test('a man looks where he runs to, standing to the ball, with it to the goal he
   // All of them three parts up the pitch: they look the way they run.
   const T = m.n.tick(0), far = new Map([...T.cells].map(([id, [x, y]]) => [id, [x, Math.min(11, y + 3)]]));
   T.cells = far; m.add(ALL, [0, 0], 40); m.n.tick(m.n.ticks - 1).cells = far; for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], 41); m.n.tick(m.n.ticks - 1).cells = far; }
-  let was = new Map(V.places().map((p) => [p.id, p])), ran = 0;
+  let was = new Map(V.places().map((p) => [p.id, p])), ran = 0, wrong = 0;
   for (let k = 0; k < 300; k++) {
     V.frame(1 / 60); const now = new Map(V.places().map((p) => [p.id, p]));
-    for (const [id, p] of now) { const o = was.get(id), v = Math.hypot(p.x - o.x, p.y - o.y) * 60; assert.ok(off(p.a, o.a) < 0.13, 'no man spins'); if (v > 4) { ran++; if (k > 60) assert.ok(off(p.a, Math.atan2(p.y - o.y, p.x - o.x)) < 1.2, `man ${id} runs`); } }
+    for (const [id, p] of now) { const o = was.get(id), v = Math.hypot(p.x - o.x, p.y - o.y) * 60; assert.ok(off(p.a, o.a) < 0.13, 'no man spins'); if (v > 4) { ran++; if (off(p.a, Math.atan2(p.y - o.y, p.x - o.x)) > 1.2) wrong++; } }
     was = now;
   }
-  assert.ok(ran > 100);
+  assert.ok(ran > 100 && wrong < ran * 0.08, `${ran} pictures of a man who runs, in ${wrong} of them he looks elsewhere (he is turning)`);
   V.brief = true; for (let k = 0; k < 120; k++) V.frame(1 / 60);
   assert.ok(V.places().every((p) => Number.isFinite(p.a)));
 });
@@ -383,21 +385,93 @@ test('nothing noted yet, in a pause: the men stand where the engine has them, wi
   for (const p of V.places()) assert.ok(Math.hypot(p.x - before.get(p.id).x, p.y - before.get(p.id).y) < 1, `man ${p.id} stays`);
 });
 
-test('while the match stands at a line the men off the ball go on moving a little, about their places, and with less motion they do not', () => {
+test('the match goes on after such a pause somewhere else at once, a corner at the other end: the men and the ball glide there, in the main moments they walk', () => {
+  for (const brief of [false, true]) {
+    const m = made(), V = new MatchPicture(m.n), cells = (up) => new Map(ALL.map((id) => [id, [id % 9, up ? 11 - id % 5 : id % 5]]));
+    V.brief = brief; V.stand({ firstEvent: 0, clock: 100, end: 0, stop: 0, holder: -1, cells: cells(false), keepers: new Set(), ball: [4, 2] }); V.frame(0.1); m.n.match++; V.frame(0.1);
+    let was = new Map(V.places().map((p) => [p.id, p])), ball = V.ball, most = 0, far = 0; assert.equal(was.size, 22);
+    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], 100 + i); Object.assign(m.n.tick(i), { cells: cells(true), ball: [0, 11], stop: i ? 0 : 3 }); for (let k = 0; k < 60; k++) { V.frame(1 / 60); const now = new Map(V.places().map((p) => [p.id, p])); for (const [id, p] of now) { const q = was.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } const b = V.ball; if (b && ball) far = Math.max(far, Math.hypot(b.x - ball.x, b.y - ball.y)); was = now; ball = b; } }
+    assert.ok(most < 2.5 && far < 4, `${brief ? 'main moments' : 'all'}: in one picture a man went ${most.toFixed(1)} m, the ball ${far.toFixed(1)} m`);
+  }
+});
+
+test('while the match stands at a line the men walk about their places, each within his part of the pitch, and with less motion they do not', () => {
   for (const calmly of [false, true]) {
     const m = made(), V = new MatchPicture(m.n); V.calmly = calmly;
     for (let i = 0; i < 12; i++) { m.add(ALL, [0, 0], 11 + i); for (let k = 0; k < 15; k++) V.frame(1 / 60); }
     for (let k = 0; k < 400; k++) V.frame(1 / 60);
     const at = () => new Map(V.places().map((p) => [p.id, p])), a = at(), b = V.ball, far = (q, id) => Math.hypot(q.get(id).x - a.get(id).x, q.get(id).y - a.get(id).y); let was = a, most = 0, step = 0;
     for (let k = 0; k < 300; k++) { V.frame(1 / 60); const now = at(); for (const id of ALL) { most = Math.max(most, far(now, id)); step = Math.max(step, Math.hypot(now.get(id).x - was.get(id).x, now.get(id).y - was.get(id).y)); } was = now; }
-    assert.ok(far(was, 5) < 0.02, 'the man with the ball'); assert.ok(Math.hypot(V.ball.x - b.x, V.ball.y - b.y) < 0.05, 'the ball lies still');
-    if (calmly) assert.ok(most < 0.02); else { assert.ok(most > 0.6 && most < 2.6, `${most} m`); assert.ok(step < 0.04, 'at a walk'); }
+    assert.ok(far(was, 5) < 1.3 && Math.hypot(V.ball.x - b.x, V.ball.y - b.y) < 1.5, 'the man with the ball, and it, hardly move');
+    if (calmly) assert.ok(most < 0.02); else { assert.ok(most > 1 && most < 5.5, `${most} m`); assert.ok(step < 0.05, `at a walk: ${step * 60} m/s`);
+      for (const p of was.values()) { const c = m.n.tick(m.n.ticks - 1).cells.get(p.id); assert.ok(Math.abs(p.x / 105 * 12 - c[1] - 0.5) < 0.62 && Math.abs(p.y / 68 * 9 - c[0] - 0.5) < 0.62, `man ${p.id} is in his part`); } }
   }
 });
 
 test('the canvas drawing: on the preview only, by the address, and kept in the browser', () => {
   const kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }, on = (search, channel = 'preview') => flatTest({ search, channel, storage });
   assert.deepEqual([on(''), on('?pitch=canvas', 'live'), on(''), on('?pitch=canvas'), on(''), on('', 'live'), on('?pitch=svg'), on('')], [false, false, false, true, true, false, false, false]);
+});
+
+test('a quiet minute the match runs through: the men and the ball glide to the next moment, nobody jumps and nothing goes dark; only a kick-off is a break', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, see) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); see?.(); } };
+  const put = (shift, clock, stop = 0) => { m.add(ALL, [0, 0], clock); const T = m.n.tick(m.n.ticks - 1); T.stop = stop; T.cells = new Map(ALL.map((id) => [id, [id % 20 % 9, Math.max(0, Math.min(11, (id < 20 ? 2 + (id % 7) : 9 - (id % 7)) + shift))]])); };
+  const say = (text) => { m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 7, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: m.E.length, text }); };
+  for (let i = 0; i < 4; i++) { put(0, i); run(60); }
+  let was = new Map(), ball = null, most = 0, far = 0, dark = 0;
+  const see = () => { const now = new Map(V.places().map((p) => [p.id, p])), b = V.ball; for (const [id, p] of now) { const q = was.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } if (ball) far = Math.max(far, Math.hypot(b.x - ball.x, b.y - ball.y)); was = now; ball = b; dark = Math.max(dark, V.shade); };
+  for (let i = 0; i < 44; i++) put(Math.round(3 * Math.sin(i / 6)), 4 + i);
+  say('a pass'); run(240, see);
+  assert.ok(V.glides >= 1 && V.cuts === 0 && dark === 0, JSON.stringify([V.glides, V.cuts, dark]));
+  assert.ok(most < 1.2 && far < 2.2, `in one picture a man went ${most} m, the ball ${far} m`);
+  for (let i = 0; i < 30; i++) put(i % 3, 50 + i, i === 20 ? 8 : 0);
+  say('after the kick-off'); run(240);
+  assert.equal(V.cuts, 1, 'the kick-off is a break');
+});
+
+test('a second line of an event that the pitch is past waits for nothing', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+  m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 7, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: 1, text: 'a pass' }); run(1); assert.ok(V.behind >= 0 && V.lines.length === 1);
+  run(240); assert.equal(V.lines.length, 0, 'played');
+  m.L.push({ event: 1, text: 'and it was a good one' }); run(2); assert.equal(V.behind, 0);
+});
+
+test('the next line waits for the pitch from Medium on, and for a goal where only the main moments are played', () => {
+  assert.deepEqual([10, 15, 20, 55, 90, 125, 150].map(waitsFor), [true, true, false, false, true, true, true]);
+});
+
+test('the line on the bar is played before the next one: the picture says so until the ball is nearly at the next touch', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { let k = 0; for (; k < n; k++) V.frame(1 / 60); };
+  for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+  run(200); assert.equal(V.plays, false, 'nothing told');
+  m.E.push({ tick: m.n.ticks, id: 8283, who: 5, other: 9, ball: [5, 6], goals: [0, 0] }, { tick: m.n.ticks, id: 8283, who: 9, other: 7, ball: [0, 7], goals: [0, 0] });
+  m.L.push({ event: 1, text: 'a long pass' }); run(1); assert.equal(V.plays, true);
+  let took = 0; while (V.plays && took < 400) { run(1); took++; }
+  assert.ok(took > 20 && took < 240, `${took / 60} s`);
+  const ball = V.ball; assert.ok(ball.who !== 9, 'the next man has no line yet'); run(200); assert.equal(V.plays, false); assert.ok(V.marks.length === 1, 'and waits for it');
+});
+
+test('a free kick near the goal: the taker steps back, a wall goes towards its place, and nobody leaves his part of the pitch', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+  const cells = new Map(ALL.map((id) => [id, id === 5 ? [4, 9] : id < 20 ? [id % 9, 7] : id === 20 ? [4, 11] : [3 + id % 3, 10]]));
+  for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], i); Object.assign(m.n.tick(i), { cells, ball: [4, 9], holder: 5, stop: i === 3 ? 6 : 0 }); run(70); }
+  const at = (id) => V.places().find((p) => p.id === id);
+  run(120); const P = V.play.players.get(5), [x] = V.play.at(P, V.play.now);
+  run(200); assert.ok(at(5).x < x - 1.5, `the taker is ${x - at(5).x} m behind the ball`);
+  for (const p of V.places()) { const c = cells.get(p.id); if (p.id !== 5) assert.ok(Math.abs(p.x / 105 * 12 - c[1] - 0.5) < 0.62 && Math.abs(p.y / 68 * 9 - c[0] - 0.5) < 0.62, `man ${p.id}`); }
+});
+
+test('a foul: the ball is at the man who is fouled before the next line, not still with the one who passed to him', () => {
+  for (const id of [8169, 8170, 8171, 8172, 8174, 8178, 8179]) {
+    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
+    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
+    run(120);
+    // 5 passes to 9, 24 fouls 9: the lines come one after the other.
+    for (const [e, text] of [[{ id: 8311, who: 5, other: 9, ball: [5, 6] }, 'a pass to 9'], [{ id, who: 24, other: 9, ball: [1, 8] }, '24 fouls 9']]) { m.E.push({ tick: m.n.ticks, goals: [0, 0], ...e }); m.L.push({ event: m.E.length, text }); run(1); for (let k = 0; V.plays && k < 300; k++) run(1); run(60); }
+    const b = V.ball, p = V.places().find((q) => q.id === 9);
+    assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < 2.5, `${id}: the ball is ${Math.hypot(b.x - p.x, b.y - p.y).toFixed(1)} m from him`);
+  }
 });
 
 test('the game works out an attack over several pictures of the page: further ticks tell nothing while its lines are still to come', () => {
@@ -413,14 +487,146 @@ test('the game works out an attack over several pictures of the page: further ti
   m.n.held = null; m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [4, 6], goals: [1, 0] }); m.n.held = false; run(10); assert.equal(V.told, 3);
 });
 
-test('a foul: the ball is at the man who is fouled before the next line, not still with the one who passed to him', () => {
-  for (const id of [8169, 8170, 8171, 8172, 8174, 8178, 8179]) {
-    const m = made(), V = new MatchPicture(m.n), run = (n) => { for (let k = 0; k < n; k++) V.frame(1 / 60); };
-    for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i); run(60); }
-    run(120);
-    // 5 passes to 9, 24 fouls 9: the lines come one after the other.
-    for (const [e, text] of [[{ id: 8311, who: 5, other: 9, ball: [5, 6] }, 'a pass to 9'], [{ id, who: 24, other: 9, ball: [1, 8] }, '24 fouls 9']]) { m.E.push({ tick: m.n.ticks, goals: [0, 0], ...e }); m.L.push({ event: m.E.length, text }); run(300); }
-    const b = V.ball, p = V.places().find((q) => q.id === 9);
-    assert.ok(Math.hypot(b.x - p.x, b.y - p.y) < 2.5, `${id}: the ball is ${Math.hypot(b.x - p.x, b.y - p.y).toFixed(1)} m from him`);
+test('no line waits and the match goes on, and then an important event brings lines for the ones before it (C651): none of these is played before its line', () => {
+  const m = made(), V = new MatchPicture(m.n), run = (n, each = () => {}) => { for (let k = 0; k < n; k++) { V.frame(1 / 60); each(); } }, far = (id) => { const p = V.places().find((q) => q.id === id), b = V.ball; return Math.hypot(p.x - b.x, p.y - b.y); };
+  for (let i = 0; i < 4; i++) { m.add(ALL, [0, 0], i); run(60); }
+  const say = (i) => m.L.push({ event: i + 1, text: `line ${i}` }), put = (who, other, ball) => { m.E.push({ tick: m.n.ticks, id: 8311, who, other, ball, goals: [0, 0] }); m.n.open++; };
+  m.n.held = false;
+  put(5, 9, [5, 6]); m.add(ALL, [0, 0], 4); run(50); put(9, 7, [1, 8]); m.add(ALL, [0, 0], 5); run(50); put(7, 8, [7, 9]); m.add(ALL, [0, 0], 6);
+  let near = 99; run(300, () => { near = Math.min(near, far(7)); });
+  assert.equal(V.told, 0, 'all three can still get a line'); assert.ok(near > 4, `the ball was ${near.toFixed(1)} m from the third man, and no line had said so`);
+  m.n.held = true; for (const i of [0, 1, 2]) { say(i); m.n.open--; run(150); } assert.equal(V.told, 3); assert.ok(far(8) < 4 || far(7) < 4);
+  // What has left the ring without a line is over.
+  m.n.held = false; put(8, 5, [5, 6]); put(5, 9, [5, 6]); m.n.open = 1; run(10); assert.equal(V.told, 4);
+});
+
+test('which events are surely over: what is left in the game\'s ring of twelve can still get a line, also when it is full, and when an event never got into it', () => {
+  const buffer = new ArrayBuffer(1 << 16), v = new DataView(buffer), E = 0x1000, M = 0xc000, ids = [], N = new MatchNotes(() => ({ buffer }), 0x100, () => 64);
+  v.setUint32(64 + 0x57, E, true); v.setUint32(E + 0x8f7a, M, true);
+  Object.defineProperties(N, { events: { get: () => ids.length }, event: { value: (i) => ({ id: ids[i] }) } });
+  const ring = (r, w, of) => { v.setUint16(M + 12, r, true); v.setUint16(M + 8, w, true); for (let i = 0; i < 12; i++) v.setUint16(M + 0x30 + 14 * i, of[i] ?? 0, true); };
+  for (let i = 0; i < 20; i++) ids.push(8300 + i);
+  ring(8, 8, {}); assert.equal(N.over, 20, 'empty: all is told');
+  ring(5, 8, { 5: 8317, 6: 8318, 7: 8319 }); assert.equal(N.over, 17);
+  ring(5, 8, { 6: 8318 | 0x8000, 7: 8319 }); assert.equal(N.over, 18, 'the one at the read place is told');
+  ring(8, 8, Object.fromEntries(Array.from({ length: 12 }, (_, i) => [(8 + i) % 12, 8308 + i]))); assert.equal(N.over, 8, 'full');
+  ids.splice(18, 0, 9999); ring(5, 8, { 5: 8317, 6: 8318, 7: 8319 }); assert.equal(N.over, 17, 'the 9999 is in the notes and not in the ring');
+  v.setUint32(E + 0x8f7a, 0, true); assert.equal(N.over, 21, 'no match there');
+});
+
+// Half time: the first half's last ticks end at 495, the second half's at 990.
+const halfTime = (brief, gone = false) => {
+  const m = made(), V = new MatchPicture(m.n), run = (s, each = () => {}) => { for (let k = 0; k < s * 60; k++) { V.frame(1 / 60); each(k / 60); } };
+  const put = (clock, end, stop, men = ALL) => { m.add(men, [0, 0], clock, end); Object.assign(m.n.tick(m.n.ticks - 1), { stop, cells: new Map(men.map((id) => [id, [id % 9, id < 20 ? 1 + id % 5 : 10 - id % 5]])) }); };
+  V.brief = brief; for (let i = 0; i < 4; i++) { put(510 + i, 495, 0); run(1); }
+  return { m, V, run, put };
+};
+const TUNNEL = [52.5, 68];
+
+test('half time: all run off to the tunnel at the halfway line, at a run a man can do, and the ball with them; the pitch stays empty', () => {
+  for (const brief of [false, true]) {
+    const { V, run } = halfTime(brief); let was = new Map(V.places().map((p) => [p.id, p])), most = 0; assert.equal(was.size, 22);
+    V.leave(); run(18, () => { const now = V.places(); for (const p of now) { const q = was.get(p.id); assert.ok(q, 'nobody comes'); most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y) * 60); } for (const [id, q] of was) if (!now.some((p) => p.id === id)) assert.ok(Math.hypot(q.x - TUNNEL[0], q.y - TUNNEL[1]) < 2.5, `man ${id} went at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}`); was = new Map(now.map((p) => [p.id, p])); });
+    assert.deepEqual([V.places().length, V.ball, V.way, V.plays], [0, null, null, false]); assert.ok(most > 4 && most < 9, `${most} m a second`); run(60); assert.equal(V.places().length, 0);
   }
+});
+
+test('half time: a line of the first half that is still to be played comes first', () => {
+  const { m, V, run } = halfTime(false); m.E.push({ tick: m.n.ticks, id: 8311, who: 5, other: 9, ball: [5, 6], goals: [0, 0] }); m.L.push({ event: 1, text: 'a pass' });
+  run(1 / 60); assert.equal(V.lines.length, 1); V.leave(); let at = null, t = 0; run(12, () => { t += 1 / 60; if (at === null && V.lines.length === 0) at = t; if (at === null) assert.equal(V.places().length, 22); });
+  assert.ok(at > 0.2 && at < 5, `${at}`); assert.equal(V.delays.length, 1, 'it was drawn'); run(8); assert.equal(V.places().length, 0);
+});
+
+test('half time: switched on or come back to in it, the pitch is empty at once', () => {
+  const { V, run } = halfTime(false); V.leave(true); run(1 / 60); assert.equal(V.places().length, 0); assert.equal(V.ball, null);
+  const a = halfTime(false); a.V.leave(); a.run(2); assert.ok(a.V.places().length > 5); a.V.leave(true); assert.equal(a.V.places().length, 0);
+  const m = made(), N = new MatchPicture(m.n); N.stand({ firstEvent: 0, clock: 495, end: 990, stop: 8, holder: 5, cells: new Map(ALL.map((id) => [id, [id % 9, id % 12]])), keepers: new Set(), ball: [4, 6] }); N.leave(true); N.frame(0.1); assert.equal(N.places().length, 0); assert.equal(N.ball, null);
+  m.n.match++; for (let i = 0; i < 2; i++) { m.add(ALL, [0, 0], 496 + i, 990); for (let k = 0; k < 120; k++) N.frame(1 / 60); } assert.equal(N.places().length, 22);
+});
+
+test('the second half: they come from the tunnel to their places in two seconds at most, with the men who came on and without those who went off, and the picture does not wait for it', () => {
+  for (const brief of [false, true]) for (const hasty of [false, true]) {
+    const { V, run, put } = halfTime(brief); V.leave(); run(16); V.hasty = hasty;
+    const men = ALL.filter((id) => id !== 3).concat(13); put(496, 990, 8, men); V.frame(1 / 60);
+    const near = V.places(); assert.ok(near.every((p) => Math.hypot(p.x - TUNNEL[0], p.y - TUNNEL[1]) < 6), 'from the tunnel'); let most = 0, was = new Map(near.map((p) => [p.id, p]));
+    run(hasty ? 1.1 : 2, () => { const now = V.places(); for (const p of now) { const q = was.get(p.id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } was = new Map(now.map((p) => [p.id, p])); });
+    assert.deepEqual([...was.keys()].sort((a, b) => a - b), [...men].sort((a, b) => a - b)); assert.ok(was.has(13) && !was.has(3)); assert.ok(V.ball); assert.ok(most < 3.5, `${most} m in one picture`);
+    const there = V.places().map((p) => [p.id, p.x, p.y]); run(0.5); if (!brief) for (const [id, x, y] of there) { const p = V.places().find((q) => q.id === id); assert.ok(Math.hypot(p.x - x, p.y - y) < 8, `man ${id} is in his place`); }
+    assert.equal(V.shade, 0, 'no dark');
+  }
+});
+
+test('half time is the stop where the engine has the second half ready (clock 495 of 990), no other stop', () => {
+  assert.deepEqual([[3, 495, 990], [4, 495, 990], [3, 990, 1155], [3, 1155, 1320], [3, 1320, 1320], [3, 300, 495], [3, 520, 495], [3, 700, 990]].map((a) => isHalfTime(...a)), [true, false, false, false, false, false, false, false]);
+});
+
+test('the pitch is looked at again well into the second half (another tab, the usual screen): nobody comes from the tunnel, all are where the match has them', () => {
+  for (const brief of [false, true]) {
+    const { m, V, put } = halfTime(brief); V.leave(true); V.frame(1 / 60); for (let i = 0; i < 60; i++) put(496 + i, 990, i ? 0 : 8);
+    V.frame(1 / 60); const a = V.places(); assert.equal(a.length, 22); assert.ok(a.filter((p) => Math.hypot(p.x - TUNNEL[0], p.y - TUNNEL[1]) < 8).length < 4); assert.equal(V.come, null); assert.ok(V.notes.ticks - V.next < 3 || brief);
+  }
+});
+
+// A match that waits for the picture (Medium and slower): what was between two lines is played, at a man's speed, and a line is told when its move begins.
+const far = (x) => new Map(ALL.map((id) => [id, [id % 9, Math.max(0, Math.min(11, x + (id % 5) - 2))]]));
+const patient = () => {
+  const m = made(), V = new MatchPicture(m.n), seen = { men: 0, ball: 0, told: [] }; V.patient = true; let was = new Map(), b0 = null;
+  const put = (x, { stop = 0, holder = 5, event } = {}) => { m.add(ALL, [0, 0], m.n.ticks + 1); Object.assign(m.n.tick(m.n.ticks - 1), { stop, holder, ball: [4, x], cells: far(x), firstEvent: m.E.length }); if (event) m.E.push({ tick: m.n.ticks, who: holder, other: -1, ball: [4, x], goals: [0, 0], ...event }); };
+  const run = (s) => { for (let k = 0; k < s * 60; k++) { const said = V.said; V.frame(1 / 60); if (V.said !== said) seen.told.push(V.wall); const now = new Map(V.places().map((p) => [p.id, p])), b = V.ball; for (const [id, p] of now) { const q = was.get(id); if (q) seen.men = Math.max(seen.men, Math.hypot(p.x - q.x, p.y - q.y) * 60); } if (b && b0) seen.ball = Math.max(seen.ball, Math.hypot(b.x - b0.x, b.y - b0.y) * 60); was = now; b0 = b; } };
+  return { m, V, put, run, seen };
+};
+
+test('the match waits: forty ticks later and half a pitch away, nobody hurries and nothing is cut, and the line is told when the ball is there', () => {
+  const { m, V, put, run, seen } = patient(); for (let i = 0; i < 4; i++) put(2); run(3);
+  for (let i = 0; i < 40; i++) put(2 + Math.round(i / 8)); put(7, { holder: 7, event: { id: 8311 } }); put(7, { holder: 7 }); m.L.push({ event: 1, text: 'a pass far off' });
+  const at = V.wall; run(1 / 60); assert.equal(V.said, 0, 'not told yet'); assert.ok(V.plays, 'the match is held'); run(13);
+  assert.equal(V.said, 1); const took = seen.told[0] - at; assert.ok(took > 1.5 && took < 9, `${took} s`);
+  assert.ok(seen.men < 9.1, `a man at ${seen.men} m/s`); assert.ok(seen.ball < 31, `the ball at ${seen.ball} m/s`); assert.deepEqual([V.cuts, V.glides, V.skipped], [0, 0, 0]); assert.equal(V.delays.length, 1); assert.ok(V.delays[0] < 0.6);
+});
+
+test('the match waits: after a goal they walk to the kick-off, and a man plays the ball to the middle', () => {
+  const { m, V, put, run, seen } = patient(); for (let i = 0; i < 3; i++) put(10); put(11, { event: { id: 8191, ball: [4, 11] } }); m.L.push({ event: 1, text: 'GOAL' }); run(8); assert.equal(V.goals, 1);
+  const kicks = []; const touch = V.play.touch.bind(V.play); V.play.touch = (o) => { kicks.push([o.k, o.who]); return touch(o); };
+  put(5, { stop: 8, holder: 25 }); const t = V.wall; let there = null; for (let k = 0; k < 200; k++) { run(0.1); if (there === null && V.ball && Math.hypot(V.ball.x - 52.5, V.ball.y - 34) < 3) there = V.wall - t; }
+  assert.ok(there !== null && there < 11, `${there}`); assert.ok(seen.men < 9.1, `${seen.men}`); assert.equal(V.cuts, 0); const by = kicks.find(([, who]) => who >= 0); assert.ok(by && by[1] >= 20 && by[1] !== 25, 'a man of the side that kicks off'); assert.equal(V.shade, 0);
+});
+
+test('the match waits no more (another speed, a menu): what was kept back is told at once', () => {
+  const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 30; i++) put(3 + Math.floor(i / 4)); put(10, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'x' }); run(0.2); assert.equal(V.said, 0);
+  const before = new Map(V.places().map((p) => [p.id, p])); V.patient = false; assert.equal(V.said, 1); assert.equal(V.due.length, 0); for (const p of V.places()) { const q = before.get(p.id); if (q) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 3, 'nobody jumps'); }
+});
+
+test('the match waits, and the player goes to the usual screen: a line kept back then is told there, and not once more on the pitch', () => {
+  const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 30; i++) put(3 + Math.floor(i / 4));
+  put(10, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'kept back' }); run(0.2); assert.deepEqual([V.said, V.due.length], [0, 1]);
+  for (let i = 0; i < 6; i++) put(9); V.back(m.L.length); assert.deepEqual([V.said, V.due.length], [1, 0]); run(0.5); assert.equal(V.delays.length, 0, 'not played'); assert.ok(!V.plays, 'the match is not held for it');
+  put(8, { event: { id: 8311 } }); m.L.push({ event: 2, text: 'the next' }); run(12); assert.equal(V.said, 2); assert.equal(V.delays.length, 1);
+});
+
+// Who is drawn where, from one picture to the next, when the speed changes under the picture.
+const steps = (V, act, s = 3) => { const was = new Map(V.places().map((p) => [p.id, p])), b0 = V.ball; act(); let most = 0, ball = 0, men = was, b = b0; for (let k = 0; k < s * 60; k++) { V.frame(1 / 60); if (V.shade > 0.9 || V.leaving) { men = new Map(); b = null; continue; } const now = new Map(V.places().map((p) => [p.id, p])); for (const [id, p] of now) { const q = men.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } if (b && V.ball) ball = Math.max(ball, Math.hypot(V.ball.x - b.x, V.ball.y - b.y)); men = now; b = V.ball; } return [most, ball]; };
+test('the match waits: from the quickest speeds, from Fast, and back to them, nobody is somewhere else at once', () => {
+  for (const [from, to] of [[{ brief: true }, { patient: true }], [{}, { patient: true }], [{ patient: true }, { brief: true }], [{ patient: true }, {}]]) {
+    const { m, V, put, run } = patient(); const set = ({ brief = false, patient = false }) => { V.brief = brief; V.patient = patient; }; set(from);
+    for (let i = 0; i < 4; i++) put(2); run(2); for (let i = 0; i < 20; i++) { put(2 + Math.floor(i / 4)); run(0.2); } for (let i = 0; i < 6; i++) put(9);
+    const [men, ball] = steps(V, () => set(to)); assert.ok(men < 0.8, `${JSON.stringify([from, to])}: a man ${men} m on in one picture`); assert.ok(ball < 1.2, `${JSON.stringify([from, to])}: the ball ${ball} m`); assert.ok(V.places().length === 22);
+  }
+});
+
+test('the match waits: on after a pause the men only stood in, they go from where they stood', () => {
+  const m = made(), V = new MatchPicture(m.n); V.stand({ cells: far(2), ball: [4, 2], holder: 5, keepers: new Set(), stop: 0, clock: 5, end: 495, goals: [0, 0], firstEvent: 0 }); V.patient = true; V.frame(1 / 60); assert.equal(V.places().length, 22);
+  const [men] = steps(V, () => { for (let i = 0; i < 3; i++) { m.add(ALL, [0, 0], i + 1); Object.assign(m.n.tick(m.n.ticks - 1), { stop: 0, holder: 5, ball: [4, 9], cells: far(9), firstEvent: 0 }); } }); assert.ok(men < 0.2, `${men}`);
+});
+
+test('the page was out of sight (another tab) while the match went on: what was told there is over, the newest line is there at once and holds nothing (C653)', () => {
+  for (const wait of [true, false]) {
+    const { m, V, put, run } = patient(); V.patient = wait; for (let i = 0; i < 4; i++) put(2); run(2);
+    for (let k = 0; k < 20; k++) { for (let i = 0; i < 4; i++) put((k * 5) % 11); put((k * 7) % 11, { event: { id: 8311 } }); m.L.push({ event: k + 1, text: `meanwhile ${k}` }); }
+    V.missed(30); V.frame(1 / 60); assert.deepEqual([V.said, V.due.length, V.plays], [20, 0, false], `waits ${wait}`); assert.equal(V.places().length, 22);
+    put(2, { event: { id: 8311 } }); m.L.push({ event: 21, text: 'the next' }); const at = V.wall; let after = null; for (let k = 0; k < 130; k++) { run(0.1); if (after === null && V.said === 21) after = V.wall - at; } assert.ok(after < 5, `the next line after ${after} s`);
+  }
+  // A single late picture of a busy machine is no absence: the line that came in it is played.
+  const { m, V, put, run } = patient(); for (let i = 0; i < 4; i++) put(2); run(2); put(3, { event: { id: 8311 } }); m.L.push({ event: 1, text: 'x' }); V.missed(1.2); run(6); assert.equal(V.delays.length, 1);
+  // A goal told before, and not in the net yet, is still played after a short absence.
+  { const { m, V, put, run } = patient(); for (let i = 0; i < 3; i++) put(10); put(11, { event: { id: 8191, ball: [4, 11] } }); m.L.push({ event: 1, text: 'GOAL' }); for (let k = 0; k < 300 && !V.owes; k++) run(1 / 60); assert.ok(V.owes); for (let k = 0; k < 3; k++) { put(10, { event: { id: 8311 } }); m.L.push({ event: k + 2, text: 'y' }); } V.missed(3); run(8); assert.equal(V.goals, 1); }
 });

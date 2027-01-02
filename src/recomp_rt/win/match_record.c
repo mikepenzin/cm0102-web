@@ -274,7 +274,65 @@ RT_WRAP(00801c70, match_record_line)
     o_00801c70();
 }
 
+void match_record_speed(unsigned speed)
+{
+    static unsigned last;
+    if (testing && speed != last) fprintf(stderr, "recomp: match record: Commentary Speed %u\n", last = speed);
+}
+
+/* The hold: at a slow Commentary Speed the next line waits until the page's picture has played the line on the bar.
+ *
+ * It is the original's own extra pause between two steps, only longer. In MATCH_DAY::step_live_match 0x6b55c0 the state [entry+0x5b] has at
+ * +0x109 how long the step waits after the line's start (+0x10d); it is read at 0x6b5693 and compared with the clock at 0x6b56a6, and until then the
+ * step goes the way of a line that still waits (0x6b597e). Every line sets it again: 0 with the line (0x6b5711, 0x6b57b9), its own value after
+ * the step (0x6b57ec..0x6b58c2). So nothing here outlives the line. While a line waits only background matches step, with numbers of their
+ * own (match_numbers.c): a longer wait is what a slower Commentary Speed is, and the match stays the same.
+ *
+ * Only while a line is on the bar (+0 is 8, 0x6b56f3, 0x6b5799), never in a network game, HOLD_MOST from the line's start at most, and
+ * the page has to ask again every HOLD_FOR: a page that stops holds nothing. */
+#define HOLD_MOST 15000
+#define HOLD_FOR 300.0
+static double hold_until;             /* the page's clock, ms */
+static int held;                      /* the pause is ours */
+
+/* RECOMP_MATCH_HOLD=n holds one line in n of every match to the end, 1 every line (a test: the save must be the one without it, tests/smoke/match_hold_run.py). */
+static int test_every(void)
+{
+    static int every = -1;
+    if (every < 0) { const char *v = getenv("RECOMP_MATCH_HOLD"); every = v && atoi(v) > 0 ? atoi(v) : 0; }
+    return every;
+}
+
+static int hold_asked(void)
+{
 #ifdef __EMSCRIPTEN__
+    return emscripten_get_now() < hold_until;
+#else
+    return 0;
+#endif
+}
+
+static int can_hold(void) { return !net_session_joined() && !net_session_hosting(); }
+
+int match_hold_step(uint32_t entry)
+{
+    if (!entry || rd16(g_mem, PLAYER_SLOT) || !(test_every() || hold_asked() || held)) return 0;
+    static int on_bar;                   /* the test's count of the lines */
+    static uint32_t lines;
+    uint32_t state = rd32(g_mem, entry + 0x5b);
+    if (!state || g_mem[state] != 8) { held = on_bar = 0; return 0; }
+    if (!on_bar) { on_bar = 1; lines++; }
+    uint32_t pause = rd32(g_mem, state + 0x109);
+    int want = (test_every() ? lines % test_every() == 0 : hold_asked()) && can_hold();
+    if (want && !pause) { wr32(g_mem, state + 0x109, HOLD_MOST); held = 1; }
+    else if (!want && held && pause == HOLD_MOST) { wr32(g_mem, state + 0x109, 0); held = 0; }
+    return held;
+}
+
+#ifdef __EMSCRIPTEN__
+/* The page asks for the hold, each time it draws and the picture is not at the line yet (1), or lets go at once (0). Returns whether a line can be held at all: in a network game none is. */
+EMSCRIPTEN_KEEPALIVE int rt_web_match_hold(int want) { hold_until = want ? emscripten_get_now() + HOLD_FOR : 0; return can_hold(); }
+
 /* The page: 1 notes from the next step on, 0 stops and forgets. Returns where the notes are. */
 EMSCRIPTEN_KEEPALIVE uint32_t rt_web_match_record(int want)
 {

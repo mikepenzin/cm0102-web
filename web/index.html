@@ -335,11 +335,11 @@
   #matchview-side h4 { flex: none; margin: 0; font-size: 1em; font-weight: 700; color: #ffe600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #matchview-side > svg, #matchview-side > canvas { width: 100%; display: block; min-height: 0; flex: none; }
   #matchview-attacks { height: 5.6em; }
-  #matchview-shots { height: 11.5em; }
+  #matchview-shots { flex: 0 1 11.5em; height: 11.5em; }
   .matchview-share { display: flex; align-items: center; gap: .5em; font-variant-numeric: tabular-nums; }
   .matchview-share b { min-width: 2.6em; } .matchview-share b:last-child { text-align: right; }
   .matchview-share span { flex: 1; display: flex; height: .8em; box-shadow: 0 0 0 1px #6d7a88; } .matchview-share i { display: block; }
-  #matchview-events { flex: 1; min-height: 0; overflow: hidden; }
+  #matchview-events { flex: 1 0 auto; height: 0; min-height: 7.4em; overflow: hidden; }          /* five rows at least: the map of the shots gives way */
   #matchview-events li { display: flex; align-items: center; gap: .4em; white-space: nowrap; line-height: 1.45; }
   #matchview-events b { min-width: 2.1em; text-align: right; font-variant-numeric: tabular-nums; }
   #matchview-events i { flex: none; width: 3px; height: 1.05em; box-shadow: 0 0 0 1px #6d7a88; }
@@ -352,6 +352,7 @@
   #matchview-events-name[data-more="1"]::after { content: ' ▾'; } #matchview-events-name[data-more="1"][aria-expanded="true"]::after { content: ' ▴'; }
   #matchview-events.open { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
   #matchview.small #matchview-shots, #matchview.small #matchview-shots-name, #matchview.tall #matchview-shots, #matchview.tall #matchview-shots-name, #matchview.narrow #matchview-side { display: none; }
+  #matchview.small #matchview-events, #matchview.full #matchview-events { flex: 1; height: auto; min-height: 0; }
   #matchview.small #matchview-side { padding: .3em .5em; gap: .2em; }
   #matchview.small #matchview-attacks { height: 4.6em; }
   .matchview-board { display: none; }

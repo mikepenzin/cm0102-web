@@ -3021,17 +3021,37 @@ pitch on the match screen's Match Overview. It is off by default; a change count
 - *Where a man looks, and the ball's way*: a small point at the edge of each disc, under all the discs so that it covers no number, towards where he runs, or standing towards the ball
   (`facing()`); he turns no quicker than a man can. A line runs from the kick to the ball and fades when it has come, broken where the ball is in the air; it goes on to the receiver, with an arrow,
   only when that touch is told, and never for a shot (`way()`).
-- *While the match stands at a line* the men off the ball shift a little about their places (`idle()`): only for the eye, the paths stay. Not with less motion.
-- *No goal before its line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does not get to a goal before its line is
-  on the match screen. A pass, a cross or a run can still be drawn some seconds before its line (up to 5.3 s in two matches, 1 January 2027): with no line waiting the match goes on, and an important
-  event then brings lines for the ones before it.
-- *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture cuts to the newest
-  line when it would come too late, and to a goal before all else; not every line has its moment on the pitch.
+- *While the match stands at a line* nobody stands still (`idle()`): the men walk about their places, each within his part of the pitch, the taker of a free kick steps back
+  from the ball, and near the goal the nearest four go towards the wall's place. Only for the eye: the paths stay. Not with less motion.
+- *Never before the line*: the engine works out a whole attack before it tells the first line of it. The men already run to what comes, but the ball does
+  not get there before its line is on the match screen. An event that gets no line is played once it is over: when it has left the game's ring of the last twelve (`MatchNotes.over`). Until
+  then an important event can still bring a line for it, while the match went on for several ticks with no line waiting. `matchcup-check.mjs` counts the moves that came before their line: none.
+- *Pace*: the game goes through quiet minutes, and at a quick Commentary Speed through its lines, faster than men can run. So the picture goes on at the newest
+  line when it would come too late, and at a goal before all else. It does not jump there: the men and the ball glide from where they are drawn, about a second, with a soft start and end
+  (`glide()`). Only over a kick-off (after a goal, half time) is it a break, with a short dark (`apart()`).
+- *The game waits for the pitch* (`waitsFor()`, `rt_web_match_hold` in `match_record.c`): from Medium on the next line comes only when the pitch has played the one on the bar. It is the original's
+  own pause between two lines, only longer (15 seconds at most), so the match is the same: the save differs only in leftover heap addresses, as it does between two of the original's own Commentary
+  Speeds (`tests/smoke/match_hold_run.py`). At Fastest and Faster only a goal, a penalty or a red card that is being played holds the next line. Not at Fast and Very Fast, not in online play, not with
+  less motion, and not while the pitch is away or a menu of the game is open. The page asks again at each picture: one that stops, or is hidden, holds nothing for more than a third of a second.
+- *No jump between two lines* (`patient`: where the game waits, so Medium, Slow and Very Slow): the engine takes its steps and the next line in one go, so the game's line is on its own bar while the pitch is
+  still at the one before. Our bar keeps it back (`due`, `said`, `late()` in `matchview.js`; the figures and the list too) until the ball is where its move begins: two thirds of a second as a rule, twelve at
+  most. What is played until then is what the match did in between, the engine's own steps, some left out when they are many (`ways()`), never a step over a kick-off. Nobody runs quicker than 8.9 m/s and the ball
+  flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
+  ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. Nothing drawn for a second or more (another tab of the browser): what was told meanwhile is over, the newest line is on
+  the bar at once and the men are where the match has them (`missed()`). The score at the top is the
+  game's own and changes after the goal's line, 3.6 to 7.5 s in the three goals timed. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
+- *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. One line takes
+  about 2.1 seconds at Medium. The same match (210 lines) with the option on and off, in minutes: Very Slow 9.4 and 6.6, Slow 8.8 and 5.7, Fast 3.1 and 3.1, Very Fast 1 and 1; at Medium off 4.4, and on a machine
+  four times slower 8.2 with it, nobody too quick and no cut: a weak machine does not stretch it. Faster lasts 0.9 and Fastest 0.7 with it. In online play nothing waits.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
+- *Half time* (`leave()`, `restart()`; `isHalfTime()`: the match screen at a stop, the engine's clock at 495 and the half's end at 990): what was told is played, then all run off to the tunnel, at
+  the halfway line by the near touchline, the ball with one of them, and the pitch stands empty. With the second half they come from there to their places in two seconds at most, while the picture
+  goes on. Only the engine's men of the second half come, so the substitutes do and the men taken off do not. Come back to in the middle of half time the pitch is empty at once. No other stop is like
+  this: in a pause, before extra time, between its halves and before the kicks the men stay.
 - *A weak machine* (`Pace`): drawing the pitch takes time that the match needs too, and a host's friends wait for that match. When much of the time goes on late frames for
-  three seconds, the pitch is drawn ten times a second instead of at every frame; the line stays as quick. Late is against the screen's own beat, so a
+  three seconds, the pitch is drawn ten times a second at Fastest and Faster, 30 times at the other speeds, instead of at every frame (the log says so); the line stays as quick. Late is against the screen's own beat, so a
   screen of 30 a second (an iPhone in Low Power Mode) keeps its full rate, also with a few dropped. Half a minute later the full rate is tried again, then less and
   less often. Hidden, the view draws nothing. Each chart and the list of events is drawn again only when its own content changes.
 - *SVG, no canvas*: Chromium hands every canvas on the page over again with each picture of the page, drawn on or not, on the thread the match runs on. Pitch and charts are SVG

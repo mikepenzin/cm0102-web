@@ -92,7 +92,12 @@ export function kits(clubs) {
 
 // Up to this Commentary Speed (Fastest 10, Faster 15) only the main moments are played out: a line stands too short there for the men to play it.
 const BRIEF = 15;
+const CALM = 33;                                          // ms: the least often the pitch is drawn while the lines have their time (Fast and slower): the match does not wait for the processor then, and ten a second look like jumps
 export const mainOnly = (speed) => speed <= BRIEF;
+// At Medium 90, Slow 125 and Very Slow 150 the next line waits until the pitch has played the one on the bar, at Fastest and Faster until a goal is played out (src/recomp_rt/win/match_record.c, rt_web_match_hold).
+export const waitsFor = (speed) => speed >= 90 || mainOnly(speed);
+// The stop between the halves: the engine has the second half ready then, its clock (+0x8ed0) at 45 minutes of eleven steps, the end (+0x8ed4) at 90. state: the match screen's, 3 a stop.
+export const isHalfTime = (state, clock, end) => state === 3 && clock === 495 && end === 990;
 
 const MARKS = {
   goal: '<circle cx="8" cy="8" r="5.6" fill="#fff" stroke="#0b0d10"/><path d="M8 4.9 10.9 7 9.8 10.4H6.2L5.1 7Z" fill="#0b0d10"/>',
@@ -160,7 +165,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], ruler = document.createElement('canvas'), g = ruler.getContext('2d'), pace = new Pace();
   // g only measures words, and in the page, never shown: on a phone a canvas outside of it measures them narrower than the page draws them, and the end of a line was cut off (C650).
   ruler.style.display = 'none'; box.append(ruler);
-  let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  let unseen = 0, area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, holding = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
   const grass = node('g', sheet), play = node('g', sheet), past = node('path', play, TRAIL), next = node('path', play, TRAIL), looks = node('g', play), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
   const dark = node('rect', sheet, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', sheet), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
@@ -183,13 +188,15 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   // The commentary: what the game's own bar has now, its words and its colours, and small below it the line before. Between two lines the game draws
   // no bar: dark then, with the line before alone.
   let line = '', last = '', sign = '';
+  // A line of the game that the pitch is not at yet: it is shown when its move begins (matchplay.js, patient).
+  const late = () => Boolean(picture?.patient && notes.lines > picture.said);
   function speak(v) {
     const top = v.getUint32(TOP, true), k = v.getInt32(top + 0x14 + 64, true);
     if (k < 0 || k >= 1200) return;
     const w = v.getUint32(DISPLAY, true) + WIDGETS + k * WIDGET, flags = v.getUint32(w + 0x0c, true), back = v.getUint16(w + 0x72, true), fore = v.getUint16(w + 0x78, true);
     let e = w + 0x80;
     while (e < w + WIDGET && v.getUint8(e)) e++;
-    const text = flags & 1 ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, back, fore, flags & 0x1000, wide, high].join();
+    const text = flags & 1 && !late() ? latin.decode(new Uint8Array(v.buffer, w + 0x80, e - w - 0x80).slice()).replace(/\s+/g, ' ').replace(/ !/g, '!').trim() : '', [wide, high] = barSize ??= [bar.clientWidth, bar.clientHeight], now = [text, back, fore, flags & 0x1000, wide, high].join();
     if (now === sign) return;
     sign = now;
     if (text !== line) { if (line) last = line; line = text; }
@@ -233,6 +240,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const shootOut = () => { const v = view(), e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && v.getUint8(e + 0x8eb3) !== 0; };
   // Commentary Speed as the match has it: a byte at +0x2db0 of the match object, which is the engine's +0x8f7a (0x6b55f5, 0x6d8bc7): Fastest 10, Faster 15, Very Fast 20.
   const speed = (v) => { const e = v.getUint32(entry(v) + 0x57, true), m = e && v.getUint32(e + 0x8f7a, true); return m ? v.getUint8(m + 0x2db0) : 100; };
+  const halfTime = (v, state) => { const e = v.getUint32(entry(v) + 0x57, true); return e !== 0 && isHalfTime(state, v.getUint16(e + 0x8ed0, true), v.getUint16(e + 0x8ed4, true)); };
   const stopped = (v) => [3, 5].includes(v.getInt32(v.getUint32(TOP, true) + 0x1c, true));
 
   function look() {
@@ -249,25 +257,31 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       if (key !== earlier) { earlier = key; early = key ? e : null; if (early) picture.stand(e.tick); else picture.standing = null; players = []; drawn = ''; }
     } else if (earlier) { earlier = ''; early = null; players = []; drawn = ''; }
     if (now && !kicks && shootOut()) kicks = !wanted || !(hold ??= kicksHold())(picture.owes, picture.wall, state);
-    // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out.
-    const here = now && (notes.ticks > 0 || played) && !kicks, o = here ? overview(v) ?? (state === 3 && picture.owes && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
+    const half = now && halfTime(v, state);
+    // Back from Tactics or Penalty Takers the stop has no commentary bar: the pitch stands where it was, while a goal is still to be played out, and at half time.
+    const here = now && (notes.ticks > 0 || played) && !kicks, o = here ? overview(v) ?? (state === 3 && (picture.owes || half) && v.getInt32(v.getUint32(TOP, true) + 0x24, true) === OVERVIEW ? spot : null) : null, some = Boolean(o);
     if (o) spot = o;
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || stopped(v) || menuOpen(v))) full = false;
     if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
-    if (now) figures.read(matchRecord(v, entry(v)));
+    if (now && !late()) figures.read(matchRecord(v, entry(v)));
     // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
-    const show = there && wanted && (notes.ticks > 0 || early), waits = there && wanted && !show;
+    const show = there && wanted && (notes.ticks > 0 || Boolean(early) || half), waits = there && wanted && !show;
     if (waits !== waiting) { waiting = waits; words(); }
     // Away by the player's own wish (the usual screen, another tab): how many lines had been told by when. What was told there is not played again on the way back.
     if (now && !show && notes.ticks && (!wanted || v.getInt32(v.getUint32(TOP, true) + 0x24, true) !== OVERVIEW)) { picture.notes.read(); heard.push([performance.now(), notes.lines]); }
     if (show && !shown && heard.length) { const t = performance.now(), last = heard.findLast(([at]) => at < t - 1000); if (last) picture.back(last[1], t - heard[0][0] > 6000); heard = []; }
+    // Half time: they run off, or are gone when the player comes to the pitch only now.
+    if (half) picture.leave(!(show && shown));
     if (show !== shown) {
       shown = show;
       box.hidden = !shown; barSize = null;
       words();
       if (o) lay(o);
       if (!shown) full = false;
+      // Nothing was drawn for a while before the view went away (another tab, and a question of the game in it): the same as in tick(), on the way back. Away by the player's own wish is `heard`.
+      if (!shown) unseen = seen && performance.now() - seen > 1000 ? (performance.now() - seen) / 1000 : 0;
+      else if (unseen) { picture.missed(unseen); unseen = 0; }
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     if (shown) { speak(v); figure(); }
@@ -311,8 +325,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function tick(now) {
     frame = 0;
     if (!shown || !picture) return;
-    const had = pace.gap, gap = seen ? pace.frame(now - seen) : pace.gap;
-    if (gap !== had) log(`page: the 2D match is drawn ${gap ? 'ten times a second: late frames (a busy or slow machine)' : 'at the full rate again'}`);
+    const had = pace.gap, less = seen ? pace.frame(now - seen) : pace.gap, gap = picture.brief ? less : Math.min(less, CALM);
+    if (less !== had) log(`page: the 2D match is drawn ${less ? `every ${gap} ms: late frames (a busy or slow machine)` : 'at the full rate again'}`);
+    if (seen && now - seen > 1000) picture.missed((now - seen) / 1000);
     seen = now;
     const v = view(), menu = menuOpen(v), under = menu ? 'hidden' : '';       // out of the way of the game's menu
     if (box.style.visibility !== under) box.style.visibility = under;
@@ -322,9 +337,13 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (gap && was && now - was < gap - 8) { frame = requestAnimationFrame(tick); return; }
     let dt = was ? Math.min(gap ? 0.25 : 0.1, (now - was) / 1000) : 0;
     was = now;
-    picture.brief = mainOnly(speed(v)); picture.calmly = calm();
+    picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
+    picture.patient = !picture.brief && !picture.hasty && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
     picture.frame(dt);
+    const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;
+    if (waits || holding) module()._rt_web_match_hold?.(waits ? 1 : 0);
+    holding = waits;
     if (names !== picture.match) { names = picture.match; players = []; told = -1; }
     // Less motion: a still picture at each line, and every few seconds while the match says nothing.
     const lines = picture.delays.length + picture.skipped;
@@ -494,7 +513,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function dispose() {
     gone = true;
     clearInterval(clock); cancelAnimationFrame(frame); ends.abort();
-    frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = false;
+    frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = holding = false;
     box.hidden = button.hidden = true;
   }
 
