@@ -68,15 +68,18 @@ export function createMailQueue({ s3, mail = null, log = () => {}, now = () => D
     if (!got) return null;
     const rec = JSON.parse(got.body.toString()), t = now(), what = `${k.what} (${ref}) for ${id}`;
     if (rec.claim && t - Date.parse(rec.claim) < CLAIM_MS) return null;
+    const stamp = new Date(t).toISOString();
+    // Null: the other machine has it, or the account was deleted.
+    const claim = (tried) => s3.put(key, json({ ...rec, claim: stamp, tried }), { type: 'application/json', ifMatch: got.etag });
     if (t - Date.parse(rec.at) > k.days * DAY || (rec.tried && t - Date.parse(rec.tried) > KEY_MS)) {
+      if (!await claim(rec.tried)) return null;            // claimed too: of two in done at once, one would take the note back (C704)
       log(`mail: ${what} dropped: ${rec.tried && t - Date.parse(rec.at) <= k.days * DAY ? 'it may have gone a day ago' : `older than ${k.days} days`}`);
       await done(key, k, rec, t);
       return null;
     }
     if (rec.next && t < Date.parse(rec.next)) return doubt.has(key) ? 'maybe' : null;
-    const stamp = new Date(t).toISOString();
-    const etag = await s3.put(key, json({ ...rec, claim: stamp, tried: rec.tried ?? stamp }), { type: 'application/json', ifMatch: got.etag });
-    if (!etag) return null;                                // the other machine has it, or the account was deleted
+    const etag = await claim(rec.tried ?? stamp);
+    if (!etag) return null;
     // Back in the queue. tried stays only when an email may have gone.
     const back = (after, maybe = Boolean(rec.tried)) => s3.put(key, json({ ...rec, claim: undefined, tried: maybe ? rec.tried ?? stamp : undefined, next: after ? new Date(now() + after).toISOString() : undefined }),
       { type: 'application/json', ifMatch: etag.etag ?? etag });

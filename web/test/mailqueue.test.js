@@ -496,6 +496,21 @@ test('the notes of what is done: no address and no name; swept once the 14 days 
   assert.deepEqual([s.resend.taken.length, await notes(), await s.waiting()], [3, [], []]);
 });
 
+test('C704: two machines drop the same email in doubt at once: its note stays, and the draw queues it no second time', async () => {
+  const s = site({ players: 1 });
+  await s.ready;
+  const b = s.machine();
+  await looked(b.budget);
+  // The other machine looks at the entry right after this one wrote the note.
+  const a = s.machine({ s3: { ...s.s3, put: async (k, ...x) => { const r = await s.s3.put(k, ...x); if (k === DONE(1)) await b.queue.run(); return r; } } });
+  await s.put(`mail/queue/1/news.${MONTH}.json`, { at: '2027-01-01T00:06:00Z', tried: '2027-01-01T00:10:00Z' });
+  s.after(DAY);
+  await a.queue.run();
+  assert.ok(await s.get(DONE(1)));
+  await news(a, 1, 1);
+  assert.deepEqual([await s.waiting(), s.resend.taken.length], [[], 0]);
+});
+
 test('a member who leaves and joins again within two weeks is thanked again: a new start, not the same email', async () => {
   const s = site();
   await s.ready;
