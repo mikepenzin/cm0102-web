@@ -2,6 +2,8 @@
 
 2 January 2027, against main 95104648. Author: session_011yNyNoi8PSovz1fR4JG7dk.
 
+**Verdict on f7241275: READY, with the setting off (the author's full run is on this head; no Firefox or WebKit run).** Nothing is open. Before the setting goes on for more than admins: the privacy text live, a start on an iPhone looked at, and a run in Firefox and WebKit.
+
 **Verdict on a43cdffc: READY (Web, Firefox and WebKit are green on this head). C659, C661, C663 and C665 Fixed.** The setting stays off. Before it goes on for more than admins: the privacy text live, and a start on an iPhone looked at.
 
 **Verdict on bfcd9020: with the setting off it may go in as far as players are concerned; nothing changes for them. C659, C661 and C665 must be answered before the setting goes on anywhere (C663 is Fixed in 4bc3b43d).**
@@ -160,6 +162,18 @@ The same look in `fetchGame` has no limit, as the author says. It hangs in the s
 `_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
 
 C659, C661 and C665 were open on this head; all are Fixed in a43cdffc. With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
+
+## Third look (2 January 2027, f7241275, holds main 984a8d68)
+
+Read: the three new commits and how each conflict of the merge was solved. Nothing wrong found.
+
+- **The setting off:** main's page beside this one again: the same requests, cache headers and keys; `files.json` differs only by `/publicfiles.js` and the release.
+- **A browser that asks the server for each look:** now a slow bucket is noticed there too. Chromium made to behave so, the real sounds, our server at 3 MB/s: a bucket that answers after 1 s gives 7.4 s, one of 200 KB/s 8.9 s, one as fast as ours 5.3 s with every sound from it. The usual browser as before: 5.3 s and 7.5 s. The stalls, cancels and retries of C665 again: none waits without end.
+- **The merge:** both sides kept: the unused files served but not listed, the page's two new files, the sha256. `publicfiles`, `publicfilestool`, `smallerdownload`, `server` and `previewplayers` tests: 85 pass, 0 fail.
+- **The upload tool:** a dry run on the real game folder: 135 files, 135 objects, 54.6 MB packed, in 36 s here; also with Node 20.
+- **The key with the role ReadWrite on this one bucket: all right.** Tigris says of the role: "read/write to selected buckets without bucket administration". If the key got out in its minutes, someone could delete or change the public files; a page takes only a file with the right sha256 and else asks our server, so no player would get a wrong one. The players' saves are in another bucket. Two steps less is worth that.
+
+**Not run on this head by anyone: Firefox and WebKit.** Both were green on a43cdffc. The change since then works only with the setting on, but for one line that measures a time. So I see no risk for the merge with the setting off; before the setting goes on for players, both should run.
 
 ## The orchestrator's questions
 
