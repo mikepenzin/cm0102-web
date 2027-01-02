@@ -138,9 +138,10 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
     },
     // metadata: { name: ASCII value } as x-amz-meta-<name>. Resolves to the new ETag. ifAbsent: written only if no
     // object has the key (If-None-Match: *); resolves to null when one has (another machine wrote it first). ifMatch:
-    // written only over that version (If-Match: <etag>); resolves to null when the object is another one now.
-    async put(key, body, { type = 'application/octet-stream', metadata = {}, ifAbsent = false, ifMatch = null } = {}) {
-      const headers = { 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
+    // written only over that version (If-Match: <etag>); resolves to null when the object is another one now. headers: more
+    // of them, kept with the object (Cache-Control, Content-Encoding).
+    async put(key, body, { type = 'application/octet-stream', metadata = {}, ifAbsent = false, ifMatch = null, headers: more = {} } = {}) {
+      const headers = { ...more, 'content-type': type, ...Object.fromEntries(Object.entries(metadata).map(([k, v]) => [`x-amz-meta-${k}`, String(v)])),
         ...(ifAbsent ? { 'if-none-match': '*' } : {}), ...(ifMatch ? { 'if-match': ifMatch } : {}) };
       const r = await request('PUT', key, { headers, body });
       if (((ifAbsent || ifMatch) && (r.status === 412 || r.status === 409)) || (ifMatch && r.status === 404)) return null;

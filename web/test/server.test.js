@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending, newsLinks, playVersionOf } from '../server.mjs';
+import { createApp, inventory, verify, forgetAccount, forgetLeftovers, finishPending, newsLinks, playVersionOf, publicFilesOf } from '../server.mjs';
 import { engineUrl, pickEngine } from '../engine.js';
 
 let tmp, gameDir, buildDir, manifestPath, base, server;
@@ -52,6 +52,43 @@ test('files.json tells the page what to load and what is missing', async () => {
   assert.equal(info.missing.length, 5);
   assert.equal(info.suspend, 'jspi');
   assert.equal(info.files.some((f) => 'disk' in f), false, 'no server paths leave the server');
+});
+
+// CM_PUBLIC_FILES: some game files from a public address (publicfiles.js); off, files.json is what it was.
+test('CM_PUBLIC_FILES: off by default, a host, kinds and a share; anything else is off and says so', () => {
+  const said = [], of = (v) => publicFilesOf(v, (t) => said.push(t));
+  for (const v of [undefined, null, '', 'off', 'a.example_wav_0']) assert.equal(of(v), null, v);
+  assert.deepEqual(said, []);
+  assert.deepEqual(of('a-b.t3.tigrisbucket.io_wav_25'), { base: 'https://a-b.t3.tigrisbucket.io', kinds: ['wav'], share: 25 });
+  assert.deepEqual(of('a.example_wav-rgn_100').kinds, ['wav', 'rgn']);
+  assert.deepEqual(of('a.example_wav_100_admins'), { base: 'https://a.example', kinds: ['wav'], share: 100, admins: true });
+  const bad = ['a.example_wav_100_', 'a.example_wav_100_players', 'a.example_wav_100_testers', 'a.example_wav_100_admins_x', 'a.example_wav_100-admins', 'on', 'a.example', 'a.example_wav', 'a.example_wav_101', 'https://a.example_wav_5', 'a.example/x_wav_5', 'a.example_WAV_5', 'localhost_wav_5'];
+  for (const v of bad) assert.equal(of(v), null, v);
+  assert.equal(said.length, bad.length);
+});
+test('files.json names the public address and the sha256 of its kinds only, for the share of visits; off it is as before', async () => {
+  const logs = [], at = async (opts) => {
+    const app = createApp({ gameDir, buildDir, manifestPath, log: (t) => logs.push(t), publicLogMs: 20, ...opts });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    const own = `http://127.0.0.1:${app.address().port}`;
+    return { text: async () => (await fetch(`${own}/files.json`)).text(), get: (p, o) => fetch(own + p, o), close: () => app.close() };
+  };
+  const pub = (share) => ({ base: 'https://a.example', kinds: ['dat', 'tsv'], share });
+  const off = await at({}), on = await at({ publicFiles: pub(100) }), half = await at({ publicFiles: pub(50), random: () => 0.5 });
+  const admins = await at({ publicFiles: { ...pub(100), admins: true } });
+  try {
+    const plain = await off.text(), info = JSON.parse(await on.text());
+    assert.doesNotMatch(plain, /"(sha256|publicFiles)":/);
+    assert.deepEqual(Object.keys(JSON.parse(plain).files[0]), ['path', 'size', 'v']);
+    assert.equal(await half.text(), plain, 'a visit whose turn it is not: nothing differs');
+    assert.equal(await admins.text(), plain, 'for admins only, on a site that asks nobody who they are: off for everyone');
+    await (await admins.get('/game/Data/staff.dat')).text();
+    assert.equal(info.publicFiles, 'https://a.example');
+    assert.deepEqual(info.files.filter((f) => f.sha256).map((f) => f.path), ['Data/staff.dat'], 'not another kind, nor a season table, which is no file of the manifest');
+    for (const o of [off, on]) { await (await o.get('/game/Data/staff.dat')).text(); await (await o.get('/game/Data/staff.dat')).text(); await (await o.get('/game/cm0102.exe')).text(); }
+    await new Promise((r) => setTimeout(r, 80));
+    assert.deepEqual(logs.filter((l) => /^public game files/.test(l)), ['public game files: 2 (0 MB) went out from this server']);
+  } finally { for (const o of [off, on, half, admins]) o.close(); }
 });
 
 // CM_ASYNCIFY_READS (report 7ksrt3): where the Asyncify engine reads the large game files, the switch back without a

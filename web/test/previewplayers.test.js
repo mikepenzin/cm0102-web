@@ -61,14 +61,14 @@ test('C328: a link shared on the preview names the main site, which reads the sa
 const ADMIN = { sub: '7000001', email: 'admin@example.com' }, PLAYER = { sub: '7000002', email: 'player@example.com' },
   LEGEND = { sub: '7000004', email: 'legend@example.com' };
 let tmp, s3fake, google, s3, prev, main, audience = 'players', clock = 0;
-async function site(channel) {
+async function site(channel, opts = {}) {
   const isAdmin = (e) => e === ADMIN.email;
   const cloud = createCloud({ s3, clientId: google.clientId, clientSecret: google.clientSecret, sessionSecret: `${channel}`.padEnd(40, 'x'), google: google.google,
     log: () => {}, isAdmin, game: '0.8.1', pretendOn: channel === 'preview' });
   const backgrounds = createBackgrounds({ s3, log: () => {}, userOf: (req) => cloud.liveUserOf(req), levelOf: async (u) => (await cloud.planOf(u)).level,
     isAdmin: (req) => isAdmin(cloud.userOf(req)?.email) });
   const app = createApp({ channel, previewAudience: async () => { if (audience === 'throws') throw new Error('x'); return audience; }, admins: [ADMIN.email], adminToken: 'a made up admin token',
-    stats: createStats({ log: () => {} }), backgrounds, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud, log: () => {} });
+    stats: createStats({ log: () => {} }), backgrounds, gameDir: join(tmp, 'game'), buildDir: join(tmp, 'build'), manifestPath: join(tmp, 'manifest.tsv'), cloud, log: () => {}, ...opts });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${app.address().port}`;
   const signIn = async (who) => {
@@ -116,6 +116,37 @@ test('the gate: every signed-in player, nobody signed out; back to --admins shut
     audience = shut;
     try { assert.deepEqual([await codes(admin), await codes(player), await codes(legend), await codes(prev.out)], [IN, SHUT, SHUT, SHUT], shut); } finally { audience = 'players'; }
   }
+});
+
+test('CM_PUBLIC_FILES ..._admins: the public address for admins alone; a player, a Club Legend and a tester get the list of the setting off', async () => {
+  const logs = [], on = { publicFiles: { base: 'https://a.example', kinds: ['dat'], share: 100, admins: true }, publicLogMs: 20, log: (t) => logs.push(t) };
+  const p = await site('preview', on), m = await site(null, on);
+  const TESTER = { sub: '7000005', email: 'tester@example.com' };
+  try {
+    const list = async (as) => (await as('/files.json')).text(), off = async (who) => list(await prev.signIn(who));
+    await p.signIn(TESTER);
+    await p.cloud.setTester(TESTER.sub, true, 'test');
+    const admin = await p.signIn(ADMIN), others = [];
+    for (const who of [PLAYER, LEGEND, TESTER]) {
+      const as = await p.signIn(who), got = await list(as);
+      assert.doesNotMatch(got, /a\.example|"(sha256|publicFiles)":/, who.email);
+      assert.equal(got, await off(who), `${who.email}: nothing differs`);
+      others.push(as);
+    }
+    assert.equal(await p.cloud.isTester({ sub: TESTER.sub, email: TESTER.email }), true, 'it is a tester');
+    const info = JSON.parse(await list(admin));
+    assert.deepEqual([info.publicFiles, info.files.find((f) => f.path === 'Data/a.dat').sha256, info.testSite], ['https://a.example', '0'.repeat(64), undefined]);
+    assert.doesNotMatch(await list(await m.signIn(ADMIN)), /a\.example|"(sha256|publicFiles)":/, 'the main site asks nobody who they are: off, also for an admin');
+    for (const as of others) await (await as('/game/Data/a.dat')).text();
+    await (await (await m.signIn(ADMIN))('/game/Data/a.dat')).text();
+    await new Promise((ok) => setTimeout(ok, 80));
+    assert.deepEqual(logs.filter((l) => /^public game files/.test(l)), [], 'what the others download as always is not counted');
+    await (await admin('/game/Data/a.dat')).text();
+    await new Promise((ok) => setTimeout(ok, 80));
+    assert.deepEqual(logs.filter((l) => /^public game files/.test(l)), ['public game files: 1 (0 MB) went out from this server']);
+    audience = 'admins';
+    try { assert.equal(JSON.parse(await list(admin)).publicFiles, 'https://a.example', 'a preview for admins too'); } finally { audience = 'players'; }
+  } finally { p.app.close(); m.app.close(); }
 });
 
 test('a deleted account\'s old session, and a store that does not answer, let nobody in', async () => {

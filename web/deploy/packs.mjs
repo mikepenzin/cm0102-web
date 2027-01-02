@@ -23,7 +23,7 @@ export const PACKING = `brotli-q11-w24-keep${KEEP_BR * 100}`;
 
 // The window: as large as the file, 16 MB at most, the largest that every browser unpacks (RFC 7932; more is another format). A
 // browser takes up to that much memory for it while the file comes, so no more than the file needs.
-const windowOf = (size) => Math.min(constants.BROTLI_MAX_WINDOW_BITS, Math.max(16, Math.ceil(Math.log2(size + 16))));
+export const windowOf = (size) => Math.min(constants.BROTLI_MAX_WINDOW_BITS, Math.max(16, Math.ceil(Math.log2(size + 16))));
 
 export const packFile = (from, to) => {
   const { size } = statSync(from);

@@ -10,6 +10,8 @@
 //               memory"): webkit (the default: from the browser's cache on an iPhone, iPad, Safari, Firefox or a device of 2 GB or less, in memory elsewhere),
 //               all (from the cache on every browser), memory (all in memory, as before 8 December 2026). A switch back
 //               without a rebuild: the page reads it from files.json.
+// CM_PUBLIC_FILES  some game files from a public address (web/deploy/README.md, "Game files from a public address"): off (the default),
+//              or <host>_<kinds>_<share>, e.g. files.example.com_wav_100; with _admins after it, for admins on the preview only
 // CM_WEB_BUILD_ASYNCIFY  a second build folder, of the Asyncify build (default build-web-asyncify, when it is there):
 //              the page of a browser without JSPI (Safari, every iPad browser) runs that one (web/engine.js)
 // PORT, HOST   default 8080 and 127.0.0.1
@@ -65,7 +67,7 @@ const SEASON_TABLES = ['rules.tsv', 'names.tsv', 'clubs.tsv', 'club_records.tsv'
 // are not in its kept copy.
 const INSTALL_PICTURES = ['shortcut-continue.png', 'shortcut-online.png', 'shortcut-saves.png', 'shot-career-wide.png', 'shot-saves-wide.png', 'shot-career-narrow.png', 'shot-saves-narrow.png'];
 // The page: these files of web/, and nothing else of it. web/deploy/stage.mjs stages the same list, and the server's own.
-export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'submenu.js', 'matchview.js', 'matchplay.js', 'matchstats.js', 'matchnotes.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'gamefiles.js', 'onecopy.js', 'drawing.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'managerstatus.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
+export const PAGE_FILES = ['index.html', 'poll.js', 'polls.js', 'loader.js', 'layout.js', 'touch.js', 'submenu.js', 'matchview.js', 'matchplay.js', 'matchstats.js', 'matchnotes.js', 'keyboard.js', 'saves.js', 'partsfile.js', 'gamefiles.js', 'onecopy.js', 'publicfiles.js', 'drawing.js', 'gonesaves.js', 'info.js', 'ui.js', 'account.js', 'savedit.js', 'dataset.js', 'keyclubs.js', 'clubgen.js', 'datasets.js', 'zip.js', 'hub.js', 'editor.js', 'playerwords.js', 'planner.js', 'unavailable.js', 'ownclub.js', 'setspanel.js', 'tactics.js', 'userfiles.js', 'report.js', 'answers.js', 'play.js', 'release.js', 'progress.js', 'tacticsync.js', 'move.js', 'drawmail.js', 'drawui.js', 'blockedtext.js', 'modal.js', 'appscreens.js', 'startintro.js', 'memcheck.js', 'memreload.js', 'invitenote.js', 'endtext.js', 'room.js', 'upload.js', 'lastvisit.js', 'stopsave.js', 'midsave.js', 'breadcrumb.js', 'visitend.js', 'crashword.js', 'bigset.js', 'tour.js', 'cards.js', 'whatsnew.js', 'news.js', 'christmas.js', 'yearcard.js', 'yearcardart.js', 'yearledger.js', 'yearbook.js', 'lookqueue.js', 'diary.js', 'diarybook.js', 'diarystore.js', 'savepieces.js', 'squadread.js', 'squadworker.js', 'squadchange.js', 'squadbook.js', 'diaryworker.js', 'diarycard.js', 'snow.js', 'scout.js', 'shortlist.js', 'gamecolours.js', 'review.js', 'trophyart.js', 'sharing.js', 'story.js', 'storyblocks.js', 'storypicture.js', 'leaguelevels.js', 'storydraw.js', 'storypdf.js', 'storyfile.js', 'fonts/Inter-Regular.ttf', 'fonts/Inter-Bold.ttf', 'fonts/LICENSE-Inter.txt', 'seasonrules.js', 'career.js', 'pcsave.js', 'settings.js', 'gameoptions.js', 'backgrounds.js', 'bgpics.js', 'features.js', 'early.js', 'online.js', 'onlineui.js', 'phonehost.js', 'install.js', 'reloadpause.js', 'managerstatus.js', 'preview.js', 'retry.js', 'redact.js', 'usage.js', 'i18n.js', 'i18n-es.js', 'i18n-pt.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-de.js', 'i18n-nl.js', 'i18n-da.js', 'i18n-no.js', 'i18n-sv.js', 'disk.js', 'vault.js', 'stats.js', 'engine.js', 'firstsize.js', 'direct.js', 'sha256.js', 'sw.js', 'myreports.js', 'notkept.js', 'leaguespart.js', 'leaguesadd.js', 'leaguesrun.js', 'leaguesworker.js', 'leaguesmaker.js', 'leaguesmerge.js', 'leagueschecks.js', 'leaguesparts.js', 'leaguessites.js', 'addleagues.js', 'addleaguesmonths.js', 'enginelog.js',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', ...INSTALL_PICTURES, 'privacy.html', 'terms.html', 'refunds.html', 'pricing.html', 'draw-rules.html',
   // The source code's page, with the copyright, and the licences of the parts by others (web/deploy/README.md, "Source and licence").
   'source.html', 'third-party-licences.txt',
@@ -116,7 +118,7 @@ export function inventory({ gameDir, buildDir, asyncifyDir = null, manifestPath 
     const disk = join(gameDir, m.path);
     let size = -1;
     try { size = statSync(disk).size; } catch { /* missing */ }
-    if (size === m.size) (unusedFile(m.path) ? unlisted : files).push({ path: m.path, size, disk, v: m.sha256.slice(0, 16) });
+    if (size === m.size) (unusedFile(m.path) ? unlisted : files).push({ path: m.path, size, disk, v: m.sha256.slice(0, 16), sha256: m.sha256 });
     else if (!unusedFile(m.path)) missing.push({ path: m.path, want: m.size, have: size });
   }
   for (const name of SEASON_TABLES) {
@@ -216,6 +218,21 @@ function sendFile(req, res, disk, type, immutable = false, version = null) {
   if (req.method === 'HEAD') { res.end(); return; }
   createReadStream(file).pipe(res);
 }
+
+// CM_PUBLIC_FILES: <host>_<kinds>_<share>: the https address of the public copies, the kinds of game files taken from there (the ends of
+// their names, with - between them) and the share of visits, in %, that are told so. One value, so that one line turns it on or off, in
+// the letters that server-settings.txt takes. _admins after it: only for an admin on the preview, whose gate knows who asks; no one else
+// is told, and the main site tells no one. null: off, or not such a value (the log says so).
+export function publicFilesOf(value, log = (t) => console.log(t)) {
+  if (!value || value === 'off') return null;
+  const m = /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)_([a-z0-9]+(?:-[a-z0-9]+)*)_(\d{1,3})(_admins)?$/.exec(value);
+  if (!m || Number(m[3]) > 100) { log('CM_PUBLIC_FILES is not <host>_<kinds>_<share> or <host>_<kinds>_<share>_admins: every game file comes from this server'); return null; }
+  return Number(m[3]) ? { base: `https://${m[1]}`, kinds: m[2].split('-'), share: Number(m[3]), ...(m[4] ? { admins: true } : {}) } : null;
+}
+// A larger file is never taken from there: the page checks a file whole, in memory, before it keeps it (publicfiles.js).
+export const PUBLIC_MAX = 16 << 20;
+export const kindOf = (path) => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+const publicKind = (pub, f) => Boolean(pub && f.sha256 && f.size > 0 && f.size <= PUBLIC_MAX && pub.kinds.includes(kindOf(f.path)));
 
 // The Buy Me a Coffee page (CM_COFFEE_URL), when it is an https address: the page links to it (the bar, Help).
 export function coffeeUrl(v) {
@@ -858,7 +875,7 @@ function timeBody(req, { idle = 120e3, limit = 300e3 } = {}) {
 }
 
 export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail = null, adminMcp = null, hopUrl = null, yearInvite = true, channel = null, mainUrl = 'https://cm0102.app', stopped = false, previewAudience = async () => 'legends', gameDir, buildDir, asyncifyDir = null, manifestPath, cloud = null, site = {}, stats = null, statsMode = 'optin', admins = [],
-  asyncifyReads = 'webkit', adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, polls = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
+  asyncifyReads = 'webkit', publicFiles = null, random = Math.random, publicLogMs = 60000, adminToken = null, supportToken = null, log = (t) => console.log(t), releaseCacheMs = 10000, library = null, backgrounds = null, shares = null, onlinePass = null, onlineUrl = null, onlineRunning = null, early = null, polls = null, move = null, publicUrl = null, draw = null, now = () => Date.now(), yearLink = null, linkDownload = null, appDir = APP_DIR, movedScreens = MOVED }) {   // appDir: the built Angular screens; movedScreens: appfiles.mjs
   // The move to a new address (move.js): its dates for the page, and after them the old address sends visitors on.
   const moveInfo = move?.to && move.start ? { to: move.to, from: move.from ?? [], ...moveDates(move) } : null;   // ends null: never sent on
   const canonical = (publicUrl ?? moveInfo?.to ?? '').replace(/\/+$/, '');
@@ -866,6 +883,15 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
   const oldHosts = new Set((moveInfo?.from ?? []).map((o) => { try { return new URL(o).host; } catch { return null; } }).filter(Boolean));
   let inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });
   let released = { at: 0, release: null };              // /version.json's answer and when it was worked out
+  // With CM_PUBLIC_FILES on: how many files of its kinds went out from here all the same, in the log, a line for each burst. Totals only.
+  let here = null;
+  function sentHere(size) {
+    here ??= { n: 0, bytes: 0 };
+    here.n++; here.bytes += size;
+    clearTimeout(here.timer);
+    here.timer = setTimeout(() => { log(`public game files: ${here.n} (${Math.round(here.bytes / 1e5) / 10} MB) went out from this server`); here = null; }, publicLogMs);
+    here.timer.unref?.();
+  }
   const adminSet = new Set(admins.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const token = adminToken && adminToken.length >= 16 ? adminToken : null;
   const support = supportToken && supportToken.length >= 16 && supportToken !== token ? supportToken : null;
@@ -1026,7 +1052,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
           if (audience === 'players' && who && !who.admin && !who.account && who.unread) throw new Error('the account was not read');
           const players = audience === 'players' && Boolean(who?.account);
           const mayPlay = { admins: who?.admin, players: who?.admin || players, legends: who?.level === 'legend' }[audience];
-          if (mayPlay) { serveFiles(req, res, path, v, players && !who.admin); return; }
+          if (mayPlay) { serveFiles(req, res, path, v, { testSite: players && !who.admin, admin: who.admin === true }); return; }
           json(res, 403, { error: { admins: 'the preview is for admins now', players: 'the preview is for signed-in players' }[audience] ?? 'the preview is for Club Legends', preview: true,
             for: audience, signedIn: audience === 'players' ? false : who !== null, main: mainUrl });
         }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
@@ -1055,7 +1081,8 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
     const p = await cloud.planOf(u);
     return { level: p.level, account: Boolean(p.record), unread: p.readFailed === true, admin: adminSet.has(String(u.email ?? '').toLowerCase()) };
   }
-  function serveFiles(req, res, path, v, testSite = false) {
+  function serveFiles(req, res, path, v, { testSite = false, admin = false } = {}) {   // admin: only the preview's gate looks
+    const publicHere = publicFiles && (!publicFiles.admins || admin) ? publicFiles : null;
     try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), { ...site, commit }); return; }
       if (path === '/licence' || path === '/license') { sendFile(req, res, LICENCE, TYPES['.txt']); return; }
@@ -1079,8 +1106,10 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       }
       if (path === '/files.json') {
         inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });   // a rebuild or new files count without a restart
+        const pub = publicHere && random() * 100 < publicHere.share ? publicHere : null;      // this visit's turn (CM_PUBLIC_FILES)
         const body = JSON.stringify({
-          files: inv.files.map(({ path: p, size, v: version }) => ({ path: p, size, v: version })),
+          files: inv.files.map((f) => ({ path: f.path, size: f.size, v: f.v, ...(publicKind(pub, f) ? { sha256: f.sha256 } : {}) })),
+          ...(pub ? { publicFiles: pub.base } : {}),
           totalBytes: inv.files.reduce((a, f) => a + f.size, 0),
           missing: inv.missing,
           engine: Boolean(inv.engine.js && inv.engine.wasm),
@@ -1131,6 +1160,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       }
       if (path.startsWith('/game/')) {
         const f = [...inv.files, ...inv.unlisted].find((x) => x.path === path.slice(6));    // only these files: no path leaves the lists
+        if (f && req.method === 'GET' && publicKind(publicHere, f)) sentHere(f.size);
         if (f) { sendFile(req, res, f.disk, 'application/octet-stream', v !== null && v === f.v, f.v); return; }
       }
       res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -1498,7 +1528,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log(answerMail?.on ? `answers by email: on (an admin sends each${process.env.CM_SUPPORT_ANSWERS === 'email' ? ', or the support token' : ''})` : 'answers by email: off (RESEND_API_KEY, CM_PUBLIC_URL and CM_SESSION_SECRET)');
   if (answerMail?.bySupport) console.log(`answers with the support token: on, ${process.env.CM_SUPPORT_ANSWERS === 'email' && answerMail.on ? 'in Help and by email' : 'in Help only'}`);
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
-  const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
+  const publicFiles = publicFilesOf(process.env.CM_PUBLIC_FILES ?? 'off');
+  console.log(publicFiles ? `public game files: ${publicFiles.kinds.join(', ')} from ${publicFiles.base} in ${publicFiles.share}% of visits${publicFiles.admins ? ', for admins on the preview only' : ''}` : 'public game files: off');
+  const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', publicFiles, channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
     onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
       ? () => askRunning({ secret: process.env.CM_ONLINE_SECRET, onlineUrl: process.env.CM_ONLINE_URL }) : null,

@@ -104,7 +104,7 @@ jobs:
             checks: typed-check.mjs
           - name: review, end, memory, move, a stop during a save
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs onecopy-check.cjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs onecopy-check.cjs publicfiles-check.mjs
           - name: gone saves, last close, tour, news, settings, backgrounds
             timeout: 20
             checks: savesroom-check.mjs noroom-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs

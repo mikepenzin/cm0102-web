@@ -847,6 +847,65 @@ each page takes it at its next start (files.json). A secret wins over the file, 
 CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
 
+## Game files from a public address (CM_PUBLIC_FILES)
+
+Some game files can come from a public Tigris bucket of their own, not from this server (`web/README.md`, the same name). Off by default. One value:
+`<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100_admins` in `server-settings.txt`: the address, the kinds (ends of names,
+with `-` between them) and the share of visits in %. `_admins` after it is the first step: on the preview only an admin's page is told of
+the address; a player, a Club Legend or a tester gets the list of the setting off, and the main site tells no one. Our server keeps every file and gives each one that does not come from there.
+**Before it goes on anywhere, the preview too: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
+Every signed-in player may start the game on a preview deployed `--players`. So until the new text is live it goes on only with `_admins`; then take `_admins` off the line and deploy the preview.
+
+**The bucket and the upload: the owner does these, on a Mac, not an agent.** Lines to paste into Terminal, one at a time. Needed: this repository on the
+Mac, Homebrew, Node 20 or later, and the app CM 01-02 Bosman Edition. Tigris's website (console.storage.dev) could do steps 3 to 5, but it shows a new key's secret on the
+screen; the commands do not. Never `fly storage create`: that one gives the site's app another bucket and key in place of the private ones.
+
+1. **Install Tigris's command.** `brew install tigrisdata/tap/tigris`, then `tigris --version`. You should see a version number.
+2. **Sign in.** `tigris login`. The browser opens; sign in to your own Tigris account there. Then `tigris whoami`: it should name you. If you have more than one organization,
+   `tigris orgs select` chooses the one for the new bucket.
+3. **Make the public bucket.** `tigris buckets create cm0102-public-files --public`. You should see that it was made. If the name is taken, choose another (small letters,
+   digits and `-`, no dot) and use it in every line below. If Tigris asks for a payment method first, add it on its website, not in a chat.
+4. **Let web pages read it.** `tigris buckets set-cors cm0102-public-files --origins '*' --methods GET,HEAD --override`. Then `tigris buckets get cm0102-public-files`: its
+   access should be public. Every page may read it: the files are free for everyone, and no cookie goes along.
+5. **Try the upload; nothing is sent.** First `cd ~/Documents/Projects/cm0102-web && git pull` (your folder of this repository), then:
+   `node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files`.
+   It may be quiet for some minutes. You should see "135 files of the manifest (wav)" and "the dry run: nothing was uploaded".
+6. **Make a key for the upload.** It goes into a file, not onto the screen. Do not open that file, and do not send it to anyone, an agent included:
+   `tigris access-keys create cm0102-upload --bucket cm0102-public-files --role ReadWrite --default-permissions disable --for aws --env ~/cm0102-upload.env`.
+   You may see the key's id (`tid_...`); that is no secret. If you see anything that starts with `tsec_`, go to step 9 at once and begin again at step 6.
+7. **Upload.** In place of PRIVATE put the name of the bucket that holds the players' saves (on Fly's page of the app, or in `tigris buckets list`), so that the tool can refuse it:
+   `BUCKET_NAME=PRIVATE node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files --upload --key-file ~/cm0102-upload.env`.
+   You should see "uploaded 135 to cm0102-public-files; 0 were there already". If it stops half way, the same line goes on where it was.
+8. **Look at it as a player's browser does.** `node web/deploy/public-files.mjs --kinds wav --check https://cm0102-public-files.t3.tigrisfiles.io`. The last line must be "all ok".
+9. **Throw the key away**, also if something failed. `tigris access-keys list` shows the id of `cm0102-upload`; then `tigris access-keys delete tid_...` with that id,
+   `rm ~/cm0102-upload.env` and `tigris logout`. The files stay and can be read; nobody can change them with that key any more.
+10. **Tell the orchestrator** the bucket's name and the lines that step 8 printed. Nothing else is needed, and no key.
+
+What this rests on: Tigris's pages (web-console, buckets/public-bucket, buckets/cors, iam/manage-access-key, cli) and the help of its command, version 3.21.2, read on
+2 January 2027. Nobody has run these lines with an account yet, so the words that Tigris's command prints may differ. ReadWrite may list, read, write and delete files in this one bucket and may not change
+its settings; an IAM policy could leave out reading and deleting too, at the price of two more steps, for a key that lives for minutes. The tool never writes over a file.
+
+In a cloud session put `NODE_USE_ENV_PROXY=1` before each, and its network must allow `t3.storage.dev` and the bucket's address. Run `--check` before the
+setting goes on, and after each upload. A changed file gets a new name; the old object stays, for pages of before.
+
+**Packed files.** An object has one form: packed with brotli where that saves a tenth, with `Content-Encoding: br`. Tigris's documentation says nothing of
+compression or `Accept-Encoding`, so nobody may count on it to unpack for a browser that does not take br; `--check` prints what it does. Such a browser gets
+bytes of another size or sha256, and the page asks our server, which looks at `Accept-Encoding`. Every browser that can run the game takes br over https.
+
+**The trial's numbers**, on the preview (with `_admins`, by an admin), in a new private window each time, a few starts with the setting and a few without:
+
+| What | Where |
+|---|---|
+| Time to the first start | the engine log: `page: <n> files in <s> s` |
+| Files that came from our server instead, and why | the engine log: `page: the public address: 135 files from there, 0 from our server`; and `fly logs`: `public game files: <n> … went out from this server`, about a minute after the last one (also an old page, and visits outside the share; with `_admins`, an admin's only) |
+| Wrong bytes | `wrong bytes: <n>` in the same line of the engine log, and `--check` |
+| Failed starts | the admin page's reports with "A game file did not load": the log in them has the same line |
+
+The page sends no count of these: the privacy page lists what the statistics send, and this is not in it.
+
+**The way back:** `CM_PUBLIC_FILES=off` for the site, or take the line out, and deploy. At once: `fly secrets set -a <app> CM_PUBLIC_FILES=off`. Nothing is to be done in
+the browsers. If the bucket itself is the trouble, pages already ask our server.
+
 ## Settings kept in the repository (server-settings.txt)
 
 `web/deploy/server-settings.txt` has the server's settings that are not secret, a line each: `preview NAME=value` or `main NAME=value`.
