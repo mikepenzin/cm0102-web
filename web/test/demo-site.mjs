@@ -11,6 +11,7 @@ import { createCloud } from '../cloud.mjs';
 import { createS3 } from '../s3.mjs';
 import { levelsFromEnv } from '../levels.mjs';
 import { createStats, statsStore } from '../stats.mjs';
+import { askedAs, takeAsked } from '../storeasked.mjs';
 import { createLibrary } from '../library.mjs';
 import { createBackgrounds } from '../backgrounds.mjs';
 import { createPolls } from '../polls.mjs';
@@ -112,7 +113,7 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
   }
   const shares = createShares({ s3, userOf: (req) => cloud.userOf(req), levelOf: async (user) => (await cloud.planOf(user)).level, isAdmin: (user) => admins.includes(user?.email), isTester: cloud.isTester, early });
   // The version this server runs, for the fixes of the error reports' causes: made-up names.
-  const stats = createStats({ store: statsStore(keepStats ? s3 : null), version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
+  const stats = createStats({ store: statsStore(keepStats ? askedAs(s3, 'stats') : null), takeAsked, version: { release: 'a'.repeat(12), game: 'demo', engines: { jspi: 'mbbbbbbb' } } });
   await stats.noteVersion();
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them

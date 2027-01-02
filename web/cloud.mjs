@@ -2317,7 +2317,7 @@ export function linkStoresOf(env = process.env) {
   const path = env.CM_S3_PATH_STYLE === '1';
   const ways = [[T3, false], [T3, true], [FLY_TIGRIS, false], [FLY_TIGRIS, true]].filter(([e, p]) => !(e === now && p === path));
   return ways.map(([endpoint, p]) => ({
-    s3: s3FromEnv({ ...env, AWS_ENDPOINT_URL_S3: endpoint, CM_S3_PATH_STYLE: p ? '1' : '0' }),
+    s3: s3FromEnv({ ...env, AWS_ENDPOINT_URL_S3: endpoint, CM_S3_PATH_STYLE: p ? '1' : '0' }, 'cloud'),
     name: `${endpoint}${p ? ', the bucket in the path' : ''}`,
   })).filter((w) => w.s3);
 }
@@ -2340,7 +2340,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
   if (env.CM_SESSION_SECRET && env.CM_SESSION_SECRET.length < 32) missing.push('CM_SESSION_SECRET (32 characters or more)');
   if (missing.length) return { cloud: null, missing };
   const cloud = createCloud({
-    s3: s3FromEnv(env), clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, sessionSecret: env.CM_SESSION_SECRET,
+    s3: s3FromEnv(env, 'cloud'), clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, sessionSecret: env.CM_SESSION_SECRET,
     publicUrl: env.CM_PUBLIC_URL ? env.CM_PUBLIC_URL.replace(/\/+$/, '') : null,
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,

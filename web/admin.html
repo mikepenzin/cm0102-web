@@ -649,6 +649,22 @@ function sentHtml() {
     <p class="small muted" style="margin:8px 0 0">What the site's server sent, packed, by the region of Fly where the request came in. Saves are those sent through the server; most go straight from the store and are not in it. Totals only: nothing about who asked. Up to ten minutes behind.</p></div>`;
 }
 
+// What the server asked of its store in the days shown, by the part that asked (storeasked.mjs): the most writes first.
+const ASKED_PARTS = { cloud: 'Accounts and cloud saves', cloudend: 'End of Cloud Saves', christmas: 'After Christmas', draw: 'The draw', backups: 'Old backups', mails: 'Emails', stats: 'Statistics and reports', admin: 'This admin page', other: 'Other' };
+function askedHtml() {
+  const days = lastDays(range).filter((d) => d.asked), parts = new Map();
+  for (const d of days) for (const [key, n] of Object.entries(d.asked)) {
+    const [part, kind] = key.split(' ');
+    for (const p of ['', part]) { const row = parts.get(p) ?? parts.set(p, { writes: 0, reads: 0 }).get(p); row[kind] = (row[kind] ?? 0) + n; }
+  }
+  const rows = [...parts].filter(([p]) => p).sort(([, a], [, b]) => b.writes - a.writes || b.reads - a.reads);
+  const line = (name, v) => `<tr><td>${name}</td><td class="num"><b>${num(v.writes)}</b></td><td class="num">${num(v.reads)}</td></tr>`;
+  return `<div class="panel" id="store-asked"><h2>Requests to the store <span class="spacer"></span><span class="small muted">the last ${range} days${days.length && days[0].day > lastDays(range)[0].day ? `, counted since ${dayLabel(days[0].day)}` : ''}</span></h2>${rows.length ? `
+    <table><thead><tr><th>Asked by</th><th class="num">Writes and lists</th><th class="num">Reads</th></tr></thead>
+    <tbody>${line('<b>All</b>', parts.get(''))}${rows.map(([p, v]) => line(esc(ASKED_PARTS[p] ?? p), v)).join('')}</tbody></table>` : '<p class="small muted" style="margin:0">Nothing counted yet.</p>'}
+    <p class="small muted" style="margin:8px 0 0">What the site's server asked of the store itself, the preview's too. What a browser takes from the store or sends straight to it is not in it, nor deletions. Totals only. Counted with the next write of the statistics.</p></div>`;
+}
+
 function renderOverview() {
   const t = data.totals;
   const openN = data.reports.filter(isOpen).length;
@@ -686,7 +702,8 @@ function renderOverview() {
       `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</span></h2>
       <div class="charts">${METRICS.map(chartHtml).join('')}</div>
       <p class="small muted" style="margin:10px 0 0">Point at a bar for its day. Days run in UTC; today is still counting.</p></div>
-    ${sentHtml()}`);
+    ${sentHtml()}
+    ${askedHtml()}`);
   if (!drawnNew) return;                 // the same as it shows: its buttons and charts stay as they are
   const items = attention();
   $('view-overview').querySelectorAll('[data-act]').forEach((b) => {

@@ -176,7 +176,7 @@ export function mergeStats(base, mine, theirs) {
     if (!m) { delete out.days[k]; continue; }
     const d = { ...(t ?? {}), active: Math.max(t?.active ?? 0, m.active ?? 0) };
     for (const f of DAY_COUNTS) d[f] = (t?.[f] ?? 0) + (m[f] ?? 0) - (b?.[f] ?? 0);
-    for (const of of ['uses', 'ends', 'sent']) if (m[of] || t?.[of]) {      // the opens of each feature, the ends of visits and the bytes sent, as the counts: this machine's part added
+    for (const of of ['uses', 'ends', 'sent', 'asked']) if (m[of] || t?.[of]) {      // the opens of each feature, the ends of visits, the bytes sent and the requests to the store, as the counts: this machine's part added
       d[of] = {};
       for (const f of new Set([...Object.keys(t?.[of] ?? {}), ...Object.keys(m[of] ?? {})])) {
         const n = (t?.[of]?.[f] ?? 0) + (m[of]?.[f] ?? 0) - (b?.[of]?.[f] ?? 0);
@@ -279,7 +279,7 @@ export function deviceOf(ua = '') {
 // notify: the notice to the developer of a sent report (notify.mjs), or null. noticeMs: how long it waits for the save.
 // site: this site's address for the notice's link to the admin page (CM_SITE_URL; never a request's Host, which a
 // sender could set to any address), or '' for none.
-export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '', tag = null, version = null, notifyBack = null, mainVersion = null, settleMs = SETTLE_MS } = {}) {
+export function createStats({ store = null, log = (t) => console.log(t), now = () => Date.now(), flushMs = FLUSH, notify = null, noticeMs = NOTICE_MS, site = '', tag = null, version = null, notifyBack = null, mainVersion = null, takeAsked = null, settleMs = SETTLE_MS } = {}) {
   // notifyBack: the notice of a fixed cause that came back (notify.mjs; tellBack), or null. mainVersion(): on the preview, what
   // the main site runs ({ release, game, engines }), asked of the site itself: its server may be of before versions.json.
   // tag: { channel: 'preview', game } on the Club Legends preview (preview.mjs): each report says so, and the admin
@@ -381,6 +381,13 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
       }
     }
     sent.clear();
+  }
+  // The server's own requests to the store (storeasked.mjs, takeAsked) go in with any write; they make none of their own, or
+  // the hourly jobs of an idle server would: only a server that stops writes them alone.
+  function foldAsked() {
+    let some = false;
+    for (const [k, of] of takeAsked?.() ?? []) for (const [key, n] of of) if (n) { const d = dayOf(k).asked ??= {}; d[key] = (d[key] ?? 0) + n; some = true; }
+    return some;
   }
 
   // The day turned: yesterday's count of active people stays, today's list starts again.
@@ -1328,7 +1335,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     for (const [id, p] of Object.entries(data.people)) if (p.last < oldest) delete data.people[id];
     for (const k of Object.keys(data.days)) if (k < oldestDay) delete data.days[k];
     const oldestSent = day(t - SENT_DAYS * 86400000);
-    for (const [k, d] of Object.entries(data.days)) if (k < oldestSent) delete d.sent;
+    for (const [k, d] of Object.entries(data.days)) if (k < oldestSent) { delete d.sent; delete d.asked; }
   }
 
   // Report files older than REPORT_DAYS go, once a day.
@@ -1372,6 +1379,7 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     await pruneReports(now());
     const t = now();
     if (sentSince !== null && (dirty || last || t - sentSince >= SENT_WRITE)) { foldSent(); sentSince = null; dirty = true; }
+    if ((dirty || last) && foldAsked()) dirty = true;
     if (!dirty || !store) return false;
     rollDay(t);
     prune(t);

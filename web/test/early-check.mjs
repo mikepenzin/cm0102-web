@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { startDemoSite } from './demo-site.mjs';
 import { coffeeEvent, signCoffee } from './fakes.mjs';
 import { addDays, todayUTC } from '../early.mjs';
+import { asking } from '../storeasked.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -88,6 +89,7 @@ try {
     const files = (await (await fetch(`${BASE}/files.json`, { headers: { 'Fly-Region': 'gru' } })).json()).files;
     for (const f of files.filter((x) => /\.(wav|rgn|dat)$/i.test(x.path)).slice(0, 40)) await (await fetch(`${BASE}/game/${encodeURI(f.path)}`, { headers: { 'Fly-Region': 'fra' } })).arrayBuffer();
     await new Promise((r) => setTimeout(r, 200));
+    await asking('cloudend', () => site.s3.list('cloudend/'));          // as its hourly job does
     await site.stats.flush({ last: true });                     // else with the next write, in ten minutes at most
     for (const [name, viewport] of [['laptop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
       const c = await browser.newContext({ viewport, extraHTTPHeaders: auth }), p = await c.newPage();
@@ -99,10 +101,18 @@ try {
         sent.head === 'Region|All|Share|Game sounds|Game pictures|Other game files|Engine|Page|Saves|Other' && sent.rows[0] === 'All' && sent.rows.includes('fra') && sent.rows.includes('gru') && /^[\d.]+ [MG]B$/.test(sent.all) && sent.chart && sent.wide <= 0, JSON.stringify(sent));
       await p.locator('#data-sent').scrollIntoViewIfNeeded();
       await shot(p, `data-sent-${name}`);
+      // Requests to the store (storeasked.mjs): this server's own, by the part that asked.
+      const asked = await p.evaluate(() => ({ head: [...document.querySelectorAll('#store-asked th')].map((e) => e.textContent).join('|'), rows: [...document.querySelectorAll('#store-asked tbody tr')].map((r) => [...r.cells].map((x) => x.textContent)) }));
+      const count = (x) => Number(x.replace(/\D/g, '')), part = (n) => asked.rows.find((r) => r[0] === n);
+      check(`Overview, Requests to the store on a ${name}: All first and the sum of the parts, a job under its own name`, asked.head === 'Asked by|Writes and lists|Reads' && asked.rows[0]?.[0] === 'All' && part('End of Cloud Saves') && part('Statistics and reports')
+        && [1, 2].every((i) => count(asked.rows[0][i]) === asked.rows.slice(1).reduce((a, r) => a + count(r[i]), 0)), JSON.stringify(asked));
+      await p.locator('#store-asked').scrollIntoViewIfNeeded();
+      await shot(p, `store-asked-${name}`);
       await c.close();
     }
     const signedOut = await fetch(`${BASE}/api/admin/stats`);
-    check('Data sent is for the admin only', signedOut.status >= 401 && !/"sent"/.test(await signedOut.text()), String(signedOut.status));
+    const words = await signedOut.text();
+    check('Data sent and the requests to the store are for the admin only', signedOut.status >= 401 && !/"sent"|"asked"/.test(words), String(signedOut.status));
   }
   // ---- The admin page ----
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });

@@ -25,7 +25,7 @@ test('each address of the site has its kind', () => {
 
 // A site of two files, and what a client on a bare connection took of an answer.
 async function site(t, stats) {
-  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-sent-')), files = { 'cm0102.exe': Buffer.alloc(5000, 1), 'Sounds/goal.wav': Buffer.alloc(BIG, 2) };
+  const tmp = mkdtempSync(join(tmpdir(), 'cm0102-bytes-')), files = { 'cm0102.exe': Buffer.alloc(5000, 1), 'Sounds/goal.wav': Buffer.alloc(BIG, 2) };
   for (const [p, b] of Object.entries(files)) { mkdirSync(dirname(join(tmp, p)), { recursive: true }); writeFileSync(join(tmp, p), b); }
   writeFileSync(join(tmp, 'manifest.tsv'), Object.entries(files).map(([p, b]) => `${createHash('sha256').update(b).digest('hex')}\t${b.length}\t${p}\n`).join(''));
   const server = createApp({ gameDir: tmp, buildDir: join(tmp, 'none'), manifestPath: join(tmp, 'manifest.tsv'), stats, log: () => {} });
