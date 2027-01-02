@@ -3335,7 +3335,12 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
 ## When Cloud Saves end
 
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
-Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
+Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). Whom an hour looks at comes from
+the store's lists (`storelists.mjs`: a record is read once and again only when its version changes), so a quiet hour is some
+sixteen lists however many accounts there are, and the files of no single account are listed; the same for `christmas.mjs` (one
+list once its two days are over and no record is held), `purgeBackups` and `sweepMembers`. The lists only leave out an account there is
+nothing to do for now; before an email or a deletion its plan, records and files are read themselves, and a list or a read
+that fails means neither that hour (`test/storelists.test.js`). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
 must not frighten a member; rights, a record or files that could not be read in full count as no look at all: nothing is noted, told or deleted, review C378), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or

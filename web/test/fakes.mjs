@@ -26,6 +26,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
   // rejectLinks: the store refuses the signature of every signed link (other Fly users saw Tigris answer so for a link
   // that signs content-type).
   // corsHost: the rules let pages in only at this host (as Tigris may at one of its addresses and not the other).
+  // failLists: a list of a prefix that matches is refused (403, not tried again).
   // failGets: the next n GETs of keys that match failGetMatch answer 500 InternalError.
   // rename: 'yes' is Tigris's RenameObject (PUT ?renameObject, x-amz-rename-source: the key, URL-encoded, no bucket), one step,
   // with If-None-Match: * on the new key; 'no': a store without it (400); 'blind': one that does not look at the condition.
@@ -100,6 +101,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     if (parts[1] !== bucket) return error(404, 'NoSuchBucket');
     const key = decodeURIComponent(parts.slice(2).join('/'));
     if (!key && req.method === 'GET' && query['list-type'] === '2') {
+      if (faults.failLists?.test(query.prefix ?? '')) return error(403, 'AccessDenied');
       const keys = [...objects.keys()].filter((k) => k.startsWith(query.prefix ?? '')).sort();
       const start = query['continuation-token'] ? Number(Buffer.from(query['continuation-token'], 'base64').toString()) : 0;
       const page = keys.slice(start, start + pageSize), more = start + pageSize < keys.length;
