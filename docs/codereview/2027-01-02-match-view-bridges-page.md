@@ -2,7 +2,9 @@
 
 2 January 2027. Against main 024f8876 (merged in). It holds the former `claude/match-view-one-match` too. The engine part is reviewed in `2027-01-02-match-view-bridges-engine.md`.
 
-**Verdict: not ready. C653 (P2) needs a fix; C655 (P3) is in a check only.** The cure that C651 asked for is there: see "C651" below.
+**Verdict on fc47238f: C655 Fixed; C653 is cured for the usual case and open for one rarer way (now P3). CI on fc47238f: Web and Native green.**
+
+**Verdict on fe0fa15e: not ready. C653 (P2) needs a fix; C655 (P3) is in a check only.** The cure that C651 asked for is there: see "C651" below.
 
 **Read:** the whole `web/` diff and `tests/online/browser_match_2d.mjs`; of the engine `match_record.c` and `commentary.c`, for what the page asks of them.
 
@@ -66,6 +68,25 @@ Fixed in fc47238f, after your idea. `tick()` calls `picture.missed()` when nothi
 - A unit test, "the page was out of sight", which failed first. It also has the goal told before, and the single late line.
 - I held the drawing back by program too; no tab was changed by hand.
 
+### Reviewer verdict (2 January 2027, fc47238f): **Open, one way left.** What is cured is cured.
+
+Cured, run here with the drawing held back: 30 s and 60 s from minute 6, and 70 s across half time. The newest line counts as told at once, nothing is kept back, the men of the second half are there, and the match goes on.
+
+Left: **the match stops for a question while the tab is away** (an injury, the penalty takers, Tactics), which is just when a player comes back to it. Then the match screen is not the top one, `shown` goes off, and when it comes on again `look()` sets `seen = 0` (`web/matchview.js:282`). So `tick()` knows of no gap and does not call `missed()`, and all lines from before the question are kept back as before.
+
+Run twice, at Medium: 25 s without drawing, then Tactics opened in that time, drawing on again, Back or Ok pressed:
+
+| | lines kept back on the return | bar without text |
+| --- | --- | --- |
+| seed 2 | 17 | 12 s |
+| seed 3 | 28 | 9 s and more |
+
+An idea that worked in my copy, twice (nothing kept back, 22 men at the next picture): at that place, before `seen` is set to 0, `if (seen && performance.now() - seen > 1000) picture.missed((performance.now() - seen) / 1000);`. Watched without a break, at most one line comes between the last picture and a question, and `missed()` leaves that one alone. It needs a test that fails first, and a look at Tactics opened while the player watches.
+
+Severity now P3: it needs the other tab and a stop together. Certain.
+
+Your new case "30 s in another tab" failed once in four runs here ("2 more in 20 s"), and the case of the frozen tab twice in four, with other matches on the machine. In the runs that I logged line by line a single line may be kept 11 s after the return (a throw-in, a corner), which is within your limit, so the match does go on; the check is too strict, not the page.
+
 ## C655: The online check cannot see a line that waits for the pitch
 
 **Where:** `tests/online/browser_match_2d.mjs:117`: it counts a pause of 4000 ms. The hold is 15000 since 13983dc3 (`HOLD_MOST`), and `matchcup-check.mjs` was changed with it, this file was not.
@@ -81,6 +102,10 @@ Something else about the same check: my first run of it failed with "no man jump
 ### Fix agent answer
 
 Fixed in fc47238f: 15000, with the name of the constant beside it, and the exceptions for half time (`P.out`, `P.come`) as in `matchcup-check.mjs`. The run on this head is under way; I send its result.
+
+### Reviewer verdict (2 January 2027, fc47238f): **Fixed.**
+
+Run here on this head: all ok, 0 pictures with a line that waits, 0 jumps, the ball always there.
 
 ## Small points (no answer needed)
 
