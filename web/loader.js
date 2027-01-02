@@ -42,6 +42,7 @@ import { createOptionStore, withOptions } from './gameoptions.js';
 import { mountBackgrounds } from './backgrounds.js';
 import { gameFileBlob, retryable, stoppedOnTheWay } from './retry.js';
 import { twoCanvases } from './drawing.js';
+import { unusedFile } from './gamefiles.js';
 import { fetchGame, fetchModes } from './onecopy.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
@@ -1659,10 +1660,15 @@ async function cachedBytes(cache, files) {
   return n;
 }
 
-// Removes the cached files that the list no longer names (an older version of a file).
+// Removes the cached files that the list no longer names (an older version of a file). Not the unused ones (gamefiles.js) that the kept
+// copy's list names while that copy is of a release that still downloaded them: without a connection it would ask for each of them,
+// for 17 s, before its start went on. They go at the next start after the copy moved to this release.
 async function pruneCache(cache, files) {
   if (!cache) return;
-  const wanted = new Set(files.map((f) => new URL(fileUrl(f), location.href).href));
+  const shell = await openCache(SHELL), release = await (await shell?.match(COPY_CURRENT))?.text();
+  const copy = release ? await (await (await openCache(`${SHELL}-r-${release}`))?.match('/files.json'))?.json().catch(() => null) : null;
+  const unused = Array.isArray(copy?.files) ? copy.files.filter((f) => unusedFile(f.path)) : [];
+  const wanted = new Set([...files, ...unused].map((f) => new URL(fileUrl(f), location.href).href));
   for (const req of await cache.keys()) if (!wanted.has(req.url)) await cache.delete(req);
 }
 
@@ -1678,12 +1684,6 @@ const LAZY_MIN = 64 << 10;
 // A lazy game file in the list download gives: where the cache keeps it, and its size.
 const lazyFile = (f) => ({ lazy: true, url: fileUrl(f), size: f.size });
 const isLazy = (v) => Boolean(v?.lazy);
-
-// The programs of the game folder that the game in the browser never opens: the editor, the picture tools and the GDI
-// build (the runtime looks only for cm0102.exe, src/recomp_rt/win/main.c). A network that blocks .exe downloads (Chrome
-// on Windows, reports of 2 and 5 December 2026: "HTTP 403" on these three) cannot stop the start with them. Nor with
-// Cpuinf32.dll (28 December 2026): the runtime loads no library but KERNEL32 (src/recomp_rt/win/kernel32.c, LoadLibraryA).
-const unusedFile = (path) => /^(cm0102_GDI\.exe|piced\.exe|piccfg\.exe|Data\/cpuinf32\.dll|Editor\/.+)$/i.test(path);
 
 // conns: the connections at once. alone(f): a file fetched with no other at the same time (WebKit: language.ldb, 204 MB,
 // whose copy for the cache the browser may hold in memory while the page reads the other). onFile(f, 'start' | 'done'):

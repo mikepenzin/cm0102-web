@@ -84,7 +84,7 @@ cd ~/Projects/cm0102-web
 CM_GAME_DIR=$HOME/cm0102-game node web/server.mjs
 ```
 
-It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
+It prints `game files: 749 (457 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
@@ -242,7 +242,15 @@ one either, the page says so in a plain sentence. Do not ask the canvas for 2D e
 
 **A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
 through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
-program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
+program that the game never opens (`gamefiles.js` unusedFile), `Cpuinf32.dll` among them.
+
+**The first download (2 January 2027).** What the site sends a new player, all packed with brotli:
+- **Not the 15 files that the game in the browser never opens** (`gamefiles.js`, the one list: the editor, the picture tools, the GDI build, `Cpuinf32.dll`).
+  The server leaves them out of `files.json`, but still serves each at its address (`inventory`, `unlisted`; the stage puts them in the image, and
+  `cloud-deploy.sh` takes them from the live site by the manifest): a tab opened before 2 January 2027's release asks for them, at Add leagues too. A later
+  release can stop that: `unlisted` and its uses go; a start gets 404 then and goes on without them. The kept copy of a release of before lists them too, and without a connection would ask for each for 17 s: so
+  `pruneCache` leaves them in the browser until the copy has moved on. Check: `app-check.mjs --only=fewerFiles`.
+- **Packed as small as brotli goes** (`deploy/packs.mjs`, `web/deploy/README.md`, "The packed copies"). Check: `packed-check.mjs`, in old and other browsers too.
 
 **Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
 whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
@@ -4435,6 +4443,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/previewplayers-check.mjs [screenshot folder]`: the preview for every signed-in
   player: signed out, a player and an admin; the box, signing in at it, the notice once and in Help and on a phone in ten
   languages, nothing of an admin's for the player, and shut again for admins only.
+- `NODE_PATH=$(npm root -g) node web/test/packed-check.mjs [folder of the old browsers]`: a file packed as the game files are (a window of 16 MB)
+  comes out to the byte, from the server and from the page's cache.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
