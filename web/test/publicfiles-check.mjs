@@ -83,9 +83,11 @@ async function siteOf(name, { publicFiles = null, asyncifyReads = 'all', jspi = 
 }
 const pubOf = (b, kinds = ['wav']) => ({ base: b.base, kinds, share: 100 });
 const browser = await playwright[WHICH].launch();
-const contextOf = async () => {
+// asks: this browser sends only-if-cached requests to the server, as Playwright's WebKit on Linux does by itself (publicfiles.js looks()).
+const contextOf = async ({ asks = false } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 }, ignoreHTTPSErrors: true });
   await ctx.addInitScript(() => { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v); });
+  if (asks) await ctx.addInitScript(() => { const real = window.fetch; window.fetch = (u, o) => real(u, o?.cache === 'only-if-cached' ? { ...o, cache: 'no-store' } : o); });
   // A failed request that the page forgot to catch: told by the page itself, as Playwright's page errors in WebKit are not only that (errorsOf).
   await ctx.addInitScript(() => { window.__uncaught = []; addEventListener('unhandledrejection', (e) => window.__uncaught.push(`not caught: ${e.reason?.message ?? e.reason}`)); });
   return ctx;
@@ -171,19 +173,19 @@ const cases = {
   }])),
   // Review C659: every file comes, each 2.5 s later than ours would. In WebKit on Linux our server's speed is known only from the answers to
   // the looks (onecopy.js fromHere), which are downloads there.
-  async late() {
-    const b = await bucketOf('late'), site = await siteOf('late', { publicFiles: pubOf(b) }), ctx = await contextOf();
+  ...Object.fromEntries([false, true].map((asks) => [asks ? 'late, every look asked of the server' : 'late', async () => {
+    const b = await bucketOf('late'), site = await siteOf(asks ? 'late2' : 'late', { publicFiles: pubOf(b) }), ctx = await contextOf({ asks });
     const v = await visit(ctx, site), n = b.asked.length;
-    check(`a bucket slow to answer is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
+    check(`a bucket slow to answer${asks ? ', in a browser that asks the server for every look,' : ''} is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
     await ctx.close(); await site.close(); await b.close();
-  },
+  }])),
   // Review C665: WebKit on Linux asks our server for the probe, and that never answers: every file from our server, after one short wait.
-  async probe() {
-    const b = await bucketOf(), site = await siteOf('probe', { publicFiles: pubOf(b), deaf: true }), ctx = await contextOf();
-    const v = await visit(ctx, site), web = WHICH === 'webkit';
-    check(`a probe that is never answered: the game starts (${v.ms} ms), each file once`, once(names(site), web ? [...SOUNDS, ...NOT_SOUNDS] : NOT_SOUNDS) && b.asked.length === (web ? 0 : SOUNDS.length) && right(v) && v.ms < 9000, { bucket: b.asked.length, sent: names(site), errors: v.errors, log: line(v) });
+  ...Object.fromEntries([false, true].map((asks) => [asks ? 'probe, every look asked of the server' : 'probe', async () => {
+    const b = await bucketOf(), site = await siteOf(asks ? 'probe2' : 'probe', { publicFiles: pubOf(b), deaf: true }), ctx = await contextOf({ asks });
+    const v = await visit(ctx, site), web = asks || WHICH === 'webkit';
+    check(`a probe that is never answered${asks ? ', in a browser that sends it' : ''}: the game starts (${v.ms} ms), each file once`, once(names(site), web ? [...SOUNDS, ...NOT_SOUNDS] : NOT_SOUNDS) && b.asked.length === (web ? 0 : SOUNDS.length) && right(v) && v.ms < 9000, { bucket: b.asked.length, sent: names(site), errors: v.errors, log: line(v) });
     await ctx.close(); await site.close(); await b.close();
-  },
+  }])),
   async one() {
     const b = await bucketOf('wrong', { only: [sha(GAME['Sounds/S4.wav'])] }), site = await siteOf('one', { publicFiles: pubOf(b) }), ctx = await contextOf();
     const v = await visit(ctx, site);
