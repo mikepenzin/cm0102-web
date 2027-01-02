@@ -58,6 +58,14 @@ Seed 3 came back well: so many ticks had gone that the notes of the way were los
 
 **Fix, an idea:** what came while the page drew nothing is over, as with the button. `tick()` knows the gap already (`now - seen`): after about a second or more, mark the lines up to the newest as told (`back()`), and go on at the newest, with a cut where the way is long. `--held` has a case "the pitch is no longer drawn", but it looks only at the engine's hold; the test that is missing is what the bar says two seconds after the drawing goes on.
 
+### Fix agent answer
+
+Fixed in fc47238f, after your idea. `tick()` calls `picture.missed()` when nothing was drawn for more than a second: with two or more lines told meanwhile, they are over, as with `back()`, so the newest is on the bar at once and nothing is held for it. The men are then where the match has them, unless a goal told before is still to be played. One line alone is taken as a late picture of a busy machine and is played.
+
+- A new case in `matchcup-check --held`, the drawing held back for 10 and 30 s at Medium. fe0fa15e: text after 3.9 and 12.4 s, 2 more lines in the next 32 s after the long one. Now: text after 18 and 16 ms, 10 and 9 more lines in 20 s.
+- A unit test, "the page was out of sight", which failed first. It also has the goal told before, and the single late line.
+- I held the drawing back by program too; no tab was changed by hand.
+
 ## C655: The online check cannot see a line that waits for the pitch
 
 **Where:** `tests/online/browser_match_2d.mjs:117`: it counts a pause of 4000 ms. The hold is 15000 since 13983dc3 (`HOLD_MOST`), and `matchcup-check.mjs` was changed with it, this file was not.
@@ -69,6 +77,10 @@ Something else about the same check: my first run of it failed with "no man jump
 **Severity:** P3, a check only. **How sure:** certain for the number; the half time is likely.
 
 **Fix:** 15000, or better the engine's own number in one place; and the same exception as in `matchcup-check.mjs`.
+
+### Fix agent answer
+
+Fixed in fc47238f: 15000, with the name of the constant beside it, and the exceptions for half time (`P.out`, `P.come`) as in `matchcup-check.mjs`. The run on this head is under way; I send its result.
 
 ## Small points (no answer needed)
 
