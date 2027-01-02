@@ -20,6 +20,7 @@
 import { CHRISTMAS, DAY_MS } from './christmas.js';
 import { christmasMail } from './drawmail.js';
 import { careerFiles } from './careerfiles.mjs';
+import { ownersOfFiles, recordLists } from './storelists.mjs';
 
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
 const tables = { en: {} };
@@ -54,7 +55,7 @@ export function drawHolds(prize, t) {
 // A record that the Christmas rule still holds.
 export const holds = (rec) => Boolean(rec) && !rec.deleted && !rec.kept;
 
-// cloud: { planOfSub, accounts, dropCloudFiles }; window: { from, until } (christmas.js CHRISTMAS.level).
+// cloud: { planOfSub, plansOf, accounts, dropCloudFiles }; window: { from, until } (christmas.js CHRISTMAS.level).
 export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), window = CHRISTMAS.level, site = '', joinUrl = '' }) {
   const from = Date.parse(window.from), until = Date.parse(window.until);
   const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
@@ -121,12 +122,29 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
     return true;
   }
 
+  // Whom an hour after the week has to look at, from the store's lists, as cloudend.mjs toLookAt: left out is only an account for
+  // which the look below would do nothing now. Once the two days are over and no record is held, one list says so.
+  const records = recordLists(s3);
+  async function toLookAt(t) {
+    const recs = await records(PREFIX), finding = t < until + FIND_DAYS * DAY_MS;
+    if (!finding && !recs.failed.size && ![...recs.records].some(([k, r]) => k !== HAD_KEY && holds(r))) return [];
+    const accounts = await cloud.accounts(), [plans, owners] = await Promise.all([cloud.plansOf?.(accounts.map((a) => a.sub)), finding ? ownersOfFiles(s3) : null]);
+    return accounts.filter(({ sub }) => {
+      const key = recordKey(sub), rec = recs.records.get(key), plan = plans?.get(sub);
+      if (recs.failed.has(key)) return true;
+      if (rec ? !holds(rec) : !finding) return false;
+      if (!plan) return true;
+      if (!rec) return !plan.cloud && owners.has(sub);
+      return plan.cloud || !rec.reminded || (Boolean(rec.deleteAfter) && t >= Date.parse(rec.deleteAfter));
+    });
+  }
+
   async function tick() {
     const t = now(), done = [];
     if (t < from - DAY_MS) return done;
     const h = await makeHadList();
     if (t < until) return done;
-    for (const a of await cloud.accounts()) {
+    for (const a of await toLookAt(t)) {
       if (h.has(a.sub)) continue;
       let rec = await getJson(recordKey(a.sub));
       if (rec && !holds(rec)) continue;

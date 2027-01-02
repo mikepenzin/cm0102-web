@@ -29,6 +29,7 @@ import { spool, unspool } from './spool.mjs';
 import { GOOGLE, SignInError, googleFinish, googleStart, readCookies, sealer, setCookie } from './auth.mjs';
 import { applyMembership, checkCoffeeSignature, memberKey, normalEmail, settleMembers } from './billing.mjs';
 import { S3Error, s3FromEnv } from './s3.mjs';
+import { filePrefixes, fileRecords, recordLists } from './storelists.mjs';
 import { movePhase } from './move.js';
 import { atLeast, higher, levelsFromEnv, paidLevel, rank } from './levels.mjs';
 import { SAVE_HEADER, checkSave, otherDeviceName } from './saves.js';
@@ -448,39 +449,8 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
     memberLinks.set(sub, { link: l, at: Date.now() });
     return l;
   }
-  // Every record under a prefix, for the admin page's lists (the accounts, the memberships, the links, the gifts, the
-  // prizes). The store's list (one request for each 1000 objects) names the version of each (its ETag), and only a
-  // record that is new or changed since the last time is read; the others are the ones read then. So the lists are as
-  // fresh as a read of each record, for a handful of requests. (Before: a read of each record at each call, and the
-  // admin page's statistics some seven reads an account, each minute: 14,000 requests and 55 s for 2,000 accounts,
-  // docs/research/admin-memory.md.) Calls at the same moment share one pass. { at: when the list was asked, records:
-  // Map key -> the record (not to be changed: the next call gives the same object), failed: the keys not read }.
-  // fresh: never the answer of a pass already on its way, whose list may be older than this call (an approval of the
-  // Admin MCP checks the state again once it holds it: another machine may have changed it since that list).
-  const snaps = new Map();                 // prefix -> { byKey: Map key -> { etag, value }, running }
-  function snapshot(prefix, fresh = false) {
-    const snap = snaps.get(prefix) ?? { byKey: new Map(), running: null };
-    snaps.set(prefix, snap);
-    if (fresh && snap.running) return snap.running.catch(() => {}).then(() => snapshot(prefix));   // the one after it
-    snap.running ??= (async () => {
-      const at = Date.now();
-      const listed = (await s3.list(prefix)).filter((o) => o.key.endsWith('.json'));
-      const next = new Map(), changed = [], failed = new Set();
-      for (const o of listed) {
-        const had = snap.byKey.get(o.key);
-        if (had && o.etag && had.etag === o.etag) next.set(o.key, had); else changed.push(o);
-      }
-      for (let i = 0; i < changed.length; i += 16) {               // 16 records at a time
-        await Promise.all(changed.slice(i, i + 16).map(async (o) => {
-          try { const b = await s3.getBuffer(o.key); if (b) next.set(o.key, { etag: o.etag, value: JSON.parse(b.toString()) }); }
-          catch { failed.add(o.key); }                             // not read: left out, and read again the next time
-        }));
-      }
-      snap.byKey = next;
-      return { at, records: new Map([...next].map(([k, v]) => [k, v.value])), failed };
-    })().finally(() => { snap.running = null; });
-    return snap.running;
-  }
+  // Every record under a prefix, from the store's list (storelists.mjs): the admin page's lists, plansOf, the sweep.
+  const snapshot = recordLists(s3);
   async function allLinks(fresh = false) {
     const { records } = await snapshot('links/', fresh);
     return [...records.values()].filter((l) => l && l.sub && /^[0-9a-f]{64}$/.test(l.member ?? ''));
@@ -1029,7 +999,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   }
   async function sweepMembers() {
     try {
-      const keys = (await s3.list('members/')).filter((o) => o.key.endsWith('.json')).map((o) => o.key);
+      // One that runs, as the list has it (a record read once is not read again until it changes), is no matter of the
+      // sweep; each other one is read now, before anything.
+      const { records, failed } = await snapshot('members/');
+      const keys = [...[...records].filter(([, m]) => !m || !running(settled(m))).map(([k]) => k), ...failed];
       if (!keys.length) return 0;
       let held = null, linked = null, gone = 0, kept = 0;
       for (const key of keys) {
@@ -1839,9 +1812,7 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
   // or the account's API lists backup/. purgeBackups (hourly, server.mjs) removes a backup 30 days after it was made; an admin
   // lists and restores them (backupsOf, restoreBackup; the admin page). The account's own deletion (backup: false) is immediate.
   const BACKUP_DAYS = 30;
-  // Where they are: every object under these, and the records of one object each. A new kind of file goes here first.
-  const filePrefixes = (sub) => [`saves/${sub}/`, `sets/${sub}/`, `backgrounds/users/${sub}/`, careersPrefix(sub)];
-  const fileRecords = (sub) => [tacticsKey(sub), ledgerKey(sub)];
+  // Where they are: storelists.mjs filePrefixes, fileRecords.
   const bkStamp = (t) => new Date(t).toISOString().replace(/[:.]/g, '-');
   const bkTime = (stamp) => Date.parse(stamp.replace(/^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, '$1:$2:$3.$4Z'));
   async function dropCloudFiles(sub, { backup = true } = {}) {
@@ -2024,7 +1995,10 @@ export function createCloud({ s3, clientId, clientSecret, sessionSecret, publicU
       (old.get(sub) ?? old.set(sub, []).get(sub)).push(o.key);
     }
     let purged = 0;
-    for (const [sub, list] of all) {
+    // The accounts, in one list: an account in it is there. One that is not is read itself, so a list cut short or failed erases nothing.
+    const known = all.size ? await s3.list('accounts/').then((l) => new Set(l.map((o) => o.key)), () => null) : null;
+    for (const [sub, list] of known ? all : []) {
+      if (known.has(accountKey(sub))) continue;
       // The account record is read now; a read that fails keeps the backups (fail-safe), only an absent record erases them.
       const there = await s3.getBuffer(accountKey(sub)).then((b) => Boolean(b), () => true);
       if (there) continue;
@@ -2317,7 +2291,7 @@ export function linkStoresOf(env = process.env) {
   const path = env.CM_S3_PATH_STYLE === '1';
   const ways = [[T3, false], [T3, true], [FLY_TIGRIS, false], [FLY_TIGRIS, true]].filter(([e, p]) => !(e === now && p === path));
   return ways.map(([endpoint, p]) => ({
-    s3: s3FromEnv({ ...env, AWS_ENDPOINT_URL_S3: endpoint, CM_S3_PATH_STYLE: p ? '1' : '0' }),
+    s3: s3FromEnv({ ...env, AWS_ENDPOINT_URL_S3: endpoint, CM_S3_PATH_STYLE: p ? '1' : '0' }, 'cloud'),
     name: `${endpoint}${p ? ', the bucket in the path' : ''}`,
   })).filter((w) => w.s3);
 }
@@ -2340,7 +2314,7 @@ export function cloudFromEnv(env = process.env, log, { onAccountDeleted, onMembe
   if (env.CM_SESSION_SECRET && env.CM_SESSION_SECRET.length < 32) missing.push('CM_SESSION_SECRET (32 characters or more)');
   if (missing.length) return { cloud: null, missing };
   const cloud = createCloud({
-    s3: s3FromEnv(env), clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, sessionSecret: env.CM_SESSION_SECRET,
+    s3: s3FromEnv(env, 'cloud'), clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, sessionSecret: env.CM_SESSION_SECRET,
     publicUrl: env.CM_PUBLIC_URL ? env.CM_PUBLIC_URL.replace(/\/+$/, '') : null,
     cloudFor: env.CM_CLOUD_FOR === 'everyone' ? 'everyone' : 'listed', cloudUsers: (env.CM_CLOUD_USERS ?? '').split(','),
     upgradeUrl: env.CM_UPGRADE_URL || null, maxSaves: Number(env.CM_CLOUD_MAX_SAVES) || 30, maxSets: Number(env.CM_CLOUD_MAX_SETS) || 5, log,

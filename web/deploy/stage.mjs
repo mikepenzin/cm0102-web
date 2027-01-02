@@ -17,7 +17,7 @@
 // It stops when a game file is missing or is not the clean file (size and SHA-256 against
 // tools/clean_files/manifest.tsv), or when the engine is not built. A fly.toml already in the stage folder stays
 // (fly launch wrote the app name into it). A file that did not change since the last stage is left as it is, with its
-// time and its brotli copy, so a deploy rebuilds and uploads only the layers whose files changed (Dockerfile).
+// time and its brotli copy (packs.mjs; the ones made before are kept in CM_PACKS, else web/deploy/packs), so a deploy rebuilds and uploads only the layers whose files changed (Dockerfile).
 //
 // The server's dependencies (web/package-lock.json: @napi-rs/canvas, the year card's link preview) are installed here,
 // on the host, into deps/node_modules (the Dockerfile copies them to /app/node_modules): the image build needs no
@@ -31,21 +31,19 @@
 // beside the page. It stops when they are not built, as without the Asyncify engine: players would lose those screens.
 // --no-app stages without them on purpose. --live-app builds nothing and takes the ones that site serves now, for a fix that
 // cannot wait for a broken build (--no-app of release.sh and cloud-deploy.sh). The exported stage() builds nothing.
-import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync,
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync,
   statSync, utimesSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { constants, createBrotliCompress } from 'node:zlib';
 import { buildApp } from '../build-app.mjs';
+import { PACKING, packAll, tidyPacks } from './packs.mjs';
 import { APP_LICENCES, PAGE_FILES, SERVER_FILES, appIn, findGameDirs, inventory, verify } from '../server.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
-const KEEP_BR = 0.9;          // a .br is kept when it is at most 90% of the file
 
 // The dependencies into <out>/deps: { installed } (false: the lock is as last time). npm: the command, as an array.
 export function stageDeps(out, { npm = ['npm'], web = join(ROOT, 'web') } = {}) {
@@ -117,7 +115,8 @@ export function commitOf(root) {
 
 function args(argv) {
   const out = { build: join(ROOT, 'build-web'), asyncify: join(ROOT, 'build-web-asyncify'), out: join(HERE, 'stage'),
-    manifest: join(ROOT, 'tools/clean_files/manifest.tsv'), app: join(ROOT, 'web/app/dist') };
+    manifest: join(ROOT, 'tools/clean_files/manifest.tsv'), app: join(ROOT, 'web/app/dist'),
+    packs: resolve(process.env.CM_PACKS || join(HERE, 'packs')) };
   for (let i = 0; i < argv.length; i += 2) {
     if (argv[i] === '--try') { out.try = true; i--; continue; }
     if (argv[i] === '--jspi-only') { out.jspiOnly = true; i--; continue; }
@@ -134,15 +133,6 @@ function args(argv) {
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 
-async function brotli(file, quality = 5) {
-  const br = `${file}.br`;
-  await pipeline(createReadStream(file), createBrotliCompress({ params: {
-    [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: statSync(file).size } }), createWriteStream(br));
-  const size = statSync(file).size, packed = statSync(br).size;
-  if (packed > size * KEEP_BR) { rmSync(br); return size; }
-  return packed;
-}
-
 // Copies from to to, unless to is that file already (the same size and modification time). An unchanged file keeps
 // its time, so Fly's builder sees it unchanged and does not rebuild or upload its layer again (Dockerfile).
 function update(from, to) {
@@ -153,7 +143,9 @@ function update(from, to) {
   }
   mkdirSync(dirname(to), { recursive: true });
   copyFileSync(from, to);
-  utimesSync(to, s.atime, s.mtime);
+  // The half: a time set in seconds can come out a hair early, in the ms before (half of them do), and the time is the version of an engine and of a
+  // season table (server.mjs), so players would load them again.
+  utimesSync(to, s.atime, (Math.floor(s.mtimeMs) + 0.5) / 1000);
   return true;
 }
 
@@ -192,7 +184,12 @@ export async function stage(opts) {
   const bad = await verify(inv, opts.manifest);
   if (bad.length) throw new Error(`${bad.length} files are not the clean files, first: ${bad.slice(0, 5).join(', ')}`);
 
+  // How the folder's packed copies were made (packs.mjs PACKING): another way, or a stage stopped before its end (the mark is gone
+  // only at the end), has every copy looked at again.
+  const unfinished = join(opts.out, 'packing.unfinished'), packing = join(opts.out, 'web/packing.txt');
+  const asBefore = !existsSync(unfinished) && existsSync(packing) && readFileSync(packing, 'utf8') === `${PACKING}\n`;
   mkdirSync(opts.out, { recursive: true });
+  writeFileSync(unfinished, '');
   const want = new Set(), changed = new Set(), served = [];
   const put = (from, to, serve) => {
     want.add(to);
@@ -200,7 +197,7 @@ export async function stage(opts) {
     if (serve) served.push(to);
   };
   for (const name of [...SERVER_FILES, ...PAGE_FILES]) put(join(ROOT, 'web', name), join(opts.out, 'web', name), false);
-  // The Angular screens' scripts and licences, each packed as small as it goes: they are small, and the pack is made once.
+  // The Angular screens' scripts and licences.
   const packed = new Set();
   for (const name of [...app.files, ...(app.main && existsSync(join(opts.app, APP_LICENCES)) ? [APP_LICENCES] : [])]) {
     const to = join(opts.out, 'web/app/dist', name);
@@ -213,6 +210,8 @@ export async function stage(opts) {
     const to = f.path.startsWith('Seasons/') ? join(opts.out, 'build-web/seasons', f.path.slice(8)) : join(opts.out, 'game', f.path);
     put(f.disk, to, true);
   }
+  const unlisted = inv.unlisted.map((f) => join(opts.out, 'game', f.path));       // served, but not of a first visit's download
+  inv.unlisted.forEach((f, i) => put(f.disk, unlisted[i], false));
   // Each engine with its kind (CMakeCache.txt, which the server reads). The Asyncify folder is always there, empty
   // without that build, because the Dockerfile copies it.
   const texts = [[join(opts.out, 'Dockerfile'), readFileSync(join(HERE, 'Dockerfile'), 'utf8')],
@@ -238,15 +237,20 @@ export async function stage(opts) {
 
   // A brotli copy for each new or changed file; an unchanged file keeps the copy it has (or has none, when it did
   // not compress).
-  let raw = 0, sent = 0, compressed = 0;
-  for (const file of [...served, ...packed]) {
+  const all = [...served, ...unlisted, ...packed], now = Date.now();
+  const { made: compressed, reused } = await packAll(asBefore ? all.filter((f) => changed.has(f)) : all, { packs: opts.packs, ...(opts.pack ? { pack: opts.pack } : {}) });
+  const packTime = Date.now() - now;
+  let raw = 0, sent = 0;
+  for (const file of all) {
     const br = `${file}.br`;
-    if (changed.has(file) || !existsSync(file)) { rmSync(br, { force: true }); await brotli(file, packed.has(file) ? 11 : 5); compressed++; }
     if (existsSync(br)) want.add(br);
-    if (packed.has(file)) continue;                    // not of a first visit's download, which these numbers are
+    if (packed.has(file) || unlisted.includes(file)) continue;                    // not of a first visit's download, which these numbers are
     raw += statSync(file).size;
     sent += existsSync(br) ? statSync(br).size : statSync(file).size;
   }
+  // For the server's files.json, so that the next cloud deploy can take the packed copies as the site sends them (cloud-deploy.sh).
+  updateText(packing, `${PACKING}\n`);
+  want.add(packing);
   // What the stage no longer makes (a file gone from the list, an old .br, a stray file) leaves the folder.
   let removed = 0;
   for (const sub of ['web', 'tools', 'game', 'build-web', 'build-web-asyncify']) {
@@ -258,9 +262,11 @@ export async function stage(opts) {
   // An earlier stage's installed modules and stamp go first: reusing the folder must not keep the native canvas module.
   if (opts.deps === false) { rmSync(join(opts.out, 'deps'), { recursive: true, force: true }); mkdirSync(join(opts.out, 'deps/node_modules'), { recursive: true }); writeFileSync(join(opts.out, 'deps/node_modules/.keep'), ''); }
   else deps = stageDeps(opts.out, { npm: opts.npm });
+  if (opts.packs) tidyPacks(opts.packs);
+  rmSync(unfinished);
   // A fly.toml from before the health check and the 512 MB machine (web/deploy/README.md, "Size of the machine").
   const oldToml = keptToml && !readFileSync(flyToml, 'utf8').includes('/healthz');
-  return { commit, game: inv.game, files: served.length, changed: changed.size, compressed, removed, raw, sent, keptToml, oldToml, out: opts.out,
+  return { commit, game: inv.game, files: served.length, changed: changed.size, compressed, reused, packTime, removed, raw, sent, keptToml, oldToml, out: opts.out,
     asyncify: Boolean(second), deps, app: app.files.length };
 }
 
@@ -279,7 +285,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`staging ${opts.game} and ${opts.build} into ${opts.out}…`);
     const r = await stage(opts);
     console.log(`${r.files} files, ${mb(r.raw)}; a first visit downloads ${mb(r.sent)} (brotli)`);
-    console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} compressed, ${r.removed} removed`);
+    console.log(`since the last stage: ${r.changed} files changed, ${r.compressed} packed in ${Math.round(r.packTime / 1000)} s, ${r.reused} packed copies taken from before, ${r.removed} removed`);
     console.log(r.asyncify ? 'with the Asyncify engine: Safari and iPad browsers can play'
       : `no Asyncify engine in ${opts.asyncify}: only browsers with JSPI (Chrome 137 and later) can play`);
     console.log(r.app ? `the Angular screens: ${r.app} files` : 'WITHOUT the Angular screens');

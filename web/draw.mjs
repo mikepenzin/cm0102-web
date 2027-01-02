@@ -197,13 +197,13 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       const early = month < NEW_RULE_FROM && (await filesBefore(w.sub, Infinity)) === false
         ? { deleteAfter: new Date(Date.parse(prize.until) + GRACE_DAYS * DAY).toISOString() } : {};
       await s3.put(`prizes/${w.sub}.json`, json({ sub: w.sub, level: 'legend', ...prize, month, ...early }), { type: 'application/json' });
-      news = queueMails(r).then(() => queue.run()).catch((err) => log(`draw: the emails of ${month} stopped: ${err.message}`));
+      news = queueMails(r).catch((err) => log(`draw: the emails of ${month} not all in the queue, again in an hour: ${err.message}`)).then(() => queue.run()).catch((err) => log(`draw: the emails of ${month} stopped: ${err.message}`));
     }
     return r;
   }
 
   // The winner's email, from the draw's record: null when the account is gone or the prize is over.
-  queue.kind('winner', { tier: 1, days: MAIL_DAYS, what: "the winner's email", make: async ({ id, ref: month }) => {
+  queue.kind('winner', { tier: 1, days: MAIL_DAYS, once: true, what: "the winner's email", make: async ({ id, ref: month }) => {
     const r = await record(month), e = await getJson(entryKey(id)), to = e?.email ?? r?.winner?.email;
     if (r?.winner?.sub !== id || !to || now() >= Date.parse(r.prize.until) || !await cloud.planOfSub(id)) return null;
     await loaded;
@@ -213,7 +213,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
   // After a draw with a winner, to each player in it who asked for news: who won, the next draw, Club Legend now. Not to
   // the winner (the prize's email), nor to one who pays for Club Legend, is a tester or an admin. The player's answer is read as the
   // email goes: a stop, a leave or a deletion while it waited is kept. An entry or a plan not read: no email on a guess, later again.
-  queue.kind('news', { tier: 3, days: MAIL_DAYS, what: 'the news of the draw', make: async ({ id, ref: month }) => {
+  queue.kind('news', { tier: 3, days: MAIL_DAYS, once: true, what: 'the news of the draw', make: async ({ id, ref: month }) => {
     const e = await getJson(entryKey(id));
     if (!e?.news || !e.email || !newsToken) return null;
     const w = (await record(month))?.winner, plan = await cloud.planOfSub(id);
@@ -226,14 +226,17 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
       headers: { 'List-Unsubscribe': `<${base}/api/draw/news-off?t=${tok}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } };
   } });
   // They go into the queue once (draw/mailed/): again after a stop in the middle, when what went meanwhile goes no second time
-  // (mailqueue.mjs, the Idempotency-Key). Only for a record of this way (queued): those before it sent their own.
+  // (mailqueue.mjs, mail/done/), however often and for however long that mark is not written. Only for a record of this way (queued): those before it sent their own.
   let news = Promise.resolve();
   async function queueMails(r) {
     if (!queue.on) return;
     const at = Date.parse(r.at);
     const list = [{ kind: 'winner', id: r.winner.sub }, ...(newsToken ? await entries(true) : []).filter((e) => e.news && e.email && e.sub !== r.winner.sub && Date.parse(e.joined) <= at)
       .map((e) => ({ kind: 'news', id: e.sub }))];
-    for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map((m) => queue.add(m.kind, m.id, r.month, { at })));
+    // One that the store refuses does not hold the others: no mark then, and the next hour asks for all again.
+    let missed = null;
+    for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map((m) => queue.add(m.kind, m.id, r.month, { at }).catch((err) => { missed = err; })));
+    if (missed) throw missed;
     await s3.put(mailedKey(r.month), json({ at: new Date(now()).toISOString(), news: list.length - 1 }), { type: 'application/json' });
     log(`draw: the emails of ${r.month}: the winner's, and the news for ${list.length - 1} player(s)`);
   }
@@ -265,7 +268,7 @@ export function createDraw({ testersOut = TESTERS_OUT, s3, cloud, mail = null, l
     }
     const last = await record(due), age = last?.queued && last.winner ? now() - Date.parse(last.at) : 0;
     if (age > LEFT_MS && age < MAIL_DAYS * DAY && queue.on && !await getJson(mailedKey(due))) {
-      await queueMails(last);
+      await queueMails(last).catch((err) => log(`draw: the emails of ${due} not all in the queue, again in an hour: ${err.message}`));
       queue.kick();
     }
     for (const p of await listJson('prizes/')) {

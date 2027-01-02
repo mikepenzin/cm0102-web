@@ -12,6 +12,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import { countAsked } from './storeasked.mjs';
 
 const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -66,7 +67,7 @@ export class S3Error extends Error {
 
 const RETRIES = [400, 1500];      // the pauses before a request that the store failed is sent again
 
-export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, region = 'auto', pathStyle = false, timeoutMs = 30000 }) {
+export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, region = 'auto', pathStyle = false, timeoutMs = 30000, part = 'other' }) {
   const base = new URL(endpoint);
   const host = pathStyle ? base.host : `${bucket}.${base.host}`;
   const hostname = pathStyle ? base.hostname : `${bucket}.${base.hostname}`;
@@ -94,6 +95,7 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
   // file: { path, size, sha256 }, a body on disk (a sent save the server took itself): signed with its hash as a body in
   // memory is, and read from disk at each try, so it is never in memory whole.
   function requestOnce(method, key, { query = {}, headers = {}, body, file = null, stream = false } = {}) {
+    countAsked(method, 'list-type' in query, part);
     const path = `${prefix}/${key}`;
     const payloadHash = file ? file.sha256 : body ? sha256(body) : EMPTY_SHA256;
     const all = { host, 'x-amz-date': amzNow(), 'x-amz-content-sha256': payloadHash, ...headers };
@@ -264,9 +266,10 @@ export function createS3({ endpoint, bucket, accessKeyId, secretAccessKey, regio
 }
 
 // The store of the environment, or null when it is not set (cloud saves off).
-export function s3FromEnv(env = process.env) {
+// part: whose requests they count as (storeasked.mjs).
+export function s3FromEnv(env = process.env, part = 'other') {
   const need = ['AWS_ENDPOINT_URL_S3', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'BUCKET_NAME'];
   if (need.some((k) => !env[k])) return null;
   return createS3({ endpoint: env.AWS_ENDPOINT_URL_S3, bucket: env.BUCKET_NAME, accessKeyId: env.AWS_ACCESS_KEY_ID,
-    secretAccessKey: env.AWS_SECRET_ACCESS_KEY, region: env.AWS_REGION || 'auto', pathStyle: env.CM_S3_PATH_STYLE === '1' });
+    secretAccessKey: env.AWS_SECRET_ACCESS_KEY, region: env.AWS_REGION || 'auto', pathStyle: env.CM_S3_PATH_STYLE === '1', part });
 }
