@@ -79,7 +79,7 @@ try {
     } });
   }, [steps ?? LOAD.join('; '), seed]);
   const p = await ctx.newPage(), errors = [], filmed = Date.now();
-  p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack ?? '').split('\n')[1]?.trim() ?? ''}`));
+  p.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' ')}`));
   p.on('dialog', (d) => d.accept());
   const start = async () => { await p.waitForSelector('#go, #canvas[data-engine="1"]', { timeout: 120000 }); if (await p.locator('#go').isVisible().catch(() => false)) await p.click('#go'); };
   const said = (text) => p.waitForFunction((t) => (document.getElementById('log')?.textContent ?? '').includes(t), text, { timeout: 600000, polling: 300 });
@@ -386,7 +386,7 @@ try {
     const yes = find(s, /^Yes$/); if (yes) { await press(yes[1], yes[2]); await wait(900); continue; }          // no captain any more: back to the match?
     if (s.fn !== '718e90') { await wait(300); if (++stop > 40) throw new Error(`another screen: ${s.fn}`); continue; }
     stop = 0;
-    if (flag('--late') && !had.late && parseInt(s.minute, 10) > 80 && s.shown) { had.late = true; await p.evaluate(() => { const P = window.__matchView.picture; let at = null; Object.defineProperty(P, 'owes', { configurable: true, get: () => { const v = new DataView(wasmMemory.buffer), e = v.getUint32(v.getUint32(v.getUint32(0xb74c32, true) + 0x14, true) + 0x57, true); if (e && v.getUint8(e + 0x8eb3)) { at ??= P.wall; window.__owed = P.wall - at; } return true; } }); }); }
+    if (flag('--late') && !had.late && parseInt(s.minute, 10) > 80 && s.shown) { had.late = true; await p.evaluate(() => { const P = window.__matchView.picture; let at = null; Object.defineProperty(P, 'owes', { configurable: true, get: () => { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), on = v.getUint32(top, true) === 0x718e90, e = on ? v.getUint32(v.getUint32(top + 0x14, true) + 0x57, true) : 0; if (e && e < v.byteLength - 0x9000 && v.getUint8(e + 0x8eb3)) { at ??= P.wall; window.__owed = P.wall - at; } return true; } }); }); }
     const kicks = s.rec[1] !== 0, state = `${s.st} ${kicks}`;
     if (state !== last) { last = state; log.push(`${s.minute}' ${{ 0: "before", 2: "before", 3: 'stop', 4: 'runs', 5: 'end' }[s.st] ?? s.st}${kicks ? ' kicks' : ''} 2D ${s.shown ? 'on' : 'off'}${s.full ? ' large' : ''} button ${s.button} lines ${s.lines}`); }
     if (s.st === 5) break;

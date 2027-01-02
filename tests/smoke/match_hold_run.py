@@ -5,7 +5,7 @@
 
 Plays the Charity Shield (the save of its eve: tests/fixtures/cup_eves.py, shield) five times with the same seed and the test clock:
 - plain and again: as the save has it, at Slow. The two saves must be equal byte for byte.
-- held: the same, with every line held as long as can be (RECOMP_MATCH_HOLD=1). Against plain.
+- held: the same, with one line in eight held as long as can be, 15 seconds (RECOMP_MATCH_HOLD=8; every line would take six hours). Against plain.
 - medium and very slow: with no hold, the original's own two speeds, chosen in its menu with the same clicks. The control: very slow against medium.
   (Not against plain: opening the menu is another game, the screens take random numbers too.)
 
@@ -13,7 +13,7 @@ Held against plain, and the control, may differ in one thing only. While a line 
 and the game's heap is filled in another order; and the game saves a few records with addresses of its heap left in them (club history.tmp, staff history.tmp). So each byte
 that differs must lie in a word that is a heap address in both saves, and these words must have moved by a few distances only. The control differs in the saved Commentary
 Speed too (one byte of human_manager.dat). Any other byte fails. Measured on 1 January 2027: held against plain 51 words; the original by itself, very slow against medium, more.
-By hand, up to two hours (a held line stays 15 seconds): it needs the game files and a native program.
+By hand, up to two hours: it needs the game files and a native program.
 """
 import concurrent.futures
 import os
@@ -85,7 +85,7 @@ def play(program, game, save, name, out):
         with open(os.path.join(user, "settings.txt"), "w") as f:
             f.write("display = widescreen\ndatabase = 3.9.68\n")
         env = dict(os.environ, HOME=home, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", RECOMP_NO_BOX="1", RECOMP_USER_DIR=user, RECOMP_FIXED_CLOCK="1", RECOMP_IDLE_COUNT="1",
-                   RECOMP_MATCH_RECORD="1", RECOMP_SCRIPT_SOFT_WAIT="1", RECOMP_SAVE_AFTER_DAYS="3", RECOMP_SCRIPT="; ".join(LOAD + (MATCH[:16] + MENU(ROWS[name]) + MATCH[16:] if name in ROWS else MATCH)), **({"RECOMP_MATCH_HOLD": "1"} if name == "held" else {}))
+                   RECOMP_MATCH_RECORD="1", RECOMP_SCRIPT_SOFT_WAIT="1", RECOMP_SAVE_AFTER_DAYS="3", RECOMP_SCRIPT="; ".join(LOAD + (MATCH[:16] + MENU(ROWS[name]) + MATCH[16:] if name in ROWS else MATCH)), **({"RECOMP_MATCH_HOLD": "8"} if name == "held" else {}))
         start, log = time.time(), os.path.join(out, name + ".txt")
         with open(log, "w") as err:
             code = subprocess.run([program, "--game", game, "-seed", "1"], env=env, stdout=subprocess.DEVNULL, stderr=err, timeout=6900).returncode

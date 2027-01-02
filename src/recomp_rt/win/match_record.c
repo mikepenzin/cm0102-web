@@ -295,15 +295,20 @@ void match_record_speed(unsigned speed)
 static double hold_until;             /* the page's clock, ms */
 static int held;                      /* the pause is ours */
 
-/* RECOMP_MATCH_HOLD=1 holds every line of every match to the end (a test: the save must be the one without it, tests/smoke/match_hold_run.py). */
+/* RECOMP_MATCH_HOLD=n holds one line in n of every match to the end, 1 every line (a test: the save must be the one without it, tests/smoke/match_hold_run.py). */
+static int test_every(void)
+{
+    static int every = -1;
+    if (every < 0) { const char *v = getenv("RECOMP_MATCH_HOLD"); every = v && atoi(v) > 0 ? atoi(v) : 0; }
+    return every;
+}
+
 static int hold_asked(void)
 {
-    static int always = -1;
-    if (always < 0) { const char *v = getenv("RECOMP_MATCH_HOLD"); always = v && *v == '1'; }
 #ifdef __EMSCRIPTEN__
-    return always || emscripten_get_now() < hold_until;
+    return emscripten_get_now() < hold_until;
 #else
-    return always;
+    return 0;
 #endif
 }
 
@@ -311,11 +316,14 @@ static int can_hold(void) { return !net_session_joined() && !net_session_hosting
 
 int match_hold_step(uint32_t entry)
 {
-    if (!entry || rd16(g_mem, PLAYER_SLOT) || !(hold_asked() || held)) return 0;
+    if (!entry || rd16(g_mem, PLAYER_SLOT) || !(test_every() || hold_asked() || held)) return 0;
+    static int on_bar;                   /* the test's count of the lines */
+    static uint32_t lines;
     uint32_t state = rd32(g_mem, entry + 0x5b);
-    if (!state || g_mem[state] != 8) { held = 0; return 0; }
+    if (!state || g_mem[state] != 8) { held = on_bar = 0; return 0; }
+    if (!on_bar) { on_bar = 1; lines++; }
     uint32_t pause = rd32(g_mem, state + 0x109);
-    int want = hold_asked() && can_hold();
+    int want = (test_every() ? lines % test_every() == 0 : hold_asked()) && can_hold();
     if (want && !pause) { wr32(g_mem, state + 0x109, HOLD_MOST); held = 1; }
     else if (!want && held && pause == HOLD_MOST) { wr32(g_mem, state + 0x109, 0); held = 0; }
     return held;
