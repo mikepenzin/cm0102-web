@@ -2,7 +2,7 @@
 
 2 January 2027, against main 95104648. Author: session_011yNyNoi8PSovz1fR4JG7dk.
 
-**Verdict: with the setting off it may go in as far as players are concerned; nothing changes for them. C661 and C663 (both in the deploy note) and C659 (P2) must be answered before the setting goes on anywhere.**
+**Verdict: with the setting off it may go in as far as players are concerned; nothing changes for them. C659, C661 and C665 must be answered before the setting goes on anywhere (C663 is Fixed in 4bc3b43d).**
 
 **Read:** the whole difference, `onecopy.js`, `retry.js`, `s3.mjs`, `sw.js`, the storage part of the privacy page, and Tigris's page of `tigris access-keys create`.
 
@@ -59,11 +59,25 @@ What it could do: add objects to the public bucket and list it, until it is dele
 
 66467f81 and 4bc3b43d were written before this review was sent. The note now says that the preview counts too while every signed-in player may play there, and that until the text is live the setting is used only with `_admins`.
 
+## C665: The look into the browser's own cache may never end, and then no cancel helps
+
+Found by an outside review that the orchestrator passed on; I ran it and it is right. My first look missed it.
+
+**Where:** `web/publicfiles.js`, `looks()`, which `take()` waits for before it does anything else.
+
+**What goes wrong:** the page asks once for `/game/none` with `only-if-cached`, and all files wait for that one answer. The request has no time limit and does not get the download's signal. A browser that sends such a request over the network (Playwright's WebKit on Linux does; whether Safari does is not known) may meet a connection that stalls. Then every file of the bucket's kinds waits for as long as the connection hangs: the player sees a bar that stands still. Our own server, the way out of every other fault, is never asked. A cancel, as when another tab takes the game, does not end the wait either.
+
+**Run:** the module with a probe that is never answered, on 4bc3b43d: after 20 s `take()` still waits; 3 s after the cancel it still waits; a new `take()` waits as well.
+
+**Severity:** P2, only with the setting on. **How sure:** certain for the code; how often it happens depends on the browser.
+
+**Fix, an idea:** a limit of some seconds for the probe, after which the browser counts as one whose cache cannot be asked; the wait in `take()` ends with the caller's signal, without spoiling the shared answer for a later try. The request after it, for the file itself with `only-if-cached`, has the signal and no limit: the same stall there deserves a look.
+
 ## Second look (2 January 2027, 4bc3b43d)
 
 `_admins`: read, nothing wrong found. Only the preview's gate says that the visitor is an admin; every other way to `serveFiles` has no admin, so the main site names the address to nobody, and any other last part turns the setting off. No page file changed since bfcd9020. I did not run its tests again; the author's are green, GitHub's Web run was still going.
 
-**C659 and C661 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
+**C659, C661 and C665 are open.** With `_admins` C659 meets only admins, so a trial for admins may start with it open: it would show how fast the real bucket answers. C661 must be fixed before anyone makes the key.
 
 ## The orchestrator's questions
 
