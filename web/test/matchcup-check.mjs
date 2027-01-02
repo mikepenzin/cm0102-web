@@ -408,7 +408,8 @@ try {
       // The usual screen and back: still empty, and no run again.
       await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(400); await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(300); const c = await men(); check('half time: to the usual screen and back, empty at once', c.shown && c.men === 0 && !c.ball, JSON.stringify(c));
       await press(72, 160); await p.waitForFunction(() => window.__matchView.picture.places().length > 0, null, { polling: 'raf', timeout: 30000 }); await shot('half-time-on'); await wait(2200); const d = await men();
-      check('the second half: all are back on the pitch, with the ball', d.men >= 18 && d.ball && d.shown, JSON.stringify(d)); continue;
+      const q = await screen(), asks = q.fn !== '718e90' ? q.fn : '';          // an injury just after the restart: the game asks on a screen of its own, and the view is away
+      check('the second half: all are back on the pitch, with the ball', d.men >= 18 && d.ball && (d.shown || asks), JSON.stringify([d, asks])); continue;
     }
     if (s.st === 3 && !had.stops) { had.stops = true; console.log(`… the buttons at a stop: ${JSON.stringify(s.on.slice(4, 10).map((w) => w[0]))}`); }
     if (s.st === 3) large = false;
