@@ -9,7 +9,7 @@
 // the whole match played out at any speed, as it was before the main moments alone were).
 // --no-hold: the next line does not wait for the pitch (online play has it so), to compare.
 // --pace: Commentary Speed changed during the match, both ways and while a goal is on its way, Pause Match and on, the large view at the fastest and the slowest.
-// --held: in the middle of a hold (the next line waits for the pitch) Pause Match, Tactics, the speed menu, the usual screen, a stopped tab: each free at once. With --speed 5, 6 or 7.
+// --held: in the middle of a hold (the next line waits for the pitch) Pause Match, Tactics, the speed menu, the usual screen, a stopped tab: each free at once, but in a pause everything stands and goes on after Resume. With --speed 5, 6 or 7.
 // --quick: Quick Result before the kick-off (the game has the button only there). --next: after the match on to the next one, which has to open in 2D again; nothing is saved.
 // --brief: only the main moments at any speed, to try it.
 // --away: again and again to the usual screen with the button, for four seconds, and back: a goal told there is not played on the pitch afterwards, one told on the pitch is.
@@ -235,7 +235,8 @@ try {
     const begins = async () => { for (let i = 0; i < 40; i++) { await runs(); if (flag('--no-hold')) { const { lines } = await now(); if (await until(async () => (await now()).lines > lines, 9000) !== null) return; } else if (await until(async () => !(await now()).holds, 6000) !== null && await until(async () => (await now()).holds, 6000) !== null) return; } throw new Error('no hold'); };
     const goesOn = async (from) => until(async () => (await now()).lines > from, 40000);          // a quiet minute of the match has no line for many seconds
     const button = async (re) => find(await screen(), re)?.slice(1);
-    // In a pause the pitch still plays what was told (a line kept back comes first); nothing waits for it, the match stands.
+    // Pause is pause (the owner, 2 January 2027): a move half played and a line kept back stand for the whole of it, and both come after Resume.
+    const stands = async () => { const has = () => p.evaluate(() => { const P = window.__matchView.picture; return JSON.stringify([window.__matchView.notes.lines, P.said, P.places(), P.ball, document.getElementById('matchview-say').textContent]); }); await wait(700); const a = await has(); await wait(6000); return a === await has(); };
     // Tactics: the game itself opens it only when the ball is out of play, with the hold or without (9.8 s without, 9.2 s with it, 1 January 2027).
     for (const [what, act, came, back, most = 1000] of [
       ['Pause Match', async () => press(72, 160), async () => find(await screen(), /^Resume/), async () => press(72, 160)],
@@ -244,8 +245,9 @@ try {
       ['the button to the usual screen', async () => p.evaluate(() => document.getElementById('matchview-open').click()), async () => !(await now()).shown, async () => p.evaluate(() => document.getElementById('matchview-open').click())],
     ]) {
       await begins(); await act();
-      const seen = await until(came, most), free = await until(async () => !(await now()).holds, 16000), s = await screen(); await wait(600); if (flag('--say')) console.log(what, JSON.stringify([s.fn, s.st, s.on.slice(0, 14).map((w) => w[0])])); await back(); const on = await goesOn((await now()).lines);
-      check(`in the middle of a hold, ${what}: ${most > 1000 ? 'there at the next stop, as without a hold' : 'taken at once'}, and the match goes on after it`, seen !== null && free !== null && free < (what === 'Pause Match' ? 15000 : 2500) && on !== null, `there after ${seen} ms, free ${free} ms later, the next line ${on} ms after going on`);
+      const paused = what === 'Pause Match', seen = await until(came, most), still = !paused || await stands(); if (paused) await back();
+      const free = await until(async () => !(await now()).holds, 16000), s = await screen(); await wait(600); if (flag('--say')) console.log(what, JSON.stringify([s.fn, s.st, s.on.slice(0, 14).map((w) => w[0])])); if (!paused) await back(); const on = await goesOn((await now()).lines);
+      check(`in the middle of a hold, ${what}: ${most > 1000 ? 'there at the next stop, as without a hold' : paused ? 'taken at once, and nothing moves or comes' : 'taken at once'}, and the match goes on after it`, seen !== null && still && free !== null && free < (paused ? 15000 : 2500) && on !== null, `there after ${seen} ms, free ${free} ms later, the next line ${on} ms after going on`);
     }
     // The same while the page still keeps the line of the game back (the pitch is on its way to where the line begins): no line is left out of sight.
     for (const [what, act, back] of [
@@ -253,8 +255,10 @@ try {
       ['the Commentary Speed menu', async () => press(72, 338), async () => press(700, 760)],
       ['the button to the usual screen', async () => p.evaluate(() => document.getElementById('matchview-open').click()), async () => p.evaluate(() => document.getElementById('matchview-open').click())],
     ]) {
-      await runs(); const was = await until(async () => (await now()).kept, 40000); await act(); const open = await until(async () => !(await now()).kept, 16000); await wait(600); await back(); const on = await goesOn((await now()).lines);
-      check(`a line kept back, ${what}: the line is there ${what === 'Pause Match' ? 'when its move begins' : 'at once'}, and the match goes on`, was !== null && open !== null && open < (what === 'Pause Match' ? 14000 : 1500) && on !== null, `there after ${open} ms, the next line ${on} ms after going on`);
+      await runs(); const was = await until(async () => (await now()).kept, 40000); await act(); const paused = what === 'Pause Match'; let still = true, early = false;
+      if (paused) { await until(async () => find(await screen(), /^Resume/), 1000); await wait(300); early = !(await now()).kept; still = await stands(); await back(); }
+      const open = await until(async () => !(await now()).kept, 16000); await wait(600); if (!paused) await back(); const on = await goesOn((await now()).lines);
+      check(`a line kept back, ${what}: the line is there ${paused ? 'only after Resume' : 'at once'}, and the match goes on`, was !== null && still && open !== null && open < (paused ? 14000 : 1500) && on !== null, `${early ? 'it came before the pause was there; ' : ''}there after ${open} ms, the next line ${on} ms after going on`);
     }
     // The tab stops (a locked phone), and the match with it: after it the line may still wait for its move, no longer than the longest hold, and the match goes on.
     { const cdp = await ctx.newCDPSession(p); await begins(); await cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); await wait(6000); await cdp.send('Page.setWebLifecycleState', { state: 'active' }); const free = await until(async () => !(await now()).holds, 15000), on = await goesOn((await now()).lines); check('the tab stopped in the middle of a hold for six seconds: free after it, and the match goes on', free !== null && on !== null, `free after ${free} ms, the next line ${on} ms later`); }
