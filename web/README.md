@@ -3038,9 +3038,9 @@ pitch on the match screen's Match Overview. It is off by default; a change count
   flies at most at 30 (`follow()`); only the men near the ball must be in their places for the next step, the others are on their way (`onWay()`). After a goal all walk back, and a man plays the
   ball to the middle (`fetch()`). Nothing glides and nothing is cut. Pause leaves it playing what was told; a menu, another speed and the usual screen tell a line kept back at once. The score at the top is the
   game's own: it can change up to 0.7 s before the goal's line. At Fast and Very Fast the match goes on by itself, so there the picture glides (Pace).
-- *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. At Slow and Very
-  Slow 210 lines 8.8 and 9.4. One line takes about 2.1 seconds at Medium. A machine four times slower does not stretch it: 210 lines at Medium 8.2 minutes, 2.3 seconds a line, nobody too quick and no cut. Without the
-  waiting, 210 lines last 3.1 minutes at Fast, 1 at Very Fast, 0.9 at Faster and 0.7 at Fastest.
+- *How long a match is* with it, by the number of its lines (1 January 2027): at Medium 334 lines 11.6 minutes and 435 lines 14.7, where two recorded matches played again without any waiting last 5.8 and 7.1. One line takes
+  about 2.1 seconds at Medium. The same match (210 lines) with the option on and off, in minutes: Very Slow 9.4 and 6.6, Slow 8.8 and 5.7, Fast 3.1 and 3.1, Very Fast 1 and 1; at Medium off 4.4, and on a machine
+  four times slower 8.2 with it, nobody too quick and no cut: a weak machine does not stretch it. Faster lasts 0.9 and Fastest 0.7 with it. In online play nothing waits.
 - *Fastest and Faster* (`BRIEF`, `brief`): the lines leave no time to play everything, so only the main moments are played out, from the build-up to the end: goals, shots, penalties,
   red cards. Between them the pitch is a little darker and the men go calmly to where the match has them, the ball with them. A goal comes before every other moment, and none
   is given up; where time is short the build-up is shortened, not the end. Commentary Speed can be changed at any moment; a goal on its way is kept.
