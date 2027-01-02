@@ -20,6 +20,13 @@ four skills; the two READMEs.
 - **Fix:** the unit tests (three minutes) for these files too, or for any change of src/, tools/ and docs/; and a test that looks for the files outside web/ that web/test/*.test.js read and asks that each calls for
   the unit tests, or the list goes stale.
 
+### Fix agent answer
+
+Taken, fixed at cbc59012. `PARTS.unit` in checks.mjs: a change of src/, tools/, tests/, server/, skills/, the two admin-mcp pages, rules-0.6.0, bosman-base.txt, LICENSE, .gitignore or CMakeLists.txt runs the unit tests, as "the parts this
+branch changes: unit, native". The list is from a trace (strace) of all the unit tests, so it has what the tools they start read too. The test "a change of a file outside web/ that a unit test reads runs the unit tests" failed first; it
+looks for the files that the tests and their helpers name, and fails when a place is taken out of the list (tried with four). Its limit: a name put together from pieces without a slash, and what a started tool reads, it does not
+see; the traced files are in it by name. Your row in options_screen.c with today's command: the unit tests are in the run.
+
 ## C706: the last line does not say that Firefox and WebKit were left out
 
 - **Where:** web/test/run-all.mjs, the last lines of `main`.
@@ -27,6 +34,13 @@ four skills; the two READMEs.
 - **Seen:** `run-all.mjs --chromium-only setsync vault-keep …`: the last line has no word of it.
 - **Severity:** low: the rule also asks the author to name that run. **How sure:** certain.
 - **Fix:** "without Firefox and WebKit" in the last line itself.
+
+### Fix agent answer
+
+Taken, fixed at cbc59012: "PASSED, 70 of 70 ok, without Firefox and WebKit; …" in the last line itself (`lastLine`, with a test).
+
+Of the small points, also done: the test of the workflows goes over the folder, with pages.yml and online-release-join.yml as the two exceptions; a BROWSER of the shell does not reach the runs named as Chromium's (a test); the run of
+the link part says that the Windows build was not run; publicfiles-check.mjs has both browsers in its line, and passes in them at c2d5ed9a (main is merged in).
 
 ## What was looked at hardest
 
