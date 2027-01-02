@@ -648,6 +648,27 @@ test('the score changes when the ball is in the net: not before the line, and no
   assert.ok(at !== null && at >= line && at - line < 1.2, `${at - line} s after the line`);
 });
 
+test('from the main moments to a speed that plays everything: the men and the ball go on from where they are drawn, until it is dark', () => {
+  const { m, V, put, run } = patient(); V.patient = false; V.brief = true; for (let i = 0; i < 3; i++) put(2); run(1);
+  put(9, { event: { id: 8066 } }); m.L.push({ event: m.E.length, text: 'He shoots' }); run(12);          // a moment played, and the match goes on elsewhere
+  for (let i = 0; i < 30; i++) { put(10 - Math.floor(i / 4)); run(0.3); } run(4);
+  let was = new Map(V.places().map((p) => [p.id, p])), ball = V.ball, cuts = V.cuts, most = 0, far = 0; V.brief = false;
+  for (let k = 0; k < 120; k++) { V.frame(1 / 60); const now = new Map(V.places().map((p) => [p.id, p])), b = V.ball; if (V.cuts === cuts) { for (const [id, p] of now) { const q = was.get(id); if (q) most = Math.max(most, Math.hypot(p.x - q.x, p.y - q.y)); } if (ball && b) far = Math.max(far, Math.hypot(b.x - ball.x, b.y - ball.y)); } else assert.ok(V.shade > 0.9 || k > 30, 'a break with no dark'); cuts = V.cuts; was = now; ball = b; }
+  assert.ok(most < 1 && far < 1, `in one picture a man went ${most} m, the ball ${far} m`);
+});
+
+test('a goal told where the match waits for the pitch: the line comes with the ball in the net, and stays to be read', () => {
+  for (const by of [8140, null]) {
+    const { m, V, put, run, see, goal } = scored(); for (let i = 0; i < 3; i++) put(8); run(2);
+    put(10, { event: { id: 8311, who: 9, ball: [4, 10] } }); m.L.push({ event: m.E.length, text: 'He shoots' }); run(9); assert.equal(V.said, 1);
+    goal(9, by ? [1, 0] : [0, 0], { by })(); let told = null, close = null;
+    for (let k = 0; k < 900 && told === null; k++) { const b = V.ball; run(1 / 60); see([0, 0]); if (V.said === 2) { told = V.wall; close = b; } else { assert.equal(V.goals, 0, 'in the net before its line'); assert.ok(V.plays, 'the match waits'); } }
+    assert.ok(told !== null); assert.equal(V.goals, 1, 'the line, and the ball is not in the net'); assert.ok(close.x > 103, `the ball is at the goal line: ${close.x}`);
+    assert.equal(see([0, 0])[0], by ? '1-0' : '0-0');
+    let stays = 0; while (V.plays && stays < 5) { run(1 / 60); stays += 1 / 60; } assert.ok(stays > 1.2 && stays < 2.5, `${stays} s`);
+  }
+});
+
 test('the score: the game follows, and nothing is counted twice; an own goal, a penalty, two goals, one that is disallowed', () => {
   const { V, put, run, F, record, see, goal } = scored(); for (let i = 0; i < 3; i++) put(8); run(2);
   goal(9, [1, 0])(); run(9); assert.deepEqual(see([0, 0]), ['1-0', 'goal 9 0']);

@@ -326,7 +326,8 @@ try {
       if (v.getUint32(top, true) !== 0x718e90) return ['', '', false];
       const w = v.getUint32(0xb74c4c, true) + 0xba95e + v.getInt32(top + 0x54, true) * 0x18c, q = document.getElementById('matchview-say'); let s = '';
       if (v.getUint32(w + 0x0c, true) & 1) for (let e = w + 0x80; e < w + 0x18c && v.getUint8(e); e++) s += String.fromCharCode(v.getUint8(e));
-      return [clean(s), V.shown ? (q.scrollWidth <= q.clientWidth + 1 ? q.textContent : '') : clean(s), V.shown];
+      const on = V.shown && document.getElementById('matchview').style.visibility !== 'hidden';          // under a menu of the game the view is out of the way: the player reads the game's own bar
+      return [clean(s), on ? (q.scrollWidth <= q.clientWidth + 1 ? q.textContent : '') : clean(s), on];
     };
     // The two numbers of the game's score bar: the first widgets of digits alone over the tabs, from the left.
     W.numbers = () => {
@@ -350,9 +351,10 @@ try {
       if (now - (W.scoreAt ?? 0) > 15 && document.body) {
         W.scoreAt = now; const Z = W.score ??= { goals: [], was: {} }, [game, ours, on] = bars(), nums = W.numbers(), large = V?.full, mine = large || !document.getElementById('matchview-score')?.hidden ? [...document.querySelectorAll(large ? '#matchview-side .matchview-board span:last-child' : '#matchview-score b')].map((b) => b.textContent).join('-') : '', told = (s) => s.startsWith('GOAL FOR'), at = Math.round(now), last = () => Z.goals.findLast((g) => at - g.line < 30000) ?? {};
         const x = { nums, seen: on && mine ? mine : nums, net: P?.goals ?? 0, list: V?.figures?.events.filter((e) => ['goal', 'own', 'penalty'].includes(e.what)).length ?? 0 };
-        if (told(game) && !told(Z.was.game ?? '')) Z.goals.push({ text: game, line: at, from: Z.was.seen, on });
+        if (told(game) && !told(Z.was.game ?? '')) Z.goals.push({ text: game, line: at, from: Z.was.seen, on, waits: P?.patient, blank: 0 });
         if (told(ours) && !told(Z.was.ours ?? '')) last().ours ??= at;
-        if (on && !mine && !last().net) last().covered = true;          // a menu of the game: the whole view is out of its way, and the game's own numbers are there
+        { const g = last(); if (g.on && on && !g.ours && !ours) g.blank++; if (g.ours && !g.gone && !told(ours)) g.gone = at; }
+        if (V?.shown && !on && !last().net) last().covered = true;          // a menu of the game: the whole view is out of its way, and the game's own numbers are there
         for (const k of ['net', 'list']) if (x[k] > (Z.was[k] ?? 0)) last()[k] ??= at;
         for (const k of ['nums', 'seen']) if (nums && Z.was[k] && x[k] && x[k] !== Z.was[k]) { const g = last(); g[k] ??= at; g[`${k}To`] ??= x[k]; (Z.all ??= []).push([at, k, x[k]]); }
         Z.was = { ...x, nums: x.nums || Z.was.nums, seen: x.seen || Z.was.seen, game, ours };
@@ -493,7 +495,8 @@ try {
     if (flag('--away')) check('a goal told on the usual screen is not played on the pitch afterwards', r.goalsDrawn <= r.goals - r.goalsAway && had.times > 3, `${r.goalsDrawn} of ${r.goals} drawn, ${r.goalsAway} told there, ${had.times} times away`);
     // The score and the goal among the events: with the ball in the net, never before, and the game's own numbers are the same in the end.
     { const g = (r.score ?? []).filter((g) => g.on && g.ours && g.net && !g.covered), bad = g.filter((g) => g.numsTo && (!g.seen || g.seen < Math.max(g.ours, g.net) - 60 || g.seen > g.net + 400 || g.seenTo !== g.numsTo || !g.list || g.list < g.net - 60 || g.list > g.net + 800));
-      check('the score at the top and the goal in the list change when the ball is in the net', bad.length === 0, JSON.stringify(g.map((g) => [g.seenTo, g.seen - g.ours, g.net - g.ours, g.list - g.ours, `the game's own ${g.nums - g.ours}`]))); }
+      check('the score at the top and the goal in the list change when the ball is in the net', bad.length === 0, JSON.stringify(g.map((g) => [g.seenTo, g.seen - g.ours, g.net - g.ours, g.list - g.ours, `the game's own ${g.nums - g.ours}`])));
+      const w = g.filter((g) => g.waits); check('where the match waits: the line of a goal comes with the ball in the net, the line before stays on the bar until then, and it stays to be read', w.every((g) => Math.abs(g.net - g.ours) < 60 && g.blank < 2 && (g.gone ?? g.ours + 9999) - g.ours > 1000), JSON.stringify(w.map((g) => [g.ours - g.line, g.net - g.ours, g.blank, g.gone - g.ours]))); }
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn >= r.goalsDue, `${r.goalsDrawn} of ${r.goals}, ${r.goals - r.goalsDue} of them told while the game showed another screen`);
     if (!phone && r.rows !== null) check('the list of events beside the pitch shows at least four rows', r.rows >= 4, `${r.rows}`);
     check('no move on the pitch before the line that tells it', r.ahead[0] === 0, `${r.ahead[0]} of ${r.ahead[1]}${r.ahead[0] ? `, the earliest ${JSON.stringify(r.ahead[2])}` : ''}`);
