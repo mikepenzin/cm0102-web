@@ -7,4 +7,4 @@ preview CM_ASYNCIFY_READS=all
 main CM_ASYNCIFY_READS=webkit
 #
 # CM_PUBLIC_FILES: some game files from a public address (README.md, "Game files from a public address"): off, or <host>_<kinds>_<share>,
-# the kinds with - between them, the share of visits in %. No line: off.
+# the kinds with - between them, the share of visits in %; _admins after it: for admins on the preview only. No line: off.

@@ -42,6 +42,7 @@ test('the repository\'s own values: ones the server knows', async () => {
 });
 test('CM_PUBLIC_FILES is a value these lines take', () => {
   withFile('preview CM_PUBLIC_FILES=files-x.t3.tigrisbucket.io_wav-rgn_100\n', (f) => assert.match(run('preview', '--file', f).stdout, /^CM_PUBLIC_FILES=files-x\.t3\.tigrisbucket\.io_wav-rgn_100$/m));
+  withFile('preview CM_PUBLIC_FILES=files-x.t3.tigrisbucket.io_wav_100_admins\n', (f) => assert.match(run('preview', '--file', f).stdout, /^CM_PUBLIC_FILES=files-x\.t3\.tigrisbucket\.io_wav_100_admins$/m));
 });
 test('the deploy scripts themselves, with stand-ins (the -test.sh files)', () => {
   const here = fileURLToPath(new URL('.', import.meta.url));

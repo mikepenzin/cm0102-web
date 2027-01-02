@@ -834,9 +834,10 @@ choice at the start: "the Asyncify engine's large game files: …".
 
 Some game files can come from a public Tigris bucket of their own, not from this server (`web/README.md`, the same name). Off by default. One value:
 `<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100` in `server-settings.txt`: the address, the kinds (ends of names,
-with `-` between them) and the share of visits in %. Our server keeps every file and gives each one that does not come from there.
+with `-` between them) and the share of visits in %. `_admins` after it (`…_wav_100_admins`) is the first step: on the preview only an admin's page is told of
+the address; a player, a Club Legend or a tester gets the list of the setting off, and the main site tells no one. Our server keeps every file and gives each one that does not come from there.
 **Before it goes to players: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
-That holds for the preview too while it is deployed `--players`: every signed-in player may start the game there, and the setting does not tell them from admins.
+That holds for the preview too while it is deployed `--players`: every signed-in player may start the game there. Until the text is live, only with `_admins`; then take `_admins` off the line and deploy the preview.
 
 **The bucket, once** (Tigris's pages: buckets/public-bucket, buckets/cors, cli/access-keys/create, iam/policies). In the Tigris console or with its
 command line, never with `fly storage create`: that one sets the app's own `BUCKET_NAME` and keys anew, which are the private bucket's.
@@ -870,7 +871,7 @@ bytes of another size or sha256, and the page asks our server, which looks at `A
 | What | Where |
 |---|---|
 | Time to the first start | the engine log: `page: <n> files in <s> s` |
-| Files that came from our server instead, and why | the engine log: `page: the public address: 135 files from there, 0 from our server`; and `fly logs`: `public game files: <n> … went out from this server`, about a minute after the last one (also an old page, and visits outside the share) |
+| Files that came from our server instead, and why | the engine log: `page: the public address: 135 files from there, 0 from our server`; and `fly logs`: `public game files: <n> … went out from this server`, about a minute after the last one (also an old page, and visits outside the share; with `_admins`, an admin's only) |
 | Wrong bytes | `wrong bytes: <n>` in the same line of the engine log, and `--check` |
 | Failed starts | the admin page's reports with "A game file did not load": the log in them has the same line |
 

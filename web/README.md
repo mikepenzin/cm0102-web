@@ -236,7 +236,7 @@ download: so before the first download a made-up piece of 16 MB says whether lar
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
 **Game files from a public address (`publicfiles.js`, off by default, 2 January 2027).** The server's setting `CM_PUBLIC_FILES`
-(`web/deploy/README.md`, "Game files from a public address") can name an https address for some kinds of game files, for a share of visits. files.json then
+(`web/deploy/README.md`, "Game files from a public address") can name an https address for some kinds of game files, for a share of visits, or (`_admins`) for admins on the preview alone. files.json then
 has `publicFiles` and the whole `sha256` of those files, which is their name there; without the setting it is as before. A file to be downloaded is
 looked for in the page's cache, then in the browser's HTTP cache, then at the address, then on our server. A browser that asks the
 server when only its HTTP cache is meant (`only-if-cached`; Playwright's WebKit on Linux does) is found out with one request, and that look is then left out. It is kept under the same key as always,

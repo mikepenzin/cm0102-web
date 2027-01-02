@@ -11,7 +11,7 @@
 //               all (from the cache on every browser), memory (all in memory, as before 8 December 2026). A switch back
 //               without a rebuild: the page reads it from files.json.
 // CM_PUBLIC_FILES  some game files from a public address (web/deploy/README.md, "Game files from a public address"): off (the default),
-//              or <host>_<kinds>_<share>, e.g. files.example.com_wav_100
+//              or <host>_<kinds>_<share>, e.g. files.example.com_wav_100; with _admins after it, for admins on the preview only
 // CM_WEB_BUILD_ASYNCIFY  a second build folder, of the Asyncify build (default build-web-asyncify, when it is there):
 //              the page of a browser without JSPI (Safari, every iPad browser) runs that one (web/engine.js)
 // PORT, HOST   default 8080 and 127.0.0.1
@@ -212,12 +212,13 @@ function sendFile(req, res, disk, type, immutable = false, version = null) {
 
 // CM_PUBLIC_FILES: <host>_<kinds>_<share>: the https address of the public copies, the kinds of game files taken from there (the ends of
 // their names, with - between them) and the share of visits, in %, that are told so. One value, so that one line turns it on or off, in
-// the letters that server-settings.txt takes. null: off, or not such a value (the log says so).
+// the letters that server-settings.txt takes. _admins after it: only for an admin on the preview, whose gate knows who asks; no one else
+// is told, and the main site tells no one. null: off, or not such a value (the log says so).
 export function publicFilesOf(value, log = (t) => console.log(t)) {
   if (!value || value === 'off') return null;
-  const m = /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)_([a-z0-9]+(?:-[a-z0-9]+)*)_(\d{1,3})$/.exec(value);
-  if (!m || Number(m[3]) > 100) { log('CM_PUBLIC_FILES is not <host>_<kinds>_<share>: every game file comes from this server'); return null; }
-  return Number(m[3]) ? { base: `https://${m[1]}`, kinds: m[2].split('-'), share: Number(m[3]) } : null;
+  const m = /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)_([a-z0-9]+(?:-[a-z0-9]+)*)_(\d{1,3})(_admins)?$/.exec(value);
+  if (!m || Number(m[3]) > 100) { log('CM_PUBLIC_FILES is not <host>_<kinds>_<share> or <host>_<kinds>_<share>_admins: every game file comes from this server'); return null; }
+  return Number(m[3]) ? { base: `https://${m[1]}`, kinds: m[2].split('-'), share: Number(m[3]), ...(m[4] ? { admins: true } : {}) } : null;
 }
 // A larger file is never taken from there: the page checks a file whole, in memory, before it keeps it (publicfiles.js).
 export const PUBLIC_MAX = 16 << 20;
@@ -1040,7 +1041,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
           if (audience === 'players' && who && !who.admin && !who.account && who.unread) throw new Error('the account was not read');
           const players = audience === 'players' && Boolean(who?.account);
           const mayPlay = { admins: who?.admin, players: who?.admin || players, legends: who?.level === 'legend' }[audience];
-          if (mayPlay) { serveFiles(req, res, path, v, players && !who.admin); return; }
+          if (mayPlay) { serveFiles(req, res, path, v, { testSite: players && !who.admin, admin: who.admin === true }); return; }
           json(res, 403, { error: { admins: 'the preview is for admins now', players: 'the preview is for signed-in players' }[audience] ?? 'the preview is for Club Legends', preview: true,
             for: audience, signedIn: audience === 'players' ? false : who !== null, main: mainUrl });
         }).catch(() => json(res, 503, { error: 'the server could not tell your level: try again' }));
@@ -1069,7 +1070,8 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
     const p = await cloud.planOf(u);
     return { level: p.level, account: Boolean(p.record), unread: p.readFailed === true, admin: adminSet.has(String(u.email ?? '').toLowerCase()) };
   }
-  function serveFiles(req, res, path, v, testSite = false) {
+  function serveFiles(req, res, path, v, { testSite = false, admin = false } = {}) {   // admin: only the preview's gate looks
+    const publicHere = publicFiles && (!publicFiles.admins || admin) ? publicFiles : null;
     try {
       if (PAGES[path] && TEMPLATED.has(PAGES[path])) { sendTemplated(req, res, join(HERE, PAGES[path]), { ...site, commit }); return; }
       if (path === '/licence' || path === '/license') { sendFile(req, res, LICENCE, TYPES['.txt']); return; }
@@ -1093,7 +1095,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       }
       if (path === '/files.json') {
         inv = inventory({ gameDir, buildDir, asyncifyDir, manifestPath, appDir });   // a rebuild or new files count without a restart
-        const pub = publicFiles && random() * 100 < publicFiles.share ? publicFiles : null;      // this visit's turn (CM_PUBLIC_FILES)
+        const pub = publicHere && random() * 100 < publicHere.share ? publicHere : null;      // this visit's turn (CM_PUBLIC_FILES)
         const body = JSON.stringify({
           files: inv.files.map((f) => ({ path: f.path, size: f.size, v: f.v, ...(publicKind(pub, f) ? { sha256: f.sha256 } : {}) })),
           ...(pub ? { publicFiles: pub.base } : {}),
@@ -1146,7 +1148,7 @@ export function createApp({ bodyTimes = {}, commit = commitIn(HERE), answerMail 
       }
       if (path.startsWith('/game/')) {
         const f = inv.files.find((x) => x.path === path.slice(6));    // only listed files: no path leaves the list
-        if (f && req.method === 'GET' && publicKind(publicFiles, f)) sentHere(f.size);
+        if (f && req.method === 'GET' && publicKind(publicHere, f)) sentHere(f.size);
         if (f) { sendFile(req, res, f.disk, 'application/octet-stream', v !== null && v === f.v, f.v); return; }
       }
       res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -1515,7 +1517,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (answerMail?.bySupport) console.log(`answers with the support token: on, ${process.env.CM_SUPPORT_ANSWERS === 'email' && answerMail.on ? 'in Help and by email' : 'in Help only'}`);
   console.log(draw ? `the draw: on, drawn on the 1st of each month; emails ${mailer.on ? 'by Resend' : 'off (RESEND_API_KEY)'}` : 'the draw: off (it needs the store and accounts, or CM_DRAW=off)');
   const publicFiles = publicFilesOf(process.env.CM_PUBLIC_FILES ?? 'off');
-  console.log(publicFiles ? `public game files: ${publicFiles.kinds.join(', ')} from ${publicFiles.base} in ${publicFiles.share}% of visits` : 'public game files: off');
+  console.log(publicFiles ? `public game files: ${publicFiles.kinds.join(', ')} from ${publicFiles.base} in ${publicFiles.share}% of visits${publicFiles.admins ? ', for admins on the preview only' : ''}` : 'public game files: off');
   const server = createApp({ answerMail, adminMcp: adminMcpConfig(process.env.CM_ADMIN_MCP_CLIENTS, store), asyncifyReads: process.env.CM_ASYNCIFY_READS ?? 'webkit', publicFiles, channel, stopped, previewAudience: () => preview.audience(), mainUrl: (process.env.CM_MAIN_URL ?? 'https://cm0102.app').replace(/\/+$/, ''), draw, gameDir, buildDir, asyncifyDir, cloud, site, stats, statsMode: process.env.CM_STATS === 'optout' ? 'optout' : 'optin', admins,
     adminToken: process.env.CM_ADMIN_TOKEN ?? null, supportToken: process.env.CM_SUPPORT_TOKEN ?? null, library, backgrounds, shares, onlinePass,
     onlineRunning: process.env.CM_ONLINE_SECRET && /^https?:\/\/[^\s]+$/.test(process.env.CM_ONLINE_URL ?? '')
