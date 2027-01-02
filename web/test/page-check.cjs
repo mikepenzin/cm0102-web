@@ -31,7 +31,9 @@ const NO_CARD = { timeout: 300 };
   fs.copyFileSync(path.join(__dirname, 'fake-emscripten.js'), path.join(build, 'cm0102_recomp.js'));
   fs.writeFileSync(path.join(build, 'cm0102_recomp.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
   fs.writeFileSync(path.join(build, 'CMakeCache.txt'), 'CM0102_WEB_SUSPEND:STRING=asyncify\n');
-  const total = rows.reduce((a, r) => a + Number(r[1]), 0);
+  // All of them are in the folder; the page gets those the game opens (gamefiles.js).
+  const { unusedFile } = await import('../gamefiles.js'), sent = rows.filter((r) => !unusedFile(r[2]));
+  const total = sent.reduce((a, r) => a + Number(r[1]), 0);
   // One file also as brotli, as web/deploy/stage.mjs makes them: the server sends it compressed, the browser unpacks.
   const zlib = require('node:zlib');
   fs.writeFileSync(path.join(game, 'Data/staff.dat.br'), zlib.brotliCompressSync(fs.readFileSync(path.join(game, 'Data/staff.dat'))));
@@ -132,8 +134,8 @@ const NO_CARD = { timeout: 300 };
     g = await gate('bad engine', { wasm: Buffer.from('this is not WebAssembly'), click: true });
     const gameAsked = g.asked.filter((u) => u.startsWith('/game/')).length;
     check('an engine the browser cannot compile stops the download of the game files',
-      /cannot compile the engine/.test(g.box) && /download of the game files was stopped/.test(g.box) && gameAsked < rows.length / 2,
-      `${gameAsked} of ${rows.length} game files asked for`);
+      /cannot compile the engine/.test(g.box) && /download of the game files was stopped/.test(g.box) && gameAsked < sent.length / 2,
+      `${gameAsked} of ${sent.length} game files asked for`);
     // The statistics' question waits for the game; a start that stops before it asks it with the error box, as before.
     check('a start that stops before the game still asks the statistics\' question', g.consent, JSON.stringify({ consent: g.consent }));
     g = await gate('touch only', { ctx: { hasTouch: true, isMobile: true } });
@@ -965,7 +967,7 @@ const NO_CARD = { timeout: 300 };
     await p.waitForSelector('#go');
     // The statistics' question waits for the game: nothing over the start box (cards.js).
     check('the start box has nothing over it: the statistics\' question waits for the game', !(await p.isVisible('#consent')));
-    check('the start box names the size of the download', /461 MB of game files download into this browser once/.test(await p.textContent('#overlay')), (await p.textContent('#overlay p')).trim().slice(0, 90));
+    check('the start box names the size of the download', (await p.textContent('#overlay')).includes(`${Math.round(total / 1048576)} MB of game files download into this browser once`), (await p.textContent('#overlay p')).trim().slice(0, 90));
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-start.png') });
     // The connection drops once during the first download: that file is asked for again, and the start goes on. The first request only looks for
     // a copy that the browser may have already (onecopy.js fetchGame); the second is the download.
@@ -973,7 +975,7 @@ const NO_CARD = { timeout: 300 };
     await p.route('**/game/Data/staff.dat*', (route) => (cutAsked++ === 1 ? route.abort('connectionreset') : route.continue()));
     const t0 = Date.now();
     await p.click('#go');
-    await p.waitForFunction(() => /MB of 461 MB/.test(document.getElementById('bytes')?.textContent ?? ''), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForFunction((mb) => (document.getElementById('bytes')?.textContent ?? '').includes(`MB of ${mb} MB`), Math.round(total / 1048576), { timeout: 30000 }).catch(() => {});
     if (process.argv[2]) await p.screenshot({ path: process.argv[2].replace(/\.png$/, '-loading.png') });
     await p.waitForFunction(() => window.__fake, null, { timeout: 120000 });
     const f = await p.evaluate(() => window.__fake);
@@ -990,7 +992,7 @@ const NO_CARD = { timeout: 300 };
     check('No thanks: the card goes, only the answer is sent (no id), nothing is stored but the answer',
       !(await p.isVisible('#consent')) && statsCalls.length === 1 && /^\/api\/stats\/choice \{"choice":"off"\}$/.test(statsCalls[0])
         && (await p.evaluate(() => [localStorage.getItem('cm0102-anon'), localStorage.getItem('cm0102-stats')])).join() === ',off', statsCalls.join(' | '));
-    check('every file reached the engine', f.files === rows.length + 4, `${f.files} files`);
+    check('every file reached the engine', f.files === sent.length + 4, `${f.files} files`);
     check('every byte reached the engine', f.bytes === total + 4 * 2, `${(f.bytes / 1048576).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     check('a file whose download was cut is asked for again, and the start goes on',
       cutAsked === 3 && /staff\.dat: .*asked for again in 2 s/.test(await p.textContent('#log')), `${cutAsked} requests of staff.dat`);

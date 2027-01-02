@@ -86,6 +86,8 @@ The design is web/README.md, "Levels and early access"; the code is `web/feature
    - **It is there:** the check opens the screen where the feature shows, with it on, and finds it (the column, the
      button, the line), so that a later change that removes it (a Bosman update, a refactor) fails. Every key of
      `web/features.js` has one; the list of keys and their checks is in `web/README.md` (Features and their checks).
+   - **A new check file** gets its line in `web/test/checks.mjs`, and the full set (`node web/test/run-all.mjs`) passes here
+     before the handoff: GitHub runs no checks.
 7. **README:** the feature's own section names its key ("features.js `game-colours`, Club Legends first").
 8. **Tell Mike** in the final message: the key, that no player sees it until it is released on the admin page's Early access
    tab, and what it needs beside it. When it is released it is also news for the supporters: offer a Buy Me a Coffee post or

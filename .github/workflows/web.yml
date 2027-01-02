@@ -4,13 +4,10 @@
 # they need no game files, no engine build and no secrets.
 name: Web
 
-# A branch with a pull request runs once, as the pull request; main runs on each push.
+# By hand only, for an emergency the owner asks for: the checks run in the session that makes the change
+# (node web/test/run-all.mjs; the owner, 2 January 2027). The checks named below are those of web/test/checks.mjs; a unit test
+# holds the two together.
 on:
-  push:
-    branches: [main]
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
-  pull_request:
-    paths: ["web/**", "tools/clean_files/manifest.tsv", "tests/online/pc_e2e.mjs", "tests/online/fake_game.mjs", "tests/online/vectors/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -83,7 +80,7 @@ jobs:
             checks: page-check.cjs
           - name: Angular screens, old browsers, add leagues, poll, phone host, invite card
             timeout: 20
-            checks: app-check.mjs oldbrowsers-check.mjs addleagues-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
+            checks: app-check.mjs oldbrowsers-check.mjs packed-check.mjs addleagues-check.mjs poll-check.mjs phonehost-check.mjs invitecard-check.mjs
           - name: christmas, install
             timeout: 20
             checks: christmas-check.mjs install-check.mjs
@@ -104,7 +101,7 @@ jobs:
             checks: typed-check.mjs
           - name: review, end, memory, move, a stop during a save
             timeout: 20
-            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs onecopy-check.cjs
+            checks: review-check.mjs userfiles-check.mjs end-check.mjs lowmemory-check.mjs move-check.mjs stopsave-check.mjs onecopy-check.cjs publicfiles-check.mjs
           - name: gone saves, last close, tour, news, settings, backgrounds
             timeout: 20
             checks: savesroom-check.mjs noroom-check.mjs gonesaves-check.mjs info-check.mjs lastclose-check.mjs tour-check.mjs whatsnew-check.mjs settings-check.mjs tabs-check.mjs reportlimit-check.mjs myreports-check.mjs backgrounds-check.mjs seo-check.mjs

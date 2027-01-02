@@ -84,7 +84,7 @@ cd ~/Projects/cm0102-web
 CM_GAME_DIR=$HOME/cm0102-game node web/server.mjs
 ```
 
-It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
+It prints `game files: 749 (457 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
@@ -235,6 +235,17 @@ Chrome with less than about 4 GB of free disk refuses a download of 12 MB or mor
 download: so before the first download a made-up piece of 16 MB says whether large files are kept, and where not, `language.ldb` and `staff.dat` come as before. Check:
 `test/onecopy-check.cjs` (Linux, root or sudo: a disk of its own); figures: `docs/research/2026-12-27-one-copy-on-disk.md`.
 
+**Game files from a public address (`publicfiles.js`, off by default, 2 January 2027).** The server's setting `CM_PUBLIC_FILES`
+(`web/deploy/README.md`, "Game files from a public address") can name an https address for some kinds of game files, for a share of visits, or (`_admins`) for admins on the preview alone. files.json then
+has `publicFiles` and the whole `sha256` of those files, which is their name there; without the setting it is as before. A file to be downloaded is
+looked for in the page's cache, then in the browser's HTTP cache, then at the address, then on our server. A browser that asks the
+server when only its HTTP cache is meant (`only-if-cached`; Playwright's WebKit on Linux does) is found out with one request, and that look is then left out; no answer to either within 1.5 s, and every file of the visit comes from our server. It is kept under the same key as always,
+`/game/<path>?v=`, and only once its size and sha256 are right, so a start with no connection, and the setting turned off, need nothing. Any failure asks
+our server, and only the engine log says so: under 16 KB in 6 s, or four times slower than our server in the same visit, counts as one. An address that
+cannot be reached or is slow is left alone for the visit at once, one with three wrong or missing files then. So is one whose files all come in time, but
+together 6 s later than twice our server's time for them (how long it takes to answer, and its rate by the bytes on the way): what is under way still comes. A file over 16 MB never comes from there: each is
+checked whole, in memory. A file that the cache lost during a game, and the runs of Add leagues, ask our server only. Check: `test/publicfiles-check.mjs`.
+
 **The picture when WebGL fails (`drawing.js`, 30 December 2026).** SDL asks the canvas for WebGL first and draws in 2D when its WebGL renderer
 fails. A canvas gives only the first kind of context, so the 2D one was null and the game stopped at the start (an iPhone:
 "SDL2.ctx.createImageData"). The 2D picture then goes on a second canvas (`#canvas-2d`) over the first, which keeps the keys and touches; without
@@ -242,7 +253,15 @@ one either, the page says so in a plain sentence. Do not ask the canvas for 2D e
 
 **A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
 through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
-program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
+program that the game never opens (`gamefiles.js` unusedFile), `Cpuinf32.dll` among them.
+
+**The first download (2 January 2027).** What the site sends a new player, all packed with brotli:
+- **Not the 15 files that the game in the browser never opens** (`gamefiles.js`, the one list: the editor, the picture tools, the GDI build, `Cpuinf32.dll`).
+  The server leaves them out of `files.json`, but still serves each at its address (`inventory`, `unlisted`; the stage puts them in the image, and
+  `cloud-deploy.sh` takes them from the live site by the manifest): a tab opened before 2 January 2027's release asks for them, at Add leagues too. A later
+  release can stop that: `unlisted` and its uses go; a start gets 404 then and goes on without them. The kept copy of a release of before lists them too, and without a connection would ask for each for 17 s: so
+  `pruneCache` leaves them in the browser until the copy has moved on. Check: `app-check.mjs --only=fewerFiles`.
+- **Packed as small as brotli goes** (`deploy/packs.mjs`, `web/deploy/README.md`, "The packed copies"). Check: `packed-check.mjs`, in old and other browsers too.
 
 **Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
 whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
@@ -395,7 +414,7 @@ after 2 s, 4 and so on up to a minute, at once when a save is deleted or the tab
 (C296). Taking the old one out first, held in memory, was tried: on
 a full disk Chromium gave its room free only about 13 s later, with neither version in the storage. The records are as
 they were: a page from before this change reads them. Check: `test/vault-keep-check.cjs`, in Chromium, and in Firefox
-and WebKit in `.github/workflows/vault-browsers.yml`; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
+and WebKit too; on a small disk that is really full, `test/smalldisk-check.cjs` (Linux,
 root or sudo; not in CI).
 
 **A write counts when it is committed (`vault.js`, committed).** An IndexedDB request's success comes before its
@@ -737,6 +756,21 @@ report names (`days[day].by`, at most 20 engines a day), so the page sends nothi
 of players who allowed statistics only; the reports count the sent ones too, as the days before do.
 A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
+**Data sent, on Overview** (`#data-sent`; `sentbytes.mjs`, `stats.mjs` `bytesSent`; 2 January 2027): the bytes the server sent a day, by kind (game sounds,
+game pictures, other game files, engine, page, saves through the server, other) and by the region of Fly's edge where the request came in
+(its header `Fly-Region`; without one: "not told"). Totals only (`days[day].sent`, 'fra sounds' -> bytes, 90 days, 60 regions a day): no address,
+account, file name or time of a request. Counted at the connection when an answer ends: headers and packed bytes, without TLS; of a download that was cut off, what left
+the server (at most what the system's buffers held, more than the browser got). Fly's health check is not counted. They wait in memory and go with the next write of the object, or in
+one of their own after 10 minutes, and when the server stops, so a server that is killed loses 10 minutes at most; two machines add up (`mergeStats`). The page shows
+what is written, so its own refresh stays a 304. Not in it: what the store sends straight to browsers (most cloud saves), and the relay's app. Tests: `test/sentbytes.test.js`, early-check.mjs.
+
+**Requests to the store, on Overview** (`#store-asked`; `storeasked.mjs`, counted in `s3.mjs` `requestOnce`; 2 January 2027): how often the server itself asked its store a day, in two
+classes, writes (PUT, a copy and a move too, and each page of a list) and reads (GET, HEAD), by the part that asked: `cloud` (sign-in, accounts, cloud saves), `cloudend`, `christmas`,
+`draw`, `backups` (the hourly purge), `mails`, `stats`, `admin` (the admin page and its MCP), `other`. A job counts as its own all it asks, through any module (`asking`, an
+`AsyncLocalStorage`, kept in its timers; the outermost part counts); what no job is around counts as its client's part (`s3FromEnv`'s second argument, `askedAs`). Each try counts; a deletion does not. Totals only
+(`days[day].asked`, 'cloudend reads' -> n, 90 days): no key, account or name. They go with the next write of the statistics and make none of their own, but when the server stops, so an idle server writes nothing for them;
+one that is killed loses what was not written. Both machines and the preview add up in the one object. Not in it: what browsers ask with a presigned link. A new job of the server: `asking('<its part>', ...)` around its start, and
+its name in `ASKED_PARTS` (admin.html). Tests: `test/storeasked.test.js`, early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only, and `store`, what the cloud's store does with a move; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
@@ -1549,9 +1583,9 @@ there (skill `early-access`, step 6). A change that takes a feature off the play
 refactor) fails its check, **where that check runs**. `test/release-check.mjs` goes through the whole list by itself: a new key needs its
 place in `PLACES` (`test/feature-places.mjs`), or it fails. Where each check runs:
 
-- **CI** (`.github/workflows/web.yml`, each push that changes `web/`): `npm test`, scout-check, settings-check,
-  review-check, backgrounds-check and the others the web-checks skill lists. They run in parallel jobs: the unit tests, and
-  the browser checks in groups; a new check goes into a group in the workflow's matrix, well under its time limit. The
+- **CI** is the full run on the machine of the change, `node web/test/run-all.mjs` (since 2 January 2027; GitHub runs none by
+  itself): `npm test`, and every check that `test/checks.mjs` lists without a `why`. A new check goes into that list, and into a
+  group of the matrix of `.github/workflows/web.yml`, which is started by hand only, in an emergency. Its
   browser jobs check out `web/`, `tools/clean_files/` and `docs/web-port/` only: a check that reads a file elsewhere needs its folder there.
 - **By hand** too: `test/screen-options-check.mjs` (the same needs, and start.sav of tests/fixtures): attribute_display and
   hidden_attributes on a player's profile with the real engine, the stars of the columns of one size. About three minutes.
@@ -4443,13 +4477,15 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/previewplayers-check.mjs [screenshot folder]`: the preview for every signed-in
   player: signed out, a player and an admin; the box, signing in at it, the notice once and in Help and on a phone in ten
   languages, nothing of an admin's for the player, and shut again for admins only.
+- `NODE_PATH=$(npm root -g) node web/test/packed-check.mjs [folder of the old browsers]`: a file packed as the game files are (a window of 16 MB)
+  comes out to the byte, from the server and from the page's cache.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:
 `fail(…, { quiet })`); another error box before the end keeps "an error of its own", its report and that button. The stand-in engine ends with
   given log lines (`window.__fakeEnd`). As the Asyncify engine (`window.__asyncify`, which Firefox and every browser without JSPI
   gets): a stop and an abort say "The game stopped", with Send to the developer and one report; Exit Game says "The game
-  ended", with none. `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml).
+  ended", with none. `BROWSER=firefox` or `webkit` (the full run has all three).
 - `NODE_PATH=$(npm root -g) node web/test/draw-check.mjs [screenshot folder]`: the monthly draw: the card signed out and
   in, Join (no Italy, both boxes needed), Account's line, the admin's Draw tab and Draw now, the winner's email, card
   (once) and level, Paused, the rules page.
@@ -4519,8 +4555,9 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
   and the hop.
   Needs Playwright.
 
-GitHub runs the unit tests and the page, editor and cloud checks on each push that changes `web/`
-(`.github/workflows/web.yml`).
+`node web/test/run-all.mjs` runs them: the unit tests, the Angular ones and every browser check that needs no game files,
+with the native and the Link tests when a change touches those (the head of the file says how; the list with each check's time
+is `test/checks.mjs`). GitHub runs none by itself: the workflows are started by hand, in an emergency.
 
 `RECOMP_GUARD=1` is a test switch of the native game (macOS, Linux): the guest memory that the browser build keeps for
 itself (`rt_layout.h` `RT_HOST_FROM` to `RT_HOST_TO`: 0x21000000 to 0x60000000 in a desktop build, the browser's

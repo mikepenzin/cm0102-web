@@ -1,6 +1,6 @@
 // The last stored version of a save stays in the browser's storage until the new one is whole in it (vault.js persist;
 // reviews C292, C293), in a real IndexedDB. After each step the storage is read as the next visit would read it.
-// Chromium, or BROWSER=firefox, BROWSER=webkit (.github/workflows/vault-browsers.yml).
+// Chromium, or BROWSER=firefox, BROWSER=webkit (run-all.mjs runs all three).
 // Needs Playwright: NODE_PATH=$(npm root -g) node web/test/vault-keep-check.cjs
 const { createServer } = require('node:http');
 const { mkdir, mkdtemp, readdir, readFile, rm } = require('node:fs/promises');

@@ -33,10 +33,10 @@ prints `with the Asyncify engine: Safari and iPad browsers can play`; without it
 
 The stage checks every game file against `tools/clean_files/manifest.tsv` (size and SHA-256), copies the server, the
 page, the engine, the season tables and the game files into `web/deploy/stage`, writes a brotli copy of each file
-that compresses, and adds `Dockerfile` and `fly.toml`. It ends with:
+that compresses (the first time some minutes: below, "The packed copies"), and adds `Dockerfile` and `fly.toml`. It ends with:
 
 ```
-764 files, … MB; a first visit downloads … MB (brotli)
+749 files, … MB; a first visit downloads … MB (brotli)
 new fly.toml: run fly launch once (web/deploy/README.md)
 next: cd …/web/deploy/stage && fly deploy
 ```
@@ -122,7 +122,7 @@ a page they do not know. Repair the build and deploy again without the option.
 
 A Claude Code cloud session deploys without the Mac: `web/deploy/cloud-deploy.sh` (`--dry-run` builds everything and
 deploys nothing). It takes the game files and both engines from the live site (`files.json`), stages `origin/main`
-with them (the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
+with them, packed as the site sends them ("The packed copies"; the stage still checks every game file against `tools/clean_files/manifest.tsv`), builds the image with
 Docker in the session and deploys it with `fly deploy --local-only --wg=false`, then checks `/healthz`, the page and
 `files.json` (no file missing, two engines). The engines and the season tables go out as they are, with their
 versions, so players do not load them again. It deploys page and server changes only. `web/deploy/engine-guard.sh`
@@ -739,12 +739,13 @@ names another one (it must be another site for a browser, and reach this server)
 | What you see | What to do |
 |---|---|
 | `stage: … does not exist` or `… has no cm0102.exe` | `--game` names the wrong folder; the message names the right one when it is below it |
-| `stage: 760 files are missing or of another size` | The same: `--game` is not the folder that holds `cm0102.exe` |
+| `stage: 745 files are missing or of another size` | The same: `--game` is not the folder that holds `cm0102.exe` |
+| `stage: 15 files are missing or of another size, first: cm0102_GDI.exe` (`cloud-deploy.sh`) | The commit has no `web/gamefiles.js` (it is from before the smaller first download) and wants the files that the live site no longer lists: merge main into it. `--back` and `--promote` are images and need nothing |
 | `stage: … are not the clean files` | The folder holds other versions of the files; use the game folder of the Bosman Edition app |
 | `stage: the engine is not built` | `web/README.md` step 4 |
 | The upload of `fly deploy` keeps failing | `fly deploy --local-only` builds on your Mac instead (needs Docker Desktop) |
 | `failed to push registry.fly.io/…` with `_api.internal:5000 … connection refused` | Fly's internal registry did not answer; the image itself built. Try, one at a time: `fly deploy --wg=false` (the push goes over HTTPS instead of Fly's private network), `fly deploy --depot=false` (the other builder), `fly deploy --local-only` (builds on your Mac, needs Docker Desktop). If none works, it is on Fly's side: status.flyio.net and community.fly.io |
-| The site does not answer | `fly logs`: a good start prints `game files: 764 (461 MB)` and `open http://0.0.0.0:8080` |
+| The site does not answer | `fly logs`: a good start prints `game files: 749 (457 MB)` and `open http://0.0.0.0:8080` |
 | The machine runs out of memory | `fly scale memory 1024`, or a lower `CM_UPLOAD_BUDGET_MB` (Size of the machine) |
 | `fly logs` says `the store's CORS rules were not set (… AccessDenied …)` | Saves still work, through the server. The key of `fly storage create` may not change the bucket's settings: set the rules once in the Tigris console (Straight to Tigris, below) |
 | The engine log shows `cloud saves: … up: HTTP 502` | The server, or the store behind it, failed that upload; the page tries it again after 3 and 10 s, then each minute. `fly logs` says which: `cloud: PUT /api/saves/…: <the store's error>`, or `Out of memory` and a restart (the machine is too small: `fly scale memory 512`) |
@@ -787,12 +788,28 @@ as it was (with its time and its brotli copy), so Fly's builder reuses the layer
 |---|---|
 | The page or the server (`web/`) | The last layer: a few KB |
 | The engine (a new `build-web`) | The engine layer and the page layer: the size of the engine |
+| How the files are packed (`packs.mjs`) | Everything, once |
 | The Asyncify engine (a new `build-web-asyncify`) | Its layer and the page layer: the size of that engine |
 | Nothing (a stage again) | Nothing new |
 | The game files | Everything (it should not happen: they are the clean files) |
 
 The first deploy uploads all of it, about 500 MB with the brotli copies. The stage prints how many files changed
 since the last one. If Fly hands the app a fresh builder (its cache is gone), one deploy uploads everything again.
+
+## The packed copies
+
+`web/deploy/packs.mjs` packs what players download with brotli at quality 11 and a window as large as the file, 16 MB at most (every browser
+unpacks that). It takes about six minutes for everything on four cores (one is left free, 700 MB of memory), so a copy is made once:
+
+- It is kept by the contents of its file in `web/deploy/packs` (`CM_PACKS` names another folder; git ignores it). A stage into an empty folder takes it
+  from there. A copy no stage used for 30 days goes.
+- `cloud-deploy.sh` keeps them in its work folder. In a new container it takes them from the live site, as the site sends them, when the site was packed
+  the same way (`packing` in `files.json`, from `web/packing.txt` of the image). A file that came plain the stage tries to pack itself (18 sounds do not pack: some 15 s): a network
+  on the way may have unpacked it, and then the game must not go out unpacked (review C657).
+- Another setting is another name (`PACKING`), so the next stage makes every copy again, once. A stage that was stopped leaves `packing.unfinished`, and
+  the next one looks at all of them.
+- Each copy is unpacked and compared with its file (SHA-256) before it is used. The files' versions come from the files, not from the copies, so no
+  player downloads a file again.
 
 ## What players download
 
@@ -829,6 +846,65 @@ memory, as before). Each site's value is in `web/deploy/server-settings.txt` (ne
 each page takes it at its next start (files.json). A secret wins over the file, also at later deploys, until `fly secrets unset -a cm0102-web
 CM_ASYNCIFY_READS`; put the value into the file then. `fly logs` names the
 choice at the start: "the Asyncify engine's large game files: …".
+
+## Game files from a public address (CM_PUBLIC_FILES)
+
+Some game files can come from a public Tigris bucket of their own, not from this server (`web/README.md`, the same name). Off by default. One value:
+`<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100_admins` in `server-settings.txt`: the address, the kinds (ends of names,
+with `-` between them) and the share of visits in %. `_admins` after it is the first step: on the preview only an admin's page is told of
+the address; a player, a Club Legend or a tester gets the list of the setting off, and the main site tells no one. Our server keeps every file and gives each one that does not come from there.
+**Before it goes on anywhere, the preview too: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
+Every signed-in player may start the game on a preview deployed `--players`. So until the new text is live it goes on only with `_admins`; then take `_admins` off the line and deploy the preview.
+
+**The bucket and the upload: the owner does these, on a Mac, not an agent.** Lines to paste into Terminal, one at a time. Needed: this repository on the
+Mac, Homebrew, Node 20 or later, and the app CM 01-02 Bosman Edition. Tigris's website (console.storage.dev) could do steps 3 to 5, but it shows a new key's secret on the
+screen; the commands do not. Never `fly storage create`: that one gives the site's app another bucket and key in place of the private ones.
+
+1. **Install Tigris's command.** `brew install tigrisdata/tap/tigris`, then `tigris --version`. You should see a version number.
+2. **Sign in.** `tigris login`. The browser opens; sign in to your own Tigris account there. Then `tigris whoami`: it should name you. If you have more than one organization,
+   `tigris orgs select` chooses the one for the new bucket.
+3. **Make the public bucket.** `tigris buckets create cm0102-public-files --public`. You should see that it was made. If the name is taken, choose another (small letters,
+   digits and `-`, no dot) and use it in every line below. If Tigris asks for a payment method first, add it on its website, not in a chat.
+4. **Let web pages read it.** `tigris buckets set-cors cm0102-public-files --origins '*' --methods GET,HEAD --override`. Then `tigris buckets get cm0102-public-files`: its
+   access should be public. Every page may read it: the files are free for everyone, and no cookie goes along.
+5. **Try the upload; nothing is sent.** First `cd ~/Documents/Projects/cm0102-web && git pull` (your folder of this repository), then:
+   `node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files`.
+   It may be quiet for some minutes. You should see "135 files of the manifest (wav)" and "the dry run: nothing was uploaded".
+6. **Make a key for the upload.** It goes into a file, not onto the screen. Do not open that file, and do not send it to anyone, an agent included:
+   `tigris access-keys create cm0102-upload --bucket cm0102-public-files --role ReadWrite --default-permissions disable --for aws --env ~/cm0102-upload.env`.
+   You may see the key's id (`tid_...`); that is no secret. If you see anything that starts with `tsec_`, go to step 9 at once and begin again at step 6.
+7. **Upload.** In place of PRIVATE put the name of the bucket that holds the players' saves (on Fly's page of the app, or in `tigris buckets list`), so that the tool can refuse it:
+   `BUCKET_NAME=PRIVATE node web/deploy/public-files.mjs --game "/Applications/CM 01-02 Bosman Edition.app/Contents/Resources/game" --kinds wav --bucket cm0102-public-files --upload --key-file ~/cm0102-upload.env`.
+   You should see "uploaded 135 to cm0102-public-files; 0 were there already". If it stops half way, the same line goes on where it was.
+8. **Look at it as a player's browser does.** `node web/deploy/public-files.mjs --kinds wav --check https://cm0102-public-files.t3.tigrisfiles.io`. The last line must be "all ok".
+9. **Throw the key away**, also if something failed. `tigris access-keys list` shows the id of `cm0102-upload`; then `tigris access-keys delete tid_...` with that id,
+   `rm ~/cm0102-upload.env` and `tigris logout`. The files stay and can be read; nobody can change them with that key any more.
+10. **Tell the orchestrator** the bucket's name and the lines that step 8 printed. Nothing else is needed, and no key.
+
+What this rests on: Tigris's pages (web-console, buckets/public-bucket, buckets/cors, iam/manage-access-key, cli) and the help of its command, version 3.21.2, read on
+2 January 2027. Nobody has run these lines with an account yet, so the words that Tigris's command prints may differ. ReadWrite may list, read, write and delete files in this one bucket and may not change
+its settings; an IAM policy could leave out reading and deleting too, at the price of two more steps, for a key that lives for minutes. The tool never writes over a file.
+
+In a cloud session put `NODE_USE_ENV_PROXY=1` before each, and its network must allow `t3.storage.dev` and the bucket's address. Run `--check` before the
+setting goes on, and after each upload. A changed file gets a new name; the old object stays, for pages of before.
+
+**Packed files.** An object has one form: packed with brotli where that saves a tenth, with `Content-Encoding: br`. Tigris's documentation says nothing of
+compression or `Accept-Encoding`, so nobody may count on it to unpack for a browser that does not take br; `--check` prints what it does. Such a browser gets
+bytes of another size or sha256, and the page asks our server, which looks at `Accept-Encoding`. Every browser that can run the game takes br over https.
+
+**The trial's numbers**, on the preview (with `_admins`, by an admin), in a new private window each time, a few starts with the setting and a few without:
+
+| What | Where |
+|---|---|
+| Time to the first start | the engine log: `page: <n> files in <s> s` |
+| Files that came from our server instead, and why | the engine log: `page: the public address: 135 files from there, 0 from our server`; and `fly logs`: `public game files: <n> … went out from this server`, about a minute after the last one (also an old page, and visits outside the share; with `_admins`, an admin's only) |
+| Wrong bytes | `wrong bytes: <n>` in the same line of the engine log, and `--check` |
+| Failed starts | the admin page's reports with "A game file did not load": the log in them has the same line |
+
+The page sends no count of these: the privacy page lists what the statistics send, and this is not in it.
+
+**The way back:** `CM_PUBLIC_FILES=off` for the site, or take the line out, and deploy. At once: `fly secrets set -a <app> CM_PUBLIC_FILES=off`. Nothing is to be done in
+the browsers. If the bucket itself is the trouble, pages already ask our server.
 
 ## Settings kept in the repository (server-settings.txt)
 

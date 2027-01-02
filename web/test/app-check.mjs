@@ -5,7 +5,7 @@
 // and what ten openings leave; a file that does not come, another release on the server, and the files in the background
 // for a start without a connection.
 // Needs Playwright and the checks' build: node web/build-app.mjs --check, then
-// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, noCache, squadHub, ahead>]
+// NODE_PATH=$(npm root -g) node web/test/app-check.mjs [screenshot folder] [--only=<a part: theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, fewerFiles, noCache, squadHub, ahead>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -41,6 +41,7 @@ async function theScreen() {
   const at = await front(), { BASE } = at;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   ctx.setDefaultTimeout(8000);
+  ctx.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
   await ctx.addInitScript(seen);
   const p = await ctx.newPage(), asked = at.asked, errors = [], logs = [];
   p.on('pageerror', (e) => errors.push(String(e)));
@@ -236,6 +237,7 @@ async function onAPhone() {
   const { defaultBrowserType, ...phone } = devices['Pixel 7'];
   const c = await browser.newContext(phone);
   c.setDefaultTimeout(8000);
+  c.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
   await c.addInitScript(seen);
   const q = await c.newPage();
   await q.goto(BASE);
@@ -260,6 +262,7 @@ const visit = async (at, { init, ctx } = {}) => {
   if (!ctx) {
     ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
     ctx.setDefaultTimeout(8000);
+    ctx.setDefaultNavigationTimeout(60000);            // eleven parts open their pages at once
     await ctx.addInitScript(seen);
     if (init) await ctx.addInitScript(init);
   }
@@ -377,6 +380,65 @@ async function smallNewGame() {
   check('a small new game is made, with no last line: no longer marked, so a later stop is none of a new game', !await marked() && /the new game is made/.test(await logOf(p)), (await logOf(p)).slice(-200));
   check('and the screens are kept for a start without a connection', await keptLog(p));
   await ctx.close();
+}
+
+// The release that no longer lists the files the game never opens (gamefiles.js): for who has them, for the copy of the release before,
+// and for a tab of that release.
+async function fewerFiles() {
+  const unused = ['cm0102_GDI.exe', 'Data/Cpuinf32.dll', 'Editor/faq.txt'];
+  const here = (p) => p.evaluate(async (names) => { const l = (await (await caches.open('cm0102-game-files')).keys()).map((r) => decodeURIComponent(new URL(r.url).pathname.slice(6))); return [names.filter((n) => l.includes(n)).length, l.length]; }, unused);
+  const pointsTo = (p, r) => p.waitForFunction((w) => document.getElementById('log').textContent.includes(w), `without a connection: release ${r}`, { timeout: 60000 }).then(() => true, () => false);
+  const pruned = async (p, n) => { for (let i = 0; i < 40; i++) { if ((await here(p))[0] === n) return true; await p.waitForTimeout(250); } return false; };
+  const has = async () => {
+    const at = await front();
+    Object.assign(at, { release: 'r1', unused });
+    let { ctx, p } = await visit(at);
+    await toGame(p);
+    await loadGame(p);
+    await keptLog(p, 90000);
+    const [n, all] = await here(p);
+    check('fewer files: the release before kept them all, and is the copy', n === 3 && (await copies(p)).copy === 'r1', JSON.stringify([n, all]));
+    await p.close();
+    // The next release, with other screens: the copy waits at the one before.
+    Object.assign(at, { release: 'r2', changed: true, unused: null }); at.games.length = 0;
+    ({ p } = await visit(at, { ctx }));
+    await toGame(p);
+    await p.waitForFunction(() => /copy .* stays at/.test(document.getElementById('log').textContent), null, { timeout: 30000 }).catch(() => {});
+    check('fewer files: who has the game files fetches none again, and sees no start box', at.games.length === 0 && /0 MB downloaded/.test(await logOf(p)), at.games.join(' '));
+    check('fewer files: the copy is still the release before, and has its files', (await copies(p)).copy === 'r1' && (await here(p))[0] === 3, JSON.stringify(await here(p)));
+    await emptyBrowserCache(ctx, p);
+    await p.close();
+    at.down = true;
+    const t0 = Date.now();
+    ({ p } = await visit(at, { ctx }));
+    await toGame(p).catch(() => {});
+    const took = Date.now() - t0, log = await logOf(p);
+    check('fewer files: so it starts without a connection as before, asking for nothing', await p.evaluate(() => Boolean(window.__fake)) && !/asked for again|did not come/.test(log) && took < 15000, `${took} ms`);
+    await p.close();
+    at.down = false;
+    ({ p } = await visit(at, { ctx }));
+    await toGame(p);
+    await loadGame(p);
+    check('fewer files: the copy moves to the new release', await pointsTo(p, 'r2'));
+    await p.close();
+    ({ p } = await visit(at, { ctx }));
+    await toGame(p);
+    check('fewer files: then they go, and only they', await pruned(p, 0) && (await here(p))[1] === all - 3, JSON.stringify(await here(p)));
+    await ctx.close();
+  };
+  const oldTab = async () => {
+    const at = await front();
+    Object.assign(at, { release: 'r1', unused });
+    const { ctx, p } = await visit(at);
+    await p.waitForSelector('#go', { state: 'visible', timeout: 30000 });
+    Object.assign(at, { release: 'r2', unused: null });
+    const t0 = Date.now();
+    await toGame(p).catch(() => {});
+    const log = await logOf(p);
+    check('fewer files: a tab of the release before, started after the deploy, plays without them', await p.evaluate(() => Boolean(window.__fake)) && unused.every((f) => log.includes(`page: ${f} did not come`)) && !/asked for again/.test(log) && Date.now() - t0 < 15000, `${Date.now() - t0} ms`);
+    await ctx.close();
+  };
+  await Promise.all([has(), oldTab()]);
 }
 
 // After a new release the copy still has the screens (review C244, C307).
@@ -793,7 +855,7 @@ async function ahead() {
 
 try {
   // The parts side by side, each on an address and in a browser context of its own.
-  await Promise.all([theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, noCache, squadHub, ahead].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
+  await Promise.all([theScreen, onAPhone, failures, kept, notYet, smallNewGame, newRelease, fewerFiles, noCache, squadHub, ahead].filter((part) => !only || part.name === only).map((part) => part().catch((e) => check(`${part.name} ran to its end`, false, e.stack))));
 } finally {
   await browser.close();
   await closeSite();

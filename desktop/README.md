@@ -85,8 +85,8 @@ browser host's part (slices 2 and 3), with the host's option "Friends on the PC 
   the body). It checks the list answer, the plain channel, packets both ways, the host away and back with the held
   click, a second connection with a new ticket, the host leaving, and the refusals (wrong password, a host that does
   not take friends on the PC game, a game that is not open).
-- CI (`.github/workflows/link-app.yml`): both of the above on Linux, the Rust tests on Windows, and the Windows build
-  with its installer, kept as the run's artifact `cm0102-link-windows-unsigned`.
+- Both of the above, with the window's check, run on Linux with `node web/test/run-all.mjs link`.
+- `.github/workflows/link-app.yml`, started by hand only: the same, the Rust tests on Windows, and the Windows build with its installer, kept as the run's artifact `cm0102-link-windows-unsigned`.
 
 Not tested yet:
 

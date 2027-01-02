@@ -12,8 +12,10 @@
 //   link). GitHub down: 502.
 // - No sign-in. At most RATE downloads and HEAD_RATE HEADs a minute from one address (yearlink.mjs addressKey: an IPv6
 //   /64 is one), 429 past. A failed look-up is kept FAIL_MS, and the page then links to GitHub's newest release.
+import { Readable } from 'node:stream';
 import { addressKey } from './yearlink.mjs';
 
+function* pieces(bytes, size = 65536) { for (let i = 0; i < bytes.length; i += size) yield bytes.subarray(i, i + size); }
 export const PATH = '/download/link-windows';
 export const LOOKUP_MS = 10 * 60000;
 export const MAX_BYTES = 64 << 20;
@@ -116,7 +118,7 @@ export function createLinkDownload({ repo = 'mikepenzin/cm0102-web', fetch = glo
       let bytes;
       try { bytes = await bytesOf(asset); } catch (err) { log(`link download: ${err.message}`); plain(res, 502, 'The download is not available now: try again later.'); return true; }
       res.writeHead(200, { ...head, 'Content-Length': String(bytes.length) });
-      res.end(bytes);
+      Readable.from(pieces(bytes)).pipe(res);          // as the client takes them: a cut download counts as what it got (sentbytes.mjs)
       log(`link download: ${asset.name} sent`);
       return true;
     },

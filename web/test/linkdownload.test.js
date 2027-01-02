@@ -224,3 +224,19 @@ test('C160 (4): many requests during a stall all settle by the deadline', async 
     assert.ok(Date.now() - t0 < 2000);
   } finally { s.close(); }
 });
+
+test('a download that is cut off did not hand the whole file to the connection (the count of the bytes sent, sentbytes.mjs)', async () => {
+  const file = Buffer.alloc(30e6, 7), one = { ...RELEASES[4], assets: [{ ...RELEASES[4].assets[0], size: file.length }] };
+  const dl = createLinkDownload({ fetch: async (url) => (url.includes('/releases') ? Response.json([one]) : new Response(file)) });
+  let sent = null;
+  const server = http.createServer((req, res) => { res.once('close', () => { sent = req.socket.bytesWritten; }); dl.handle(req, res, new URL(req.url, 'http://x')); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const get = (stop) => new Promise((done) => { let n = 0; const q = http.get({ port: server.address().port, path: PATH, agent: false }, (r) => { r.on('data', (b) => { n += b.length; if (n > stop) q.destroy(); }); r.on('close', () => done(n)); r.on('error', () => {}); }); q.on('error', () => {}); });
+  try {
+    assert.equal(await get(Infinity), file.length);
+    sent = null;
+    await get(1e6);
+    for (let i = 0; i < 200 && sent === null; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(sent > 1e6 && sent < file.length / 2, `${sent}`);
+  } finally { server.close(); server.closeAllConnections(); }
+});

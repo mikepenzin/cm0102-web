@@ -141,7 +141,7 @@ export async function fakeS3({ bucket = 'cm-test', accessKeyId = 'tid_test', sec
     if (req.method === 'PUT') {
       const meta = Object.fromEntries(Object.entries(req.headers).filter(([k]) => k.startsWith('x-amz-meta-')));
       const etag = `"${createHash('md5').update(data).digest('hex')}"`;
-      objects.set(key, { body: data, etag, type: req.headers['content-type'], meta, modified: new Date().toISOString() });
+      objects.set(key, { body: data, etag, type: req.headers['content-type'], cache: req.headers['cache-control'], encoding: req.headers['content-encoding'], meta, modified: new Date().toISOString() });
       return reply(200, '', { ETag: etag });
     }
     if (req.method === 'DELETE') {
