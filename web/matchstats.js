@@ -10,6 +10,8 @@ import { LENGTH, WIDTH, kindOf } from './matchplay.js';
 // 0x71e750), the last five minutes' possession +0x142 (refresh_possession_bar 0x71d9e0), and twenty players of 0x49 bytes from +0x190 (0x723350): none when
 // +0x1d is 0xfb, yellow cards +0x2c, a red one +0x2d, the minutes +0x30 replaced, +0x32 came on, +0x33 off injured, +0x34 sent off. The game shows each minute one higher.
 const SIDE = 0x625, MAN = 0x49, GOAL = 1, OWN = 2, PENALTY = 3, MISSED = 4, OFF = 5, HURT = 6;
+// The event after "GOAL FOR ...!!" (8191) is the scorer's, and what the record makes of it (0x72a292..0x72a459, its table at 0x72a9f4). A goal that is disallowed has none.
+const scorer = (id) => (id === 8141 ? 'own' : id === 8143 ? 'penalty' : id === 8140 || (id >= 8211 && id <= 8219) || id === 8468 ? 'goal' : null);
 
 export function matchRecord(v, entry) {
   const r = entry ? v.getUint32(entry + 0x5f, true) : 0;
@@ -48,6 +50,22 @@ export class MatchFigures {
     this.attacks = [];                                       // a tick with the ball at a man in the last third: [minute, side]
     this.tries = [];                                         // shots of the notes that the record has not counted: { side, x, y, rank, goal }
     this.shots = []; this.counted = [0, 0]; this.last = this.scored = null; this.booked = new Map(); this.cards = new Map(); this.came = new Map(); this.minutes = []; this.end = 495; this.from = this.notes.ticks > 200 ? null : 0;
+    this.goals = []; this.soon = []; this.score = null;      // the goals of the notes (events); those the record has not yet; the score that is shown
+  }
+
+  // The score, and the goal among the events, with the ball in the net. The record and the game's own score bar have a goal only when the last line of its step is told, seconds later; the notes have
+  // its count (engine +0xf5bd, +0xf5f3) with its line. At a quick speed it is the other way round: the game can be there while the ball still flies. game: the two numbers of the game's bar.
+  goal(picture, game) {
+    const n = this.notes;
+    if (n.match !== this.match || n.ticks < this.nextTick) this.restart();
+    this.follow();
+    this.goals = this.goals.filter((i) => i >= n.events - 500);
+    const told = this.goals.filter((i) => i < picture.told), there = told.filter((i) => !picture.flies(i)), sum = ([a, b]) => a + b, last = there.length ? n.event(there.at(-1)).goals : null, flies = told.find((i) => picture.flies(i));
+    const now = last && sum(last) > sum(game) ? last : game, due = flies === undefined ? null : n.event(flies).goals;
+    if (!due || !this.score || sum(now) < sum(due) || sum(this.score) >= sum(due)) this.score = [...now];
+    const had = this.record?.incidents.filter((i) => [GOAL, OWN, PENALTY].includes(i.what)).length ?? 0;
+    this.soon = there.filter((i) => i + 1 < n.events && scorer(n.event(i + 1).id) && sum(n.event(i).goals) > had).map((i) => { const e = n.event(i + 1); return { minute: this.minutes[Math.max(0, e.tick - 1)], what: scorer(e.id), id: e.who }; });
+    return this.score;
   }
 
   // Whether anything has changed.
@@ -80,6 +98,7 @@ export class MatchFigures {
     }
     for (this.nextEvent = Math.max(this.nextEvent, n.events - 500); this.nextEvent < n.events; this.nextEvent++) {
       const e = n.event(this.nextEvent), k = kindOf(e.id), was = this.last;
+      if (e.id === 8191) this.goals.push(this.nextEvent);
       if (e.id === 8185 && e.who >= 0) this.cards.set(e.who, [...(this.cards.get(e.who) ?? []), this.minutes[Math.max(0, e.tick - 1)]]);
       if (e.id === 8429 && this.scored) this.scored.goal = false;          // EVENT_GOAL_DISALLOWED, told after "GOAL FOR ...!!": the shot stays, without the ring
       if (k === '-') continue;
@@ -117,6 +136,7 @@ export class MatchFigures {
       if (i.what === GOAL) add(i.minute, 'goal', i.id); else if (i.what === PENALTY) add(i.minute, 'penalty', i.id); else if (i.what === MISSED) add(i.minute, 'missed', i.id);
       else if (i.what === OWN) add(i.minute, 'own', i.id, { side: 1 - side(i.id) }); else if (i.what === OFF) add(i.minute, 'red', i.id); else if (i.what === HURT) add(i.minute, 'hurt', i.id);
     }
+    for (const g of this.soon) add(g.minute, g.what, g.id, g.what === 'own' ? { side: 1 - side(g.id) } : {});
     // A second yellow card is the red one: one row.
     const sent = new Set(r.incidents.filter((i) => i.what === OFF).map((i) => i.id));
     for (const m of r.men) for (const minute of (this.booked.get(m.id) ?? []).slice(0, sent.has(m.id) ? 1 : undefined)) add(minute, 'yellow', m.id);

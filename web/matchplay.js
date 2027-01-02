@@ -547,6 +547,8 @@ export class MatchPicture {
   standing = null;
   // A goal is told and not played out yet.
   get owes() { return this.brief ? this.moments.some((m) => m.sure && m.at && !m.done) : this.lines.some((l) => l.goal); }
+  // A goal (its event) that is told and not in the net yet; when it is there, or was told where nobody saw the pitch, the score has it (matchstats.js). Twenty seconds at most, so that the score is never held for good.
+  flies(event) { return this.due.some((l) => l.event <= event) || this.lines.some((l) => l.goal && l.event <= event && this.wall - l.at < 20); }
   get playing() { return !this.brief || Boolean(this.moment?.on); }
 
   // The match went on: what of it may be drawn now.

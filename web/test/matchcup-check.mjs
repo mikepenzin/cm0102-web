@@ -260,8 +260,10 @@ try {
     for (const gone of [10000, 30000]) {
       await runs(); const before = (await now()).lines; await p.evaluate(() => { window.__raf = window.requestAnimationFrame; window.__kept = []; window.requestAnimationFrame = (f) => (/picture\.brief/.test(String(f)) ? window.__kept.push(f) : window.__raf.call(window, f)); });
       await wait(gone); const at = Date.now(); await p.evaluate(() => { window.requestAnimationFrame = window.__raf; for (const f of window.__kept) window.requestAnimationFrame(f); });
+      // Between two lines the game's own bar is empty too: then there is no text to have.
+      const own = await p.evaluate(() => { const v = new DataView(wasmMemory.buffer), w = v.getUint32(0xb74c4c, true) + 0xba95e + v.getInt32(v.getUint32(0xb74c32, true) + 0x54, true) * 0x18c; return Boolean(v.getUint32(w + 0x0c, true) & 1 && v.getUint8(w + 0x80)); });
       const text = await until(() => p.evaluate(() => { const V = window.__matchView; return !V.shown || (document.getElementById('matchview-say').textContent !== '' && V.picture.said >= V.notes.lines - 1); }), 20000), back = (await now()).lines, s = await screen(); await wait(30000); await runs(); const later = (await now()).lines;
-      check(`${gone / 1000} s in another tab: the bar has the newest line at once, and the match goes on`, text !== null && text < 2500 && later > back, `${back - before} lines meanwhile, text after ${text} ms (shown ${s.shown}), ${later - back} more in ${Math.round((Date.now() - at) / 1000)} s`);
+      check(`${gone / 1000} s in another tab: the bar has the newest line at once, and the match goes on`, (!own || (text !== null && text < 2500)) && later > back, `${back - before} lines meanwhile, text after ${text} ms${own ? '' : ', the game had none'} (shown ${s.shown}), ${later - back} more in ${Math.round((Date.now() - at) / 1000)} s`);
     }
     // The match stops for a question meanwhile, or while the player watches (Tactics): back from it nothing from before is kept back, and what was watched is not skipped.
     for (const away of [true, false]) {
@@ -326,6 +328,13 @@ try {
       if (v.getUint32(w + 0x0c, true) & 1) for (let e = w + 0x80; e < w + 0x18c && v.getUint8(e); e++) s += String.fromCharCode(v.getUint8(e));
       return [clean(s), V.shown ? (q.scrollWidth <= q.clientWidth + 1 ? q.textContent : '') : clean(s), V.shown];
     };
+    // The two numbers of the game's score bar: the first widgets of digits alone over the tabs, from the left.
+    W.numbers = () => {
+      const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true); if (!top || v.getUint32(top, true) !== 0x718e90) return '';
+      const base = v.getUint32(0xb74c4c, true) + 0xba95e, minute = v.getInt32(top + 0x14 + 24, true), all = [];
+      for (let i = 0; i < 40; i++) { const w = base + i * 0x18c; if (i === minute || !(v.getUint32(w + 0x0c, true) & 1) || v.getInt32(w + 0x14, true) > 80) continue; let s = ''; for (let e = w + 0x80; e < w + 0x88 && v.getUint8(e); e++) s += String.fromCharCode(v.getUint8(e)); if (/^\d{1,2}$/.test(s.trim())) all.push([v.getInt32(w + 0x10, true), s.trim()]); }
+      return all.length === 2 ? all.sort((a, b) => a[0] - b[0]).map((a) => a[1]).join('-') : '';
+    };
     const mark = (frame) => { const [game, ours, on] = bars(); for (const o of open) { if (frame && game === o.text) o.game = true; if (ours === o.text) { if (!o.told && !on) W.usual++; o.told = true; } } };
     // A line that is over: seen, or on the game's bar alone (hidden), or on neither (both): the engine was so far behind that it came and went between two frames.
     const close = (keep) => { while (open.length > keep) { const o = open.shift(); if (o.told) W.told++; else (o.game ? W.hidden : W.both).push([o.read, o.text]); } };
@@ -337,6 +346,16 @@ try {
       // ran: how long the match has run, with the option on or off: not its stops (half time), nor a screen over it.
       if (was) { const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true); if (top && v.getUint32(top, true) === 0x718e90 && v.getInt32(top + 0x1c, true) === 4) W.ran = (W.ran ?? 0) + now - was; }
       if (was) W.times.push(now - was); was = now;
+      // The score: for each "GOAL FOR" when its line was on the game's bar, when on ours, when the ball was in the net, when the game's own score changed, when the one the player sees did, and when the list of events had it. With the option off the game's alone.
+      if (now - (W.scoreAt ?? 0) > 15 && document.body) {
+        W.scoreAt = now; const Z = W.score ??= { goals: [], was: {} }, [game, ours, on] = bars(), nums = W.numbers(), mine = [...document.querySelectorAll('#matchview-score b')].map((b) => b.textContent).join('-'), told = (s) => s.startsWith('GOAL FOR'), at = Math.round(now), last = () => Z.goals.findLast((g) => at - g.line < 30000) ?? {};
+        const x = { nums, seen: on && mine ? mine : nums, net: P?.goals ?? 0, list: V?.figures?.events.filter((e) => ['goal', 'own', 'penalty'].includes(e.what)).length ?? 0 };
+        if (told(game) && !told(Z.was.game ?? '')) Z.goals.push({ text: game, line: at, from: Z.was.seen, on });
+        if (told(ours) && !told(Z.was.ours ?? '')) last().ours ??= at;
+        for (const k of ['net', 'list']) if (x[k] > (Z.was[k] ?? 0)) last()[k] ??= at;
+        for (const k of ['nums', 'seen']) if (nums && Z.was[k] && x[k] && x[k] !== Z.was[k]) { const g = last(); g[k] ??= at; g[`${k}To`] ??= x[k]; (Z.all ??= []).push([at, k, x[k]]); }
+        Z.was = { ...x, nums: x.nums || Z.was.nums, seen: x.seen || Z.was.seen, game, ours };
+      }
       if (!P || !N) { places.clear(); return; }
       for (; read < N.lines; read++) { open.push({ read, text: clean(N.line(read).text) }); const e = N.line(read).event; if (e && N.event(e - 1).id === 8191) { W.goals++; (W.goalAt ??= []).push(now); } }
       if (!V.shown) (W.away ??= []).push(now);
@@ -403,7 +422,7 @@ try {
   let last = '', moved = '', since = Date.now(), stop = 0, large = false, started = false; const log = [];
   for (const until = Date.now() + 1500000; Date.now() < until;) {
     s = await screen();
-    if (s.fn === '899ea0') { check('the game asks (tactics or penalty takers): nothing of ours on its screen', !await p.evaluate(() => window.__matchView?.shown || !document.getElementById('matchview-open').hidden)); await shot('asks'); await press(1120, 754); await wait(1200); continue; }
+    if (s.fn === '899ea0') { check('the game asks (tactics or penalty takers): nothing of ours on its screen', !await p.evaluate(() => window.__matchView?.shown || !document.getElementById('matchview-open').hidden || !document.getElementById('matchview-score').hidden)); await shot('asks'); await press(1120, 754); await wait(1200); continue; }
     const yes = find(s, /^Yes$/); if (yes) { await press(yes[1], yes[2]); await wait(900); continue; }          // no captain any more: back to the match?
     if (s.fn !== '718e90') { await wait(300); if (++stop > 40) throw new Error(`another screen: ${s.fn}`); continue; }
     stop = 0;
@@ -437,6 +456,8 @@ try {
     if (minute > 92 && !had.extra && s.st === 4 && s.bars >= 40 && !kicks) { had.extra = true; check('extra time: the chart to 120 minutes, on the pitch', s.shown && s.men.every((n) => n > 6 && n < 12), JSON.stringify([s.minute, s.men, s.bars])); await wait(1500); await shot('extra-time'); }
     if (kicks && !had.kicks && !(flag('--late') && s.st !== 3)) { had.kicks = true; await wait(800); if (flag('--late')) { const k = await screen(), had6 = await p.evaluate(() => window.__owed ?? 0); await shot('late'); check('back from Penalty Takers the pitch is there for a goal owed, at the stop, unless it had its six seconds before (from Medium on the match waits for the pitch)', (k.shown || had6 > 5.5) && !k.full && k.st === 3, JSON.stringify([k.shown, k.full, k.st, had6])); } for (let i = 0; i < 40 && (await screen()).shown; i++) await wait(200); await wait(300); const k = await screen(); if (flag('--late')) { const o = await p.evaluate(() => window.__owed); check('a goal owed at the kicks: the pitch stays for it, six seconds at most', o > 5.5 && o < 7, String(o)); } if (!off) check('the shoot-out is on the usual screen, no pitch, no large view, no button', !k.shown && !k.full && !k.button, JSON.stringify([k.shown, k.full, k.button])); }
     if (kicks && s.st === 4) { had.shoot = true; if (look && Math.random() < 0.2) await shot('kicks'); }
+    // The page's score before the game's own has followed, and after it: the same look.
+    if (look && !off && had.score !== 2 && s.shown) { const [mine, own] = await p.evaluate(() => [[...document.querySelectorAll('#matchview-score b')].map((b) => b.textContent).join('-'), window.__watch.numbers()]); if (!had.score && mine !== own) { had.score = 1; await shot('score'); } else if (had.score === 1 && mine === own) { had.score = 2; await shot('score-after'); } }
     for (const [k, re] of [['penalty', / penalty /], ['missed', / missed /], ['red', / red /]]) if (!had[k] && s.events.some((e) => re.test(e))) { had[k] = true; await shot(k); console.log(`… ${k}: ${s.events.filter((e) => re.test(e)).join(', ')}`); if (k === 'red' && s.men) console.log(`… men on the pitch: ${s.men}`); }
     if (flag('--quick') && find(s, /^Quick Result/) && !started) { started = true; const q = find(s, /^Quick Result/); await press(q[1], q[2]); await wait(300); continue; }
     if (s.st !== 4 && find(s, /^Kick/) && !started) { started = true; if (flag('--pause')) await before(); await wait(600); await press(72, 160); }
@@ -459,7 +480,7 @@ try {
   if (had.red && !off) { const gone = [0, 1].map((k) => s.events.filter((e) => / red /.test(e)).filter((e) => s.reds[s.events.indexOf(e)] === k).length); check('after a red card that side has a man fewer on the pitch', s.men.every((n, k) => n <= 11 - gone[k] && n >= 7), JSON.stringify([s.men, gone])); }
   const r = await p.evaluate(() => { const W = window.__watch, P = window.__matchView?.picture ; W.end(); const N = window.__matchView?.notes, t = [...W.times].sort((a, b) => a - b), l = P ? [...P.delays].sort((a, b) => a - b) : [], at = (a, q) => (a.length ? Number(a[Math.floor((a.length - 1) * q)].toFixed(2)) : null);
     const H = W.human && { ...W.human, kept: W.human.kept.map((d) => (d.kept ?? 0)).sort((a, b) => a - b) }; if (H) { const k = H.kept; H.kept = { median: at(k, 0.5), nine: at(k, 0.9), most: at(k, 1), over3: k.filter((x) => x > 3).length }; for (const n of ['secs', 'most', 'ballMost', 'loose']) H[n] = Number(H[n].toFixed(1)); }
-    return { path: W.path, human: H, ran: Math.round((W.ran ?? 0) / 1000), rows: W.rows ?? null, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
+    return { score: W.score?.goals ?? [], path: W.path, human: H, ran: Math.round((W.ran ?? 0) / 1000), rows: W.rows ?? null, ahead: [W.ahead?.length ?? 0, W.moves ?? 0, (W.ahead ?? []).sort((a, b) => b[0] - a[0]).slice(0, 3)], lines: N?.lines ?? 0, told: W.told, usual: W.usual, hidden: W.hidden, both: W.both.length, early: W.early, goals: W.goals, goalsDrawn: P?.goals ?? 0, goalsAway: (W.goalAt ?? []).filter((g) => [g, g + 1300].every((x) => (W.away ?? []).some((a) => Math.abs(a - x) < 100))).length, goalsDue: (W.goalAt ?? []).filter((g) => !(W.away ?? []).some((a) => Math.abs(a - g) < 300)).length, drawn: l.length, skipped: P?.skipped ?? 0, cuts: P?.cuts ?? 0, delay: [at(l, 0.5), at(l, 0.9), at(l, 1)], goalDelay: P ? [at([...P.waits].sort((a, b) => a - b), 0.5), at([...P.waits].sort((a, b) => a - b), 1)] : null, moments: P?.drawn, played: Number(((W.played ?? 0) / (W.seen || 1)).toFixed(2)), noBall: W.noBall ?? 0, jumps: W.jumps, far: Number(W.far.toFixed(1)), ms: [at(t, 0.5), at(t, 0.95), at(t, 1)] }; });
   if (value('--notes')) writeFileSync(value('--notes'), await p.evaluate(() => JSON.stringify(window.__watch.notes.all)));
   if (value('--notes')) writeFileSync(`${value('--notes')}.names.json`, await p.evaluate(() => JSON.stringify(Array.from({ length: 40 }, (_, i) => window.__matchView.notes.player(i).name))));
   if (flag('--away')) console.log(`path\n${(r.path ?? []).join('\n')}`); delete r.path;
@@ -469,6 +490,9 @@ try {
     if (r.human?.secs > 20) check('the match waits for the pitch: nobody runs quicker than a man can, no ball too quick, no cut and no slide', r.human.men === 0 && r.human.ball === 0 && r.human.cuts <= 1 && r.human.glides === 0, JSON.stringify(r.human));
     check('the ball is on the pitch all the time', r.noBall <= 2, `${r.noBall} frames without`);
     if (flag('--away')) check('a goal told on the usual screen is not played on the pitch afterwards', r.goalsDrawn <= r.goals - r.goalsAway && had.times > 3, `${r.goalsDrawn} of ${r.goals} drawn, ${r.goalsAway} told there, ${had.times} times away`);
+    // The score and the goal among the events: with the ball in the net, never before, and the game's own numbers are the same in the end.
+    { const g = (r.score ?? []).filter((g) => g.on && g.ours && g.net), bad = g.filter((g) => g.numsTo && (!g.seen || g.seen < Math.max(g.ours, g.net) - 60 || g.seen > g.net + 400 || g.seenTo !== g.numsTo || !g.list || g.list < g.net - 60 || g.list > g.net + 800));
+      check('the score at the top and the goal in the list change when the ball is in the net', bad.length === 0, JSON.stringify(g.map((g) => [g.seenTo, g.seen - g.ours, g.net - g.ours, g.list - g.ours, `the game's own ${g.nums - g.ours}`]))); }
     check('no goal before its line, every goal drawn', r.early === 0 && r.goalsDrawn >= r.goalsDue, `${r.goalsDrawn} of ${r.goals}, ${r.goals - r.goalsDue} of them told while the game showed another screen`);
     if (!phone && r.rows !== null) check('the list of events beside the pitch shows at least four rows', r.rows >= 4, `${r.rows}`);
     check('no move on the pitch before the line that tells it', r.ahead[0] === 0, `${r.ahead[0]} of ${r.ahead[1]}${r.ahead[0] ? `, the earliest ${JSON.stringify(r.ahead[2])}` : ''}`);

@@ -318,7 +318,8 @@
      the game's own there: the bar's blue goes through, a light edge at the top and the left, a dark one below and at the right. */
   #matchview { position: absolute; z-index: 2; display: grid; gap: 5px; background: #0a0f14; color: #fff; pointer-events: none; line-height: 1.25; user-select: none; -webkit-user-select: none;
     opacity: .999; }      /* not quite opaque: else Chromium's software drawing leaves out the game's canvas under it and shows a strip of plain colour beside its edge */
-  #matchview[hidden], #matchview-open[hidden] { display: none; }
+  #matchview[hidden], #matchview-open[hidden], #matchview-score[hidden] { display: none; }
+  #matchview-score { margin: 0; pointer-events: none; } #matchview-score b { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 1px 2px 2px rgba(0, 0, 0, .3); }
   #matchview p, #matchview ul { margin: 0; padding: 0; list-style: none; }
   #matchview-field { position: relative; grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; background: #12291e; }
   #matchview-pitch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -1438,6 +1439,7 @@
     <canvas id="canvas" tabindex="0" width="1280" height="800" aria-label="The game" data-t-attr="aria-label"></canvas>
     <div id="fx" aria-hidden="true"></div>
     <button id="matchview-open" data-gate="match-view" aria-pressed="false" hidden></button>
+    <p id="matchview-score" data-gate="match-view" data-raw aria-hidden="true" hidden><b></b><b></b></p>
     <section id="matchview" data-gate="match-view" hidden>
       <div id="matchview-field"><svg id="matchview-pitch" aria-hidden="true"></svg>
         <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="less" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg></div>

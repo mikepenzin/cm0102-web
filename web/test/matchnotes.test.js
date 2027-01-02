@@ -630,3 +630,42 @@ test('the page was out of sight (another tab) while the match went on: what was 
   // A goal told before, and not in the net yet, is still played after a short absence.
   { const { m, V, put, run } = patient(); for (let i = 0; i < 3; i++) put(10); put(11, { event: { id: 8191, ball: [4, 11] } }); m.L.push({ event: 1, text: 'GOAL' }); for (let k = 0; k < 300 && !V.owes; k++) run(1 / 60); assert.ok(V.owes); for (let k = 0; k < 3; k++) { put(10, { event: { id: 8311 } }); m.L.push({ event: k + 2, text: 'y' }); } V.missed(3); run(8); assert.equal(V.goals, 1); }
 });
+
+// The score at the top and the goal among the events change when the ball is in the net, not when the game's own bar follows, after the last line of the step (4 to 10 s later at Medium).
+const scored = () => {
+  const { m, V, put, run } = patient(), F = new MatchFigures(m.n), record = { minute: 30, end: 495, shots: [0, 0], five: null, incidents: [], men: [] };
+  F.read(record); const see = (game) => { F.goal(V, game); return [F.score.join('-'), F.events.map((e) => `${e.what} ${e.id} ${e.side}`).join()]; };
+  // A goal as the engine notes it: the event, the scorer's (none when it is disallowed), and the count, which the notes have when its line is told.
+  const goal = (who, goals, { by = 8140, x = 11 } = {}) => { put(x === 11 ? 10 : 1); put(x, { event: { id: 8191, who, ball: [4, x], goals } }); const i = m.E.length; m.E.push(by === null ? { tick: m.n.ticks, id: 8429, who: -1, other: -1, ball: null, goals } : { tick: m.n.ticks, id: by, who, other: -1, ball: null, goals }); return () => m.L.push({ event: i, text: 'GOAL FOR' }); };
+  return { m, V, put, run, F, record, see, goal };
+};
+
+test('the score changes when the ball is in the net: not before the line, and not seconds after it', () => {
+  const { V, put, run, see, goal } = scored(); for (let i = 0; i < 3; i++) put(8); run(2);
+  const tell = goal(9, [1, 0]); for (let k = 0; k < 120; k++) { run(1 / 60); assert.deepEqual(see([0, 0]), ['0-0', ''], 'no line yet'); }
+  tell(); let line = null, at = null;
+  for (let k = 0; k < 900 && at === null; k++) { run(1 / 60); const [s, list] = see([0, 0]); if (V.said && line === null) line = V.wall; if (s === '1-0') { at = V.wall; assert.equal(V.goals, 1, 'the ball is in the net'); assert.equal(list, 'goal 9 0'); } else assert.equal(V.goals, 0, 'in the net, and the score has not changed'); }
+  assert.ok(at !== null && at >= line && at - line < 1.2, `${at - line} s after the line`);
+});
+
+test('the score: the game follows, and nothing is counted twice; an own goal, a penalty, two goals, one that is disallowed', () => {
+  const { V, put, run, F, record, see, goal } = scored(); for (let i = 0; i < 3; i++) put(8); run(2);
+  goal(9, [1, 0])(); run(9); assert.deepEqual(see([0, 0]), ['1-0', 'goal 9 0']);
+  record.incidents = [{ id: 9, what: 1, minute: F.events[0].minute }]; F.read({ ...record }); assert.deepEqual(see([1, 0]), ['1-0', 'goal 9 0']);
+  // Before the game has the second, the third is told too. The own goal is the other side's.
+  goal(25, [2, 0], { by: 8141 })(); run(9); goal(29, [2, 1], { by: 8143, x: 0 })(); run(18); assert.equal(V.goals, 3); assert.deepEqual(see([1, 0]), ['2-1', 'penalty 29 1,own 25 0,goal 9 0']);
+  record.incidents.push({ id: 25, what: 2, minute: 1 }, { id: 29, what: 3, minute: 1 }); F.read({ ...record }); assert.deepEqual(see([2, 1])[0], '2-1'); assert.equal(F.events.length, 3);
+  // "GOAL FOR ...!!", and then it does not stand: the game never counts it, nor does the page.
+  goal(9, [2, 1], { by: null })(); run(18); assert.equal(V.goals, 4); assert.deepEqual(see([2, 1])[0], '2-1'); assert.equal(F.events.length, 3);
+});
+
+test('the score at a quick speed: the game counts on while the ball is still on its way, and the page waits for it', () => {
+  const { m, V, put, run, F, record, see, goal } = scored(); V.patient = false; for (let i = 0; i < 3; i++) { put(8); run(0.3); } assert.equal(see([0, 0])[0], '0-0');
+  const tell = goal(9, [1, 0]); tell(); put(6); record.incidents = [{ id: 9, what: 1, minute: 1 }]; let before = 0;
+  for (let k = 0; k < 600; k++) { run(1 / 60); const s = see([1, 0])[0]; if (!V.goals) { before++; assert.equal(s, '0-0', 'the ball is not in the net'); } else assert.equal(s, '1-0'); }
+  assert.ok(before > 0 && V.goals === 1);
+  // Back from the usual screen, or from another tab: what was told there is over, and the score is the game's at once.
+  goal(9, [2, 0])(); V.back(m.n.lines, true); assert.equal(see([1, 0])[0], '2-0'); assert.equal(see([2, 0])[0], '2-0');
+  // Notes that begin in the middle of a match (the option switched on then): the score is the game's.
+  const b = scored(); assert.equal(b.see([3, 2])[0], '3-2');
+});

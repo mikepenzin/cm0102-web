@@ -55,11 +55,11 @@ export function overview(v) {
   // The tabs: the first row of three or more to click over the line, and the first such row under it (who scored can be clicked too).
   const wide = all.filter((w) => w.x1 > like.x2), rows = wide.filter((w) => w.flags & 2 && wide.filter((o) => o.flags & 2 && o.y1 === w.y1 && o.y2 === w.y2).length > 2);
   const roof = Math.min(...rows.filter((w) => w.y2 < line.y1).map((w) => w.y1)), floor = Math.min(...rows.filter((w) => w.y1 >= line.y2).map((w) => w.y1)), tabs = rows.filter((w) => w.y1 === roof);
-  const bar = wide.filter((w) => !(w.flags & 2) && w.y2 < roof).sort((a, b) => a.x1 - b.x1), clubs = bar.filter((w) => w.x2 - w.x1 > (line.x2 - line.x1) * 0.3), goals = bar.filter((w) => /^\d+$/.test(w.text.trim())).map((w) => w.text.trim());
+  const bar = wide.filter((w) => !(w.flags & 2) && w.y2 < roof).sort((a, b) => a.x1 - b.x1), clubs = bar.filter((w) => w.x2 - w.x1 > (line.x2 - line.x1) * 0.3), cells = bar.filter((w) => /^\d+$/.test(w.text.trim())), goals = cells.map((w) => Number(w.text));
   if (!Number.isFinite(roof) || !Number.isFinite(floor) || clubs.length < 2) return null;
   // Last 5 Mins as the game's own bar has it now (after the last whistle the record goes a step further than the bar): its two parts are the third and the fourth widget after value 0x21.
   const [h, a] = [3, 4].map((n) => { const w = all.find((o) => o.i === value(0x21) + n); return w ? w.x2 - w.x1 : 0; }), home = Math.round(100 * h / (h + a)), five = h + a > 0 ? [home, 100 - home] : null;
-  return { line, like, x1: Math.min(...tabs.map((w) => w.x1)), x2: Math.max(...tabs.map((w) => w.x2)), top: tabs[0].y2 + 6, bottom: floor - 6, clubs: [clubs[0], clubs[clubs.length - 1]], goals, minute: at(3)?.text.trim() ?? '', five };
+  return { line, like, x1: Math.min(...tabs.map((w) => w.x1)), x2: Math.max(...tabs.map((w) => w.x2)), top: tabs[0].y2 + 6, bottom: floor - 6, clubs: [clubs[0], clubs[clubs.length - 1]], cells, goals, minute: at(3)?.text.trim() ?? '', five };
 }
 
 // A goal told just before something that ends the pitch is played out first. hold(): whether the pitch stays once the kicks have begun; state: the match screen's (3: a stop).
@@ -92,6 +92,7 @@ export function kits(clubs) {
 
 // Up to this Commentary Speed (Fastest 10, Faster 15) only the main moments are played out: a line stands too short there for the men to play it.
 const BRIEF = 15;
+const EDGE = 5;                                           // the raised edge of a number in the game's score bar, in its own pixels
 const CALM = 33;                                          // ms: the least often the pitch is drawn while the lines have their time (Fast and slower): the match does not wait for the processor then, and ten a second look like jumps
 export const mainOnly = (speed) => speed <= BRIEF;
 // At Medium 90, Slow 125 and Very Slow 150 the next line waits until the pitch has played the one on the bar, at Fastest and Faster until a goal is played out (src/recomp_rt/win/match_record.c, rt_web_match_hold).
@@ -154,7 +155,7 @@ function paint(c, root, w, h) {
 // module(): the engine; stage: the element the game's canvas lies in; on(): the option; calm(): the player wants less motion; flat: draw on canvases (paint).
 // The element's takes(x, y), for touch.js: whether a tap at this place of the page is ours.
 export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () => {}, log = () => {}, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, flat = false }) {
-  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events');
+  const $ = (q) => stage.querySelector(q), button = $('#matchview-open'), box = $('#matchview'), bar = $('#matchview-line'), [say, before] = bar.children, side = $('#matchview-side'), list = $('#matchview-events'), score = $('#matchview-score');
   // Where something is drawn: at, the element on the page; root, the SVG with its nodes (flat: beside the page, painted on a canvas in its place).
   const surface = (id) => {
     const e = $(id), c = flat && document.createElement('canvas');
@@ -263,8 +264,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     if (o) spot = o;
     if (some !== there) { there = some; button.hidden = !some; }
     if (full && (!there || stopped(v) || menuOpen(v))) full = false;
-    if (there) { kit = kits(o.clubs); five = o.five; lay(o); board(o); }
-    if (now && !late()) figures.read(matchRecord(v, entry(v)));
+    if (there) { kit = kits(o.clubs); five = o.five; lay(o); }
+    if (now && !late() && !picture.flies(Infinity)) figures.read(matchRecord(v, entry(v)));
+    if (there) { count(); board(o); }
     // Before the kick-off no man is placed: the usual screen stays, with our button, lit when the match will open on the pitch; a press changes that.
     const show = there && wanted && (notes.ticks > 0 || Boolean(early) || half), waits = there && wanted && !show;
     if (waits !== waiting) { waiting = waits; words(); }
@@ -284,6 +286,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       else if (unseen) { picture.missed(unseen); unseen = 0; }
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
+    numbers(v);
     if (shown) { speak(v); figure(); }
   }
 
@@ -340,7 +343,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     picture.brief = mainOnly(speed(v)); picture.calmly = calm(); picture.hasty = speed(v) < 90;
     picture.patient = !picture.brief && !picture.hasty && !picture.calmly && !menu && module()._rt_web_match_hold?.(holding ? 1 : 0) === 1;
     for (; dt > 0.1; dt -= 0.05) picture.frame(0.05);
-    picture.frame(dt);
+    const net = picture.goals; picture.frame(dt);
+    if (net !== picture.goals) look();                         // in the net: the score at once
     const waits = waitsFor(speed(v)) && !calm() && !menu && picture.plays;
     if (waits || holding) module()._rt_web_match_hold?.(waits ? 1 : 0);
     holding = waits;
@@ -362,15 +366,29 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   function board(o) {
     for (const [i, s] of ['home', 'away'].entries()) {
       const row = $(`#matchview-${s}`), c = o.clubs[i];
-      set(row.children[0], c.text.trim()); set(row.children[1], o.goals[i] ?? '');
+      set(row.children[0], c.text.trim()); set(row.children[1], String((figures?.score ?? o.goals)[i] ?? ''));
       style(row, { background: css(rgb(c.back)), color: css(rgb(c.ink)) });
     }
     set($('#matchview-minute'), o.minute);
   }
 
+  // The score as the pitch has it (matchstats.js goal): with two numbers in the game's bar, and notes of the match. Otherwise the game's own.
+  const count = () => (spot?.goals.length === 2 && notes?.ticks && picture && figures ? figures.goal(picture, spot.goals) : null);
+  // Over the two numbers of the game's score bar, all the time that the pitch is there, so that they look the same before and after the game's own have changed.
+  let scored = '';
+  function numbers(v) {
+    const on = shown && !full && !menuOpen(v) ? figures.score : null;
+    if (score.hidden !== !on) score.hidden = !on;
+    if (!on) { scored = ''; return; }
+    const c = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect(), size = module()?._rt_web_picture?.() ?? 0, k = c.width / (size >>> 16 || 1280), q = c.height / (size & 0xffff || 800), key = [on, c.left, c.top, c.width, c.height, s.left, s.top, ...spot.cells.flatMap((w) => [w.x1, w.y1, w.x2, w.y2, w.back, w.ink])].join();
+    if (key === scored) return;
+    scored = key;
+    spot.cells.forEach((w, i) => { const e = score.children[i], h = (w.y2 - w.y1 + 1 - 2 * EDGE) * q; set(e, String(on[i])); style(e, { left: c.left - s.left + (w.x1 + EDGE) * k, top: c.top - s.top + (w.y1 + EDGE) * q, width: (w.x2 - w.x1 + 1 - 2 * EDGE) * k, height: h, fontSize: h * 0.5, background: css(rgb(w.back)), color: css(rgb(w.ink)) }); });
+  }
+
   // The figures at the right. Drawn when something of them, the place or the language is another.
   function figure() {
-    const r = figures?.record, r0 = side.getBoundingClientRect(), key = [figures?.sign, r?.five ? five : null, figures?.shots.length, r0.width, r0.height, full, kit?.map((k) => k.disc)].join();
+    const r = figures?.record, r0 = side.getBoundingClientRect(), key = [figures?.sign, figures?.soon.length, r?.five ? five : null, figures?.shots.length, r0.width, r0.height, full, kit?.map((k) => k.disc)].join();
     if (!r || key === drawn || !r0.width) return;
     if (!drawn) parts = {};
     drawn = key;
@@ -514,7 +532,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
     gone = true;
     clearInterval(clock); cancelAnimationFrame(frame); ends.abort();
     frame = 0; notes = picture = figures = early = null; earlier = ''; players = []; kit = null; shown = there = full = holding = false;
-    box.hidden = button.hidden = true;
+    box.hidden = button.hidden = score.hidden = true;
   }
 
   return { refresh: look, over, takes, dispose, get picture() { return picture; }, get notes() { return notes; }, get early() { return early; }, get figures() { return figures; }, get shown() { return shown; }, get full() { return full; }, get pace() { return pace; }, get line() { return shown ? line : null; } };
