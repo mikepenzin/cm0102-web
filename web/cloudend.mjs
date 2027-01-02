@@ -10,8 +10,9 @@
 // A draw winner's prize keeps its own two weeks (draw.mjs, prizes/<id>.json deleteAfter), and so do the cloud saves of the
 // Christmas week (christmas.mjs).
 import { cloudEndMail } from './drawmail.js';
-import { drawHolds } from './christmas.mjs';
+import { PREFIX, drawHolds, holds, recordKey } from './christmas.mjs';
 import { careerFiles } from './careerfiles.mjs';
+import { ownersOfFiles, recordLists } from './storelists.mjs';
 
 const GRACE_DAYS = 14, DAY = 86400000;
 const CODES = ['es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
@@ -30,7 +31,7 @@ const locale = (lang) => (lang === 'en' || !tables[lang] ? 'en-GB' : lang);
 export const dayIn = (t, lang) => dayText(t, lang);
 const dayText = (t, lang) => new Date(t).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-// cloud: { planOfSub, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
+// cloud: { planOfSub, plansOf, accounts, dropCloudFiles }; from: 'YYYY-MM-DD' the rule starts; joinUrl: where to join again;
 // contact: the developer's address (CM_CONTACT), where a reply to the email goes.
 // christmas: christmas.mjs, whose covers(sub) says the Christmas rule has the account's cloud files (no goodbye then).
 export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = () => Date.now(), from = '2026-12-29', site = '', joinUrl = '', contact = '', christmas = null }) {
@@ -68,12 +69,33 @@ export function createCloudEnd({ s3, cloud, mail = null, log = () => {}, now = (
   // Not read (the store failed): nothing for this account now, the next hour tries again.
   const filesNow = (sub) => filesOf(sub).catch((err) => { log(`cloudend: ${sub}: its cloud files not read: ${err.message}`); return null; });
 
+  // Whom an hour has to look at, from the store's lists (storelists.mjs): a handful of requests however many accounts there are,
+  // where a look at one is some twelve reads and four lists. Left out is only an account for which the look below would do
+  // nothing now; what the lists do not tell for sure (a record or a plan not read) is looked at. Nothing is told or deleted
+  // on them: the look reads the account's record, plan, prize and files itself. A list that fails: no look this hour.
+  const records = recordLists(s3);
+  async function toLookAt(accounts) {
+    const [plans, recs, prizes, xmas, owners] = await Promise.all([cloud.plansOf?.(accounts.map((a) => a.sub)), records('cloudend/'), records('prizes/'), records(PREFIX), ownersOfFiles(s3)]);
+    return accounts.filter(({ sub }) => {
+      const key = `cloudend/${sub}.json`, plan = plans?.get(sub);
+      if (!plan || recs.failed.has(key)) return true;
+      const rec = recs.records.get(key);
+      if (plan.cloud) return Boolean(rec);                // Cloud Saves again: its record goes
+      if (rec?.deleted) return false;
+      const prize = prizes.records.get(`prizes/${sub}.json`);
+      if ((prize?.deleteAfter && !prize.kept && !prize.deleted) || drawHolds(prize, now())) return false;
+      if (christmas && holds(xmas.records.get(recordKey(sub)))) return false;
+      if (!rec) return owners.has(sub);
+      return !rec.deleteAfter || now() >= Date.parse(rec.deleteAfter);
+    });
+  }
+
   async function tick() {
     await loaded;
     const done = [];
     const accounts = await cloud.accounts();
     if (now() < start) return done;
-    for (const a of accounts) {
+    for (const a of await toLookAt(accounts)) {
       const key = `cloudend/${a.sub}.json`;
       const rec = await getJson(key);
       if (rec === undefined) continue;                    // not read is not "never told": the next hour
