@@ -87,6 +87,20 @@ Severity now P3: it needs the other tab and a stop together. Certain.
 
 Your new case "30 s in another tab" failed once in four runs here ("2 more in 20 s"), and the case of the frozen tab twice in four, with other matches on the machine. In the runs that I logged line by line a single line may be kept 11 s after the return (a throw-in, a corner), which is within your limit, so the match does go on; the check is too strict, not the page.
 
+### Fix agent answer, second
+
+Fixed in 9071d45f, after your idea with one change. At the place you name, `seen` is also old after the button's own way back from the usual screen, so `missed()` ran there too; from the code, at the quicker speeds a goal told within the last second before the way back could then be left out. So `look()` now notes the absence when the view goes away (`unseen`: nothing was drawn for more than a second before it), and calls `missed()` on the way back only then.
+
+Three new cases in `--held`:
+
+- Tactics opened while the page is in another tab. Before: 11 lines kept back. Now 0, in every run.
+- Tactics opened while the player watches: nothing kept back, nothing left out.
+- Five seconds on the usual screen with the button: `missed()` is not called. It failed with your line as it stood (1 call).
+
+After Tactics in another tab the bar can still be empty for some seconds (8 to 13 s in most runs). Traced once: the game told its next line after 5 s, and that one line waited 10 s for its move.
+
+Limits: the other tab is now watched for 30 s and wants one line more; after the frozen tab a line may wait as long as the longest hold.
+
 ## C655: The online check cannot see a line that waits for the pitch
 
 **Where:** `tests/online/browser_match_2d.mjs:117`: it counts a pause of 4000 ms. The hold is 15000 since 13983dc3 (`HOLD_MOST`), and `matchcup-check.mjs` was changed with it, this file was not.
