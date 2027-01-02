@@ -117,7 +117,7 @@ const watchHost = () => {
     { const q = m && v.getUint32(m + 0x5b, true); if (q && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 15000) W.held++; }          // the next line waits for the pitch (HOLD_MOST in match_record.c): never online
     W.ticks = t; W.drawn = P.goals; if (P.goals > W.goals) W.early++;
     if (!V.shown) { places.clear(); return; }
-    W.shown++; if (!P.ball && !P.out) W.noBall++;
+    W.shown++; if (!P.ball && !P.out && N.ticks) W.noBall++;          // before the first moment of the match there is none
     if (P.out || P.come) { places.clear(); glided = false; return; }          // half time: they run off, and come from the tunnel
     if (P.dim > 0.1 || P.cuts !== cuts) { cuts = P.cuts; places.clear(); }
     const men = P.places(); W.men = Math.min(W.men, men.length);

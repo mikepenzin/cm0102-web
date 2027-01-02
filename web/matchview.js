@@ -279,6 +279,8 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       words();
       if (o) lay(o);
       if (!shown) full = false;
+      // Nothing was drawn for a while before the view went away (another tab, and a question of the game in it): the same as in tick().
+      if (shown && seen && performance.now() - seen > 1000) picture.missed((performance.now() - seen) / 1000);
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     if (shown) { speak(v); figure(); }
