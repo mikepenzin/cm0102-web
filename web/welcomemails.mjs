@@ -1,0 +1,48 @@
+// The welcome on the first sign-in and the thank-you to a new member (web/README.md, "The site's emails"), through the queue
+// (mailqueue.mjs): an entry says whose, and the email is made from the account's or the membership's record when it goes.
+import { memberKey, normalEmail } from './billing.mjs';
+import { loaded, tOf } from './cloudend.mjs';
+import { signupMail, welcomeMail } from './drawmail.js';
+import { rank } from './levels.mjs';
+
+const DAYS = 7;                                            // older than this, neither is sent any more
+const LANGS = ['en', 'es', 'pt', 'it', 'fr', 'de', 'nl', 'da', 'no', 'sv'];
+const hashOf = (email) => /members\/(\w+)\.json/.exec(memberKey(email))[1];
+
+// cloud: accounts, memberships (cloud.mjs).
+export function createWelcomeMails({ s3, cloud, queue, site = '', joinUrl = '', contact = '', now = () => Date.now() }) {
+  const getJson = async (key) => { const b = await s3.getBuffer(key); return b ? JSON.parse(b.toString()) : null; };
+  const reply = contact ? { replyTo: contact } : {};
+  const langOf = async (sub) => { const l = (await getJson(`draw/entries/${sub}.json`))?.lang; return LANGS.includes(l) ? l : null; };
+
+  queue.kind('welcome', { tier: 1, days: DAYS, what: 'the welcome', make: async ({ id, lang }) => {
+    const a = await getJson(`accounts/${id}.json`);
+    if (!a?.email) return null;
+    await loaded;
+    return { to: a.email, ...reply, ...signupMail(tOf(LANGS.includes(lang) ? lang : 'en'), { name: a.name ?? '', email: a.email, site, joinUrl, contact }) };
+  } });
+  // member: the key of the membership's record (a hash of its email). Its level as it is now; over, or moved up since (that
+  // one's own thank-you says it): none.
+  queue.kind('thanks', { tier: 1, days: DAYS, what: 'the thank-you', make: async ({ id, member, level }) => {
+    const m = (await cloud.memberships({ fresh: true })).members.find((x) => x.key === member);
+    if (!m) { if (await s3.getBuffer(`members/${member}.json`)) throw new Error('its membership was not read'); return null; }
+    if ((m.until && Date.parse(m.until) <= now()) || rank(m.siteLevel) > rank(level)) return null;
+    await loaded;
+    const lang = id.startsWith('m-') ? 'en' : await langOf(id) ?? 'en';
+    return { to: m.email, ...reply, ...welcomeMail(tOf(lang), { email: m.email, level: m.siteLevel, site, contact }) };
+  } });
+
+  // cloud.mjs onAccountCreated and onMemberStarts.
+  async function hello({ sub, email, lang }) {
+    if (!email) return;
+    await queue.add('welcome', sub, 'first', { lang });
+    queue.kick();
+  }
+  async function welcome({ email, level }) {
+    const e = normalEmail(email), member = hashOf(e);
+    const sub = (await cloud.accounts().catch(() => [])).find((a) => normalEmail(a.email) === e)?.sub;
+    await queue.add('thanks', sub ?? `m-${member}`, level, { member, level });
+    queue.kick();
+  }
+  return { hello, welcome };
+}
