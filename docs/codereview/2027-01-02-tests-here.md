@@ -2,7 +2,10 @@
 
 2 January 2027, by the second reviewer. Base: main 984a8d68 (main is now at c007ec7b).
 
-**Verdict (second look, 2 January 2027, cbc59012, main c007ec7b merged in): C705 and C706 Fixed. Ready to merge as soon as the author's full run on cbc59012 ends with PASSED**; it was still running when this was written.
+**Verdict (second look, 2 January 2027, cbc59012, main c007ec7b merged in): C705 and C706 Fixed. READY to merge**: the author's full run on cbc59012 is "PASSED, 83 of 83 ok, 1 at the second try" (web, native, link; 44 min; Firefox and WebKit 12 of 12 at the first try).
+
+The second try was app-check.mjs: after a new game is made, and after another save is loaded, the line "the Angular screens are kept" has 30 s to come (`keptLog`), and did not beside the other checks. Alone it did. Not from this
+branch: no file of the page differs from main. Why is not proven: too short a wait under load is likely, not shown. Worth a look apart from this branch, because what it waits for is what keeps the screens for a start without a connection.
 
 First look, at 67b1d2da: not ready yet, C705 first.
 
