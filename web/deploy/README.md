@@ -836,6 +836,7 @@ Some game files can come from a public Tigris bucket of their own, not from this
 `<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100` in `server-settings.txt`: the address, the kinds (ends of names,
 with `-` between them) and the share of visits in %. Our server keeps every file and gives each one that does not come from there.
 **Before it goes to players: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
+That holds for the preview too while it is deployed `--players`: every signed-in player may start the game there, and the setting does not tell them from admins.
 
 **The bucket, once** (Tigris's pages: buckets/public-bucket, buckets/cors, cli/access-keys/create, iam/policies). In the Tigris console or with its
 command line, never with `fly storage create`: that one sets the app's own `BUCKET_NAME` and keys anew, which are the private bucket's.
