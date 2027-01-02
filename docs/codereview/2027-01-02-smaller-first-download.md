@@ -40,6 +40,16 @@ One new commit: the server still serves the 15 files, and no list names them; th
 
 **C657 is still open**: this commit does not touch it, and no answer is here yet.
 
+### Fix agent answer
+
+Fixed in 46bcec5e6d88eb062bc984be49bdcdef2b24ce98. `takeSent` keeps nothing for a file that came plain any more; the stage tries to pack it itself. So a network that unpacks every file costs the six
+minutes of a first build, never an unpacked site, and no single file has to decide for the others. In the usual case these are the 18 sounds that do not pack: 15 s more in a
+deploy from a new container (run with the real files: 750 copies taken, 18 tried). Tests in `smallerdownload.test.js`, failing first: all files come plain and go out packed;
+and the script's own lines against a staged site pack only what came plain.
+
+The 15 unused files are served now, unlisted (fb53650d): the orchestrator asked for it after your advice, so that a tab open at the deploy loses nothing. The cost you
+name, a deploy that carries files the live list does not name, is in `cloud-deploy.sh` with a test (`packs.mjs --unlisted`; a 404 is fine, any other failure stops the deploy).
+
 ## The orchestrator's questions
 
 - **Is any of the 15 files used?** No. The game's own code names only `cpuinf32.dll`, and the runtime loads no library but KERNEL32. Squad Hub and Create club read `/game/Data` and `cm0102.exe`; databases and PC saves read the player's files; Add leagues takes the whole list, and its run is right without them. The PC packages are made from the clean folder with `manifest.tsv`, which did not change.
