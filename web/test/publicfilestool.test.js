@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
-import { CACHE, check, keyIn, publish, refusal } from '../deploy/public-files.mjs';
+import { CACHE, check, keyIn, publish, refusal, wanted } from '../deploy/public-files.mjs';
 import { fakeS3 } from './fakes.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -55,6 +55,11 @@ test('--key-file: the key of `tigris access-keys create --for aws --env <file>`,
   assert.match(r.stderr, /key of its own/);
   assert.equal(r.status, 1);
   assert.doesNotMatch(r.stdout + r.stderr, /tsec_public/);
+});
+test('the programs that the page never downloads (gamefiles.js) are not uploaded', () => {
+  const list = join(tmp, 'programs.tsv');
+  writeFileSync(list, ['cm0102.exe', 'cm0102_GDI.exe', 'piced.exe', 'Editor/cm0102ed.exe', 'Data/cpuinf32.dll', 'Data/b.dll'].map((p) => `${sha(p)}\t9\t${p}`).join('\n'));
+  assert.deepEqual(wanted(['exe', 'dll'], list).map((f) => f.path), ['cm0102.exe', 'Data/b.dll']);
 });
 test('a file that is not the manifest\'s stops it before anything goes out', async () => {
   writeFileSync(join(game, 'Sounds/b.wav'), Buffer.alloc(5000));

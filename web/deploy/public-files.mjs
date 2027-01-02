@@ -18,6 +18,8 @@ import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
 import { PUBLIC_MAX, kindOf } from '../server.mjs';
 import { createS3 } from '../s3.mjs';
+import { unusedFile } from '../gamefiles.js';
+import { windowOf } from './packs.mjs';
 
 const MANIFEST = join(dirname(fileURLToPath(import.meta.url)), '../../tools/clean_files/manifest.tsv');
 const ENDPOINT = 'https://t3.storage.dev', NAME = /^[0-9a-f]{64}$/, AT_ONCE = 4;
@@ -37,7 +39,7 @@ async function each(items, work) {
 // The manifest's files of these kinds: [{ path, size, sha256 }].
 export function wanted(kinds, manifest = MANIFEST) {
   const all = readFileSync(manifest, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => { const [sha, size, path] = l.split('\t'); return { path, size: Number(size), sha256: sha }; });
-  const out = all.filter((f) => f.size > 0 && f.size <= PUBLIC_MAX && kinds.includes(kindOf(f.path)));
+  const out = all.filter((f) => f.size > 0 && f.size <= PUBLIC_MAX && !unusedFile(f.path) && kinds.includes(kindOf(f.path)));
   for (const k of kinds) if (!out.some((f) => kindOf(f.path) === k)) throw new Error(`no file of the kind "${k}" that a page would take from there`);
   return out;
 }
@@ -88,7 +90,7 @@ export async function publish({ game, kinds, bucket, upload = false, env = proce
   await each(names, async (f) => {
     if (there.has(f.sha256)) { had++; return; }
     const bytes = clean(game, f);
-    const br = await pack(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
+    const br = await pack(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: windowOf(bytes.length), [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
     const packed = br.length <= bytes.length * 0.9, body = packed ? br : bytes;
     raw += bytes.length; sent += body.length;
     if (!s3) return;
