@@ -18,7 +18,8 @@ patch that changes a rule.
 
 Issue 132 (0.8.0) added the stage bound of the Argentine average points at 0x409e25. It is not a NULL test: it
 stops a loop before it reads an object of the wrong type (see the entry). The stage count bound of a cup's load at
-0x520c82 (21 December 2026) is not one either: it reads a junk count from a save as 0 (see the entry).
+0x520c82 (21 December 2026) is not one either: it reads a junk count from a save as 0 (see the entry). Nor is the
+line bound of a commentary event at 0x6d622b (2 January 2027).
 """
 
 # address: (instruction text, NULL test, C code when the test is true)
@@ -94,4 +95,14 @@ GUARDS = {
     # read the rest of the cup out of step (review C222). The log names the cup and its id (rt_cup_stage_count).
     0x520C82: ("lea ecx, [ebp*4]", "(int32_t)ebp > 0x100 && (int32_t)R32(esi + 0x30u) < 0",
                "rt_cup_stage_count(esi, ebp); W32(esi + 0x2cu, 0); goto L_520d3f;"),
+
+    # Match_Events::combine_with_previous_event 0x6d60b0: commentary event 0 ("holds up the ball") waits in the queue
+    # (edi, its line at +2) and an event of 71 to 125 comes (0x6d6216..0x6d6229). The waiting entry becomes event 603
+    # (0x219b) and keeps the line that was drawn for event 0. Both events have 7 lines, but in events_ger.cfg event 603
+    # has 5: with the 6th or 7th line get_next_event 0x6d78b0 (0x6d79a0) reads a text pointer past the event's lines and
+    # the game can stop there (Safari, German, 2 January 2027; so does the original). Patch: a line past the last one is the last one,
+    # as the match report does (0x6d8d5f..0x6d8d73). No number is drawn, so the game stays the same. The instruction
+    # then runs. 0xb6b1fa: the number of lines of event 603 (0xb68794 + 603 * 18).
+    0x6D622B: ("mov word ptr [edi], 0x219b", "(int16_t)R16(0xb6b1fau) > 0 && (int16_t)R16(edi + 2u) >= (int16_t)R16(0xb6b1fau)",
+               "W16(edi + 2u, (uint16_t)(R16(0xb6b1fau) - 1u));"),
 }

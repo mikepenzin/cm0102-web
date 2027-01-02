@@ -45,13 +45,14 @@ ARG_ZONE_VTABLE, ARG_CUP_VTABLE = 0x96D0F0, 0x969468   # League_Stage (0x68b196)
 
 STAFF_PTR, STAFF_COUNT, CLUB_PTR, COMP_PTR = 0xAE23BC, 0xAE2364, 0xAE23B4, 0xADADFC
 STAFF_SIZE, CLUB_SIZE = 110, 581
+EVENT_603_LINES = 0xB68794 + 603 * 18      # the number of lines of commentary event 603 (18 bytes an event)
 
 # The guarded functions: entry -> the guard addresses in it.
 FUNCTIONS = {
     0x4AEAF0: [0x4AEB0F], 0x4B07B0: [0x4B07BA], 0x48CE10: [0x48CE46], 0x84AEB0: [0x84AEBB],
     0x85D8A0: [0x85D8B8], 0x8E7B50: [0x8E7BEF], 0x8E8800: [0x8E8827], 0x85A470: [0x85A556],
     0x86CD70: [0x86D609], 0x8C9390: [0x8C94CA], 0x8C39F0: [0x8C3CAD, 0x8C3E16], 0x409C20: [0x409E25],
-    0x51FC00: [0x520C82],
+    0x51FC00: [0x520C82], 0x6D60B0: [0x6D622B],
 }
 
 
@@ -107,7 +108,18 @@ EMULATE = {
     0x8C3E16: _if_zero(UC_X86_REG_EAX, 0x8C3E1A),
     0x409E25: lambda uc: _arg_stage_not_zone(uc),
     0x520C82: lambda uc: _cup_stage_junk(uc),
+    0x6D622B: lambda uc: _commentary_line(uc),
 }
+
+
+def _commentary_line(uc):
+    """The line bound at 0x6d622b: the waiting entry (edi) has a line past the last one of event 603: it gets the last."""
+    entry = uc.reg_read(UC_X86_REG_EDI)
+    line, count = struct.unpack("<h", bytes(uc.mem_read(entry + 2, 2)))[0], struct.unpack("<h", bytes(uc.mem_read(EVENT_603_LINES, 2)))[0]
+    if count < 1 or line < count:
+        return False
+    uc.mem_write(entry + 2, struct.pack("<h", count - 1))
+    return True                        # the instruction runs on: the entry becomes event 603
 
 
 def _cup_stage_junk(uc):
@@ -463,6 +475,23 @@ def cup_stage_count(count, last=-1):
                 queues={0x945B00: [WORK + 0x100], 0x945BFE: [1] * 200, 0x944E46: blocks})
 
 
+def commentary_line(line, lines, waiting=0, new=72):
+    """Match_Events::combine_with_previous_event 0x6d60b0 (thiscall, new event, engine 0; ret 8): event 0 waits in the
+    queue (14 bytes an entry from +0x30, the write index +8, the read index +0xc) with the line that was drawn for it,
+    and an event of 71 to 125 comes. The waiting entry becomes event 603 and keeps its line. Event 0 has 7 lines in every
+    language, event 603 has 7 too but only 5 in events_ger.cfg (a player's stop of 2 January 2027)."""
+    m = Mem()
+    this, event = m.new(0x100), m.new(16)
+    m.u16(this + 8, 3)
+    m.u16(this + 0xC, 2)
+    m.u16(this + 0x30 + 14 * 2, 8000 + waiting)
+    m.u16(this + 0x30 + 14 * 2 + 2, line)
+    m.u16(event, 8000 + new)
+    m.u16(EVENT_603_LINES, lines)
+    past = waiting == 0 and 71 <= new <= 125 and line >= lines
+    return Case(f"commentary event {waiting} then {new}, line {line} of {lines}", 0x6D60B0, past, ecx=this, args=[event, 0], mem=m)
+
+
 def cases():
     out = [news(True), news(False)]
     out += [worldcup(w) for w in range(4)]
@@ -475,6 +504,7 @@ def cases():
     out += [arg_averages(5, 12), arg_averages(3, 12), arg_averages(5, 10, second_club=99)]
     out += [cup_stage_count(0x3F88D9F0), cup_stage_count(0), cup_stage_count(3)]
     out += [cup_stage_count(0x3F88D9F0, last=0), cup_stage_count(1, last=0)]
+    out += [commentary_line(5, 5), commentary_line(6, 5), commentary_line(4, 5), commentary_line(6, 7), commentary_line(6, 5, waiting=1)]
     return out
 
 
