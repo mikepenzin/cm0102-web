@@ -348,7 +348,7 @@ try {
       if (was) W.times.push(now - was); was = now;
       // The score: for each "GOAL FOR" when its line was on the game's bar, when on ours, when the ball was in the net, when the game's own score changed, when the one the player sees did, and when the list of events had it. With the option off the game's alone.
       if (now - (W.scoreAt ?? 0) > 15 && document.body) {
-        W.scoreAt = now; const Z = W.score ??= { goals: [], was: {} }, [game, ours, on] = bars(), nums = W.numbers(), mine = [...document.querySelectorAll('#matchview-score b')].map((b) => b.textContent).join('-'), told = (s) => s.startsWith('GOAL FOR'), at = Math.round(now), last = () => Z.goals.findLast((g) => at - g.line < 30000) ?? {};
+        W.scoreAt = now; const Z = W.score ??= { goals: [], was: {} }, [game, ours, on] = bars(), nums = W.numbers(), large = V?.full, mine = large || !document.getElementById('matchview-score')?.hidden ? [...document.querySelectorAll(large ? '#matchview-side .matchview-board span:last-child' : '#matchview-score b')].map((b) => b.textContent).join('-') : '', told = (s) => s.startsWith('GOAL FOR'), at = Math.round(now), last = () => Z.goals.findLast((g) => at - g.line < 30000) ?? {};
         const x = { nums, seen: on && mine ? mine : nums, net: P?.goals ?? 0, list: V?.figures?.events.filter((e) => ['goal', 'own', 'penalty'].includes(e.what)).length ?? 0 };
         if (told(game) && !told(Z.was.game ?? '')) Z.goals.push({ text: game, line: at, from: Z.was.seen, on });
         if (told(ours) && !told(Z.was.ours ?? '')) last().ours ??= at;
