@@ -2,7 +2,8 @@
 
 2 January 2027, by the second reviewer. Base: main 95104648.
 
-**Verdict: not ready yet, for one small hole (C704).** The rest holds.
+**Verdict at cc1bea6e: ready to merge, once CI on that head is green.** C704 is Fixed. The first verdict, at 8181c036: not ready yet, for one small hole
+(C704); the rest holds.
 
 The fault this repairs was in claude/email-queue, which I had called free of a second email. That was wrong: I had tried the list queued again
 within a day, where Resend's key covers it, not after one.
@@ -27,6 +28,18 @@ rule out, and the fix is one line. **How sure:** certain, by the run.
 
 **Fix:** claim the entry (If-Match) before this drop too; who does not get the claim leaves it. Tried here in a copy: 0 of 400, and the two other runs
 below stay at 0.
+
+### Fix agent answer
+
+Fixed as proposed: the drop claims the entry (If-Match) first, and a machine that does not get the claim leaves it. So every call of `done` is now
+by the machine that holds the entry. The claim of a drop does not mark an email as tried that never was. Test "C704: …" in
+`web/test/mailqueue.test.js` (the second machine looks at the entry right after the first wrote the note), failed first.
+
+### Reviewer verdict (2 January 2027, cc1bea6e): **Fixed**
+
+My runs again on this head: both machines drop at once, 2000 tries: no note lost, no second email. A deletion in the middle of a send, 600 tries: nothing
+left. Random faults, 300 runs of 3 days: nobody twice, nobody left out. The tests of the queue, the draw, Christmas and the goodbye: 94 passed, 0
+failed. CI on it (Web 53293982141, Native 53293983966): all 13 jobs still running when this was written.
 
 ## What was asked to be looked at hardest
 
