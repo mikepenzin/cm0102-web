@@ -32,7 +32,7 @@ elif [[ "\$*" == */engine* ]]; then : > "\$out"
 elif [[ "\$*" == */source ]]; then echo "<a href=\"https://x/tree/\$(cat "$t/names" 2>/dev/null || cat "$t/staged")\">"
 else printf 200; fi
 S
-printf '#!/usr/bin/env bash\ncase "$1" in *stage.mjs) mkdir -p web/deploy/stage/web; git rev-parse HEAD | tee "$CM_CLOUD_WORK/../staged" > web/deploy/stage/web/commit.txt; echo "app = \\"x\\"" > web/deploy/stage/fly.toml;; esac\n' > "$t/bin/node"
+printf '#!/usr/bin/env bash\ncase "$1" in *stage.mjs) mkdir -p web/deploy/stage/web; git rev-parse HEAD | tee "$CM_CLOUD_WORK/../staged" > web/deploy/stage/web/commit.txt; echo "app = \\"x\\"" > web/deploy/stage/fly.toml;; *packs.mjs) echo "[]";; esac\n' > "$t/bin/node"
 chmod +x "$t/bin"/*; : > "$t/secrets"; echo 0 > "$t/secrets-exit"
 fails=0
 # run <name> <wanted exit> <a value fly deploy must get, or - for no deploy> <words it must say> <options...>

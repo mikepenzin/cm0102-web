@@ -62,7 +62,8 @@ test('--touched: what a change touches, and everything for a file used everywher
   assert.deepEqual(of('web/test/tour-check.mjs'), ['tour-check.mjs']);
   assert.deepEqual(of('web/test/planner-fake.mjs'), named('hub-look-check.mjs', 'oldbrowsers-check.mjs', 'planner-check.mjs', 'tabs-check.mjs'));
   assert.ok(of('web/test/fake-emscripten.js').length > 20, 'the stand-in engine, which demo-site.mjs copies by its name');
-  assert.deepEqual(of('web/README.md', 'web/test/vault.test.js', 'web/test/colours-check.mjs', 'docs/a.md', 'src/a.c'), []);
+  assert.deepEqual(of('web/deploy/packs.mjs'), ['packed-check.mjs']);
+  assert.deepEqual(of('web/README.md', 'web/deploy/stage.mjs', 'web/test/vault.test.js', 'web/test/colours-check.mjs', 'docs/a.md', 'src/a.c'), []);
   const unit = plan({ touched: true, changed: ['web/info.js'] });
   assert.deepEqual([[...unit.parts], files(unit.checks)], [['unit'], ['info-check.mjs']]);
   assert.ok(plan({ touched: true, changed: ['web/app/src/poll/poll.ts'] }).parts.has('angular'));

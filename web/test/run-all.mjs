@@ -165,7 +165,7 @@ async function main() {
   const words = args.map((a) => (a.replace(/^--/, '') in PARTS ? a.replace(/^--/, '') : a));
   if (!(room >= 1) || words.some((w) => w.startsWith('-'))) throw new Error(`not understood: ${args.join(' ') || '--jobs'} (the first lines of web/test/run-all.mjs say what it takes)`);
   const p = plan({ words, all, touched, changed: words.length || all ? [] : changedSince(base) });
-  const has = (x) => p.parts.has(x), browser = p.checks.length > 0, web = browser || has('unit') || has('angular'), old = p.checks.some((c) => c.file.startsWith('oldbrowsers'));
+  const has = (x) => p.parts.has(x), browser = p.checks.length > 0, web = browser || has('unit') || has('angular'), old = p.checks.some((c) => c.old);
   const head = git('rev-parse', 'HEAD'), before = state(), dirty = git('status', '--porcelain') !== '';
   const commit = `${head.slice(0, 12)}${dirty ? ' with changes that are not committed' : ''}`;
   console.log(`run-all: ${p.say}\ncommit ${commit}; ${[...p.parts].join(', ') || 'no part whole'}; ${p.checks.length} of ${RUN.length} browser checks, ${room} side by side; logs in ${logs}`);

@@ -25,9 +25,9 @@ A new check (`web/test/*-check.mjs`) gets its line in `web/test/checks.mjs` (its
 and a place in web.yml's matrix, which stays for an emergency; `test/checks.test.js` fails without them. web/README.md,
 "Tests", says what each check covers.
 
-**What cannot run here:** Firefox and WebKit of today. Four checks (vault-keep, setsync, end, onecopy) ran in both; the run names
+**What cannot run here:** Firefox and WebKit of today. Five checks (vault-keep, setsync, end, onecopy, packed) ran in both; the run names
 them as "not run", and runs them by itself where Playwright has these browsers. WebKit is the one nearest to an iPhone's Safari: a
-change of vault.js, disk.js, datasets.js, onecopy.js or endtext.js says in the handoff that it was not tried there.
+change of vault.js, disk.js, datasets.js, onecopy.js, endtext.js or deploy/packs.mjs says in the handoff that it was not tried there.
 
 Run each browser check as `NODE_PATH=$(npm root -g) node web/test/<name>`, its output into a file, and read the `FAIL`
 lines and the last line ("… check: all ok").
@@ -62,6 +62,7 @@ lines and the last line ("… check: all ok").
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
 | notkept-check.mjs | ~2 min | notkept.js, midsave.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
+| packed-check.mjs `[folder of the old browsers]` | ~10 s | deploy/packs.mjs: the packed game files in the browser; `BROWSER=firefox` or `webkit` where Playwright has them |
 | end-check.mjs | ~1 min | how the page tells the end of the game, a refused save and a stop (loader.js fail, onExit, onAbort, callMain; endtext.js), on JSPI and Asyncify; `BROWSER=firefox` or `webkit` where Playwright has them ("What cannot run here") |
 | lastclose-check.mjs | ~30 s | lastvisit.js: which ends of a visit the next one calls a sudden stop (tab or whole browser killed, hidden, frozen, closed) |
 | stopsave-check.mjs `[folder]` | ~1 min | stopsave.js: the newest save after a stop on the screen, when it says nothing, its early access, its fit on a phone in ten languages |

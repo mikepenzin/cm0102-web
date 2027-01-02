@@ -5,6 +5,7 @@
 //   touches  for `run-all.mjs --touched`: what the check is for. Only what belongs to few checks is named. A changed file of
 //            the page that no line names (loader.js, index.html, server.mjs, ui.js, features.js, …) runs every check
 //   browsers this check in other browsers too, where this machine's Playwright has them
+//   old      it wants Chrome 109 and Firefox 115 (oldbrowsers-check.mjs --install)
 //   why      it is not in the full run, and why: run it by hand
 export const CHECKS = [
   { file: 'addleagues-check.mjs', time: 160, touches: ['web/addleagues.js', 'web/addleaguesmonths.js', 'web/leagues*.js', 'web/app/src/leagues/'] },
@@ -35,10 +36,11 @@ export const CHECKS = [
   { file: 'myreports-check.mjs', time: 16, touches: ['web/myreports.js', 'web/report.js'] },
   { file: 'noroom-check.mjs', time: 30, touches: ['web/vault.js', 'web/room.js'] },
   { file: 'notkept-check.mjs', time: 177, touches: ['web/notkept.js', 'web/midsave.js', 'web/vault.js'] },
-  { file: 'oldbrowsers-check.mjs', time: 150, touches: ['web/app/'] },
+  { file: 'oldbrowsers-check.mjs', time: 150, touches: ['web/app/'], old: true },
   { file: 'onecopy-check.cjs', time: 70, touches: ['web/onecopy.js', 'web/disk.js'], browsers: ['firefox', 'webkit'] },
   { file: 'online-check.mjs', time: 280, touches: ['web/online*.js', 'web/online*.mjs', 'web/managerstatus.js', 'web/reloadpause.js', 'web/invitenote.js'] },
   { file: 'ownclub-check.mjs', time: 32, touches: ['web/ownclub.js', 'web/clubgen.js', 'web/dataset.js', 'web/app/src/hub/'] },
+  { file: 'packed-check.mjs', time: 10, touches: ['web/deploy/packs.mjs'], old: true, browsers: ['firefox', 'webkit'] },
   { file: 'page-check.cjs', time: 1166, touches: ['web/vault.js', 'web/stats.js', 'web/report.js', 'web/release.js', 'web/memcheck.js', 'web/memreload.js', 'web/onecopy.js', 'web/lastvisit.js', 'web/breadcrumb.js', 'web/progress.js', 'web/tactics.js', 'web/play.js'] },
   { file: 'phonehost-check.mjs', time: 78, touches: ['web/phonehost.js', 'web/online*.js', 'web/online*.mjs'] },
   { file: 'planner-check.mjs', time: 29, touches: ['web/planner.js', 'web/app/src/hub/'] },
@@ -99,8 +101,8 @@ export const PARTS = {
   link: { paths: ['desktop/', 'web/online.mjs', 'web/onlinepass.mjs', 'tests/online/link_*.mjs', 'tests/online/fake_game.mjs', 'tests/online/vectors/'] },
 };
 
-// Files of web/ that no browser check reads: the unit tests are enough.
-export const UNIT_ONLY = ['web/deploy/', 'web/README.md', 'web/codemap.mjs', 'web/scrub-reports.mjs', 'web/test/*.test.js', 'web/test/*.sh', 'web/test/checks.mjs', 'web/test/run-all.mjs'];
+// Files of web/ that are in no page: the unit tests are enough, where no line above names them.
+export const UNIT_ONLY = ['web/deploy/', 'web/README.md', 'web/codemap.mjs', 'web/scrub-reports.mjs'];
 
 // 'dir/' is all below it; '*' stands for any part of a name ('*.cmake' in any folder).
 export const matches = (file, pattern) => (pattern.endsWith('/') ? file.startsWith(pattern)
@@ -116,11 +118,11 @@ export const partsOf = (changed) => Object.entries(PARTS)
 // the files of web/test that a check loads, so a changed helper runs the checks that use it.
 export function touchedBy(changed, helpers) {
   const hit = new Set();
-  for (const f of changed.filter((x) => partsOf([x]).includes('web') && !UNIT_ONLY.some((p) => matches(x, p)))) {
+  for (const f of changed.filter((x) => partsOf([x]).includes('web'))) {
     const inTest = f.startsWith('web/test/');
     const found = RUN.filter((c) => (inTest ? f === `web/test/${c.file}` || helpers(c.file).has(f.slice(9)) : c.touches.some((p) => matches(f, p))));
     // A file of web/test that no check loads (a check run by hand, a picture tool) needs none; a file of the page needs them all.
-    if (!found.length && f.startsWith('web/') && !inTest) return { checks: RUN, because: f };
+    if (!found.length && f.startsWith('web/') && !inTest && !UNIT_ONLY.some((p) => matches(f, p))) return { checks: RUN, because: f };
     for (const c of found) hit.add(c);
   }
   return { checks: RUN.filter((c) => hit.has(c)) };

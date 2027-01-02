@@ -295,15 +295,26 @@ fi
 
 echo "== the live site's files and engines ($src)"
 curl -fsS "$src/files.json" -o "$work/files.json"
-python3 -I - "$work/files.json" "$dl" "$src" <<'EOF'
+# The packed copies (packs.mjs) are made once: kept in $CM_PACKS, and in a new container taken as the live site sends them, when
+# it packs as this version does (files.json packing).
+export CM_PACKS="${CM_PACKS:-$work/packs}"
+python3 -I - "$work/files.json" "$dl" "$src" "$CM_PACKS" "$(node web/deploy/packs.mjs --name)" web/deploy/packs.mjs "$(node web/deploy/packs.mjs --unlisted tools/clean_files/manifest.tsv)" <<'EOF'
 import json, os, subprocess, sys, urllib.parse, concurrent.futures
-files, dl, site = sys.argv[1:]
+files, dl, site, packs, packing, packer, unlisted = sys.argv[1:]
 d = json.load(open(files))
+take = d.get('packing') == packing and not os.path.isdir(os.path.join(packs, packing))
 jobs = []
 for f in d['files']:
     p = f['path']
     dest = os.path.join(dl, 'build-web/seasons', p[8:]) if p.startswith('Seasons/') else os.path.join(dl, 'game', p)
     jobs.append((f"{site}/game/{urllib.parse.quote(p)}?v={f['v']}", dest, f['size']))
+# The files that no list names but the site still serves (server.mjs inventory, unlisted): a site that has them no more (404) is fine.
+maybe = set()
+for f in json.loads(unlisted):
+    if any(g['path'] == f['path'] for g in d['files']): continue
+    jobs.append((f"{site}/game/{urllib.parse.quote(f['path'])}?v={f['v']}", os.path.join(dl, 'game', f['path']), f['size']))
+    maybe.add(jobs[-1][0])
+gone = set()
 for e in d['engines']:
     folder = 'build-web' if e['base'] == '/engine/' else 'build-web-asyncify'
     for ext in ('js', 'wasm'):
@@ -311,12 +322,22 @@ for e in d['engines']:
                      e['bytes'] if ext == 'wasm' else None))
 def get(job):
     url, dest, size = job
-    if os.path.exists(dest) and size is not None and os.path.getsize(dest) == size: return None
+    if not take and os.path.exists(dest) and size is not None and os.path.getsize(dest) == size: return None
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    r = subprocess.run(['curl', '-fsS', '--compressed', '-m', '600', '-o', dest, url])
-    if r.returncode or (size is not None and os.path.getsize(dest) != size): return url
+    if take:
+        r = subprocess.run(['curl', '-fsS', '-H', 'Accept-Encoding: br', '-m', '600', '-o', dest + '.sent', '-w', '%{http_code} %header{content-encoding}', url], stdout=subprocess.PIPE, text=True)
+        code, how = r.stdout.split(' ', 1)
+        if url in maybe and code == '404': gone.add(url); return None
+        if r.returncode or how not in ('', 'br'): return url
+        os.replace(dest + '.sent', dest + ('.sent-br' if how == 'br' else '.sent-plain'))
+        return None
+    r = subprocess.run(['curl', '-fsS', '--compressed', '-m', '600', '-o', dest, '-w', '%{http_code}', url], stdout=subprocess.PIPE, text=True)
+    if url in maybe and r.stdout == '404': gone.add(url); return None
+    if r.returncode: return url
 with concurrent.futures.ThreadPoolExecutor(8) as ex:
     bad = [u for u in ex.map(get, jobs) if u]
+if not bad and take: subprocess.run(['node', packer, '--take', dl, packs], check=True)
+if not bad: bad = [url for url, dest, size in jobs if url not in gone and size is not None and os.path.getsize(dest) != size]
 if bad: sys.exit(f'{len(bad)} downloads failed, first: {bad[0]}')
 # The engine's version is its wasm's time (server.mjs): keep it, so players do not load the engine again.
 for e in d['engines']:

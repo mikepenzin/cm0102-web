@@ -84,7 +84,7 @@ cd ~/Projects/cm0102-web
 CM_GAME_DIR=$HOME/cm0102-game node web/server.mjs
 ```
 
-It prints `game files: 764 (461 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
+It prints `game files: 749 (457 MB)`, `every SHA-256 matches the clean files`, the engine, and `open
 http://127.0.0.1:8080 in Chrome`. Open that address in Chrome and press Start the game. The first start loads about
 460 MB of game files into the browser (seconds from your own computer; later starts read them from the browser), the
 browser compiles the engine, and the game starts as on the desktop: the settings screen of a first start, then Setup
@@ -242,7 +242,15 @@ one either, the page says so in a plain sentence. Do not ask the canvas for 2D e
 
 **A file that a filter stops (`retry.js` stoppedOnTheWay).** An antivirus program or a work or school network may let no .exe or .dll
 through (HTTP 403, which the server sends for a game file only on the preview, to who may not play there, or "network error"): the page names that as a possible reason. The start goes on without a
-program that the game never opens (`unusedFile`), `Cpuinf32.dll` among them.
+program that the game never opens (`gamefiles.js` unusedFile), `Cpuinf32.dll` among them.
+
+**The first download (2 January 2027).** What the site sends a new player, all packed with brotli:
+- **Not the 15 files that the game in the browser never opens** (`gamefiles.js`, the one list: the editor, the picture tools, the GDI build, `Cpuinf32.dll`).
+  The server leaves them out of `files.json`, but still serves each at its address (`inventory`, `unlisted`; the stage puts them in the image, and
+  `cloud-deploy.sh` takes them from the live site by the manifest): a tab opened before 2 January 2027's release asks for them, at Add leagues too. A later
+  release can stop that: `unlisted` and its uses go; a start gets 404 then and goes on without them. The kept copy of a release of before lists them too, and without a connection would ask for each for 17 s: so
+  `pruneCache` leaves them in the browser until the copy has moved on. Check: `app-check.mjs --only=fewerFiles`.
+- **Packed as small as brotli goes** (`deploy/packs.mjs`, `web/deploy/README.md`, "The packed copies"). Check: `packed-check.mjs`, in old and other browsers too.
 
 **Is a file here? (`loader.js` inCache, 30 December 2026).** By the cache's list of addresses (`cache.keys`), never by `cache.match`: WebKit loads the
 whole file for that answer, and two looks a start took 2 x 468 MB through an iPad's tab (`docs/research/2026-12-30-ipad-start.md`). Check: `end-check.mjs`.
@@ -737,6 +745,21 @@ report names (`days[day].by`, at most 20 engines a day), so the page sends nothi
 of players who allowed statistics only; the reports count the sent ones too, as the days before do.
 A change of the page alone brings no new engine: its counts stay with the version before. A sudden stop is told at the next visit, so
 the first ones of a version can be the last ones of the version before. Tests: `test/stats.test.js` ("the counts of a version"), early-check.mjs.
+**Data sent, on Overview** (`#data-sent`; `sentbytes.mjs`, `stats.mjs` `bytesSent`; 2 January 2027): the bytes the server sent a day, by kind (game sounds,
+game pictures, other game files, engine, page, saves through the server, other) and by the region of Fly's edge where the request came in
+(its header `Fly-Region`; without one: "not told"). Totals only (`days[day].sent`, 'fra sounds' -> bytes, 90 days, 60 regions a day): no address,
+account, file name or time of a request. Counted at the connection when an answer ends: headers and packed bytes, without TLS; of a download that was cut off, what left
+the server (at most what the system's buffers held, more than the browser got). Fly's health check is not counted. They wait in memory and go with the next write of the object, or in
+one of their own after 10 minutes, and when the server stops, so a server that is killed loses 10 minutes at most; two machines add up (`mergeStats`). The page shows
+what is written, so its own refresh stays a 304. Not in it: what the store sends straight to browsers (most cloud saves), and the relay's app. Tests: `test/sentbytes.test.js`, early-check.mjs.
+
+**Requests to the store, on Overview** (`#store-asked`; `storeasked.mjs`, counted in `s3.mjs` `requestOnce`; 2 January 2027): how often the server itself asked its store a day, in two
+classes, writes (PUT, a copy and a move too, and each page of a list) and reads (GET, HEAD), by the part that asked: `cloud` (sign-in, accounts, cloud saves), `cloudend`, `christmas`,
+`draw`, `backups` (the hourly purge), `mails`, `stats`, `admin` (the admin page and its MCP), `other`. A job counts as its own all it asks, through any module (`asking`, an
+`AsyncLocalStorage`, kept in its timers; the outermost part counts); what no job is around counts as its client's part (`s3FromEnv`'s second argument, `askedAs`). Each try counts; a deletion does not. Totals only
+(`days[day].asked`, 'cloudend reads' -> n, 90 days): no key, account or name. They go with the next write of the statistics and make none of their own, but when the server stops, so an idle server writes nothing for them;
+one that is killed loses what was not written. Both machines and the preview add up in the one object. Not in it: what browsers ask with a presigned link. A new job of the server: `asking('<its part>', ...)` around its start, and
+its name in `ASKED_PARTS` (admin.html). Tests: `test/storeasked.test.js`, early-check.mjs.
 The admin page is open to the Google accounts of `CM_ADMIN_EMAILS` (comma separated, signed in on the game's page) and to a request
 with `Authorization: Bearer <CM_ADMIN_TOKEN>` (16 characters or more). **Support token**: `CM_SUPPORT_TOKEN` (16 characters or more, not the admin
 token) reads the error reports and sets their state, and reads `GET /api/admin/online-running` (the count of running online games, counts only, and `store`, what the cloud's store does with a move; the relay's deploy guard uses it from a cloud session), and with `CM_SUPPORT_ANSWERS` answers one report at a time ("Answers with the support token"), nothing else, for a developer's session (Claude Code) to investigate
@@ -4435,6 +4458,8 @@ shows nothing and takes nothing (no `features.js` key; the story that reads it w
 - `NODE_PATH=$(npm root -g) node web/test/previewplayers-check.mjs [screenshot folder]`: the preview for every signed-in
   player: signed out, a player and an admin; the box, signing in at it, the notice once and in Help and on a phone in ten
   languages, nothing of an admin's for the player, and shut again for admins only.
+- `NODE_PATH=$(npm root -g) node web/test/packed-check.mjs [folder of the old browsers]`: a file packed as the game files are (a window of 16 MB)
+  comes out to the byte, from the server and from the page's cache.
 - `NODE_PATH=$(npm root -g) node web/test/end-check.mjs`: the end of the game after a save it refused (the runtime's
   box, then the original's "Setup..cpp 1044" of Restore Saved Game): the page says the save cannot be loaded and what
   to do (`endtext.js`), with Start again and no error report or Send to the developer (it is no error to look at:

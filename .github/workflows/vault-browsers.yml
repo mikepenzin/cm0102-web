@@ -1,5 +1,6 @@
 # The browser's storage of the saves (web/vault.js) in Firefox's and Safari's engines: their IndexedDB is not Chromium's.
 # And how the page tells the end and a stop of the Asyncify engine, which these browsers get (end-check.mjs).
+# And that a file packed as the game files are comes out right (packed-check.mjs).
 # By hand only, for an emergency the owner asks for (2 January 2027). A session runs these checks in Chromium, and in these
 # browsers where its Playwright has them (node web/test/run-all.mjs). WebKit on Linux is not an iPhone.
 name: Vault in Firefox and WebKit
@@ -46,3 +47,6 @@ jobs:
       - name: One copy of the game files on the disk
         if: ${{ !cancelled() }}
         run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/onecopy-check.cjs
+      - name: The packed game files
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/packed-check.mjs
