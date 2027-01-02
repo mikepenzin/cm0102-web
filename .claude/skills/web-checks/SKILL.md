@@ -25,7 +25,7 @@ A new check (`web/test/*-check.mjs`) gets its line in `web/test/checks.mjs` (its
 and a place in web.yml's matrix, which stays for an emergency; `test/checks.test.js` fails without them. web/README.md,
 "Tests", says what each check covers.
 
-**Firefox and WebKit.** Five checks (vault-keep, setsync, end, onecopy, packed) run in both too. A cloud session has only
+**Firefox and WebKit.** Six checks (vault-keep, setsync, end, onecopy, packed, publicfiles) run in both too. A cloud session has only
 Chromium; the command installs the two beside it at the first need, with the Playwright that is there (30 s, 0.7 GB with the
 system libraries). The owner allowed this on 2 January 2027, for our sessions in their own containers, when a check needs them;
 Chromium and the cloud environment's settings stay as they are. WebKit is the one nearest to an iPhone's Safari and finds
@@ -50,6 +50,7 @@ lines and the last line ("… check: all ok").
 | lowdisk-check.cjs | ~7 min | notkept.js keepAsk and gonesaves.js against Chromium's own clean-up on a low disk (root or sudo; mounts its own; not in CI). Only the whole Chromium (`channel: 'chromium'`) keeps its promise; the headless shell does not |
 | vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` too |
 | onecopy-check.cjs | ~1 min | onecopy.js, the download in loader.js (Linux, root or sudo: a disk of its own) |
+| publicfiles-check.mjs | ~45 s | publicfiles.js, the download in loader.js, CM_PUBLIC_FILES: a stand-in bucket that fails in each way; `BROWSER=firefox` or `webkit` too |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |

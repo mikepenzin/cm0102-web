@@ -44,6 +44,7 @@ import { gameFileBlob, retryable, stoppedOnTheWay } from './retry.js';
 import { twoCanvases } from './drawing.js';
 import { unusedFile } from './gamefiles.js';
 import { fetchGame, fetchModes } from './onecopy.js';
+import { createPublicFiles } from './publicfiles.js';
 import { guardKeys, hasTouch, mountKeyboard, onPageKey } from './keyboard.js';
 import { mountTour, tourAccount } from './tour.js';
 import { mountCards } from './cards.js';
@@ -1688,7 +1689,7 @@ const isLazy = (v) => Boolean(v?.lazy);
 // conns: the connections at once. alone(f): a file fetched with no other at the same time (WebKit: language.ldb, 204 MB,
 // whose copy for the cache the browser may hold in memory while the page reads the other). onFile(f, 'start' | 'done'):
 // for the download breadcrumb. onBytes(n, fromCache, f): the bytes as they come, and the file they are of.
-async function download(files, cache, onBytes, counts, signal, { lazy = false, conns = CONNECTIONS, alone = () => false, onFile = () => {} } = {}) {
+async function download(files, cache, onBytes, counts, signal, { lazy = false, conns = CONNECTIONS, alone = () => false, onFile = () => {}, pub = createPublicFiles(null) } = {}) {
   const out = new Map();
   // Without a second copy in the browser's HTTP cache, where the page's cache is going to keep the file (onecopy.js): asked at the first
   // file that is not here.
@@ -1699,6 +1700,20 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
     for (const x of files) if (!await here(x)) missing.push(x);
     return fetchModes(cache, missing);
   })().catch(() => () => 'default')))(f);
+  // A file that is to be downloaded: from the public address when the server named it there (publicfiles.js: whole, checked and counted
+  // already), else, and for every later try, from our own server.
+  async function answer(f, url, i, mode) {
+    const r = i === 0 ? await pub.take(f, url, { signal, mode, onBytes: (n) => onBytes(n, false, f) }) : null;
+    if (r) return r;
+    const from = performance.now(), our = await fetchGame(url, mode, { signal, again: i > 0 });
+    if (!solo.includes(f)) asked.set(our, { from, wait: performance.now() - from });
+    return our;
+  }
+  // How fast our own server is, for the public address to be compared with: not by a file that came alone, with the whole line.
+  const asked = new WeakMap(), ours = (r) => {
+    const a = asked.get(r);
+    if (a) pub.ours(Number(r.headers.get('content-length')) || 0, performance.now() - a.from, a.wait, r.fromHere);
+  };
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {
     // An empty file: the browser's cache gives its copy with no body at all (the stand-in game's empty .dat files made a
@@ -1716,7 +1731,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
       if (at + value.length > f.size) throw Object.assign(new Error(`${f.path}: more than ${f.size} bytes`), { key: '{path}: more than {size} bytes', vars: { path: f.path, size: f.size } });
       buf.set(value, at);
       at += value.length;
-      onBytes(value.length, fromCache, f);
+      if (!r.counted) onBytes(value.length, fromCache, f);
       got(value.length);
     }
     if (at !== f.size) throw Object.assign(new Error(`${f.path}: ${at} of ${f.size} bytes`), { again: true, key: '{path}: {got} of {size} bytes', vars: { path: f.path, got: at, size: f.size } });
@@ -1737,7 +1752,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetchGame(url, await modeOf(f), { signal, again: i > 0 });
+            const mode = await modeOf(f), r = await answer(f, url, i, mode);
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
             // an unhandled rejection, nor one left behind when the reading fails first.
@@ -1747,8 +1762,9 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
               const { done, value } = await reader.read();
               if (done) break;
               got += value.length;
-              onBytes(value.length, false, f);
+              if (!r.counted) onBytes(value.length, false, f);
             }
+            ours(r);
             const refusal = await storing;
             if (refusal) throw refusal;
             if (got !== f.size) {
@@ -1779,10 +1795,11 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const r = await fetchGame(url, refused ? 'default' : await modeOf(f), { signal, again: i > 0 });
+            const mode = refused ? 'default' : await modeOf(f), r = await answer(f, url, i, mode);
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });
+            ours(r);
             if (storing) await storing;
             break;
           } catch (e) {
@@ -3917,6 +3934,7 @@ async function start() {
   // one (lazyEngine), the vault wanted, and a cache. runEngine falls back to memory if its hook does not take.
   const lazyGame = Boolean(cache) && vaultWanted() && lazyEngine(info);
   gameCache = cache;
+  const pub = createPublicFiles(info, { log });
   try {
     files = await download(info.files, cache, (n, _fromCache, f) => {
       got += n;
@@ -3931,10 +3949,11 @@ async function start() {
         if (what === 'start') dlOpen.set(f.path, { path: f.path, got: 0, size: f.size });
         else { dlOpen.delete(f.path); dlState && dlState.done++; }
         dlNote({}, f.size > LAZY_MIN);
-      } });
+      }, pub });
     await compiled;
   } catch (e) {
     await compiled;
+    if (pub.summary()) log(pub.summary());
     if (turnGone) return;
     if (!compileError) {
       // A file of another size than this page's list says: a page from the service worker's kept copy, older than the
@@ -3957,6 +3976,7 @@ async function start() {
     return;
   }
   log(`page: ${info.files.length} files in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${mb(counts.cached)} from this browser, ${mb(counts.fetched)} downloaded`);
+  if (pub.summary()) log(pub.summary());
   pruneCache(cache, info.files).catch((e) => log(`page: old game files not removed: ${e}`));
   if (turnGone) return;
   overlay(startingBox);

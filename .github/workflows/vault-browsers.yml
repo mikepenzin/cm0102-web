@@ -47,6 +47,9 @@ jobs:
       - name: One copy of the game files on the disk
         if: ${{ !cancelled() }}
         run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/onecopy-check.cjs
+      - name: Game files from a public address
+        if: ${{ !cancelled() }}
+        run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/publicfiles-check.mjs
       - name: The packed game files
         if: ${{ !cancelled() }}
         run: NODE_PATH="$(npm root -g)" BROWSER=${{ matrix.browser }} node web/test/packed-check.mjs

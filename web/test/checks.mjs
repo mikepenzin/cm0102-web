@@ -48,6 +48,7 @@ export const CHECKS = [
   { file: 'poll-check.mjs', time: 55, touches: ['web/poll.js', 'web/polls.js', 'web/polls.mjs', 'web/admin-polls.js', 'web/app/src/poll/'] },
   { file: 'previewplayers-check.mjs', time: 17, touches: ['web/preview.js', 'web/preview.mjs', 'docs/web-port/bosman-base.txt'] },
   { file: 'progress-check.mjs', time: 66, touches: ['web/squad*.js', 'web/app/src/hub/'] },
+  { file: 'publicfiles-check.mjs', time: 45, touches: ['web/publicfiles.js', 'web/onecopy.js'], browsers: ['firefox', 'webkit'] },
   { file: 'release-check.mjs', time: 58, touches: ['web/app/', 'web/online*.js'] },
   { file: 'reportlimit-check.mjs', time: 5, touches: ['web/report.js'] },
   { file: 'review-check.mjs', time: 386, touches: ['web/review.js', 'web/career.js', 'web/setspanel.js', 'web/pcsave.js', 'web/trophyart.js', 'web/app/src/review/', 'web/shares.mjs'] },

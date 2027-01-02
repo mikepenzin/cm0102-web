@@ -9,7 +9,7 @@
 //
 //   --base <ref>     what "changed" is compared with (origin/main)      --jobs <n>   checks side by side (4, fewer on a small machine)
 //   --logs <folder>  where each check's log goes                         --list       only say what would run
-//   --chromium-only  not the five storage and download checks in Firefox and WebKit too (else installed at the first need, 30 s, 0.7 GB)
+//   --chromium-only  not the storage and download checks in Firefox and WebKit too (else installed at the first need, 30 s, 0.7 GB)
 //
 // The whole web part takes about 35 minutes, the native one 2, link 1: start it in the background. A line for each check as it
 // ends; the failed ones again at the end with their FAIL lines. A browser check that fails runs once more with nothing beside it:
