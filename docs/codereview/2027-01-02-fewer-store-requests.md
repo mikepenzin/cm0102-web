@@ -2,7 +2,7 @@
 
 2 January 2027, by the second reviewer. Base: main 95104648.
 
-**Verdict: ready to merge**, once the last job of CI is green. No finding.
+**Verdict: ready to merge.** No finding.
 
 **Read:** the whole diff; cloudend.mjs and christmas.mjs (`tick`, `covers`, `filesOf`, `view`), careerfiles.mjs, billing.mjs `settleMembers` whole; in cloud.mjs
 `plansOf`, `planOfSub`, `sweepMembers`, `removeMemberAt`, `purgeBackups`, `dropCloudFiles`; s3.mjs `list`; the new tests.
@@ -28,7 +28,7 @@
   compared: **300 of 300 the same**, 1286 emails and 527 deletions in them.
 - That the comparison notices a fault: four put in on purpose (two kinds of file not listed; a record not taken away when Cloud Saves are back;
   every prize held; a member's Christmas record not closed) were each seen, in 11 to 20 of 24 histories.
-- `npm test` in web: 2465 tests, 2458 passed, 0 failed, 7 skipped. CI on this head: 11 jobs passed, 1 running when this was written.
+- `npm test` in web: 2465 tests, 2458 passed, 0 failed, 7 skipped. The Web workflow on this head: all 12 jobs passed.
 - It merges with claude/email-queue-once (cc1bea6e) without a conflict.
 - Not run: the real store (Tigris); its bill after this. The author's browser checks were not repeated.
 
