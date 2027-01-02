@@ -2,6 +2,10 @@
 
 Code reviewer 4, 2 January 2027. Commit `abc68d47` against main `0510023f`: `compute` in `src/recomp_rt/win/picker.c`, one new test.
 
+## Head `bb6a3f35`
+
+**Ready.** One commit since `abc68d47`, names only: a comment of the test and the F221 row now say Republic of Ireland. No code, nothing run again.
+
 ## Head `abc68d47`
 
 **Ready, no finding.**
