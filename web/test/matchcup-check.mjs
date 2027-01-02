@@ -273,6 +273,10 @@ try {
       await runs(); await wait(300); const r = await p.evaluate(() => [window.__due, window.__matchView.picture.skipped]), text = await until(() => p.evaluate(() => document.getElementById('matchview-say').textContent !== ''), 20000);
       check(`Tactics ${away ? 'while the page is in another tab' : 'while the player watches'}: back on the pitch nothing from before is kept back${away ? '' : ', and nothing watched is left out'}`, open !== null && r[0] !== null && r[0] <= 1 && text !== null && (away || r[1] === was), `${(await now()).lines - before} lines meanwhile, ${r[0]} kept back, ${r[1] - was} left out, text after ${text} ms`);
     }
+    // To the usual screen and back with the button, all the while drawn: that is the player's own wish, with its own rule (back()), and never an absence of the page: a goal told a moment before the way back is still played.
+    { await runs(); await p.evaluate(() => { const P = window.__matchView.picture, was = P.missed; window.__missed = 0; P.missed = function (gap) { window.__missed++; return was.call(this, gap); }; });
+      await wait(3000); await p.evaluate(() => document.getElementById('matchview-open').click()); await wait(5000); await p.evaluate(() => document.getElementById('matchview-open').click()); const on = await until(async () => (await now()).shown, 5000); await wait(500);
+      const n = await p.evaluate(() => { delete window.__matchView.picture.missed; return window.__missed; }); check('five seconds on the usual screen with the button: not taken for a page out of sight', on !== null && n === 0, `${n} times`); }
     check('no page errors in a hold', errors.length === 0, errors.join('; '));
   };
   const leave = async () => {

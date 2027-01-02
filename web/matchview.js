@@ -165,7 +165,7 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
   const grassy = surface('#matchview-pitch'), pitch = grassy.at, sheet = grassy.root, charts = [surface('#matchview-attacks'), surface('#matchview-shots')], ruler = document.createElement('canvas'), g = ruler.getContext('2d'), pace = new Pace();
   // g only measures words, and in the page, never shown: on a phone a canvas outside of it measures them narrower than the page draws them, and the end of a line was cut off (C650).
   ruler.style.display = 'none'; box.append(ruler);
-  let area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, holding = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
+  let unseen = 0, area = null, barSize = null, parts = {}, wanted = true, full = false, early = null, earlier = '', played = false, holding = false, waiting = false, open = false, five = null, match = null, kicks = false, shown = false, there = false, notes = null, picture = null, figures = null, frame = 0, was = 0, seen = 0, stillAt = 0, names = 0, players = [], told = -1, place = '', kit = null, drawn = '', gone = false, hold = null, spot = null, heard = [];
   // The layers of the pitch: the grass with its lines, the men, the name of the one with the ball, the dark between the main moments, the ball. g only measures words.
   const grass = node('g', sheet), play = node('g', sheet), past = node('path', play, TRAIL), next = node('path', play, TRAIL), looks = node('g', play), team = node('g', play), label = node('text', play, { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-family': FONT, 'font-weight': 650, 'paint-order': 'stroke', stroke: INK, 'stroke-width': 3.5, 'stroke-linejoin': 'round', fill: '#fff' });
   const dark = node('rect', sheet, { width: '100%', height: '100%', fill: 'rgb(5,12,10)' }), ball = node('g', sheet), shade = node('ellipse', ball, { fill: '#000', 'fill-opacity': 0.5 }), disc = node('circle', ball, { fill: '#fff', stroke: INK });
@@ -279,8 +279,9 @@ export function mountMatchView({ module, stage, canvas, on, t, onLanguage = () =
       words();
       if (o) lay(o);
       if (!shown) full = false;
-      // Nothing was drawn for a while before the view went away (another tab, and a question of the game in it): the same as in tick().
-      if (shown && seen && performance.now() - seen > 1000) picture.missed((performance.now() - seen) / 1000);
+      // Nothing was drawn for a while before the view went away (another tab, and a question of the game in it): the same as in tick(), on the way back. Away by the player's own wish is `heard`.
+      if (!shown) unseen = seen && performance.now() - seen > 1000 ? (performance.now() - seen) / 1000 : 0;
+      else if (unseen) { picture.missed(unseen); unseen = 0; }
       if (shown) { was = seen = 0; frame ||= requestAnimationFrame(tick); }
     }
     if (shown) { speak(v); figure(); }
