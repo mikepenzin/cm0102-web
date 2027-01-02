@@ -242,7 +242,8 @@ looked for in the page's cache, then in the browser's HTTP cache, then at the ad
 server when only its HTTP cache is meant (`only-if-cached`; Playwright's WebKit on Linux does) is found out with one request, and that look is then left out. It is kept under the same key as always,
 `/game/<path>?v=`, and only once its size and sha256 are right, so a start with no connection, and the setting turned off, need nothing. Any failure asks
 our server, and only the engine log says so: under 16 KB in 6 s, or four times slower than our server in the same visit, counts as one. An address that
-cannot be reached or is slow is left alone for the visit at once, one with three wrong or missing files then. A file over 16 MB never comes from there: each is
+cannot be reached or is slow is left alone for the visit at once, one with three wrong or missing files then. So is one whose files all come in time, but
+together 6 s later than twice our server's time for them (how long it takes to answer, and its rate by the bytes on the way): what is under way still comes. A file over 16 MB never comes from there: each is
 checked whole, in memory. A file that the cache lost during a game, and the runs of Add leagues, ask our server only. Check: `test/publicfiles-check.mjs`.
 
 **The picture when WebGL fails (`drawing.js`, 30 December 2026).** SDL asks the canvas for WebGL first and draws in 2D when its WebGL renderer

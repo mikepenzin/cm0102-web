@@ -6,10 +6,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
-import { CACHE, check, publish, refusal } from '../deploy/public-files.mjs';
+import { CACHE, check, keyIn, publish, refusal } from '../deploy/public-files.mjs';
 import { fakeS3 } from './fakes.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -40,6 +40,21 @@ test('the private bucket, no name for it, and the site\'s own key are refused', 
   await no({}, { CM_PUBLIC_FILES_KEY_ID: 'tid_private' }, /key of its own/);
   assert.match(refusal({ bucket: PRIVATE, env: opts.env }), /private bucket/, 'the dry run too');
   assert.equal(s3.requests.length, 0);
+});
+// Review C661: the key goes from Tigris's command into a file, and from there into the tool: no screen and no shell has the secret.
+test('--key-file: the key of `tigris access-keys create --for aws --env <file>`, never shown, and never a file of the repository', () => {
+  const file = join(tmp, 'key.env'), TOOL = fileURLToPath(new URL('../deploy/public-files.mjs', import.meta.url));
+  writeFileSync(file, '# made by tigris\nAWS_ACCESS_KEY_ID="tid_public"\nAWS_SECRET_ACCESS_KEY=tsec_public\nAWS_REGION=auto\n');
+  assert.deepEqual(keyIn(file), { CM_PUBLIC_FILES_KEY_ID: 'tid_public', CM_PUBLIC_FILES_SECRET: 'tsec_public' });
+  writeFileSync(join(tmp, 'half.env'), 'AWS_SECRET_ACCESS_KEY=tsec_public\n');
+  assert.throws(() => keyIn(join(tmp, 'half.env')), (e) => /AWS_ACCESS_KEY_ID/.test(e.message) && !/tsec_public/.test(e.message));
+  assert.throws(() => keyIn(join(dirname(TOOL), 'key.env')), /outside the repository/);
+  // The command itself: it takes the file's key, here to refuse it as the site's own, before it asks anyone anything.
+  const r = spawnSync(process.execPath, [TOOL, '--game', game, '--kinds', 'wav', '--bucket', 'public-one', '--upload', '--key-file', file],
+    { encoding: 'utf8', env: { PATH: process.env.PATH, BUCKET_NAME: PRIVATE, AWS_ACCESS_KEY_ID: 'tid_public' } });
+  assert.match(r.stderr, /key of its own/);
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.stdout + r.stderr, /tsec_public/);
 });
 test('a file that is not the manifest\'s stops it before anything goes out', async () => {
   writeFileSync(join(game, 'Sounds/b.wav'), Buffer.alloc(5000));

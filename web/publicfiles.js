@@ -8,6 +8,9 @@ const WINDOW_MS = 6000;                                // each window must bring
 const LEAST = 16 << 10;                                // under 3 KB/s: no connection on which someone downloads the game
 const SLOWER = 4;                                      // this many times slower than our own server in this visit: our server
 const ENOUGH = 1 << 20;                                // of ours, before the two are compared: a few small files say little
+const LARGE = 64 << 10;                                // on the way: a smaller file is mostly waiting, and says nothing of the rate
+const TWICE = 2;                                       // over all files that came from there: more than twice our own server's time for the
+                                                       // same files is time lost; WINDOW_MS of it, added up, and our server sends the rest
 const WRONG = 3;                                       // files not there or not right, until the address is left alone
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -16,11 +19,25 @@ const failed = (why, off) => Object.assign(new Error(why), { why, off });
 export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () => {}, subtle = globalThis.crypto?.subtle ?? null, windowMs = WINDOW_MS } = {}) {
   const base = subtle && typeof info?.publicFiles === 'string' ? info.publicFiles.replace(/\/+$/, '') : null;
   const reasons = {}, open = new Set();
-  let taken = 0, back = 0, wrong = 0, off = false, ourBytes = 0, ourMs = 0;
+  let taken = 0, back = 0, wrong = 0, off = false;
+  // Our own server: the bytes on the way and the time of its large files' bodies; how long it takes to answer, over all files.
+  let ourBytes = 0, ourMs = 0, ourWait = 0, ourFiles = 0;
+  const came = [];                                     // the files from there: { wire, ms }, the waiting included
+  // Review C659: files that each come within the window, but much later than ours would. Worked out anew each time: our server's
+  // figures may come after the first files from there.
+  function slower() {
+    if (ourBytes <= ENOUGH) return false;
+    let lost = 0;
+    for (const { wire, ms } of came) {
+      lost = Math.max(0, lost + ms - TWICE * (ourWait / ourFiles + wire * ourMs / ourBytes));
+      if (lost > windowMs) return true;
+    }
+    return false;
+  }
 
   async function fromThere(f, { signal, mode, onBytes }) {
-    const stop = new AbortController(), theirs = () => stop.abort();
-    let got = 0, since = 0, late = null;
+    const stop = new AbortController(), theirs = () => stop.abort(), from = performance.now();
+    let got = 0, since = 0, late = null, packed = 1;     // packed: its bytes on the way for each byte of the file
     signal?.addEventListener('abort', theirs);
     // Ends this file's download: late is why. Not only by the signal: the read below must end also where a browser does not heed it.
     let no; const ended = new Promise((_, r) => { no = r; }); ended.catch(() => {});
@@ -28,11 +45,13 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
     open.add(end);
     const timer = setInterval(() => {
       const least = Math.max(LEAST * windowMs / WINDOW_MS, ourBytes > ENOUGH ? ourBytes / ourMs * windowMs / SLOWER : 0);
-      if (got - since < least) end(failed('slow', true)); else since = got;
+      if (got - since < least / packed) end(failed('slow', true)); else since = got;
     }, windowMs);
     try {
       const r = await Promise.race([ended, get(`${base}/${f.sha256}`, { signal: stop.signal, mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', cache: mode })]);
       if (!r.ok) throw failed(`HTTP ${r.status}`, r.status === 429 || r.status >= 500);
+      const length = Number(r.headers.get('content-length'));      // a page may read it also from another address; none: as if not packed
+      if (length > 0 && length < f.size) packed = length / f.size;
       const buf = new Uint8Array(f.size), reader = r.body?.getReader();
       while (reader) {
         const { done, value } = await Promise.race([ended, reader.read()]);
@@ -43,7 +62,9 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
         onBytes(value.length);
       }
       if (got !== f.size) throw failed('wrong size', false);
+      const ms = performance.now() - from;
       if (hex(await subtle.digest('SHA-256', buf)) !== f.sha256) throw failed('wrong bytes', false);
+      came.push({ wire: f.size * packed, ms });
       return buf;
     } catch (e) {
       if (got) onBytes(-got);
@@ -73,6 +94,10 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
         if (here?.ok) return here;
       } else if (mode !== 'no-store') return null;     // its HTTP cache may have the file, and only a usual request tells
       if (signal?.aborted) throw new DOMException('The download was stopped.', 'AbortError');
+      if (!off && slower()) {                          // the files under way may end: they are on their way, and no byte comes twice
+        off = true;
+        log('page: the public address is slower than our server: left alone for this visit');
+      }
       if (off) return note('left alone');
       try {
         const buf = await fromThere(f, { signal, mode, onBytes });
@@ -89,8 +114,13 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
         return note(e.why);
       }
     },
-    // What our own server sent (the bytes on the way, packed), and in which time: the address must not be much slower.
-    ours(bytes, ms) { ourBytes += bytes; ourMs += ms; },
+    // A file from our own server: its bytes on the way (packed), its time, and how much of that went by before the answer. The address
+    // must not be much slower.
+    ours(bytes, ms, wait = 0) {
+      if (!(bytes > 0)) return;
+      ourFiles++; ourWait += wait;
+      if (bytes >= LARGE) { ourBytes += bytes; ourMs += ms - wait; }
+    },
     // For the log: totals, no file's name. null: the public address was not in use, or no file was to come.
     summary() {
       if (!base || !(taken + back)) return null;

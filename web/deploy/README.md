@@ -833,11 +833,11 @@ choice at the start: "the Asyncify engine's large game files: …".
 ## Game files from a public address (CM_PUBLIC_FILES)
 
 Some game files can come from a public Tigris bucket of their own, not from this server (`web/README.md`, the same name). Off by default. One value:
-`<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100` in `server-settings.txt`: the address, the kinds (ends of names,
-with `-` between them) and the share of visits in %. `_admins` after it (`…_wav_100_admins`) is the first step: on the preview only an admin's page is told of
+`<host>_<kinds>_<share>`, e.g. `preview CM_PUBLIC_FILES=<bucket>.t3.tigrisfiles.io_wav_100_admins` in `server-settings.txt`: the address, the kinds (ends of names,
+with `-` between them) and the share of visits in %. `_admins` after it is the first step: on the preview only an admin's page is told of
 the address; a player, a Club Legend or a tester gets the list of the setting off, and the main site tells no one. Our server keeps every file and gives each one that does not come from there.
-**Before it goes to players: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
-That holds for the preview too while it is deployed `--players`: every signed-in player may start the game there. Until the text is live, only with `_admins`; then take `_admins` off the line and deploy the preview.
+**Before it goes on anywhere, the preview too: the owner decides on the privacy page**, as Tigris then sees the IP address of everyone who downloads the game.
+Every signed-in player may start the game on a preview deployed `--players`. So until the new text is live it goes on only with `_admins`; then take `_admins` off the line and deploy the preview.
 
 **The bucket, once** (Tigris's pages: buckets/public-bucket, buckets/cors, cli/access-keys/create, iam/policies). In the Tigris console or with its
 command line, never with `fly storage create`: that one sets the app's own `BUCKET_NAME` and keys anew, which are the private bucket's.
@@ -845,17 +845,19 @@ command line, never with `fly storage create`: that one sets the app's own `BUCK
 1. A new bucket with a new name and no dot in it: `tigris buckets create <bucket> --public`. Leave "Disable Directory Listing" on.
 2. Who may read it from a page: `tigris buckets set-cors <bucket> --origins '*' --methods GET,HEAD --override`. Every page may: the files are free for everyone, no cookie
    goes along, and an answer kept on the way is then right for the main site and the preview. The page's request needs no preflight.
-3. A key that can only add to this bucket: `tigris access-keys create <name> --default-permissions disable`, with no role (Editor may also change and
-   delete), then this IAM policy on it:
+3. A key that can only add to this bucket, with no role (Editor may also change and delete). Without `--env` the command prints the secret, which would
+   then stand in a cloud session's transcript. So into a file outside the repository, which nobody opens or prints:
+   `K=$(mktemp -d); tigris access-keys create <name> --default-permissions disable --for aws --env "$K/key.env"`.
+   The key can do nothing yet. Then this IAM policy on it (`tigris iam policies create`; `tigris access-keys list` has the key's id for `attach-policy`):
    `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:ListBucket","s3:PutObject"],"Resource":["arn:aws:s3:::<bucket>","arn:aws:s3:::<bucket>/*"]}]}`.
-   The key is for the upload only. Never set it on an app; delete it after the upload.
+   The key is for the upload only. Never set it on an app. After the upload delete it, and its file: `tigris access-keys delete <id>`, `rm -r "$K"`.
 
 **The upload** (`public-files.mjs`; the refusals are in its first lines). Without `--upload` it is a dry run. It reads the key from
-`CM_PUBLIC_FILES_KEY_ID` and `CM_PUBLIC_FILES_SECRET`, and `BUCKET_NAME` must hold the private bucket's name, so that it can refuse it:
+the file of step 3 and never shows it, and `BUCKET_NAME` must hold the private bucket's name, so that it can refuse it:
 
 ```
 node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket>             # the dry run
-node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket> --upload
+node web/deploy/public-files.mjs --game ~/cm0102-game --kinds wav --bucket <bucket> --upload --key-file "$K/key.env"
 node web/deploy/public-files.mjs --kinds wav --check https://<bucket>.t3.tigrisfiles.io         # must say: all ok
 ```
 
@@ -866,7 +868,7 @@ setting goes on, and after each upload. A changed file gets a new name; the old 
 compression or `Accept-Encoding`, so nobody may count on it to unpack for a browser that does not take br; `--check` prints what it does. Such a browser gets
 bytes of another size or sha256, and the page asks our server, which looks at `Accept-Encoding`. Every browser that can run the game takes br over https.
 
-**The trial's numbers**, on the preview, in a new private window each time, a few starts with the setting and a few without:
+**The trial's numbers**, on the preview (with `_admins`, by an admin), in a new private window each time, a few starts with the setting and a few without:
 
 | What | Where |
 |---|---|

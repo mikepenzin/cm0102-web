@@ -1704,9 +1704,16 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
   // already), else, and for every later try, from our own server.
   async function answer(f, url, i, mode) {
     const r = i === 0 ? await pub.take(f, url, { signal, mode, onBytes: (n) => onBytes(n, false, f) }) : null;
-    return r ?? fetchGame(url, mode, { signal, again: i > 0 });
+    if (r) return r;
+    const from = performance.now(), our = await fetchGame(url, mode, { signal, again: i > 0 });
+    if (!our.fromHere && !solo.includes(f)) asked.set(our, { from, wait: performance.now() - from });
+    return our;
   }
-  const ours = (r, from) => { if (!r.counted) pub.ours(Number(r.headers.get('content-length')) || 0, performance.now() - from); };
+  // How fast our own server is, for the public address to be compared with: not by a file that came alone, with the whole line.
+  const asked = new WeakMap(), ours = (r) => {
+    const a = asked.get(r);
+    if (a) pub.ours(Number(r.headers.get('content-length')) || 0, performance.now() - a.from, a.wait);
+  };
   // The body of r into an array of the file's size; got(n) counts the bytes as they come.
   async function readAll(r, f, fromCache, got = () => {}) {
     // An empty file: the browser's cache gives its copy with no body at all (the stand-in game's empty .dat files made a
@@ -1745,7 +1752,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const mode = await modeOf(f), from = performance.now(), r = await answer(f, url, i, mode);
+            const mode = await modeOf(f), r = await answer(f, url, i, mode);
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             // The cache's answer as a value, handled from the start: a refusal that comes while the body is read is not
             // an unhandled rejection, nor one left behind when the reading fails first.
@@ -1757,7 +1764,7 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
               got += value.length;
               if (!r.counted) onBytes(value.length, false, f);
             }
-            ours(r, from);
+            ours(r);
             const refusal = await storing;
             if (refusal) throw refusal;
             if (got !== f.size) {
@@ -1788,11 +1795,11 @@ async function download(files, cache, onBytes, counts, signal, { lazy = false, c
         for (let i = 0; ; i++) {
           let got = 0;
           try {
-            const mode = refused ? 'default' : await modeOf(f), from = performance.now(), r = await answer(f, url, i, mode);
+            const mode = refused ? 'default' : await modeOf(f), r = await answer(f, url, i, mode);
             if (!r.ok) throw Object.assign(new Error(`${f.path}: HTTP ${r.status}`), { again: r.status >= 500 });
             const storing = cache && !refused ? cache.put(url, r.clone()).catch((e) => log(`page: ${f.path} was not kept in the browser: ${e}`)) : null;
             buf = await readAll(r, f, false, (n) => { got += n; });
-            ours(r, from);
+            ours(r);
             if (storing) await storing;
             break;
           } catch (e) {

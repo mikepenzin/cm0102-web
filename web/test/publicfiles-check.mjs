@@ -32,7 +32,7 @@ for (const [i, b] of builds.entries()) {
 }
 // Some that pack and some that do not, under and over the size that stays in the cache (loader.js LAZY_MIN).
 const noise = (n) => Buffer.from(randomBytes(n)), plain = (n, c) => Buffer.alloc(n, `${c} packs well `);
-const GAME = { 'cm0102.exe': Buffer.from('MZ the game'), 'Data/staff.dat': noise(150000), 'Data/small.dat': noise(900),
+const GAME = { 'cm0102.exe': Buffer.from('MZ the game'), 'Data/staff.dat': noise(150000), 'Data/small.dat': noise(900), 'Data/big.dat': noise(1500000),
   ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`Sounds/S${i}.wav`, i % 3 ? noise(20000 * (i + 1)) : plain(30000 * (i + 1), i)])) };
 const SOUNDS = Object.keys(GAME).filter((f) => f.endsWith('.wav')), ALL = Object.keys(GAME).length + 4;
 
@@ -43,10 +43,11 @@ async function bucketOf(fault = null, { only = null } = {}) {
   const objects = new Map(Object.values(GAME).map((b) => [sha(b), b])), asked = [], odd = [];
   const server = https.createServer(TLS, (q, a) => {
     const name = q.url.slice(1), b = objects.get(name);
-    asked.push(name);
+    if (!q.late) asked.push(name);
     if (q.method !== 'GET' || q.headers.cookie || q.headers.referer) odd.push([q.method, q.headers.cookie, q.headers.referer]);
     const how = !only || only.includes(name) ? fault : null;
     if (how === 'silent') return;
+    if (how === 'late' && !q.late) { q.late = true; setTimeout(() => server.emit('request', q, a), 2500); return; }
     if (how === 'gone' || !b) { a.writeHead(404, { 'Access-Control-Allow-Origin': '*' }).end('no'); return; }
     const br = brotliCompressSync(b), packed = br.length < b.length * 0.9, body = how === 'wrong' ? Buffer.alloc(b.length, 1) : packed ? br : b;
     a.writeHead(200, { ...(how === 'cors' ? {} : { 'Access-Control-Allow-Origin': '*' }), 'Content-Type': 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable',
@@ -166,6 +167,14 @@ const cases = {
     check('... and the next visit asks for nothing', !site.sent.length, names(site));
     await ctx.close(); await site.close(); if (fault !== 'blocked') await b.close();
   }])),
+  // Review C659: every file comes, each 2.5 s later than ours would. WebKit on Linux tells nothing of our server's speed (onecopy.js fromHere).
+  async late() {
+    const b = await bucketOf('late'), site = await siteOf('late', { publicFiles: pubOf(b) }), ctx = await contextOf();
+    const v = await visit(ctx, site), n = b.asked.length;
+    if (WHICH === 'webkit') check(`a bucket slow to answer: the same game (${n} sounds from there)`, right(v), { errors: v.errors, log: line(v) });
+    else check(`a bucket slow to answer is left alone after the first files (${n}), and no sound comes twice; the start took ${v.ms} ms`, n < SOUNDS.length && once([...names(site), ...b.asked.map((s) => SOUNDS.find((f) => sha(GAME[f]) === s))], [...SOUNDS, ...NOT_SOUNDS]) && right(v) && quiet(v) && /left alone/.test(line(v)), { bucket: n, sent: names(site), errors: v.errors, log: line(v) });
+    await ctx.close(); await site.close(); await b.close();
+  },
   async one() {
     const b = await bucketOf('wrong', { only: [sha(GAME['Sounds/S4.wav'])] }), site = await siteOf('one', { publicFiles: pubOf(b) }), ctx = await contextOf();
     const v = await visit(ctx, site);

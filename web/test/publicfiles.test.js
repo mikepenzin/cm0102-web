@@ -123,6 +123,32 @@ test('much slower than our own server in this visit: our server', async () => {
   assert.equal(await m.take({ ...wav, size: 1e6 }), null);
   assert.ok(Date.now() - t < 1000);
 });
+// Review C659: each file came within the 6 s of the look at its speed, so a bucket slow to answer made a 5 s start 28 s and was never left.
+const late = (ms, headers = {}) => () => new Promise((ok) => { setTimeout(() => ok(new Response(bytes, { headers })), ms); });
+const asks = (m) => m.asked.filter(([u]) => u !== URL_).length;
+const lot = async (m, n = 12) => { const left = Array(n).fill(0); let came = 0; await Promise.all([1, 2, 3, 4, 5, 6].map(async () => { while (left.length) { left.pop(); if (await m.take()) came++; } })); return came; };
+test('C659: every file comes in time, but each much later than from our server: left alone after the first ones, which are kept', async () => {
+  const m = make(late(30));
+  m.p.ours(20e6, 1000, 1);
+  const came = await lot(m, 24);
+  assert.ok(came >= 3 && came <= 12 && asks(m) === came, `${came} came, ${asks(m)} asked for`);
+  assert.match(m.p.summary(), new RegExp(`${came} files from there, ${24 - came} from our server \\(left alone: ${24 - came}\\)`));
+  assert.ok(m.logs.some((l) => /slower than our server/.test(l)), m.logs.join());
+});
+test('C659: as slow to answer as our own server, or nothing large of ours to compare with: it goes on', async () => {
+  const same = make(late(30));
+  for (let i = 0; i < 20; i++) same.p.ours(900, 30, 30);      // small ones: all of it waiting
+  same.p.ours(20e6, 1030, 30);
+  assert.equal(await lot(same), 12);
+  const none = make(late(30));
+  for (let i = 0; i < 20; i++) none.p.ours(900, 1, 1);
+  assert.equal(await lot(none), 12);
+});
+test('C659: a packed file is compared by its bytes on the way, as our own server\'s are', async () => {
+  const at = (headers) => { const m = make(late(30, headers)); m.p.ours(2e6, 2000, 0); return m; };     // 1 MB/s: 40000 bytes in 40 ms, 4000 in 4 ms
+  assert.equal(await lot(at({})), 12);
+  assert.ok(await lot(at({ 'content-length': '4000' })) < 12);
+});
 test('a stop of the download stays a stop, and is no failure of the address', async () => {
   const m = make(never), stop = new AbortController(), p = m.take(wav, { signal: stop.signal });
   stop.abort();

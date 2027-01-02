@@ -2,17 +2,17 @@
 // with --upload, or looks at what the public address gives.
 //
 //   node web/deploy/public-files.mjs --game <clean files> --kinds wav --bucket <public bucket>             the dry run: uploads nothing
-//   node web/deploy/public-files.mjs --game <clean files> --kinds wav --bucket <public bucket> --upload
+//   node web/deploy/public-files.mjs --game <clean files> --kinds wav --bucket <public bucket> --upload --key-file <file>
 //   node web/deploy/public-files.mjs --kinds wav --check https://<public address>                          reads each file as a page does
 //
 // Only files of tools/clean_files/manifest.tsv (the free release with the official patch), each with the size and the sha256 it has there:
 // one that differs stops everything. An object's name is its contents' sha256, so none is ever written over, and old ones stay.
-// It never uses the site's own key or bucket: the bucket is named on the command line, the key is CM_PUBLIC_FILES_KEY_ID and
-// CM_PUBLIC_FILES_SECRET, and --upload needs BUCKET_NAME, the private bucket's name, to refuse it. A bucket that holds
+// It never uses the site's own key or bucket: the bucket is named on the command line, the key is in the file that --key-file names (or in
+// CM_PUBLIC_FILES_KEY_ID and CM_PUBLIC_FILES_SECRET) and is never shown, and --upload needs BUCKET_NAME, the private bucket's name, to refuse it. A bucket that holds
 // anything but such objects is refused too.
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
@@ -50,13 +50,26 @@ function clean(game, f) {
   return b;
 }
 
+// The key from the file that `tigris access-keys create --for aws --env <file>` wrote. An error names the variable, never a value.
+export function keyIn(file) {
+  const root = resolve(dirname(MANIFEST), '../..');
+  if (resolve(file).startsWith(root + sep)) throw new Error('--key-file must be outside the repository');
+  const text = readFileSync(file, 'utf8');
+  const of = (name) => {
+    const v = new RegExp(`^(?:export )?${name}=(["']?)(.+?)\\1\\s*$`, 'm').exec(text)?.[2];
+    if (!v) throw new Error(`the key file has no ${name} (make it with --for aws)`);
+    return v;
+  };
+  return { CM_PUBLIC_FILES_KEY_ID: of('AWS_ACCESS_KEY_ID'), CM_PUBLIC_FILES_SECRET: of('AWS_SECRET_ACCESS_KEY') };
+}
+
 // Why this bucket or key may not be used, or null.
 export function refusal({ bucket, upload = false, env = process.env }) {
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket ?? '')) return '--bucket <the public bucket> is needed (small letters, digits, -)';
   if (env.BUCKET_NAME && bucket === env.BUCKET_NAME) return 'that is the private bucket (BUCKET_NAME): it never gets public files';
   if (!upload) return null;
   if (!env.BUCKET_NAME) return 'set BUCKET_NAME to the private bucket\'s name, so that it can be refused';
-  if (!env.CM_PUBLIC_FILES_KEY_ID || !env.CM_PUBLIC_FILES_SECRET) return 'CM_PUBLIC_FILES_KEY_ID and CM_PUBLIC_FILES_SECRET (the public bucket\'s own key) are not set';
+  if (!env.CM_PUBLIC_FILES_KEY_ID || !env.CM_PUBLIC_FILES_SECRET) return 'CM_PUBLIC_FILES_KEY_ID and CM_PUBLIC_FILES_SECRET (the public bucket\'s own key, or --key-file) are not set';
   if (env.CM_PUBLIC_FILES_KEY_ID === env.AWS_ACCESS_KEY_ID) return 'the public bucket needs a key of its own, not the site\'s (AWS_ACCESS_KEY_ID)';
   return null;
 }
@@ -117,7 +130,7 @@ function args(argv) {
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--upload') { out.upload = true; continue; }
-    const key = /^--(game|kinds|bucket|check|origin)$/.exec(argv[i])?.[1];
+    const key = /^--(game|kinds|bucket|check|origin|key-file)$/.exec(argv[i])?.[1];
     if (!key || argv[i + 1] === undefined || argv[i + 1].startsWith('--')) throw new Error(`not known, or without its value: ${argv[i]}`);
     out[key] = argv[++i];
   }
@@ -131,6 +144,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const o = args(process.argv.slice(2));
     if (o.check) process.exitCode = (await check({ ...o, base: o.check })).length ? 1 : 0;
-    else await publish({ ...o, game: resolve(o.game) });
+    else await publish({ ...o, game: resolve(o.game), env: { ...process.env, ...(o['key-file'] ? keyIn(o['key-file']) : {}) } });
   } catch (e) { console.error(`public-files: ${e.message}`); process.exitCode = 1; }
 }
