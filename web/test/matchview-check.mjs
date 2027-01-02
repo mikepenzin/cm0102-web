@@ -152,7 +152,7 @@ try {
           const l = N.line(read), high = v.getInt32(w + 0x1c, true) - v.getInt32(w + 0x14, true);
           if (high > 120 || v.getUint32(w + 0x0c, true) & 0x1000) W.signs.push([letters(w), high, V.shown && document.getElementById('matchview-line').classList.contains('flash')]);          // the game's large sign over the whole panel
           if (l.event) W.linked++;
-          if (l.event && N.event(l.event - 1).id === 8191) { W.goals++; (W.told2 ??= []).push({ now: Math.round(now), tick: N.ticks, shown: V.shown, full: V.full, drawn: P.goals }); }
+          if (l.event && N.event(l.event - 1).id === 8191 && !(read > 0 && N.line(read - 1).event === l.event)) { W.goals++; (W.told2 ??= []).push({ now: Math.round(now), tick: N.ticks, shown: V.shown, full: V.full, drawn: P.goals }); }
         }
         if (P.goals > W.goals) W.early++;
         // When the pitch was away (the button, another screen of the game), and when each goal was played out on it.

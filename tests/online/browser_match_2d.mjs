@@ -111,7 +111,7 @@ const watchHost = () => {
     if (!N || !P) return;
     if (N.match !== match) { match = N.match; t = l = 0; clock = -1; }
     for (; t < N.ticks; t++) { const k = N.tick(t); if (clock >= 0 && k.end === end) W.steps[k.clock - clock] = (W.steps[k.clock - clock] ?? 0) + 1; clock = k.clock; end = k.end; W.score = k.goals; }
-    for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
+    for (; l < N.lines; l++) { const q = N.line(l); W.lines.push([q.text.replace(/\s+/g, ' ').trim(), Date.now()]); if (!q.event) W.noEvent.push(q.text.trim()); else { const id = N.event(q.event - 1).id; if (id === 8191 && !(l > 0 && N.line(l - 1).event === q.event)) W.goals++; if (id === 8429 && !W.was429) W.refused++; W.was429 = id === 8429; } }
     const v = new DataView(wasmMemory.buffer), top = v.getUint32(0xb74c32, true), m = v.getUint32(top, true) === 0x718e90 && v.getUint32(top + 0x14, true), r = m && v.getUint32(m + 0x5f, true);
     if (r && v.getInt32(r + 0x53, true) === 0) W.frames++;    // on the match screen, and no penalty shoot-out, which is on the usual screen
     { const q = m && v.getUint32(m + 0x5b, true); if (q && v.getUint8(q) === 8 && v.getUint32(q + 0x109, true) === 15000) W.held++; }          // the next line waits for the pitch (HOLD_MOST in match_record.c): never online
