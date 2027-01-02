@@ -3324,7 +3324,8 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
   dropped: the draw's after 14 days, the other two after 7. Once each, with two machines or a stop in the middle: a claim on
   the entry (If-Match, 10 minutes) and Resend's `Idempotency-Key` (a hash, 24 hours); one that may have gone a day ago is
   dropped. When two in a row get no answer (or a 5xx), the round ends, and the next begins with those two: an outage leaves
-  two in doubt, not a day's. Delete Account clears them (`deletionSteps`, `mails`; on the preview too).
+  two in doubt, not a day's. A draw's email that went, or was dropped for good, leaves a note (`mail/done/<account id>/…`, only the day it may
+  go: 15 days after the draw), for the draw may queue its list again: who has a note gets no second one. Delete Account clears them and these notes (`deletionSteps`, `mails`; on the preview too).
 - **The admin page**, Draw, "The site's emails": sent today and this month, what waits by kind, about when the last goes.
   Then numbers only, counted when the tab is opened (kept 10 minutes; `/api/admin/draw?reminders`): every account once by what
   becomes of its Christmas reminder (christmas.mjs `view`: reminded, waiting, a member now, deleted; or none, and why; files
@@ -3335,7 +3336,12 @@ the rest (429, `daily_quota_exceeded`, `monthly_quota_exceeded`; resend.com/docs
 ## When Cloud Saves end
 
 From `CM_CLOUD_GRACE_FROM` (29 December 2026; the terms say so) an account's cloud files are kept two weeks after its
-Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). An account with cloud
+Cloud Saves end, then deleted (`cloudend.mjs`, each hour, from that day; no email before it). Whom an hour looks at comes from
+the store's lists (`storelists.mjs`: a record is read once and again only when its version changes), so a quiet hour is some
+sixteen lists however many accounts there are, and the files of no single account are listed; the same for `christmas.mjs` (one
+list once its two days are over and no record is held), `purgeBackups` and `sweepMembers`. The lists only leave out an account there is
+nothing to do for now; before an email or a deletion its plan, records and files are read themselves, and a list or a read
+that fails means neither that hour (`test/storelists.test.js`). An account with cloud
 files and no Cloud Saves is noted (`cloudend/<id>.json`), and an hour later, if still so (a failed read of a membership
 must not frighten a member; rights, a record or files that could not be read in full count as no look at all: nothing is noted, told or deleted, review C378), gets a goodbye: sorry to see you go, tell us why (a reply goes to `CM_CONTACT`), its
 cloud saves kept until the day, Join again; the two weeks start only when Resend accepts that email (a failed send, or
