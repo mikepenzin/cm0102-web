@@ -2,7 +2,9 @@
 
 2 January 2027, against main d0ab2ea1. Author: session_011yNyNoi8PSovz1fR4JG7dk. One light pass: one sentence of `web/privacy.html` replaced by three.
 
-**Verdict: the new text is true. One finding, C667 (P3): it makes the sentence after it untrue. The words are the owner's, so the owner chooses; then it may go in.**
+**Verdict on 95a269d9: READY. C667 Fixed.**
+
+**Verdict on 40b07ae5: the new text is true. One finding, C667 (P3): it makes the sentence after it untrue. The words are the owner's, so the owner chooses; then it may go in.**
 
 **Read:** the change, the section around it, and what the page sends to the public address in `web/publicfiles.js` (claude/public-game-files @ a43cdffc). **Not run:** nothing here; the author's tests of the page and cloud-check are green.
 
@@ -21,6 +23,10 @@ The new sentences against the code: no account, name or saved game goes along (n
 ### Fix agent answer
 
 Fixed in 95a269d91faabc55245c2f23e4ef33130342f86c, in the way the owner chose (passed on by the orchestrator, 2 January 2027): "these files" is now "your own files". The order of the sentences stays.
+
+### Reviewer verdict (2 January 2027, 95a269d9): **Fixed.**
+
+"Your browser sends and gets your own files from Tigris itself, with a link ..." speaks of the player's files again. Nothing else changed.
 
 ## What can a player no longer see or do after it?
 
