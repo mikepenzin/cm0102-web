@@ -135,11 +135,12 @@ test('back and forth all evening: the newest 3 of a save are kept, and 10 of an 
 });
 
 test('gone after 30 days, with Delete at once, and with the account', async (t) => {
+  const stamp = new Date(Date.now() - 14 * DAY).toISOString().replace(/[:.]/g, '-');        // a backup's folder, younger than 30 days
   for (const gone of [(s) => s.cloud.purgeBackups({ now: Date.now() + 31 * DAY }),
     (s) => api(s, 'DELETE', `/api/saves/${NAME}?deleted=1`), (s) => api(s, 'DELETE', '/api/account')]) {
     const s = await evening(t);
     await s.a.run();
-    await s.s3.put(`backup/${USER}/2026-12-18T00-00-00-000Z/replaced/saves/${USER}/${Buffer.from('Career 2.sav').toString('base64url')}.gz`, gzipSync('x'));
+    await s.s3.put(`backup/${USER}/${stamp}/replaced/saves/${USER}/${Buffer.from('Career 2.sav').toString('base64url')}.gz`, gzipSync('x'));
     await s.cloud.purgeBackups({ now: Date.now() });
     assert.equal(kept(s).length, 2);
     const r = await gone(s);

@@ -43,6 +43,7 @@ const cloud = {
 };
 if (process.env.REAL_CLOUD) for (const k of ['accounts', 'planOfSub', 'plansOf', 'give']) cloud[k] = real[k];
 const mail = {
+  on: true,
   send: async (m) => !!(await s3.put('test/mail/' + randomBytes(6).toString('hex'), Buffer.from(JSON.stringify({ to: m.to, by: name })))),
 };
 const draw = createDraw({ s3, cloud, mail, first: '2026-01', site: origin, log: () => {} });

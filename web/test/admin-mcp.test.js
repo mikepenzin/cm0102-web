@@ -5,6 +5,8 @@ import { randomBytes, createHash } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createAdminMcp, UNTRUSTED_WARNING, markUntrusted } from '../admin-mcp.mjs';
+
+const SOON = new Date(Date.now() + 14 * 86400e3).toISOString().slice(0, 10);   // a day to open on: the server takes none that is past
 // Where the page after Allow or Deny goes on to: a page of ours, no redirect (admin-mcp.mjs goOn).
 const onward = async (res) => {
   assert.equal(res.status, 200);
@@ -410,7 +412,7 @@ test('upload, database, background, opening: validate bytes, thumbnails and perm
   for (const a of [{ action: 'edit', id, note: 'note' }, { action: 'cards' }, { action: 'remove', id }])
     await apply(f, 'database', a);
   await apply(f, 'opening', { kind: 'feature', key: 'x', day: null });
-  await apply(f, 'opening', { kind: 'database', key: id, day: '2027-01-01' });
+  await apply(f, 'opening', { kind: 'database', key: id, day: SOON });
   assert.ok(
     (await f.client.callTool({ name: 'opening', arguments: { kind: 'feature', key: 'preview', day: null } })).isError,
   );
@@ -825,8 +827,8 @@ test('SDK integration through real panel services and fake S3: content, reports,
   const img = (await import('@napi-rs/canvas')).createCanvas(64, 40).toBuffer('image/jpeg');
   await apply(f, 'background', { action: 'upload', id: set.id, uploads: [await put('picture', img)] });
   assert.equal((await f.call('backgrounds')).sets[0].pictures.length, 1);
-  await apply(f, 'opening', { kind: 'feature', key: 'demo', day: '2027-01-01' });
-  assert.equal((await f.call('early')).features[0].everyone, '2027-01-01');
+  await apply(f, 'opening', { kind: 'feature', key: 'demo', day: SOON });
+  assert.equal((await f.call('early')).features[0].everyone, SOON);
   await apply(f, 'draw_action', { action: 'pause' });
   assert.ok((await f.call('draw')).paused);
 });

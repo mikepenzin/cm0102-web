@@ -109,7 +109,7 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
     const files = await filesNow(a.sub);
     if (!files) return false;
     const { careers, onlyCareers } = files;
-    const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email,
+    const sent = Boolean(a.email && mail?.on) && await mail.send({ to: a.email, as: a.sub, tier: 2, kind: 'christmas', key: `${PREFIX}${a.sub}`,
       ...christmasMail(tOf(lang), { until: dayText(lastDay(deleteAfter), lang), email: a.email, careers, onlyCareers, site, joinUrl: joinUrl || site }) }).catch(() => false);
     if (!sent) {
       if (!rec.tries) log(`christmas: ${a.sub}: the reminder was not sent; tried again each hour, nothing deleted until it is`);
@@ -158,7 +158,40 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
         done.push({ deleted: a.sub });
       }
     }
+    await mail?.round?.('christmas');
     return done;
+  }
+
+  // For the admin page: every account once, by what becomes of it, numbers only; counted again after 10 minutes. Found (they have a
+  // record): reminded, waiting (the email not accepted yet), kept (a member before its files went), deleted. No reminder: none (no cloud
+  // files), before (files from before Christmas), own (Cloud Saves of its own), prize (the draw's rule has them). missed: files and no record in
+  // the two days, so the next look should find it; after them ended: Cloud Saves of its own that ended since, the goodbye's (C703). unread: the store did not answer.
+  let counted = null;
+  async function view() {
+    if (now() < until) return null;
+    if (counted && now() - counted.at < 600000) return counted.v;
+    const h = await hadList();
+    if (!h) return null;
+    const accounts = await cloud.accounts(), plans = await cloud.plansOf(accounts.map((a) => a.sub));
+    const v = { accounts: accounts.length, reminded: 0, waiting: 0, kept: 0, deleted: 0, none: 0, before: 0, own: 0, prize: 0, missed: 0, ended: 0, unread: 0 };
+    const of = async ({ sub }) => {
+      if (h.has(sub)) return 'before';
+      const rec = await getJson(recordKey(sub));
+      if (rec) return rec.deleted ? 'deleted' : rec.kept ? 'kept' : rec.reminded ? 'reminded' : 'waiting';
+      const plan = plans.get(sub);
+      if (!plan || plan.readFailed) return 'unread';
+      if (plan.cloud) return 'own';
+      const files = await filesNow(sub);
+      if (!files) return 'unread';
+      if (!files.any) return 'none';
+      const prize = await getJson(`prizes/${sub}.json`);
+      if (prize?.deleteAfter || drawHolds(prize, now())) return 'prize';
+      return now() < until + FIND_DAYS * DAY_MS ? 'missed' : 'ended';
+    };
+    for (let i = 0; i < accounts.length; i += 8)
+      for (const k of await Promise.all(accounts.slice(i, i + 8).map((a) => of(a).catch(() => 'unread')))) v[k]++;
+    counted = { at: now(), v };
+    return v;
   }
 
   // An account deleted (server.mjs forgetSteps): its record goes.
@@ -166,7 +199,7 @@ export function createChristmas({ s3, cloud, mail = null, log = () => {}, now = 
 
   let timer = null;
   return {
-    tick, covers, forget,
+    tick, covers, forget, view,
     start() {
       const run = () => tick().catch((e) => log(`christmas: the hourly check failed: ${e.message}`));
       setTimeout(run, 45000);

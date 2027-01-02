@@ -117,7 +117,7 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
   const mails = [];
   const news = (await import('../server.mjs')).newsLinks('v'.repeat(40));          // the draw's news stop links, as the server makes them
   const draw = withDraw ? (await import('../draw.mjs')).createDraw({ s3, cloud, mail: { on: true, send: async (m) => { mails.push(m); return true; } },
-    first: withDraw.first ?? '2026-11', site: 'https://cm0102.app', ...news, pace: 0 }) : null;
+    ...(withDraw.mailView ? { mailView: withDraw.mailView, remindersView: withDraw.remindersView } : {}), first: withDraw.first ?? '2026-11', site: 'https://cm0102.app', ...news, pace: 0 }) : null;
   let port = 0;
   if (move) {                                         // the port first: the addresses name it
     const probe = (await import('node:net')).createServer();

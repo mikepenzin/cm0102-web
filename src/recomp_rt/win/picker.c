@@ -490,9 +490,12 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
                    int limited, Pick *out)
 {
     memset(out, 0, sizeof *out);
-    uint32_t manager = rd32(g_mem, club + MANAGER);
-    uint32_t m[1] = {manager};
-    uint32_t tactic = formation ? 0 : manager ? call_this(0x5fbd00u, rd32(g_mem, HUMANS), 1, m) : 0;
+    /* The under-21 side of a manager's national team is a club without a manager of its own (F221). 0x5fbd00 then takes the
+     * manager at the screen, as the squad screen asks it (0x459a84), which has made his tactic for this squad the active one
+     * (0x456c52). The Assistant is there only on a squad that is his (0x600c90, which asks the senior side too). */
+    uint32_t manager = rd32(g_mem, club + MANAGER), m[1] = {manager};
+    if (!manager) manager = rd32(g_mem, PLAYER_MANAGER + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
+    uint32_t tactic = formation || !manager ? 0 : call_this(0x5fbd00u, rd32(g_mem, HUMANS), 1, m);
     if ((!tactic && !formation) || kind < 1 || kind > 3) return 0;
     uint32_t fixture = team_index ? 0 : next_fixture(club);
     int subs = fixture ? (int)(rd8(g_mem, fixture + 0x4d) & 0xf) : DEFAULT_SUBS;
@@ -505,6 +508,14 @@ static int compute(uint32_t club, uint32_t team_index, int kind, const uint16_t 
 
     Candidate c[PICK_MAX];
     int n = load(club, fixture, viewer, c, NULL);
+    /* Without a fixture (the reserves, none within 30 days) 0x45cbe0 does not run: for the Assistant's pick the loan is asked
+     * here (F222). Best XI lists as before. */
+    if (limited && !fixture) {
+        int kept = 0;
+        for (int i = 0; i < n; i++)
+            if (!loaned_out(club, c[i].staff)) c[kept++] = c[i];
+        n = kept;
+    }
     qsort(c, (size_t)n, sizeof *c, by_condition);
 
     int first[PICK_MAX], n_first = 0, gk = 0;
