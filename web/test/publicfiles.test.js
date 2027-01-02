@@ -9,15 +9,16 @@ const bytes = new Uint8Array(40000).map((_, i) => i * 7), other = new Uint8Array
 const wav = { path: 'Sounds/a.wav', size: bytes.length, v: sha(bytes).slice(0, 16), sha256: sha(bytes) }, dat = { path: 'Data/a.dat', size: 3, v: 'x' };
 const URL_ = '/game/Sounds/a.wav?v=1';
 // get: the fetch of the page. ours: what the browser's HTTP cache has of our own address; there(): the public address's answer.
-const make = (there, { ours = null, base = 'https://files.example', ...opts } = {}) => {
-  const asked = [], logs = [], got = [];
+const make = (there, { ours = null, ignores = false, base = 'https://files.example', ...opts } = {}) => {
+  const asked = [], logs = [], got = [], probes = [];
   const get = async (url, o) => {
+    if (url.startsWith('/game/none?')) { probes.push(o.cache); if (ignores) return new Response('', { status: 404 }); throw new TypeError('Failed to fetch'); }
     asked.push([url, o]);
     if (o.cache === 'only-if-cached') { if (ours) return new Response(ours); throw new TypeError('Failed to fetch'); }
     return there(o, url);
   };
   const p = createPublicFiles({ publicFiles: base }, { get, log: (t) => logs.push(t), windowMs: 60, ...opts });
-  return { p, asked, logs, got, take: (f = wav, o = {}) => p.take(f, URL_, { mode: 'no-store', onBytes: (n) => got.push(n), ...o }) };
+  return { p, asked, logs, got, probes, take: (f = wav, o = {}) => p.take(f, URL_, { mode: 'no-store', onBytes: (n) => got.push(n), ...o }) };
 };
 const sum = (l) => l.reduce((a, n) => a + n, 0);
 // A body that gives first bytes, then n bytes every ms until the signal stops it.
@@ -30,7 +31,7 @@ const never = (o) => new Promise((_, no) => o.signal.addEventListener('abort', (
 test('the setting is off (files.json has no address): nothing is asked, for no file', async () => {
   const m = make(() => assert.fail('asked'), { base: null });
   assert.equal(await m.take(), null);
-  assert.deepEqual([m.asked, m.logs, m.p.summary()], [[], [], null]);
+  assert.deepEqual([m.asked, m.logs, m.probes, m.p.summary()], [[], [], [], null]);
 });
 test('a file the server did not name for it (no sha256) is not asked for there', async () => {
   const m = make(() => assert.fail('asked'));
@@ -56,6 +57,15 @@ test('a copy of the file in the browser\'s HTTP cache comes first, in every mode
     assert.deepEqual(m.got, [], 'the page counts these as it reads them');
     assert.equal(m.counted, undefined);
   }
+});
+// WebKit of Playwright on Linux (2 January 2027): our server was asked, and answered, before the public address ever was.
+test('a browser that asks the server for an only-if-cached file is asked nothing so: once found out, the public address at once', async () => {
+  const m = make(() => new Response(bytes), { ignores: true, ours: bytes });
+  for (let i = 0; i < 3; i++) assert.equal((await m.take()).counted, true);
+  assert.deepEqual(m.probes, ['only-if-cached']);
+  assert.ok(m.asked.every(([u]) => u !== URL_));
+  const usual = make(() => assert.fail('asked'), { ignores: true });
+  assert.equal(await usual.take(wav, { mode: 'default' }), null, 'its HTTP cache may have the file: our address is asked as always');
 });
 const bad = {
   'not there (404)': () => new Response('no', { status: 404 }),

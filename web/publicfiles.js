@@ -57,6 +57,10 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
     }
   }
 
+  // Whether the browser looks into its HTTP cache alone when it is asked to. WebKit of Playwright on Linux asks the server, which would then
+  // give every file itself: a name that no server has tells, by its 404.
+  let looking = null;
+  const looks = () => (looking ??= get(`/game/none?v=${Math.random().toString(36).slice(2)}`, { cache: 'only-if-cached', mode: 'same-origin' }).then((r) => r.status !== 404, () => true));
   const note = (why) => { back++; reasons[why] = (reasons[why] ?? 0) + 1; return null; };
   return {
     // The file as a Response, or null: our server is asked. A Response with counted = true is whole and right, and its bytes went to
@@ -64,8 +68,10 @@ export function createPublicFiles(info, { get = (...a) => fetch(...a), log = () 
     async take(f, url, { signal, mode = 'default', onBytes = () => {} } = {}) {
       if (!base || !f.sha256) return null;
       if (signal?.aborted) throw new DOMException('The download was stopped.', 'AbortError');
-      const here = await get(url, { signal, cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
-      if (here?.ok) return here;
+      if (await looks()) {
+        const here = await get(url, { signal, cache: 'only-if-cached', mode: 'same-origin' }).catch(() => null);
+        if (here?.ok) return here;
+      } else if (mode !== 'no-store') return null;     // its HTTP cache may have the file, and only a usual request tells
       if (signal?.aborted) throw new DOMException('The download was stopped.', 'AbortError');
       if (off) return note('left alone');
       try {

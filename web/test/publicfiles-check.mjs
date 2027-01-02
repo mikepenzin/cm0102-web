@@ -69,7 +69,7 @@ async function siteOf(name, { publicFiles = null, asyncifyReads = 'all', jspi = 
   const site = { sent: [], put };
   const listen = async (port) => {
     site.server = createApp(opts);
-    site.server.prependListener('request', (q) => { const u = new URL(q.url, 'http://x'); if (u.pathname.startsWith('/game/')) site.sent.push([decodeURIComponent(u.pathname.slice(6)), q.headers['cache-control'] ?? '', q.headers.pragma ?? '']); });
+    site.server.prependListener('request', (q) => { const u = new URL(q.url, 'http://x'); if (u.pathname.startsWith('/game/') && u.pathname !== '/game/none') site.sent.push([decodeURIComponent(u.pathname.slice(6)), q.headers['cache-control'] ?? '', q.headers.pragma ?? '']); });
     await new Promise((r) => site.server.listen(port, '127.0.0.1', r));
     site.port = site.server.address().port; site.base = `http://127.0.0.1:${site.port}`;
   };
