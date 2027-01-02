@@ -83,14 +83,18 @@ const browser = await playwright[WHICH].launch();
 const contextOf = async () => {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 }, ignoreHTTPSErrors: true });
   await ctx.addInitScript(() => { for (const [k, v] of [['cm0102-tour-seen', '1'], ['cm0102-news-seen', '9999-12-31'], ['cm0102-draw-seen', '1']]) localStorage.setItem(k, v); });
+  // A failed request that the page forgot to catch: told by the page itself, as Playwright's page errors in WebKit are not only that (errorsOf).
+  await ctx.addInitScript(() => { window.__uncaught = []; addEventListener('unhandledrejection', (e) => window.__uncaught.push(`not caught: ${e.reason?.message ?? e.reason}`)); });
   return ctx;
 };
+// Playwright gives WebKit's own console line about a refused request ("Fetch API cannot load https://... due to access control checks.") as a page error.
+const errorsOf = (p, errors) => p.on('pageerror', (e) => { if (!(WHICH === 'webkit' && /^\/127\.0\.0\.1:\d+\/[0-9a-f]{64} due to access control checks\.$/.test(e.message))) errors.push(e.message); });
 const ready = (p) => p.waitForFunction(() => window.__fake || document.getElementById('go') || document.querySelector('#overlay .error, #overlay.error'), null, { timeout: 30000 });
 const play = async (p) => { if (await p.locator('#go').count()) await p.click('#go'); await p.waitForFunction(() => window.__fake, null, { timeout: 40000 }); };
 // One visit to the game's start: what the page said, what it keeps (path -> sha256) and what the engine was given.
 async function visit(ctx, site, { before = null, keep = false } = {}) {
   const p = await ctx.newPage(), errors = [], from = Date.now(); let t0 = from;
-  p.on('pageerror', (e) => errors.push(e.message));
+  errorsOf(p, errors);
   await p.goto(`${site.base}/`, { waitUntil: 'commit' });
   await ready(p);
   if (before) await before(p);
@@ -101,10 +105,10 @@ async function visit(ctx, site, { before = null, keep = false } = {}) {
     const h = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
     const c = await caches.open('cm0102-game-files'), kept = {}, keys = [];
     for (const k of await c.keys()) { const u = new URL(k.url); keys.push(u.pathname + u.search); kept[decodeURIComponent(u.pathname.slice(6))] = await h(await (await c.match(k)).arrayBuffer()); }
-    return { kept, keys, log: document.getElementById('log')?.textContent ?? '', words: document.querySelector('#overlay')?.textContent ?? '', toasts: [...document.querySelectorAll('.toast')].map((x) => x.textContent) };
+    return { kept, keys, uncaught: window.__uncaught, log: document.getElementById('log')?.textContent ?? '', words: document.querySelector('#overlay')?.textContent ?? '', toasts: [...document.querySelectorAll('.toast')].map((x) => x.textContent) };
   });
   if (!keep) await p.close();
-  return { ...seen, errors, ms, page: p };
+  return { ...seen, errors: [...errors, ...seen.uncaught], ms, page: p };
 }
 const count = (l) => l.reduce((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {});
 const once = (l, want) => JSON.stringify(Object.entries(count(l)).sort()) === JSON.stringify(want.map((f) => [f, 1]).sort());
@@ -194,7 +198,7 @@ const cases = {
   async tabs() {
     const b = await bucketOf(), site = await siteOf('tabs', { publicFiles: pubOf(b) }), ctx = await contextOf();
     const pages = [await ctx.newPage(), await ctx.newPage()], errors = [];
-    for (const p of pages) { p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${site.base}/`, { waitUntil: 'commit' }); }
+    for (const p of pages) { errorsOf(p, errors); await p.goto(`${site.base}/`, { waitUntil: 'commit' }); }
     await Promise.all(pages.map(async (p) => { await p.waitForSelector('#go', { timeout: 20000 }).catch(() => {}); if (await p.locator('#go').count()) await p.click('#go', { timeout: 3000 }).catch(() => {}); }));
     await Promise.any(pages.map((p) => p.waitForFunction(() => window.__fake, null, { timeout: 30000 })));
     for (const p of pages) await p.close();
