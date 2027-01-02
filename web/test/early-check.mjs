@@ -83,6 +83,27 @@ try {
       `hidden ${whileHidden}, after ${asked - first}`);
     await c.close();
   }
+  // ---- Overview, Data sent (sentbytes.mjs): the bytes by region and kind, on a laptop and a phone ----
+  {
+    const files = (await (await fetch(`${BASE}/files.json`, { headers: { 'Fly-Region': 'gru' } })).json()).files;
+    for (const f of files.filter((x) => /\.(wav|rgn|dat)$/i.test(x.path)).slice(0, 40)) await (await fetch(`${BASE}/game/${encodeURI(f.path)}`, { headers: { 'Fly-Region': 'fra' } })).arrayBuffer();
+    await new Promise((r) => setTimeout(r, 200));
+    await site.stats.flush({ last: true });                     // else with the next write, in ten minutes at most
+    for (const [name, viewport] of [['laptop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+      const c = await browser.newContext({ viewport, extraHTTPHeaders: auth }), p = await c.newPage();
+      await p.goto(`${BASE}/admin#overview`);
+      await p.waitForSelector('#data-sent tbody tr');
+      const sent = await p.evaluate(() => ({ head: [...document.querySelectorAll('#data-sent th')].map((e) => e.textContent).join('|'), rows: [...document.querySelectorAll('#data-sent tbody tr')].map((r) => r.cells[0].textContent),
+        all: document.querySelector('#data-sent tbody tr').cells[1].textContent, wide: document.documentElement.scrollWidth - innerWidth, chart: [...document.querySelectorAll('.chart .title')].some((e) => e.textContent === 'Data sent') }));
+      check(`Overview, Data sent on a ${name}: every kind, All first, then the regions; a bar a day; the page no wider than the window`,
+        sent.head === 'Region|All|Share|Game sounds|Game pictures|Other game files|Engine|Page|Saves|Other' && sent.rows[0] === 'All' && sent.rows.includes('fra') && sent.rows.includes('gru') && /^[\d.]+ [MG]B$/.test(sent.all) && sent.chart && sent.wide <= 0, JSON.stringify(sent));
+      await p.locator('#data-sent').scrollIntoViewIfNeeded();
+      await shot(p, `data-sent-${name}`);
+      await c.close();
+    }
+    const signedOut = await fetch(`${BASE}/api/admin/stats`);
+    check('Data sent is for the admin only', signedOut.status >= 401 && !/"sent"/.test(await signedOut.text()), String(signedOut.status));
+  }
   // ---- The admin page ----
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: auth });
   const a = await ctx.newPage();

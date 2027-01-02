@@ -83,6 +83,9 @@ const ENDS_AN_ADDRESS_A_DAY = 40;  // ended visits counted from one address a da
 const END_KEYS_A_DAY = 300;         // names of a day's ends; a new one past it is not counted
 const MAX_BEAT_SECONDS = 180;       // a beat counts at most this much play: the page sends one each minute
 const BACK_DAYS = 28;                // the days back after the first visit that a person's record keeps (act: weeks 1 to 4)
+const SENT_WRITE = 10 * 60e3;       // bytes sent (bytesSent) make a write of their own this often at most
+const SENT_DAYS = 90;               // and go after as many days as the admin page shows
+const REGIONS_A_DAY = 60;           // regions of Fly counted a day; a new one past it counts as 'none'
 const MAX_USES = 50;                // opens of one feature a beat counts at most
 const ANON = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -173,7 +176,7 @@ export function mergeStats(base, mine, theirs) {
     if (!m) { delete out.days[k]; continue; }
     const d = { ...(t ?? {}), active: Math.max(t?.active ?? 0, m.active ?? 0) };
     for (const f of DAY_COUNTS) d[f] = (t?.[f] ?? 0) + (m[f] ?? 0) - (b?.[f] ?? 0);
-    for (const of of ['uses', 'ends']) if (m[of] || t?.[of]) {      // the opens of each feature and the ends of visits, as the counts: this machine's part added
+    for (const of of ['uses', 'ends', 'sent']) if (m[of] || t?.[of]) {      // the opens of each feature, the ends of visits and the bytes sent, as the counts: this machine's part added
       d[of] = {};
       for (const f of new Set([...Object.keys(t?.[of] ?? {}), ...Object.keys(m[of] ?? {})])) {
         const n = (t?.[of]?.[f] ?? 0) + (m[of]?.[f] ?? 0) - (b?.[of]?.[f] ?? 0);
@@ -354,6 +357,30 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const by = (dayOf(day(t)).by ??= {});
     if (!by[engine] && Object.keys(by).length >= ENGINES_A_DAY) return;
     (by[engine] ??= {})[what] = (by[engine][what] ?? 0) + 1;
+  }
+
+  // The bytes the server sent (sentbytes.mjs), a day, by region and kind: 'fra sounds' -> bytes. Every request has some, so
+  // they wait here: they go into the days with the next write, and make one of their own after SENT_WRITE at the latest. Not in
+  // summary: the admin page's own question would change its answer each time, and a refresh with no news is a 304 (server.mjs).
+  const sent = new Map();                    // day -> Map('fra sounds' -> bytes)
+  let sentSince = null;                      // since when some are not written
+  function bytesSent(region, kind, n) {
+    const t = now(), k = day(t);
+    if (!sent.has(k)) sent.set(k, new Map());
+    const of = sent.get(k), key = `${region} ${kind}`;
+    of.set(key, (of.get(key) ?? 0) + n);
+    sentSince ??= t;
+  }
+  function foldSent() {
+    for (const [k, of] of sent) {
+      const d = dayOf(k).sent ??= {}, regions = new Set(Object.keys(d).map((x) => x.split(' ')[0]));
+      for (const [key, n] of of) {
+        let [region, kind] = key.split(' ');
+        if (!regions.has(region) && regions.size >= REGIONS_A_DAY) region = 'none'; else regions.add(region);
+        d[`${region} ${kind}`] = (d[`${region} ${kind}`] ?? 0) + n;
+      }
+    }
+    sent.clear();
   }
 
   // The day turned: yesterday's count of active people stays, today's list starts again.
@@ -1300,6 +1327,8 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     const oldest = t - KEEP_DAYS * 86400000, oldestDay = day(oldest);
     for (const [id, p] of Object.entries(data.people)) if (p.last < oldest) delete data.people[id];
     for (const k of Object.keys(data.days)) if (k < oldestDay) delete data.days[k];
+    const oldestSent = day(t - SENT_DAYS * 86400000);
+    for (const [k, d] of Object.entries(data.days)) if (k < oldestSent) delete d.sent;
   }
 
   // Report files older than REPORT_DAYS go, once a day.
@@ -1336,11 +1365,14 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
     return n;
   }
 
-  async function flush() {
+  // last: the server stops, and what waits for a later write goes now.
+  async function flush({ last = false } = {}) {
+    await ready;
     await noteVersion();
     await pruneReports(now());
-    if (!dirty || !store) return false;
     const t = now();
+    if (sentSince !== null && (dirty || last || t - sentSince >= SENT_WRITE)) { foldSent(); sentSince = null; dirty = true; }
+    if (!dirty || !store) return false;
     rollDay(t);
     prune(t);
     data.today.ids = [...todayIds];
@@ -1456,11 +1488,11 @@ export function createStats({ store = null, log = (t) => console.log(t), now = (
   async function stop() {
     if (timer) clearInterval(timer);
     timer = null;
-    await flush();
+    await flush({ last: true });
     await Promise.race([Promise.all([...notices.values()].map((n) => n.go())), new Promise((ok) => { const t = setTimeout(ok, 3000); t.unref?.(); })]);
   }
 
-  return { senders: () => [...sentBy1.by.keys()], ready, beat, choice, ended, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
+  return { senders: () => [...sentBy1.by.keys()], ready, beat, bytesSent, choice, ended, moved, report, crash, send, saveLink, saveDone, saveBody, reportFile, states, setState, setStates, setCause, causes, versionList, noteVersion, errorsList, errorsOfState, personReports, answers, setAnswer, supportReport, supportAnswer, supportClaim, supportRelease, mailClaim, mailDone, mailStop, mailStops, mailStopped, answersOf, sentBy, markSeen, forget, flush, tick, summary, start, stop, get data() { return data; },
     pendingNotices: () => [...notices.values()].map((n) => n.summary) };
 }
 

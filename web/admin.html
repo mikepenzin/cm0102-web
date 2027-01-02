@@ -557,6 +557,7 @@ const METRICS = [
   { key: 'hours', title: 'Hours played', of: (d) => d.seconds / 3600, sum: true, unit: (v) => `${v.toFixed(1)} h`, upIs: 'good' },
   { key: 'new', title: 'New people', of: (d) => d.new, sum: true, unit: (v) => `${num(v)} new`, upIs: 'good' },
   { key: 'reports', title: 'Error reports', of: (d) => d.reports, sum: true, unit: (v) => `${num(v)} ${v === 1 ? 'report' : 'reports'}`, upIs: 'bad' },
+  { key: 'sent', title: 'Data sent', of: (d) => Object.values(d.sent ?? {}).reduce((a, n) => a + n, 0), sum: true, unit: (v) => mb(v), has: (d) => d.sent },
 ];
 // Every day of the last `n`, a day with no record as 0 (the server lists only days that had something).
 function lastDays(n) {
@@ -572,17 +573,17 @@ function lastDays(n) {
 const dayLabel = (k, long = false) => new Date(`${k}T00:00:00Z`).toLocaleDateString(undefined,
   long ? { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const total = (days, m) => { const s = days.reduce((a, d) => a + m.of(d), 0); return m.sum ? s : s / (days.length || 1); };
-const shown = (m, v) => (m.key === 'hours' ? `${v >= 100 ? num(Math.round(v)) : v.toFixed(1)} h` : m.sum ? num(Math.round(v)) : v < 10 ? v.toFixed(1) : num(Math.round(v)));
+const shown = (m, v) => (m.key === 'sent' ? mb(v) : m.key === 'hours' ? `${v >= 100 ? num(Math.round(v)) : v.toFixed(1)} h` : m.sum ? num(Math.round(v)) : v < 10 ? v.toFixed(1) : num(Math.round(v)));
 
 function chartHtml(m, i) {
   const all = lastDays(range * 2), days = all.slice(range), before = all.slice(0, range);
-  const hasBefore = data.days.length && data.days[0].day <= before[0].day;   // the server keeps 90 days
+  const hasBefore = data.days.length && data.days[0].day <= before[0].day && (!m.has || m.has(before[0]));   // the server keeps 90 days
   const now = total(days, m), was = total(before, m);
   let delta = '';
   if (hasBefore) {
     const ch = was ? (now - was) / was : now ? 1 : 0, pct = Math.round(Math.abs(ch) * 100);
     const dir = Math.abs(ch) < 0.005 ? 'flat' : ch > 0 ? 'up' : 'down';
-    const tone = dir === 'flat' ? 'flat' : `${dir}-${(dir === 'up') === (m.upIs === 'good') ? 'good' : 'bad'}`;
+    const tone = dir === 'flat' || !m.upIs ? 'flat' : `${dir}-${(dir === 'up') === (m.upIs === 'good') ? 'good' : 'bad'}`;
     delta = dir === 'flat' ? `<span class="delta flat">same as the ${range} days before</span>`
       : `<span class="delta ${tone}">${dir === 'up' ? '▲' : '▼'} ${was ? `${pct}%` : `from 0`} on the ${range} days before</span>`;
   }
@@ -594,7 +595,7 @@ function chartHtml(m, i) {
     <div class="value">${shown(m, now)} <span class="small muted" style="font-weight:400">${sub}</span></div>
     <div class="readout">${delta || '&nbsp;'}</div>
     <div class="plot${days.length > 45 ? ' dense' : ''}" role="img" aria-label="${esc(`${m.title}, each of the last ${range} days; most ${shown(m, max)}`)}">
-      ${max ? `<div class="grid"><span>${m.key === 'hours' ? `${max.toFixed(1)} h` : num(max)}</span></div>` : ''}${bars}</div>
+      ${max ? `<div class="grid"><span>${m.key === 'hours' ? `${max.toFixed(1)} h` : m.key === 'sent' ? mb(max) : num(max)}</span></div>` : ''}${bars}</div>
     <div class="axis"><span>${dayLabel(days[0].day)}</span><span>${range > 7 ? dayLabel(days[Math.floor(days.length / 2)].day) : ''}</span><span>Today</span></div>
   </div>`;
 }
@@ -630,6 +631,22 @@ function versionsHtml(b) {
   return `<div class="panel" id="by-version"><h2>Versions <span class="spacer"></span><span class="small muted">by the day each went live, the last 14 days</span></h2><div style="overflow-x:auto"><table><thead><tr><th>Live since</th><th class="num">Visits</th><th class="num">Reached the game</th><th class="num">Error reports</th><th class="num">per 100 visits</th><th class="num">Sudden stops</th><th class="num">per 100 visits</th><th class="num">People last seen on it</th></tr></thead><tbody>${rows}${
     w ? `<tr data-before><td>The ${num(w.days)} ${w.days === 1 ? 'day' : 'days'} before the newest<div class="small muted">every version</div></td><td class="num">${num(w.visits)}</td><td class="num">–</td><td class="num">${num(w.reports)}</td><td class="num">${of(w.reports, w.visits)}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>` : ''}</tbody></table></div>
     <p class="small muted" style="margin:8px 0 0">${b.versions[0].visits < FEW_VISITS ? `<span class="warn">Only ${num(b.versions[0].visits)} visits so far: too few to compare.</span> ` : ''}Visits only of players who allowed statistics; the reports with those that players sent. A sudden stop is told at the next visit, so the first ones on a new version can be from the version before.</p></div>`;
+}
+
+// What the server sent in the days shown, by kind and by Fly's region (sentbytes.mjs): the regions with the most first.
+const SENT_KINDS = [['sounds', 'Game sounds'], ['pictures', 'Game pictures'], ['game', 'Other game files'], ['engine', 'Engine'], ['page', 'Page'], ['saves', 'Saves'], ['other', 'Other']];
+function sentHtml() {
+  const days = lastDays(range).filter((d) => d.sent), regions = new Map();
+  for (const d of days) for (const [key, n] of Object.entries(d.sent)) {
+    const [region, kind] = key.split(' ');
+    for (const r of ['', region]) { const row = regions.get(r) ?? regions.set(r, {}).get(r); for (const k of [kind, 'all']) row[k] = (row[k] ?? 0) + n; }
+  }
+  const all = regions.get('')?.all ?? 0, rows = [...regions].sort(([, a], [, b]) => b.all - a.all || 0).filter(([r]) => r);
+  const line = (name, v) => `<tr><td>${name}</td><td class="num"><b>${mb(v.all)}</b></td><td class="num">${(100 * v.all / all).toFixed(1)}%</td>${SENT_KINDS.map(([k]) => `<td class="num">${v[k] ? mb(v[k]) : '–'}</td>`).join('')}</tr>`;
+  return `<div class="panel" id="data-sent"><h2>Data sent <span class="spacer"></span><span class="small muted">the last ${range} days${days.length && days[0].day > lastDays(range)[0].day ? `, counted since ${dayLabel(days[0].day)}` : ''}</span></h2>${all ? `
+    <div style="overflow-x:auto"><table style="white-space:nowrap"><thead><tr><th>Region</th><th class="num">All</th><th class="num">Share</th>${SENT_KINDS.map(([, n]) => `<th class="num">${n}</th>`).join('')}</tr></thead>
+    <tbody>${line('<b>All</b>', regions.get(''))}${rows.map(([r, v]) => line(r === 'none' ? 'not told' : esc(r), v)).join('')}</tbody></table></div>` : '<p class="small muted" style="margin:0">Nothing counted yet.</p>'}
+    <p class="small muted" style="margin:8px 0 0">What the site's server sent, packed, by the region of Fly where the request came in. Saves are those sent through the server; most go straight from the store and are not in it. Totals only: nothing about who asked. Up to ten minutes behind.</p></div>`;
 }
 
 function renderOverview() {
@@ -668,7 +685,8 @@ function renderOverview() {
     <div class="panel"><h2>Days <span class="spacer"></span><span class="seg" role="group" aria-label="How many days">${[7, 30, 90].map((n) =>
       `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</span></h2>
       <div class="charts">${METRICS.map(chartHtml).join('')}</div>
-      <p class="small muted" style="margin:10px 0 0">Point at a bar for its day. Days run in UTC; today is still counting.</p></div>`);
+      <p class="small muted" style="margin:10px 0 0">Point at a bar for its day. Days run in UTC; today is still counting.</p></div>
+    ${sentHtml()}`);
   if (!drawnNew) return;                 // the same as it shows: its buttons and charts stay as they are
   const items = attention();
   $('view-overview').querySelectorAll('[data-act]').forEach((b) => {

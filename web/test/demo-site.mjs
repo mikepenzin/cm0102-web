@@ -160,5 +160,5 @@ export async function startDemoSite({ yearInvite = false, polls = false, adminTo
     google.close();
     rmSync(tmp, { recursive: true, force: true });
   };
-  return { BASE, NEW, older, tmp, s3, google, close, draw, mails, mailFails, newsToken: news.newsToken };
+  return { BASE, NEW, older, tmp, s3, stats, google, close, draw, mails, mailFails, newsToken: news.newsToken };
 }
