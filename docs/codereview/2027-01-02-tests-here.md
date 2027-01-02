@@ -2,7 +2,9 @@
 
 2 January 2027, by the second reviewer. Base: main 984a8d68 (main is now at c007ec7b).
 
-**Verdict: not ready yet: C705 first.** C706 is small. The rest holds.
+**Verdict (second look, 2 January 2027, cbc59012, main c007ec7b merged in): C705 and C706 Fixed. Ready to merge as soon as the author's full run on cbc59012 ends with PASSED**; it was still running when this was written.
+
+First look, at 67b1d2da: not ready yet, C705 first.
 
 **Read:** run-all.mjs, checks.mjs, ended.cjs, checks.test.js, native_tests.py whole; the seven workflows against the command, step by step; the rules in CLAUDE.md and the
 four skills; the two READMEs.
@@ -27,6 +29,11 @@ branch changes: unit, native". The list is from a trace (strace) of all the unit
 looks for the files that the tests and their helpers name, and fails when a place is taken out of the list (tried with four). Its limit: a name put together from pieces without a slash, and what a started tool reads, it does not
 see; the traced files are in it by name. Your row in options_screen.c with today's command: the unit tests are in the run.
 
+### Reviewer verdict (2 January 2027, cbc59012): **Fixed**
+
+The same row in options_screen.c again: the command now takes "unit, native", and run with the unit tests it ends with FAILED and names "every option of the game's own box is in Settings". With `src/` taken out of `PARTS.unit`, checks.test.js
+fails. The limit named in the answer is fair: a file that only a started tool reads has to be added by hand.
+
 ## C706: the last line does not say that Firefox and WebKit were left out
 
 - **Where:** web/test/run-all.mjs, the last lines of `main`.
@@ -41,6 +48,11 @@ Taken, fixed at cbc59012: "PASSED, 70 of 70 ok, without Firefox and WebKit; …"
 
 Of the small points, also done: the test of the workflows goes over the folder, with pages.yml and online-release-join.yml as the two exceptions; a BROWSER of the shell does not reach the runs named as Chromium's (a test); the run of
 the link part says that the Windows build was not run; publicfiles-check.mjs has both browsers in its line, and passes in them at c2d5ed9a (main is merged in).
+
+### Reviewer verdict (2 January 2027, cbc59012): **Fixed**
+
+Seen in a run: "PASSED, 3 of 3 ok, without Firefox and WebKit; …". The small points too: a fifth workflow that starts by itself fails the test, and a wrong `BROWSER` in the shell no longer reaches Chromium's runs.
+The merge with main keeps vault-browsers.yml by hand only, with main's new step. Run here at cbc59012: checks.test.js 16 of 16, setsync-check and publicfiles-check in Chromium.
 
 ## What was looked at hardest
 
