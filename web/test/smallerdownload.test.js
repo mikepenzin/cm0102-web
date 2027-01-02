@@ -153,7 +153,7 @@ test('no more files are packed at once than asked, the largest first', async () 
 });
 
 // cloud-deploy.sh: the live site's own packed copies, as it sent them, so a new container does not pack them again.
-test('what the live site sent packed is unpacked into the file and kept for the stage; what it sent plain is known not to pack', async () => {
+test('what the live site sent packed is unpacked into the file and kept for the stage; what came plain the stage tries itself', async () => {
   const dl = join(tmp, 'dl'), packs = join(tmp, 'packs3');
   mkdirSync(join(dl, 'game/Data'), { recursive: true });
   writeFileSync(join(dl, 'game/cm0102.exe.sent-br'), brotliCompressSync(files['cm0102.exe']));
@@ -162,15 +162,21 @@ test('what the live site sent packed is unpacked into the file and kept for the 
   assert.deepEqual(readdirSync(join(dl, 'game')).sort(), ['Data', 'cm0102.exe']);
   assert.ok(readFileSync(join(dl, 'game/cm0102.exe')).equals(files['cm0102.exe']));
   assert.ok(readFileSync(join(dl, 'game/Data/staff.dat')).equals(files['Data/staff.dat']));
-  const r = await stage({ ...opts, packs });
-  assert.equal(r.reused, 2);
+  assert.equal((await stage({ ...opts, packs })).reused, 1);
+  // A network on the way that unpacks the files (review C657): all come plain, and the site's own packing goes out all the same.
+  const proxied = join(tmp, 'packs4'), out = join(tmp, 'proxied');
+  mkdirSync(join(dl, 'proxied'));
+  for (const p of ['cm0102.exe', 'club.dat']) writeFileSync(join(dl, 'proxied', `${p}.sent-plain`), files[p] ?? files[`Data/${p}`]);
+  assert.deepEqual(await takeSent(join(dl, 'proxied'), proxied), { br: 0, plain: 2 });
+  await stage({ ...opts, out, packs: proxied });
+  for (const p of ['cm0102.exe', 'Data/club.dat']) assert.ok(existsSync(join(out, 'game', `${p}.br`)), `${p} goes out packed`);
   writeFileSync(join(dl, 'game/cm0102.exe.sent-br'), brotliCompressSync(files['cm0102.exe']).subarray(0, 30));   // cut short
   await assert.rejects(takeSent(dl, packs));
 });
 
 // The script's own lines, against a server that runs the staged folder as the live site does.
 const noTools = ['python3', 'curl'].some((t) => spawnSync(t, ['--version']).status !== 0) && 'needs python3 and curl';
-test('cloud-deploy.sh takes the files, packed, from a site that packs the same way; the next stage packs nothing', { skip: noTools }, async () => {
+test('cloud-deploy.sh takes the files, packed, from a site that packs the same way; the next stage packs only what came plain', { skip: noTools }, async () => {
   // The versions of the engine and the season tables are their times, to the ms. Half of all times come out 1 ms early when they
   // are set through a fraction of a second: take one that does, so that the versions below say whether the deploy keeps it.
   const wasm = join(opts.build, 'cm0102_recomp.wasm'), early = (ms) => { utimesSync(wasm, ms / 1000, ms / 1000); return Math.floor(statSync(wasm).mtimeMs) !== ms; };
@@ -195,13 +201,15 @@ test('cloud-deploy.sh takes the files, packed, from a site that packs the same w
     const list = await (await fetch(`${site}/files.json`)).json();
     assert.equal(list.packing, PACKING);
     assert.equal(list.engineVersion, ms.toString(36), 'the stage keeps the time');
+    const plain = [...list.files.map((f) => (f.path.startsWith('Seasons/') ? `build-web/seasons/${f.path.slice(8)}` : `game/${f.path}`)),
+      'build-web/cm0102_recomp.js', 'build-web/cm0102_recomp.wasm', ...UNUSED.map((p) => `game/${p}`)].filter((f) => !existsSync(join(opts.out, `${f}.br`))).length;
     for (const [name, its, reused] of [['same', list, true], ['before', { ...list, packing: undefined }, false]]) {
       const { dl, packs } = await take(name, its);
       assert.ok(readFileSync(join(dl, 'game/cm0102.exe')).equals(files['cm0102.exe']));
       for (const p of UNUSED) assert.ok(readFileSync(join(dl, 'game', p)).equals(files[p]), `${p}: the next deploy has it too`);
       assert.equal(readdirSync(dl, { recursive: true }).some((f) => /\.(sent|part|br)/.test(f)), false);
       const r = await stage({ ...opts, game: join(dl, 'game'), build: join(dl, 'build-web'), out: join(tmp, `${name}-stage`), packs });
-      assert.equal(r.compressed === 0, reused, name);
+      assert.deepEqual([r.reused > 0, r.compressed], reused ? [true, plain] : [false, r.files + UNUSED.length], name);
       const again = inventory({ gameDir: join(tmp, `${name}-stage/game`), buildDir: join(tmp, `${name}-stage/build-web`), manifestPath: opts.manifest });
       assert.deepEqual(again.files.map((f) => f.v), list.files.map((f) => f.v), 'the same versions: no player downloads a file again');
       assert.deepEqual(again.engines.map((e) => e.version), list.engines.map((e) => e.version));

@@ -804,7 +804,8 @@ unpacks that). It takes about six minutes for everything on four cores (one is l
 - It is kept by the contents of its file in `web/deploy/packs` (`CM_PACKS` names another folder; git ignores it). A stage into an empty folder takes it
   from there. A copy no stage used for 30 days goes.
 - `cloud-deploy.sh` keeps them in its work folder. In a new container it takes them from the live site, as the site sends them, when the site was packed
-  the same way (`packing` in `files.json`, from `web/packing.txt` of the image).
+  the same way (`packing` in `files.json`, from `web/packing.txt` of the image). A file that came plain the stage tries to pack itself (18 sounds do not pack: some 15 s): a network
+  on the way may have unpacked it, and then the game must not go out unpacked (review C657).
 - Another setting is another name (`PACKING`), so the next stage makes every copy again, once. A stage that was stopped leaves `packing.unfinished`, and
   the next one looks at all of them.
 - Each copy is unpacked and compared with its file (SHA-256) before it is used. The files' versions come from the files, not from the copies, so no

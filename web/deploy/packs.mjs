@@ -87,7 +87,8 @@ export function tidyPacks(packs, now = Date.now()) {
 }
 
 // The files of a site that packs as this version does (files.json packing), as it sent them: <file>.sent-br packed, <file>.sent-plain
-// not. Each becomes the file, and its packed copy, or that it has none, is kept for the stage.
+// not. Each becomes the file, and its packed copy is kept for the stage. One that came plain the stage tries to pack itself: a network on the
+// way may have unpacked it (review C657), and the few that do not pack take it seconds.
 export async function takeSent(folder, packs) {
   const dir = join(packs, PACKING), n = { br: 0, plain: 0 };
   mkdirSync(dir, { recursive: true });
@@ -101,10 +102,7 @@ export async function takeSent(folder, packs) {
       renameSync(`${file}.part`, file);
       put(sent, join(dir, `${await shaOf(file)}.br`));
       rmSync(sent);
-    } else {
-      renameSync(sent, file);
-      writeFileSync(join(dir, `${await shaOf(file)}.none`), '');
-    }
+    } else renameSync(sent, file);
     n[how[2]]++;
   }
   return n;
@@ -115,7 +113,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (what === '--name') console.log(PACKING);
   else if (what === '--take' && folder && packs) {
     const n = await takeSent(resolve(folder), resolve(packs));
-    console.log(`${n.br} packed copies taken as the site sent them, ${n.plain} files do not pack`);
+    console.log(`${n.br} packed copies taken as the site sent them, ${n.plain} files came plain: the stage tries them`);
   } else if (what === '--unlisted' && folder) {
     // The unused files (gamefiles.js) as the site serves them, which files.json does not name: [{ path, v, size }], of the manifest.
     console.log(JSON.stringify(readFileSync(folder, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'))
