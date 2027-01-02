@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHECKS, RUN, UNIT_ONLY, matches, partsOf, touchedBy } from './checks.mjs';
+import { CHECKS, PARTS, RUN, UNIT_ONLY, matches, partsOf, touchedBy } from './checks.mjs';
 import { envOf, failLines, helpersOf, lastLine, limitOf, plan, runPool, runTask } from './run-all.mjs';
 
 const TEST = dirname(fileURLToPath(import.meta.url)), ROOT = join(TEST, '../..'), FLOWS = join(ROOT, '.github/workflows');
@@ -56,7 +56,7 @@ test('a change of a file outside web/ that a unit test reads runs the unit tests
   const tests = readdirSync(TEST).filter((f) => f.endsWith('.test.js') && f !== 'checks.test.js');
   const named = new Map(tests.flatMap((f) => [f, ...helpersOf(f)]).flatMap((f) => outside(readFileSync(join(TEST, f), 'latin1')).map((p) => [p, f])));
   assert.ok(named.size >= 12 && named.has('src/recomp_rt/win/options_screen.c') && named.has('skills/'), [...named.keys()].join(' '));
-  for (const [p, f] of named) assert.ok(calls(p.endsWith('/') ? `${p}x` : p) || calls(`${p}/x`), `${f} reads ${p}: it needs its place in PARTS.unit (checks.mjs)`);
+  for (const [p, f] of named) assert.ok(calls(p.endsWith('/') ? `${p}x` : p) || PARTS.unit.paths.some((q) => q.startsWith(`${p.replace(/\/$/, '')}/`)), `${f} reads ${p}: it needs its place in PARTS.unit (checks.mjs)`);
   assert.deepEqual([...plan({ changed: ['src/a.c'] }).parts], ['unit', 'native']);
   assert.deepEqual(plan({ touched: true, changed: ['src/a.c'] }).checks, []);
 });
