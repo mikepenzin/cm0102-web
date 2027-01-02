@@ -1,6 +1,6 @@
 // A file packed as the site's game files are (deploy/packs.mjs: quality 11, a window of 16 MB) comes out to the byte in the browser,
-// also when it must look back further than the 4 MB window of before. In Chromium; BROWSER=firefox or webkit where Playwright has them
-// (CI: vault-browsers.yml); and in the old browsers of oldbrowsers-check.mjs, when their folder is given or in CM_OLD_BROWSERS:
+// also when it must look back further than the 4 MB window of before. In Chromium; BROWSER=firefox or webkit;
+// and in the old browsers of oldbrowsers-check.mjs, when their folder is given or in CM_OLD_BROWSERS:
 //   NODE_PATH=$(npm root -g) node web/test/packed-check.mjs [folder]
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

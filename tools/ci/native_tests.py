@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The native tests (ctest) that build and run on Linux without the game files: .github/workflows/native.yml.
+"""The native tests (ctest) that build and run on Linux without the game files: part of `node web/test/run-all.mjs`
+(also .github/workflows/native.yml, by hand only).
 
     python3 tools/ci/native_tests.py <build folder> [--keep-going]
 
@@ -12,12 +13,21 @@ test's program, gcc only warns of such a call, and the browser build (emcc) refu
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-# Tests that cannot run here, and why. Keep this list short: each one is a test CI does not watch.
+# Tests that cannot run here, and why. Keep this list short: each one is a test the full run does not watch.
 SKIP = {
     'season_load_check': "needs cm0102.exe and the game's Data folder",
     'future_run_set': "needs Max's database fixtures (test-fixtures/databases)",
     'dmg_background': 'the macOS disk image background (needs the Mac fonts and logo)',
 }
+
+# Tests of sockets that a cloud session's network fails: it refuses at once an address where nobody is, and it holds more
+# on its way than a usual one. They run in a network of their own there: an address nobody answers, buffers of the usual size.
+NET = ['net_core', 'net_errors']
+OWN_NET = ['unshare', '-n', 'sh', '-ec', """ip link set lo up
+ip addr add 198.51.100.2/32 dev lo
+ip route add default dev lo src 198.51.100.2
+sysctl -qw net.ipv4.tcp_wmem='4096 16384 262144' net.ipv4.tcp_rmem='4096 131072 262144'
+exec "$@" """, 'sh']
 
 # Sources with another system's headers.
 OTHER_SYSTEM = {'host/win32.c', 'host/net_win32.c', 'host/net_web.c'}
@@ -38,6 +48,13 @@ def undeclared_calls(root, build):
         found = [r.stderr for r in pool.map(lambda f: run(cmd + [f]), files) if r.returncode]
     print(f'{len(files)} sources of the runtime checked for undeclared calls: {len(found)} with errors')
     return found
+
+def own_network():
+    """Whether this machine lets us make one (root, with unshare and ip)."""
+    try:
+        return run(OWN_NET + ['true']).returncode == 0
+    except OSError:
+        return False
 
 def main():
     if len(sys.argv) < 2:
@@ -79,11 +96,18 @@ def main():
             unbuilt.append(t['name'])
     if unbuilt:
         print(f'do not build on Linux: {", ".join(unbuilt)} (fix them, or add them to SKIP with the reason)')
-    exclude = '^(' + '|'.join(sorted(SKIP)) + ')$'
-    r = subprocess.run(['ctest', '--test-dir', build, '-E', exclude, '--output-on-failure', '--timeout', '300',
-                        '-j', str(os.cpu_count() or 2)])
+    apart = NET if own_network() else []
+    gone = sorted(set(NET) - set(names))
+    if gone:
+        sys.exit(f'NET names tests that no longer exist: {", ".join(gone)}')
+    only = lambda these: '^(' + '|'.join(sorted(these)) + ')$'
+    ctest = ['ctest', '--test-dir', build, '--output-on-failure', '--no-tests=error', '--timeout', '300', '-j', str(os.cpu_count() or 2)]
+    failed = subprocess.run(ctest + ['-E', only([*SKIP, *apart])]).returncode
+    if apart:
+        print(f'In a network of their own: {", ".join(apart)}', flush=True)
+        failed |= subprocess.run(OWN_NET + ctest + ['-R', only(apart)]).returncode
     print(f'{len(names)} tests run, {len(SKIP)} skipped: ' + '; '.join(f'{k} ({v})' for k, v in sorted(SKIP.items())))
-    sys.exit(1 if (r.returncode or unbuilt) else 0)
+    sys.exit(1 if (failed or unbuilt) else 0)
 
 if __name__ == '__main__':
     main()

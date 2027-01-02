@@ -1,22 +1,46 @@
 ---
 name: web-checks
-description: Which checks to run for a change to the browser page and server (web/), how to run them, how long they take, and the traps they hide. Use before pushing web/ changes, when CI ("Web", .github/workflows/web.yml) fails, for "run the tests", "page-check", "cloud-check", "editor-check", "scout-check", "early-check", "tour-check", "i18n-check", "screens", "Playwright", or a red run on main.
+description: Which checks to run for a change to the browser page and server (web/), how to run them, how long they take, and the traps they hide. Use before pushing web/ changes, when the full run (run-all.mjs, this project's CI) fails, for "run the tests", "run-all", "page-check", "cloud-check", "editor-check", "scout-check", "early-check", "tour-check", "i18n-check", "screens", "Playwright".
 ---
 
 # Checks of the page (web/)
 
-CI (.github/workflows/web.yml) runs, in parallel jobs (the unit tests; the browser checks in the groups of its matrix, a new check
-goes into one), these: `cd web && npm test`, vault-check.cjs, vault-keep-check.cjs, setsync-check.cjs, page-check.cjs, editor-check.mjs,
-ownclub-check.mjs, scout-check.mjs, typed-check.mjs, early-check.mjs, release-check.mjs, mainsite-check.mjs, adminearly-check.mjs, tester-check.mjs, previewplayers-check.mjs, install-check.mjs, careers-check.mjs, timeline-check.mjs, careers-account-check.mjs, planner-check.mjs, unavailable-check.mjs, progress-check.mjs, tabs-check.mjs, hub-look-check.mjs, review-check.mjs, userfiles-check.mjs, savesroom-check.mjs, cloud-check.mjs, tour-check.mjs, noroom-check.mjs, notkept-check.mjs, gonesaves-check.mjs, info-check.mjs, lastclose-check.mjs, stopsave-check.mjs, whatsnew-check.mjs, settings-check.mjs, reportlimit-check.mjs, myreports-check.mjs, backgrounds-check.mjs, christmas-check.mjs, poll-check.mjs, i18n-check.mjs, publicfiles-check.mjs, app-check.mjs, oldbrowsers-check.mjs, packed-check.mjs. Push the branch (CLAUDE.md: reviewed before main) only when the ones a change touches pass
-here; run the whole list before a push that touches shared code or wording. web/README.md, "Tests", says what each one
-covers.
+All checks run here, not at GitHub (the owner, 2 January 2027). One command, from any folder of the repository:
+
+| Command | What it runs |
+|---|---|
+| `node web/test/run-all.mjs` | the full set: the parts the branch changes against origin/main, each whole. **web** (unit tests, Angular, every browser check; ~35 min), **native** (ctest; ~2 min), **link** (Rust and end to end; ~1 min). The page's unit tests alone (~4 min) for the files outside web/ that they read: src/, tools/, tests/, server/, skills/, a few docs (`PARTS.unit`) |
+| `… --touched` | while you work: the unit tests, and the browser checks for what changed (all of them for a file used everywhere) |
+| `… scout-check tour-check`, `… native` | the checks or parts named |
+| `… --all`, `… --list` | all three parts; only say what would run |
+
+It sets everything up (npm ci, both Angular builds, Chrome 109 and Firefox 115, Firefox and WebKit, system packages), runs four checks side by side,
+each with a limit of three times its usual time and its own log, and prints a line for each as it ends; the failed ones with
+their `FAIL` lines, and the result with the commit, come last. Start it in the background with its output into a file (a
+foreground command ends after ten minutes), change no file meanwhile (it would say FAILED: the files changed), and run nothing
+heavy beside it: on 2 January 2027 a second run in the same container made four checks fail that are fine. Run the full set on the final head before the handoff, and give its last line there (CLAUDE.md). "CI" in this
+project's texts means this run.
+
+A new check (`web/test/*-check.mjs`) gets its line in `web/test/checks.mjs` (its time, what it is for, or why it is run by hand)
+and a place in web.yml's matrix, which stays for an emergency; `test/checks.test.js` fails without them. web/README.md,
+"Tests", says what each check covers.
+
+**Firefox and WebKit.** Six checks (vault-keep, setsync, end, onecopy, packed, publicfiles) run in both too. A cloud session has only
+Chromium; the command installs the two beside it at the first need, with the Playwright that is there (30 s, 0.7 GB with the
+system libraries). The owner allowed this on 2 January 2027, for our sessions in their own containers, when a check needs them;
+Chromium and the cloud environment's settings stay as they are. WebKit is the one nearest to an iPhone's Safari and finds
+faults that no other does, but it is WebKit on Linux, not an iPhone. A handoff that touches saves, storage, downloads or the
+start names its Firefox and WebKit run, or says there was none (`--chromium-only`; CLAUDE.md).
+
+**What cannot run here:** the Windows and macOS parts of CM01/02.app Link (link-app.yml, started by hand), and what needs the
+game files or an engine build in a session that has none (the lines with a `why` in checks.mjs).
 
 Run each browser check as `NODE_PATH=$(npm root -g) node web/test/<name>`, its output into a file, and read the `FAIL`
 lines and the last line ("… check: all ok").
 
 | Check | Time | Run it for |
 |---|---|---|
-| `npm ci` then `npm test` (in web/) | ~10 s | everything; includes the translation tables (stale entries and placeholders fail) |
+| `npm ci` then `npm test` (in web/) | ~3 min | everything; includes the translation tables (stale entries and placeholders fail) |
 | vault-check.cjs | ~1 min | vault.js, saves in the browser's storage |
 | keptread-check.mjs | ~4 min | vault.js, partsfile.js: how a kept save is read, Chromium's end of the tab, the room a removed save gives back |
 | setsync-check.cjs | ~40 s | datasets.js createSetSync: a tab closed before a data set is stored, a set changed on two devices |
@@ -24,9 +48,9 @@ lines and the last line ("… check: all ok").
 | gonesaves-check.mjs | ~1 min | gonesaves.js, the card for saves the browser deleted, keepAsk in Saved games |
 | info-check.mjs `[folder] [code]` | ~1 min | info.js (the ⓘ), what Saved games explains behind it (saves.js savesInfo, savesRisk, markInfo); in a folder: its pictures, in a language |
 | lowdisk-check.cjs | ~7 min | notkept.js keepAsk and gonesaves.js against Chromium's own clean-up on a low disk (root or sudo; mounts its own; not in CI). Only the whole Chromium (`channel: 'chromium'`) keeps its promise; the headless shell does not |
-| vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
+| vault-keep-check.cjs | ~30 s | vault.js persist: the version before stays until the new one is stored; `BROWSER=firefox` or `webkit` too |
 | onecopy-check.cjs | ~1 min | onecopy.js, the download in loader.js (Linux, root or sudo: a disk of its own) |
-| publicfiles-check.mjs | ~45 s | publicfiles.js, the download in loader.js, CM_PUBLIC_FILES: a stand-in bucket that fails in each way; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
+| publicfiles-check.mjs | ~45 s | publicfiles.js, the download in loader.js, CM_PUBLIC_FILES: a stand-in bucket that fails in each way; `BROWSER=firefox` or `webkit` too |
 | page-check.cjs | ~10 min | loader.js, the start, Saved games, stats.js, report.js, the bar |
 | editor-check.mjs | ~2 min | Squad Hub (editor.js, savedit.js, dataset.js), data sets |
 | ownclub-check.mjs | ~1 min | Create club and Create player (ownclub.js, clubgen.js, dataset.js's take over; web/app/src/hub/hub-ownclub.ts, own-*.ts, hub-ownplayer.ts), their early access; build first |
@@ -41,12 +65,12 @@ lines and the last line ("… check: all ok").
 | userfiles-check.mjs | ~1 min | the tabs Training, Searches and Printouts of Saved games (userfiles.js), Download all's folders |
 | savesroom-check.mjs | ~3 min | Saved games on a phone (index.html, the messages over the list in loader.js drawNotices): a whole save in view, in ten languages |
 | review-check.mjs | ~1 min | Season review (review.js, career.js), the Saved games row and its ⋯ menu (saves.js, setspanel.js) |
-| noroom-check.mjs | ~30 s | a save of the cloud that finds no room here (account.js noRoom, loader.js roomText): fetched once, its line in Saved games, Try again |
+| noroom-check.mjs | ~3 min | a save of the cloud that finds no room here (account.js noRoom, loader.js roomText): fetched once, its line in Saved games, Try again |
 | cloud-check.mjs | ~4 min | account.js, cloud.mjs, billing.mjs, payments, wording of the plans |
 | tour-check.mjs | ~1 min | tour.js, the bar's buttons |
 | notkept-check.mjs | ~2 min | notkept.js, midsave.js, the storing of the saves in loader.js (sync, storeEverything, leaveStored, the watcher), the start with site data blocked |
-| packed-check.mjs `[folder of the old browsers]` | ~10 s | deploy/packs.mjs: the packed game files in the browser; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
-| end-check.mjs | ~1 min | how the page tells the end of the game, a refused save and a stop (loader.js fail, onExit, onAbort, callMain; endtext.js), on JSPI and Asyncify; `BROWSER=firefox` or `webkit` where Playwright has them (CI: vault-browsers.yml) |
+| packed-check.mjs `[folder of the old browsers]` | ~10 s | deploy/packs.mjs: the packed game files in the browser; `BROWSER=firefox` or `webkit` too |
+| end-check.mjs | ~1 min | how the page tells the end of the game, a refused save and a stop (loader.js fail, onExit, onAbort, callMain; endtext.js), on JSPI and Asyncify; `BROWSER=firefox` or `webkit` too |
 | lastclose-check.mjs | ~30 s | lastvisit.js: which ends of a visit the next one calls a sudden stop (tab or whole browser killed, hidden, frozen, closed) |
 | stopsave-check.mjs `[folder]` | ~1 min | stopsave.js: the newest save after a stop on the screen, when it says nothing, its early access, its fit on a phone in ten languages |
 | whatsnew-check.mjs | ~1 min | whatsnew.js, news.js, cards.js, the order of the panel, the start box, the cards and the tour; toasts (ui.js) |
@@ -102,6 +126,5 @@ Unit tests alone: `ls web/test/*.test.js | xargs node --test`.
   withLibrary: false })` for a server without one.
 - **Screenshots** for a person: deviceScaleFactor 2; `screens.mjs <folder> <code>` shoots every screen in a language
   on a laptop, a phone upright and sideways.
-- **CI's Node.js 20 warning** (actions/checkout@v4, setup-node@v4) is a notice, not the failure: read the `FAIL` line.
-- A red run's log: the GitHub tools (`actions_list` with `list_workflow_runs` for web.yml, then `get_job_logs` with
-  `run_id` and `failed_only`).
+- **A check that fails in the full run and passes alone** is not "only load": a player's old phone is as slow. The run names it
+  ("second try"); look at its first log, and fix the wait in the check or the page.
